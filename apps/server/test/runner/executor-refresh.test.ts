@@ -29,7 +29,7 @@ test("a pick during startup supersedes the version and model list in flight, coa
   const first = cache.ready();
   await started.promise;
   current = latest;
-  const requested = [cache.fresh(), cache.fresh(), cache.fresh()];
+  const requested = [cache.fresh("picked"), cache.fresh("picked"), cache.fresh("picked")];
   expect(probes).toHaveLength(1);
   gate.resolve();
   const all = await Promise.all([first, ...requested]);
@@ -37,6 +37,36 @@ test("a pick during startup supersedes the version and model list in flight, coa
   expect(reports).toEqual([latest]);
   for (const result of all) expect(result.codex).toMatchObject({ version: latest, models: [{ id: "gpt-6.3-astra" }] });
   expect(cache().codex?.version).toBe(latest);
+});
+
+test("a pending manual check shares a new binary probe when a copy changes during the worker access check", async () => {
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const reports: string[] = [];
+  const probed: string[] = [];
+  let version = "codex-cli 0.170.0";
+  const cache = cachedExecutors({
+    run: (command) => (command === "codex" ? { status: 0, stdout: version } : absent),
+    reach: async (found) => {
+      probed.push(found.codex?.version ?? "none");
+      if (probed.length === 1) {
+        started.resolve();
+        await gate.promise;
+      }
+      return found;
+    },
+    onChange: (found) => reports.push(found.codex?.version ?? "none"),
+  });
+  const first = cache.ready();
+  await started.promise;
+  const manual = cache.fresh();
+  version = "codex-cli 0.177.3";
+  const picked = cache.fresh("picked");
+  const again = cache.fresh();
+  gate.resolve();
+  for (const result of await Promise.all([first, manual, picked, again])) expect(result.codex?.version).toBe(version);
+  expect(probed).toEqual(["codex-cli 0.170.0", version]);
+  expect(reports).toEqual([version]);
 });
 
 test.skipIf(process.platform === "win32")(

@@ -1214,6 +1214,7 @@ export const featureKeysEn = {
       apps: "AI apps, MCP",
       computers: "devices, machines, computer, phone",
       storage: "files, S3, storage",
+      captcha: "captcha, verification, browser, HTTPS, allowance",
       import: "export, import, migrate",
       audit: "log, history",
     },

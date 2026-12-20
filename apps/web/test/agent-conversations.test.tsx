@@ -6,7 +6,7 @@ setupDom();
 import { type AgentConversation, ApiError, type Message } from "@agenteschat/client";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { queryVisible } from "@/lib/activity-dom";
-import { ADA_ID, createFakeApi, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, createFakeApi, ORG_ID, seedDm, seedState } from "./fake-api";
 import { renderApp, settle } from "./render";
 
 afterEach(() => cleanup());
@@ -89,6 +89,31 @@ const typeDraft = (value: string) =>
     fireEvent.change(composer(), { target: { value } });
   });
 const attachment = () => queryVisible('button[aria-label="Remover teste.png"]');
+
+test("switching from a primary DM to a named chat and back keeps the agent's channel approval in the primary DM", async () => {
+  const { api, state, first } = fixture(1);
+  seedDm(state, { type: "agent", id: ADA_ID });
+  const card = state.messages.find((m) => m.id === "msg-card");
+  const approval = state.approvals.find((a) => a.id === "ap-merge");
+  if (!card || !approval) throw new Error("Missing approval fixture");
+  card.threadId = "m-1";
+  approval.threadId = card.threadId;
+  const { router } = await renderApp(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, { api });
+  await settle(8);
+  const request = () => queryVisible('.channel__composer [data-approve="ap-merge"]');
+  expect(request()).toBeTruthy();
+  await act(() =>
+    router.navigate({ to: "/org/$orgId/c/$channelId", params: { orgId: ORG_ID, channelId: first.channelId } }),
+  );
+  await settle(8);
+  expect(feed()).toContain("Context [1]");
+  expect(composer()).toBeTruthy();
+  expect(request()).toBeNull();
+  await act(async () => router.history.back());
+  await settle(8);
+  expect(request()).toBeTruthy();
+  expect(approval.status).toBe("pending");
+});
 
 test("removing quick conversations leaves previous chats and drafts reachable through a single picker", async () => {
   const { api, open, first, last } = fixture(3);

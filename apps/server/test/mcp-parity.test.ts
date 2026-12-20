@@ -389,6 +389,7 @@ const AGENT_PACKAGES = "only the sender can decide on the package in Lodi's prev
 const ANALYTICS = "the person's consent to the app's own analytics, given in the app";
 const APPS_AND_TOKENS = "an app could mint itself more access or outlive its revocation";
 const AT_THE_DEVICE = "needs the person at the screen or the device";
+const WORKSPACE_SWITCH = "the workspace's own CAPTCHA switch and cancellation controls, not a general agent action";
 const BILLING = "payment and plan changes stay on the billing pages; workspace_admin billing_link opens them";
 const EDITOR_HELP =
   "the editor's own help while typing: agentes.chat's model drafts, or links are checked as they are typed; an app writes the text itself and saves it with the same tools";
@@ -439,6 +440,8 @@ const APP_ONLY: Record<string, string> = {
   "POST /agent-conversations/empty-trash":
     "Only the owner confirms permanent removal of the listed private chats in the app.",
   "POST /agents/:agentId/brain/models": "User-initiated refresh of the current credential’s model picker.",
+  "PUT /captcha": WORKSPACE_SWITCH,
+  "POST /captcha/:attemptId/cancel": WORKSPACE_SWITCH,
   // AGENT_PACKAGES
   "POST /agent-packages/:messageId": AGENT_PACKAGES,
   // ANALYTICS

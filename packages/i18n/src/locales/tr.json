@@ -37,6 +37,19 @@
     "voiceId": "ElevenLabs ses kimliği",
     "activate": "{{model}} kullan",
     "standardInfo": "Çalışma alanı modeli yanıtı yazar, yerel ses okur.",
+    "responseTiming": "Yanıt zamanı",
+    "patient": "Duraklamalarda bekle",
+    "balanced": "Dengeli",
+    "quick": "Daha erken yanıtla",
+    "liveLimit": "Arama başına her ajanın sınırı",
+    "captionCheck": "Portekizce altyazıları kontrol et",
+    "localCheck": "Yalnızca sunucuda",
+    "captionCost": "Etkinleştirildiğinde GPT-Transcribe, GPT-Realtime'a gönderilen konuşmanın en fazla 5 saniyelik belirsiz bölümlerini alır. OpenAI, kontrol edilen dakika başına 0,0045 ABD doları alır.",
+    "liveCost": "Aktif dakika başına 0,05 USD, video için ek 0,02 USD. Bağlantı başına en az 15 saniye.",
+    "livePolicy": "OpenAI anahtarını kullanır. OpenAI konuşmayı, bağlamı ve izin verdiğiniz videoyu alır. Grupta yalnızca sırası gelen ajan yanıtlar.",
+    "liveDisclosure": "GPT-Live konuşmayı ve bağlamı alır. Canlı video ek ücrete tabidir.",
+    "liveScreen": "Ekranı GPT-Live’a canlı gönder",
+    "liveCamera": "Kamerayı GPT-Live’a canlı gönder",
     "liveInfo": "{{name}} ses, bağlam ve izin verdiğiniz ekran görüntülerini alır. Sesli yanıt verir ve kullanıma göre ücret alır.",
     "readInfo": "Çalışma alanı modeli yanıt verir. ElevenLabs yalnızca yanıt metnini alır ve okuma ücreti alır.",
     "localInfo": "Yerel döküm altyazılar ve özetler için kullanılır. Sesli mesajlar ayrıca ayarlanır.",
@@ -5830,6 +5843,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "{{person}} adlı kişiye bir kez yanıt ver",
+      "always": "{{person}} için her zaman",
+      "everyone": "Herkes",
+      "no": "Hayır"
+    },
     "expiredChip": "Süresi doldu · {{when}}",
     "canceledChip": "İptal edildi · {{when}}",
     "line": {
@@ -6071,7 +6090,9 @@
         "pull_request_review_write": "{{repo}} içinde PR #{{number}} incele",
         "actions_run_trigger": "{{repo}} içinde {{method}} çalıştır",
         "delete_repository": "{{repo}} deposunu sil"
-      }
+      },
+      "answer_with_plan": "{{owner}} adlı kişinin planıyla {{person}} adlı kişiye yanıt ver",
+      "answer_with_plan_routine": "“{{routine}}” rutinini {{person}} için {{owner}} adlı kişinin planıyla çalıştır"
     }
   },
   "home": {
@@ -6873,29 +6894,38 @@
         "efforts": {
           "auto": "Otomatik",
           "none": "Modelin varsayılanı",
+          "minimal": "En düşük",
           "low": "Düşük",
           "medium": "Orta",
           "high": "Yüksek",
           "xhigh": "Çok yüksek",
-          "max": "En yüksek"
+          "max": "En yüksek",
+          "ultra": "Ultra",
+          "persistent": "Persistent · 24 saate kadar"
         },
         "effortsLower": {
           "auto": "otomatik",
+          "minimal": "en düşük",
           "low": "düşük",
           "medium": "orta",
           "high": "yüksek",
           "xhigh": "çok yüksek",
-          "max": "en yüksek"
+          "max": "en yüksek",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Otomatik model her görevin çabasını seçer. Çabayı sabitlemek için bir model seçin.",
+          "minimal": "Daha hızlı yanıt vermek için çok az düşünür.",
           "low": "Hızlı yanıt verir. Basit sorular için iyidir.",
           "medium": "Varsayılan. Çoğu zaman yeterince düşünür.",
           "mediumKey": "Çoğu zaman yeterince düşünür.",
           "none": "Model her zamanki kadar düşünür. Çabayı sabitlemek için bir seviye seçin.",
           "high": "Zor görevlerde daha çok düşünür. Daha yavaş ve daha pahalıdır.",
           "xhigh": "En zor görevlerde yüksekten daha uzun düşünür. Daha da yavaş ve pahalı.",
-          "max": "Olabildiğince çok düşünür. Çok daha yavaş ve daha pahalıdır."
+          "max": "Olabildiğince çok düşünür. Çok daha yavaş ve daha pahalıdır.",
+          "ultra": "Maksimum düzeyinden daha uzun sürüp daha fazla kota tüketebilir.",
+          "persistent": "24 saate kadar çalışabilir ve daha fazla kredi veya plan kotası harcayabilir."
         },
         "speed": "Hız",
         "speeds": {
@@ -7426,6 +7456,14 @@
       "done": "Bitti",
       "hidden": "Çalıştırmaları yalnızca yöneticiler ve {{owner}} görür.",
       "errors": {
+        "captcha_budget_mismatch": "CAPTCHA bütçesi beklenmedik şekilde değişti. Başka ücret alınmadı. Denemenin incelenmesi gerekiyor.",
+        "captcha_cancellation_unsupported": "Bu CAPTCHA sağlayıcısı devam eden işini iptal edemiyor. Tarayıcıyı devralabilirsin.",
+        "captcha_fallback_not_allowed": "Bu denemede diğer CAPTCHA sağlayıcısı kullanılamaz.",
+        "captcha_no_fallback": "Bu zorluğu çözebilecek CAPTCHA sağlayıcısı kalmadı. Tarayıcıyı devral.",
+        "captcha_provider_unavailable": "CAPTCHA sağlayıcısı kullanılamıyor. Tarayıcıyı devral veya daha sonra tekrar dene.",
+        "captcha_reconciliation_required": "Başka bir denemeden önce CAPTCHA sağlayıcısının ücreti uzlaştırılmalı.",
+        "captcha_submission_in_flight": "CAPTCHA sağlayıcısına yapılan gönderim hâlâ denetleniyor. Yenisini başlatmak yerine sonucu bekle.",
+        "invalid_captcha_charge": "CAPTCHA sağlayıcısı geçersiz bir ücret döndürdü. Deneme kabul edilmiş sayılmadı.",
         "budget_exceeded": "Aylık bütçe bitti.",
         "too_many_tool_calls": "Tek bir çalıştırmadaki araç sınırını aştı.",
         "stuck": "Takıldığı için durdu.",
@@ -20117,7 +20155,8 @@
       "about": "agentes.chat hakkında",
       "generalPersonal": "Hakkınızda",
       "keysPersonal": "Yapay zeka ve uygulamalar",
-      "membersPersonal": "Kişiler"
+      "membersPersonal": "Kişiler",
+      "captcha": "Sınama kurtarma"
     },
     "advanced": "Gelişmiş",
     "tab": {
@@ -20152,7 +20191,8 @@
       "usagePersonal": "Ajanlarınızın ne kadar yapay zeka kullandığı ve planınız.",
       "connectorsPersonal": "Uygulamalarınız ve MCP sunucularınız, ajanlarınız için bir kez bağlanır.",
       "membersPersonal": "Burada sizinle kimler var.",
-      "rolesPersonal": "Buradaki her kişinin neler yapabileceği. Sahip her şeyi yapabilir."
+      "rolesPersonal": "Buradaki her kişinin neler yapabileceği. Sahip her şeyi yapabilir.",
+      "captcha": "HTTPS sitelerinde tarayıcı doğrulamasının otomatik kurtarılması, aylık ödenek ve paylaşılan veriler."
     },
     "about": {
       "basedOn": "AGENTESCHAT, LLC tarafından geliştirilen <site>agentes.chat</site> tabanlı",
@@ -20483,6 +20523,11 @@
         "jev": "Ajanlar kendiliğinden çıkartmayı yalnızca Jev ile gönderir.",
         "jevLink": "Jev'i kur"
       }
+    },
+    "captcha": {
+      "enabled": "Otomatik CAPTCHA çözme",
+      "disclosureText": "Denemeler sayfa URL’sini, sitenin herkese açık doğrulama anahtarını ve doğrulama eylemini paylaşabilir. Gerektiğinde sağlayıcının döndürdüğü user agent da paylaşılır. Sağlayıcı kimlik bilgileri ve yanıtları burada asla görünmez.",
+      "saveFailed": "Otomatik doğrulama kaydedilemedi. Tekrar deneyin."
     }
   },
   "personalMode": {
@@ -22276,6 +22321,10 @@
       "label": "Tarayıcı profili değiştir",
       "description": "Ajanın kendi tarayıcısı ile kullanabileceği paylaşılan profiller arasında geçiş yapar."
     },
+    "browser_solve": {
+      "label": "Otomatik doğrulama",
+      "description": "Hedef sayfadaki yanıtı denetler. Sağlayıcının çözdüğü CAPTCHA kabul anlamına gelmez."
+    },
     "desktop_ask_person": {
       "label": "Masaüstünde yardım iste",
       "description": "Bir kişiden ajanın masaüstünde bir şey yapmasını (örneğin bir uygulamaya giriş yapmasını) ister ve bitirene kadar bekler."
@@ -22642,8 +22691,12 @@
         "browser_ask_person": "Yardım istedi",
         "browser_close": "Tarayıcıyı kapattı",
         "browser_profile": "{{detail}} profiline geçti",
-        "other": "Tarayıcıyı kullandı"
-      }
+        "other": "Tarayıcıyı kullandı",
+        "browser_solve": "Otomatik doğrulama"
+      },
+      "captchaPending": "Otomatik doğrulama sürüyor",
+      "captchaCancelFailed": "Otomatik doğrulama iptal edilemedi.",
+      "captchaCancelRefused": "Sağlayıcı bu denemeyi iptal etmedi. Tarayıcıyı devralabilirsiniz."
     }
   },
   "standing": {

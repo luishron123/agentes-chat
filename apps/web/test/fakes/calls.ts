@@ -4,6 +4,7 @@
  * call puts me in it (one live call per conversation) and answers a join for the media server at example.com; the
  * media itself is the test's (`CallProvider`'s `connect`). Writes are logged (`record`); reads are not.
  */
+
 import type {
   ApiClient,
   CallAudioProvider,
@@ -18,7 +19,7 @@ import type {
   CallView,
   CallVoiceOption,
 } from "@agenteschat/client";
-import { ApiError } from "@agenteschat/client";
+import { ApiError, callAudioKey } from "@agenteschat/client";
 import { callIdentity } from "@agenteschat/client/lib/call-card";
 import type { Caption } from "@agenteschat/client/lib/call-faces";
 import type { CallAgentActivity, CallMember } from "@agenteschat/client/lib/call-store";
@@ -152,7 +153,7 @@ export function createFakeCalls(
         revision: null,
         configured: [],
         agents: [],
-        voices: { openai: "marin", gemini: "Kore" },
+        voices: { openai: "marin", gemini: "Kore", live: "bossa" },
       },
     editAudio: async (org, change) => {
       const next = structuredClone(await client.audioSettings(org));
@@ -163,11 +164,19 @@ export function createFakeCalls(
         const p = change.provider;
         next.configured = next.configured.filter((item) => item !== p);
         if (change.action === "key") next.configured.push(p);
-        if (next.mode === p) next.mode = "standard";
-        for (const agent of next.agents) if (agent.mode === p) agent.mode = "standard";
+        if (next.mode !== "standard" && callAudioKey(next.mode) === p) next.mode = "standard";
+        if (p === "openai") {
+          delete next.captionCheck;
+          for (const agent of next.agents) delete agent.captionCheck;
+        }
+        for (const agent of next.agents)
+          if (agent.mode && agent.mode !== "standard" && callAudioKey(agent.mode) === p) agent.mode = "standard";
       } else if (change.action === "default") {
         record("calls.audioMode", change.mode, change.voice);
         next.mode = change.mode;
+        if (change.live) next.live = change.live;
+        if (change.mode !== "openai" || change.captionCheck === false) delete next.captionCheck;
+        else if (change.captionCheck) next.captionCheck = true;
         if (change.speed !== undefined) next.speed = change.speed;
         if (change.voice && change.mode !== "standard") next.voices[change.mode] = change.voice;
       } else {
@@ -179,6 +188,13 @@ export function createFakeCalls(
           next.agents.push({
             agentId: change.agentId,
             mode: change.mode,
+            captionCheck:
+              change.mode === "openai"
+                ? change.captionCheck === undefined
+                  ? prior?.captionCheck
+                  : (change.captionCheck ?? undefined)
+                : undefined,
+            live: change.live === undefined ? (change.mode ? prior?.live : undefined) : (change.live ?? undefined),
             speed,
             voices:
               change.voice === undefined && prior?.mode === change.mode
@@ -374,6 +390,8 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
     let speaking = room.speaking ?? [];
     let hands = { ...room.hands };
     let following = false;
+    let liveVideo: CallMember["liveVideo"];
+    let camera: boolean | undefined;
     let sharing: boolean | undefined;
     const speeds = new Map<string, NonNullable<CallMember["speechSpeed"]>>();
     if (calls?.support?.speechSpeed) {
@@ -395,11 +413,14 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
             speaking: speaking.includes(identity),
             micOn: !room.micOff?.includes(identity),
             cameraOn:
-              p.kind === "agent" ? !room.cameraOff?.includes(identity) : (room.camera?.includes(identity) ?? false),
+              p.kind === "agent"
+                ? !room.cameraOff?.includes(identity)
+                : ((p.id === fake?.me() ? camera : undefined) ?? room.camera?.includes(identity) ?? false),
             speechSpeed: p.kind === "agent" ? speeds.get(p.id) : undefined,
             audioProvider: p.kind === "agent" ? calls?.agentVoice : undefined,
             screenOn: (p.id === fake?.me() ? sharing : undefined) ?? room.screens?.includes(identity) ?? false,
             followingScreen: p.id === fake?.me() && following,
+            liveVideo: p.id === fake?.me() ? liveVideo : undefined,
             activity: p.kind === "agent" ? (room.activity?.[identity] ?? "listening") : null,
             voice: p.kind === "agent" ? (room.capped ? "capped" : "on") : null,
             hand: hands[identity] ?? null,
@@ -454,11 +475,19 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
       rtt: async () => room.rtt ?? 42,
       // Mirrors the room: a camera turning on with a background this browser can't run comes on plain, said once.
       setCamera: async (next) => {
+        camera = next;
+        if (!next && liveVideo === "camera") liveVideo = undefined;
+        on.members(members());
         if (next && room.backgroundFails && savedBackground().kind !== "off") on.backgroundFailed();
       },
       setScreen: async (next) => {
         sharing = next;
+        if (liveVideo === "screen") liveVideo = undefined;
         following = false;
+        on.members(members());
+      },
+      setLiveVideo: async (source) => {
+        liveVideo = source ?? undefined;
         on.members(members());
       },
       setScreenFollow: async (enabled) => {

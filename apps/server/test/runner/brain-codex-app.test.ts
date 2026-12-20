@@ -208,10 +208,10 @@ test.skipIf(!posix)(
     expect(t.runs.get(procId)).toMatchObject({ running: false, idle: true });
     expect(t.runs.get(procId)?.serverToken).toBeUndefined();
 
-    const second = start(t.ctx, request(2, "TOOLS please", { effort: "max", model: "gpt-5.5" }));
+    const second = start(t.ctx, request(2, "TOOLS please", { effort: "persistent", model: "gpt-6.3-astra" }));
     await second.done;
     // Exec's mapping of the same items (exec has no deltas: only the answer, whole).
-    const exec = new CodexEventMapper({ cwd: path.join(t.folder, "app"), model: "gpt-5.5" });
+    const exec = new CodexEventMapper({ cwd: path.join(t.folder, "app"), model: "gpt-6.3-astra" });
     const execEvents = [
       '{"type":"item.completed","item":{"id":"c-1","type":"command_execution","command":"/bin/zsh -lc \\"npm test\\"","aggregated_output":"2 passed\\n","exit_code":0,"status":"completed"}}',
       `{"type":"item.completed","item":{"id":"f-1","type":"file_change","changes":[{"path":"${path.join(t.folder, "app")}/src/main.ts","kind":"update"}],"status":"completed"}}`,
@@ -235,10 +235,10 @@ test.skipIf(!posix)(
     expect(order.indexOf("tool_output")).toBeLessThan(order.indexOf("call:c-1"));
     // Live text: the message that came whole, then the streamed one.
     expect(deltas(second.events)).toBe("I’ll check the folder now.\n\nDone: tests pass.");
-    // One process, one thread; model and effort per turn (xhigh and max are high).
+    // One process, one thread; the current model and its exact effort are passed on each turn.
     expect(t.starts()).toHaveLength(1);
     expect(t.rpcs("thread/start")).toHaveLength(1);
-    expect(t.rpcs("turn/start")[1]).toMatchObject({ model: "gpt-5.5", effort: "high" });
+    expect(t.rpcs("turn/start")[1]).toMatchObject({ model: "gpt-6.3-astra", effort: "persistent" });
     expect(t.app.size).toBe(1);
     // The computer's own sign-in has a process open: a plan's route there waits (`brain-route.ts`).
     expect(t.app.holds(null)).toBe(true);
@@ -287,6 +287,15 @@ test.skipIf(!posix)(
   },
   20_000,
 );
+
+test.skipIf(!posix)("a warm Codex turn cannot inherit persistent effort by omission", async () => {
+  const t = await setup();
+  await start(t.ctx, request(1, "Say pong", { model: "gpt-6.3-astra", effort: "persistent" })).done;
+  await start(t.ctx, request(2, "Say pong", { model: "gpt-6.3-astra" })).done;
+  await start(t.ctx, request(3, "Say pong", { model: "gpt-6.3-astra", effort: "low" })).done;
+  expect(t.rpcs("turn/start").map((turn) => turn.effort)).toEqual(["persistent", "medium", "low"]);
+  expect(t.rpcs("thread/start")).toHaveLength(1);
+});
 
 test.skipIf(!posix)("a turn says whether an app-server already open ran it, for its timings", async () => {
   const t = await setup();

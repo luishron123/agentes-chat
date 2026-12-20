@@ -61,6 +61,7 @@ import { type Agent, getAgentCached } from "./agents";
 import { agentsDmReads, readerOfRun } from "./agents-dm-reads";
 import { reachFamily } from "./agents-reach";
 import { planKeyFallbackOn } from "./ai-accounts/fallback";
+import { insertPlanAsk } from "./ai-accounts/plan-ask";
 import { runAsker } from "./ai-accounts/reply";
 import { type AgentAi, agentAiState, noAiReasonOf, ownNotSignedIn } from "./ai-status";
 import { heldBehind, markNotRun, notRunAfter, notRunText, wakeLine } from "./approval-order";
@@ -234,6 +235,7 @@ import {
   teammatesNowAgain,
   thisTurnParts,
   type WorkspaceComputer,
+  withApprovalSnapshot,
   zoneOf,
 } from "./context";
 import { RunCompaction } from "./context/compaction";
@@ -355,7 +357,14 @@ import {
   notifyPlanResetUnknown,
   resolveRunFailed,
 } from "./notification-producers";
-import { openRequestNudge, openRequestsOf, WITHDRAW_REQUEST_TOOL } from "./open-requests";
+import {
+  approvalClaimCheck,
+  approvalContext,
+  CARD_UNKNOWN,
+  openRequestNudge,
+  openRequestsOf,
+  WITHDRAW_REQUEST_TOOL,
+} from "./open-requests";
 import { forgetRunReads, holdsRunReads } from "./outbound";
 import { enqueue, jobsOfRun, PermanentJobError } from "./outbox";
 import { type OutsideMemo, personWords, runReadOutside } from "./outside";
@@ -744,6 +753,8 @@ export type RunExecutorDeps = EngineDeps;
  * and prompt caches stay valid.
  */
 export interface Transcript {
+  /** Server-only eligibility for refreshing live approvals, even with an empty first snapshot. */
+  refreshApprovals?: boolean;
   /** Results that expand can reopen after a summary, outside the provider conversation. */
   savedTools?: SavedTool[];
   /** The approval card refused these calls. A tool returning error text cannot supply this mark. */
@@ -3121,7 +3132,18 @@ async function executeRunInner(
   // Resumed (its computer back, a decision, an answer): its teammates as they are after the wait.
   if (transcript) {
     const ai = { db, gateway: deps.gateway, machines: deps.machines };
-    transcript.system = await teammatesNowAgain(ai, run.orgId, transcript.system);
+    const [system, cards] = await Promise.all([
+      teammatesNowAgain(ai, run.orgId, transcript.system),
+      transcript.refreshApprovals
+        ? approvalContext(db, {
+            orgId: run.orgId,
+            channelId: run.channelId,
+            agentId: run.agentId,
+            personId: triggerMessage?.authorType === "person" ? triggerMessage.authorUserId : null,
+          }).catch(() => CARD_UNKNOWN)
+        : null,
+    ]);
+    transcript.system = withApprovalSnapshot(system, cards);
   }
   if (!transcript) {
     const contextDeps = deps.context;
@@ -3443,6 +3465,7 @@ async function executeRunInner(
     transcript = {
       // What doesn't change during the run first (prompt cache), the per-turn blocks last.
       system: stableFirst(system),
+      ...(context.refreshApprovals ? { refreshApprovals: true } : {}),
       messages: context.messages,
       notesAt: context.messages.length - 1,
       ...(toolChoice ? { toolGroups: toolChoice.groups } : every ? { toolGroups: [EVERY_TOOL] } : {}),
@@ -4565,6 +4588,37 @@ async function executeRunInner(
     await finished("waiting_input");
   };
 
+  /**
+   * Its plan doesn't answer the person behind it and nothing else could think for them: the plan's owner gets a card
+   * (`insertPlanAsk`) where that person asked, and the run waits on it. False: nothing was asked.
+   */
+  const askPlanOwner = async (): Promise<boolean> => {
+    const accountId = plan.account?.id;
+    const asker = accountId ? await runAsker(db, agent, run) : null;
+    if (!accountId || !asker) return false;
+    await deferred;
+    const t = transcript as Transcript;
+    const pause = await db.transaction(async (tx) => {
+      const ask = await insertPlanAsk(tx, run, agent, accountId, asker);
+      if (!ask) return null;
+      const posted = await postPauseCards(tx, run, { approvals: [ask], questions: [], secretRequestIds: [] });
+      t.postedCount += posted.messages.length;
+      await saveTranscript(tx, t);
+      if (!(await transitionRun(tx, run.id, "running", "waiting_approval")))
+        throw new PermanentJobError("run changed state while executing");
+      // A wake its plan's reset would have sent (it waited on a limit before): the decision wakes it now.
+      await tx
+        .delete(outbox)
+        .where(and(jobsOfRun(run.id), eq(outbox.status, "pending"), sql`${outbox.payload} ? 'wait'`));
+      return posted;
+    });
+    if (!pause) return false;
+    await publishPauseCards(deps, run, pause);
+    await publishChannelEvent(deps.pubsub, event("waiting_approval"));
+    await finished("waiting_approval");
+    return true;
+  };
+
   /** What this run already ran, as a dropped turn's resume names it: a fresh session must not repeat it. */
   const doneInRun = async () => [
     ...(await executedSince(db, run.id, 0, [])).map((c) => c.label),
@@ -4947,23 +5001,24 @@ async function executeRunInner(
       standInUsed = rightHandKey;
       return "fallback";
     }
-    // "Atender todos" keeps the person who asked out of the plan: nothing they wait for would change it. Back from its
-    // plan's limit (its agent switched to this account meanwhile), the order's accounts that answer them take it, and
-    // with all of those at their limit it waits for the first to reset again.
+    // "Atender todos" keeps the person who asked out of the plan (ADR 0059, amended 2026-12-16). The order's accounts
+    // that answer them take it first, their own plan there among them (lent, so never into its paid usage); back from
+    // its plan's limit with all of those at their limit, it waits for the first to reset again. With none, the plan's
+    // owner is asked to let it answer them (`insertPlanAsk`), and the run waits on that card; asked already and
+    // refused, expired or withdrawn, it fails as before.
     if (u.code === "plan_not_shared" && !isRightHand(agent)) {
-      if (waitedOn === "plan_limit") {
-        const other = await moveToNextAccount("not_shared");
-        if (other?.plan) return "moved";
-        if (other && other.chain > 0) {
-          await waitForUsage({
-            code: "plan_limit",
-            message: u.message,
-            ...(other.resetsAt ? { resetsAt: other.resetsAt } : {}),
-            ...(other.chain > 1 ? { chain: other.chain } : {}),
-          });
-          return "waited";
-        }
+      const other = await moveToNextAccount("not_shared");
+      if (other?.plan) return "moved";
+      if (waitedOn === "plan_limit" && other && other.chain > 0) {
+        await waitForUsage({
+          code: "plan_limit",
+          message: u.message,
+          ...(other.resetsAt ? { resetsAt: other.resetsAt } : {}),
+          ...(other.chain > 1 ? { chain: other.chain } : {}),
+        });
+        return "waited";
       }
+      if (await askPlanOwner()) return "waited";
       await fail(PLAN_NOT_SHARED, { code: u.code, detail: u.message });
       return "failed";
     }
@@ -7871,6 +7926,22 @@ async function executeRunInner(
           machine.pairedByUserId === triggerMessage.authorUserId,
       );
       const localPaths = theirs ? [] : cited;
+      // Only a final draft, never the lead of a real card (postPauseCards). Ordinary
+      // replies pay no query. A stale hand-off is rewritten at most once.
+      const staleCard =
+        fresh && !betweenAgents && !ctx.confidential && !run.background && !plan.missionId && !t.repo
+          ? await approvalClaimCheck(
+              db,
+              {
+                orgId: run.orgId,
+                channelId: run.channelId,
+                agentId: run.agentId,
+                personId: triggerMessage?.authorType === "person" ? triggerMessage.authorUserId : null,
+              },
+              fresh,
+              request,
+            )
+          : null;
       const work = await workDone(t);
       const checker = turnEndJudge();
       const relayed = channelRow?.kind === "task" && Boolean(await asksThroughAsker(db, run).catch(() => null));
@@ -7881,6 +7952,7 @@ async function executeRunInner(
         openRequest,
         namedTools,
         localPaths,
+        missingCard: staleCard?.nudge,
         executed: work,
         bound: t.stuck?.endAt !== undefined ? "stuck" : t.wrapUpNoted ? "step_limit" : null,
         quiet: silent && !judged,
@@ -7965,6 +8037,17 @@ async function executeRunInner(
       // A card holds one short question: a longer reply is posted whole, and the person's answer wakes it all the same.
       if (decision.outcome === "ask_card" && (text || judged).length > QUESTION_MAX_CHARS)
         decision = { outcome: "done", rule: "ask_long", verdict: decision.verdict };
+      // If the rewrite repeats the claim or no turn fits, never turn it into an
+      // unrelated ask_user card, or post the person a button that does not exist.
+      if (
+        staleCard &&
+        (state.cardNudged || decision.rule === "stuck" || decision.rule === "step_limit") &&
+        (decision.outcome !== "continue" ||
+          !["secret", "unbacked", "decision", "answer", "pause", "untried"].includes(decision.rule))
+      ) {
+        text = staleCard.fallback;
+        decision = { outcome: "done", rule: "card_not_available" };
+      }
       turnEnd = decision;
       // From the model's answer to the turn's decision (its judgments included): where a run's end waits shows apart.
       prof.mark(`turn_end#${run.turns}`);
@@ -7983,6 +8066,7 @@ async function executeRunInner(
         secret: "secret",
         unbacked: "unbacked",
         open_request: "open_request",
+        missing_card: "missing_card",
         tool_names: "tool_names",
         local_paths: "local_paths",
         pause: "pause",
@@ -8026,6 +8110,7 @@ async function executeRunInner(
           (decision.rule === "untried" && !shown) ||
           decision.rule === "secret" ||
           decision.rule === "unbacked" ||
+          decision.rule === "missing_card" ||
           decision.rule === "tool_names" ||
           decision.rule === "local_paths" ||
           decision.rule === "pause"
@@ -8033,13 +8118,17 @@ async function executeRunInner(
           // Its text is never picked up again as unposted words: as the closing line of a turn that writes nothing, in
           // what a stopped run wrote, or by the restart sweep. A give-up judged untried still goes out if nothing better
           // comes (`held`), and so does a reply held for its wording (`heldWording`).
-          if (["secret", "unbacked", "tool_names", "local_paths", "pause"].includes(decision.rule))
+          if (["secret", "unbacked", "missing_card", "tool_names", "local_paths", "pause"].includes(decision.rule))
             t.postedUpTo = t.messages.length;
           // Held for its wording only, it is still an answer: posted wherever the run ends before its next words. Its
           // text already carries a reply held back before it (`heldWords`). A later reply held for what it says
           // (secret, unbacked) leaves it standing and is never posted itself.
           // Kept as `post` would publish it: a fallback outside this process (a stop while parked, the restart sweep)
           // posts it as it is.
+          if (decision.rule === "missing_card" && staleCard) {
+            t.heldWording = await publishable(db, replyThreadId, staleCard.fallback);
+            delete t.held;
+          }
           if (decision.rule === "tool_names" || decision.rule === "local_paths") {
             t.heldWording = await publishable(db, replyThreadId, text);
             delete t.held;

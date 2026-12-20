@@ -64,6 +64,8 @@ export interface ContinuationState {
   secretNudged?: boolean;
   /** It was told once to write a reply that named its tools again (`toolNamesNudge`): the next one is posted. */
   toolsNudged?: boolean;
+  /** A claim about a missing approval card gets at most one rewrite. */
+  cardNudged?: boolean;
   /** Its turn-end check failed once and it was told to check itself (`uncheckedNudge`): later failures end as done. */
   uncheckedNudged?: boolean;
   /**
@@ -767,6 +769,8 @@ export interface TurnEnd {
   localPaths?: string[];
   /** The run's own tools its reply names to a person (`toolsNamed`): it writes it again in plain words, once. */
   namedTools?: string[];
+  /** Fresh, server-verified mismatch with a card the draft directs a person to. */
+  missingCard?: string;
   /**
    * Requests for a person it made in this run and stopped waiting on, still open (`openRequestNudge`, "" none): it
    * says once whether it still needs them before ending.
@@ -838,6 +842,7 @@ const UNPOSTED = new Set([
 /** A person's conversation only: another agent may use a tool's name, or read its computer's shared folder. */
 function wordingHold(t: TurnEnd): TurnEndDecision | null {
   if (t.kind !== "conversation") return null;
+  if (t.missingCard && !t.state.cardNudged) return { outcome: "continue", rule: "missing_card", nudge: t.missingCard };
   if (t.localPaths?.length && !t.state.pathsNudged)
     return { outcome: "continue", rule: "local_paths", nudge: localPathsNudge(t.localPaths) };
   if (t.namedTools?.length && !t.state.toolsNudged)
@@ -976,6 +981,7 @@ export function advance(state: ContinuationState, d: TurnEndDecision, executed: 
   if (d.rule === "secret") return { ...rest, secretNudged: true };
   if (d.rule === "open_request") return { ...rest, requestNudged: true };
   // A reply held for its wording answers no ask: one it was told to ask still becomes the question card.
+  if (d.rule === "missing_card") return { ...state, cardNudged: true };
   if (d.rule === "local_paths") return { ...state, pathsNudged: true };
   if (d.rule === "tool_names") return { ...state, toolsNudged: true };
   return {

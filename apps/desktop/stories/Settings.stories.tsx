@@ -28,10 +28,61 @@ export const OverviewNeedsYou: StoryObj = desktopWindow(
   `window=app&scenario=here&requests=0&${routeAt({ screen: "settings", section: "overview" })}`,
 );
 
+/** Only the app is installed, with no agent workspace connected yet. */
+export const OverviewEmpty: StoryObj = desktopWindow(
+  `window=app&scenario=first&requests=0&${routeAt({ screen: "settings", section: "overview" })}`,
+);
+
 /** Two workspaces' agents work here, on a server elsewhere. */
 export const OverviewTwoWorkspaces: StoryObj = desktopWindow(
   `window=app&scenario=selfhost&mac=ready&requests=0&${routeAt({ screen: "settings", section: "overview" })}`,
 );
+
+/** The access decision stays next to the right workspace, even with more offers than fit on screen. */
+export const WorkspaceAccess: StoryObj = {
+  ...desktopWindow(
+    `window=app&scenario=selfhost&mac=notifications&requests=0&${routeAt({ screen: "settings", section: "overview" })}`,
+    {
+      setup: (host) => {
+        const workspaces = host.workspaces;
+        host.workspaces = async () =>
+          (await workspaces()).map((ws, i) => {
+            const offer = ws.orgs.find((org) => org.pair);
+            if (i || !offer) return ws;
+            const extra = Array.from({ length: 12 }, (_, n) => ({
+              ...offer,
+              id: `studio-${n}`,
+              name: n ? `Estúdio ${n}` : "Estúdio de animação e produção audiovisual do litoral",
+            }));
+            return { ...ws, orgs: [...ws.orgs, ...extra] };
+          });
+      },
+      play: async () => {
+        const page = within(document.body);
+        await userEvent.click(await page.findByText(words().settings.overview.withoutAccess));
+        await page.findByText("Estúdio Norte");
+      },
+    },
+  ),
+  tags: ["long-text", "mid-width"],
+};
+
+export const RenameComputer: StoryObj = settings("overview", "", {
+  play: async () => {
+    const page = within(document.body);
+    await userEvent.click(await page.findByRole("button", { name: words().settings.overview.rename }));
+    await page.findByRole("textbox", { name: words().prefs.general.nameLabel });
+  },
+});
+
+export const SearchSettings: StoryObj = settings("overview", "", {
+  play: async () => {
+    const page = within(document.body);
+    const input = await page.findByRole("combobox", { name: words().settings.nav.search });
+    await userEvent.type(input, "Codex");
+    await page.findByRole("listbox", { name: words().settings.nav.label });
+  },
+});
 
 /**
  * On a PC: the window has no title bar of the system's (ADR 0306), so the dialog starts under the window's bar, which
@@ -45,6 +96,14 @@ export const OverviewOnWindows: StoryObj = desktopWindow(
 export const OverviewWithoutTheSite: StoryObj = settings("overview", "&site=0");
 
 export const Folders: StoryObj = settings("folders", "", { covers: ["settings/folders"] });
+export const ToolsMissing: StoryObj = settings("folders", "&programs=missing&tools=none");
+/** Every combination of install button, command menu and access switch, including the Linux desktop. */
+export const ToolsMissingOnLinux: StoryObj = settings("folders", "&programs=missing&tools=none", {
+  setup: (host) => Object.assign(host, { platform: "linux" }),
+});
+export const ToolsBeforePairing: StoryObj = desktopWindow(
+  `window=app&scenario=first&programs=missing&tools=none&${routeAt({ screen: "settings", section: "folders" })}`,
+);
 
 export const Server: StoryObj = {
   ...settings("server", "", { covers: ["settings/server"] }),
@@ -107,14 +166,31 @@ export const ServerMenu: StoryObj = settings("server", "&reach=1", {
 
 export const Activity: StoryObj = settings("activity", "", { covers: ["settings/activity"] });
 
+/** An unavailable runner must not look like an empty activity log. */
+export const ActivityUnavailable: StoryObj = settings("activity", "", {
+  setup: (host) => {
+    const send = host.send;
+    host.send = async (home, line) => {
+      if (JSON.parse(line).type === "activity") throw new Error("Offline");
+      await send(home, line);
+    };
+  },
+});
+
 export const AppSettings: StoryObj = settings("app", "", { covers: ["settings/app"] });
 
 /** Each section to its end: what the window shows below the fold. */
 const toEnd = { play: async () => scrollToEnd() };
 
-/** Who uses this Mac, its phones, and how it keeps running. */
+/** Open both groups so the platform choices and enabled settings appear in the catalog. */
 export const OverviewEnd: StoryObj = settings("overview", "", {
-  ...toEnd,
+  play: async () => {
+    const page = within(document.body);
+    await userEvent.click(await page.findByText(words().settings.essentials.optional));
+    await userEvent.click(await page.findByText(words().settings.essentials.active));
+    await page.findByText(words().settings.essentials.backup);
+    scrollToEnd();
+  },
   covers: ["essential/powerRestart", "essential/autoLogin"],
 });
 

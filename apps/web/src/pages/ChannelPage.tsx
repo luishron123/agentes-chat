@@ -86,7 +86,6 @@ import {
   useThreadRange,
   useUpdateChannel,
   useWaiting,
-  useWaitingOnMe,
   useWikiTree,
   type WaitingItem,
 } from "@agenteschat/client";
@@ -128,6 +127,7 @@ import { choiceReplyLine, choiceReplyRows } from "@agenteschat/client/lib/choice
 import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
 import { type ConsultPairItem, consultsForLine } from "@agenteschat/client/lib/consult-group";
 import { consultationsOf } from "@agenteschat/client/lib/consultations";
+import { useConversationWaits } from "@agenteschat/client/lib/conversation-waits";
 import { deviceWaitOf, spilledText } from "@agenteschat/client/lib/devices";
 import { clearDraft, peekDraft } from "@agenteschat/client/lib/drafts";
 import { ErrorBoundary } from "@agenteschat/client/lib/error-boundary";
@@ -200,7 +200,7 @@ import { buildTimeline, lastPostedId, mergeTimeline, type TimelineItem } from "@
 import { usageWaitOf } from "@agenteschat/client/lib/usage-pause";
 import { appAuthor, appVia, askedBy, surfaceVia } from "@agenteschat/client/lib/via";
 import { listedText, micShown, voiceOf } from "@agenteschat/client/lib/voice";
-import { waitingAway, waitingBarOf, waitingOpen } from "@agenteschat/client/lib/waiting";
+import { type ConversationWait, waitingOpen } from "@agenteschat/client/lib/waiting";
 import { barApp, barStep, makingImage, splitCanceled, type ToolLine } from "@agenteschat/client/lib/work";
 import { CodeConversation, useShowsWork } from "@agenteschat/client/lib/work-context";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
@@ -478,6 +478,7 @@ import {
 } from "@/components/threads/ThreadLines";
 import { UsageWaitCancel, UsageWaitClosed } from "@/components/UsagePauseCard";
 import { useVoiceSetup } from "@/components/VoiceSetupDialog";
+import { ApprovalSource, WaitingLine } from "@/components/WaitingLine";
 import { PushAskContext, PushAskInline, usePushAsk } from "@/components/WebPush";
 import { renderWikiLink } from "@/components/WikiLinks";
 import { BarPhrase, BarStep, ConsultClock, TypingMark, WorkingStack } from "@/components/WorkingLine";
@@ -703,14 +704,6 @@ function highlightMessage(scroller: HTMLElement | null, messageId: string) {
   // before that frame (a page of rows just landed), and a tab in the background lost it before it was ever seen.
   requestAnimationFrame(() => setTimeout(() => el.removeAttribute("data-message-focus"), HIGHLIGHT_MS));
   return true;
-}
-
-/**
- * With requests over the composer, the box the dock pulls up over the tray's last corner (request-dock.css). A data
- * attribute, no class of its own: the composer keeps being named by the conversation's own box.
- */
-function DockedField({ on, children }: { on: boolean; children: ReactNode }) {
-  return on ? <div data-docked-field="">{children}</div> : children;
 }
 
 /**
@@ -2320,23 +2313,25 @@ function ChannelView({
     letGo();
     showRequest(scroller.current, id, !reducedMotion);
   };
-  // …and what waits on me here with its card not loaded (older, or in a thread): the line counts it and goes to the
-  // oldest (ADR 0172).
-  const waitingOnMe = useWaitingOnMe(org.id).data?.items;
+  // Requests without a loaded card, here or from an agent in this conversation (ADR 0172).
   const loadedIds = useMemo(
     () => new Set(timeline.flatMap((i) => (i.kind === "message" ? [i.message.id] : []))),
     [timeline],
   );
-  const waitingHere = useMemo(
-    () => (isMember ? waitingAway(waitingOnMe, channel.id, thread?.id ?? null, loadedIds) : []),
-    [isMember, waitingOnMe, channel.id, thread?.id, loadedIds],
-  );
+  const { waitingHere, waitingOnMe, approvalsAway } = useConversationWaits(org.id, {
+    channelId: channel.id,
+    threadId: thread?.id ?? null,
+    thread,
+    members: members.data,
+    dmAgentId: chrome?.dmAgentId ?? (dmRead?.with.type === "agent" ? dmRead.with.id : undefined),
+    loaded: loadedIds,
+  });
   const openNotification = useNotificationOpener();
   const seeWaiting = (item: WaitingItem) => {
-    const { messageId, threadId } = item.source;
-    if (messageId && (!threadId || threadId === thread?.id)) jumpTo(messageId);
+    const { messageId, threadId, channelId } = item.source;
+    if (messageId && channelId === channel.id && threadId === thread?.id) jumpTo(messageId);
     // In one of this conversation's threads: that thread beside it, at the request, as a reply's "Ver" opens it.
-    else if (messageId && threadId && !thread && item.source.channelId === channel.id) {
+    else if (messageId && threadId && !thread && channelId === channel.id) {
       setSearchOpen(false);
       setPanel({ id: threadId, reply: false, focus: messageId });
     } else openNotification(waitingOpen(item), org.id);
@@ -3754,7 +3749,23 @@ function ChannelView({
                             handoffsInView={handoffsInView}
                             member={isMember}
                           />
-                          {dockOn ? <RequestDockHost dock={requestDock} /> : null}
+                          {/* Requests from elsewhere have no row to leave a stub in. They share the local dock. */}
+                          <RequestDockProvider value={requestDock}>
+                            {isMember &&
+                              approvalsAway.map((item) => (
+                                <ApprovalAsk
+                                  key={item.review.id}
+                                  approval={item.review}
+                                  agent={dir.anyAgent(item.review.agentId)}
+                                  members={dir.memberById}
+                                  neutral={item.neutral}
+                                  origin={<ApprovalSource item={item} onSee={seeWaiting} />}
+                                />
+                              ))}
+                          </RequestDockProvider>
+                          {dockOn || (isMember && approvalsAway.length > 0) ? (
+                            <RequestDockHost dock={requestDock} />
+                          ) : null}
                           {adjustThreadId ? (
                             <RangeBar adjust={adjust} />
                           ) : org.deletion ? (
@@ -3795,7 +3806,7 @@ function ChannelView({
                                   onQuote={(text, source) => actions.quote?.(text, source)}
                                 />
                               )}
-                              <DockedField on={dockOn}>
+                              <div data-docked-field="">
                                 <DraftComposer
                                   draft={draft}
                                   handed={handed}
@@ -3901,7 +3912,7 @@ function ChannelView({
                                     },
                                   }}
                                 />
-                              </DockedField>
+                              </div>
                               {offer && (
                                 <AddToChannelOffer
                                   channelId={channel.id}
@@ -5090,9 +5101,9 @@ function ActivityBar({
   asks: PendingAsk[];
   /** "Ver" on a request: scrolls to it and lights it up. */
   onSeeAsk: (id: string) => void;
-  /** What waits on the viewer here with no card loaded, oldest first: counted when no request above speaks. */
-  waiting: WaitingItem[];
-  /** "Ver" on that count: goes to the oldest one. */
+  /** Requests whose card is outside the loaded messages. */
+  waiting: ConversationWait[];
+  /** Open the selected card in its own conversation. */
   onSeeWaiting: (item: WaitingItem) => void;
   /** The reader is in this conversation (may answer here). */
   member: boolean;
@@ -5107,22 +5118,19 @@ function ActivityBar({
   // A request waiting for you, out of view: the bar says that instead (waiting beats working).
   const ask = asks[0];
   const askName = ask ? (dir.anyAgent(ask.agentId)?.name ?? t("channel.unknownAgent")) : "";
-  const away = ask ? undefined : waiting[0];
-  const awayAgent = away?.asker?.type === "agent" ? dir.anyAgent(away.asker.id) : undefined;
-  // Who asks it and for what, as for a card out of view; counted only when nothing says it.
-  const awayBar = away && awayAgent ? waitingBarOf(away) : null;
+  if (member && !ask && waiting.length) return <WaitingLine items={waiting} onSee={onSeeWaiting} />;
   // People typing or recording: their words and marks, no faces (the agents' working row is the agents' own).
-  const typing = !ask && !away && people.length > 0;
+  const typing = !ask && people.length > 0;
   // Nobody at work and nothing waiting on the reader: the soonest return rests in the same box (ADR 0037 addendum).
-  const rest = !ask && !away && !typing && entries.length === 0 && returns.length > 0;
+  const rest = !ask && !typing && entries.length === 0 && returns.length > 0;
   return (
     <div
       className="ac-typing"
       aria-live="polite"
-      data-active={Boolean(ask) || Boolean(away)}
+      data-active={Boolean(ask)}
       data-typing={typing || undefined}
       data-rest={rest || undefined}
-      data-ask={ask || away ? true : undefined}
+      data-ask={ask ? true : undefined}
     >
       {ask && (
         <>
@@ -5141,51 +5149,13 @@ function ActivityBar({
               {...TYPED_VALUES}
             />
           </span>
-          {asks.length > 1 && <span className="ac-typing__more">{t("ask.bar.more", { count: asks.length - 1 })}</span>}
-          <span className="ac-typing__sep" aria-hidden="true" />
-          <button type="button" className="ac-typing__see" onClick={() => onSeeAsk(ask.id)}>
-            {t("ask.bar.see")}
-          </button>
-        </>
-      )}
-      {away && (
-        <>
-          {awayAgent && (
-            <span className="ac-typing__avatars" aria-hidden="true">
-              <span className="ac-typing__tok">
-                <AgentAvatar agentId={awayAgent.id} size="xs" name={awayAgent.name} state="waiting" />
-              </span>
-            </span>
-          )}
-          <WaitMark />
-          <span className="ac-typing__text">
-            {awayBar && awayAgent ? (
-              <>
-                {/* What it asks is the agent's own text: shown as written, never read as markup. */}
-                <Trans
-                  i18nKey={`ask.bar.${awayBar.kind}` as const}
-                  values={{ name: awayAgent.name, what: awayBar.what }}
-                  components={{ b: <b /> }}
-                  {...TYPED_VALUES}
-                />
-                {awayBar.what && (
-                  <>
-                    <span className="ac-typing__about-dot"> · </span>
-                    {awayBar.what}
-                  </>
-                )}
-              </>
-            ) : (
-              <b>{t("ask.bar.here", { count: waiting.length })}</b>
-            )}
-          </span>
-          {awayBar && waiting.length > 1 && (
-            <span className="ac-typing__more">{t("ask.bar.more", { count: waiting.length - 1 })}</span>
+          {asks.length + waiting.length > 1 && (
+            <span className="ac-typing__more">{t("ask.bar.more", { count: asks.length + waiting.length - 1 })}</span>
           )}
           <span className="ac-typing__sep" aria-hidden="true" />
-          <button type="button" className="ac-typing__see" onClick={() => onSeeWaiting(away)}>
+          <Button variant="bare" className="ac-typing__see" onClick={() => onSeeAsk(ask.id)}>
             {t("ask.bar.see")}
-          </button>
+          </Button>
         </>
       )}
       {typing && (

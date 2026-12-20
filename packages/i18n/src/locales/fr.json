@@ -37,6 +37,19 @@
     "voiceId": "ID de voix ElevenLabs",
     "activate": "Utiliser {{model}}",
     "standardInfo": "Le modèle de l’espace écrit la réponse. La voix locale la lit.",
+    "responseTiming": "Quand répondre",
+    "patient": "Attendre pendant les pauses",
+    "balanced": "Équilibré",
+    "quick": "Répondre plus tôt",
+    "liveLimit": "Limite par agent et par appel",
+    "captionCheck": "Vérifier les sous-titres en portugais",
+    "localCheck": "Sur le serveur uniquement",
+    "captionCost": "Si cette option est activée, GPT-Transcribe reçoit des extraits incertains de 5 secondes maximum du son envoyé à GPT-Realtime. OpenAI facture 0,0045 USD par minute vérifiée.",
+    "liveCost": "0,05 USD par minute active, plus 0,02 USD avec vidéo. Minimum de 15 secondes par connexion.",
+    "livePolicy": "Utilise la clé OpenAI. OpenAI reçoit la voix, le contexte et la vidéo autorisée. En groupe, seul l’agent choisi pour ce tour répond.",
+    "liveDisclosure": "GPT-Live reçoit la voix et le contexte. La vidéo en direct coûte plus cher.",
+    "liveScreen": "Envoyer l’écran en direct à GPT-Live",
+    "liveCamera": "Envoyer la caméra en direct à GPT-Live",
     "liveInfo": "{{name}} reçoit le son, le contexte et les captures autorisées. La réponse vocale est facturée à l’usage.",
     "readInfo": "Le modèle de l’espace répond. ElevenLabs reçoit seulement le texte de la réponse et facture la lecture.",
     "localInfo": "La transcription locale sert aux sous-titres et résumés. Les messages vocaux se règlent séparément.",
@@ -6032,6 +6045,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "Répondre à {{person}} une fois",
+      "always": "Toujours pour {{person}}",
+      "everyone": "Tout le monde",
+      "no": "Non"
+    },
     "expiredChip": "Expirée · {{when}}",
     "canceledChip": "Annulée · {{when}}",
     "line": {
@@ -6284,7 +6303,9 @@
         "pull_request_review_write": "Relire la PR #{{number}} dans {{repo}}",
         "actions_run_trigger": "Lancer {{method}} dans {{repo}}",
         "delete_repository": "Supprimer le dépôt {{repo}}"
-      }
+      },
+      "answer_with_plan": "Répondre à {{person}} avec le forfait de {{owner}}",
+      "answer_with_plan_routine": "Lancer la routine « {{routine}} » pour {{person}} avec le forfait de {{owner}}"
     }
   },
   "home": {
@@ -7145,29 +7166,38 @@
         "efforts": {
           "auto": "Automatique",
           "none": "Par défaut du modèle",
+          "minimal": "Minimal",
           "low": "Faible",
           "medium": "Moyen",
           "high": "Élevé",
           "xhigh": "Très élevé",
-          "max": "Maximal"
+          "max": "Maximal",
+          "ultra": "Ultra",
+          "persistent": "Persistent · jusqu’à 24 h"
         },
         "effortsLower": {
           "auto": "automatique",
+          "minimal": "minimal",
           "low": "faible",
           "medium": "moyen",
           "high": "élevé",
           "xhigh": "très élevé",
-          "max": "maximal"
+          "max": "maximal",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Le modèle Automatique choisit l'effort de chaque tâche. Choisissez un modèle pour fixer l'effort.",
+          "minimal": "Raisonne très peu pour répondre plus vite.",
           "low": "Répond vite. Idéal pour les questions simples.",
           "medium": "Par défaut. Réfléchit assez la plupart du temps.",
           "mediumKey": "Réfléchit assez la plupart du temps.",
           "none": "Le modèle réfléchit autant que d'habitude. Choisissez un niveau pour fixer l'effort.",
           "high": "Réfléchit davantage sur les tâches difficiles. Plus lent et plus cher.",
           "xhigh": "Réfléchit plus qu'en élevé sur les tâches les plus dures. Encore plus lent et plus cher.",
-          "max": "Réfléchit autant que possible. Bien plus lent et plus cher."
+          "max": "Réfléchit autant que possible. Bien plus lent et plus cher.",
+          "ultra": "Peut prendre plus de temps et consommer plus de forfait que Maximum.",
+          "persistent": "Peut travailler jusqu’à 24 heures et consommer plus de crédits ou de forfait."
         },
         "speed": "Vitesse",
         "speeds": {
@@ -7732,6 +7762,14 @@
       "done": "Terminée",
       "hidden": "Seuls les admins et {{owner}} voient les exécutions.",
       "errors": {
+        "captcha_budget_mismatch": "Le plafond CAPTCHA a changé de façon inattendue. Aucun autre frais n’a été facturé. La tentative doit être examinée.",
+        "captcha_cancellation_unsupported": "Ce fournisseur CAPTCHA ne peut pas annuler son travail en cours. Vous pouvez prendre le contrôle du navigateur.",
+        "captcha_fallback_not_allowed": "L’autre fournisseur CAPTCHA ne peut pas être utilisé pour cette tentative.",
+        "captcha_no_fallback": "Aucun fournisseur CAPTCHA ne peut plus résoudre ce défi. Prenez le contrôle du navigateur.",
+        "captcha_provider_unavailable": "Le fournisseur CAPTCHA est indisponible. Prenez le contrôle du navigateur ou réessayez plus tard.",
+        "captcha_reconciliation_required": "Les frais du fournisseur CAPTCHA doivent être rapprochés avant une autre tentative.",
+        "captcha_submission_in_flight": "La demande au fournisseur CAPTCHA est encore en cours de vérification. Attendez son résultat au lieu d’en lancer une autre.",
+        "invalid_captcha_charge": "Le fournisseur CAPTCHA a indiqué des frais non valides. La tentative n’a pas été considérée comme acceptée.",
         "budget_exceeded": "Le budget mensuel est épuisé.",
         "too_many_tool_calls": "A dépassé la limite d'outils pour une exécution.",
         "stuck": "Arrêtée car bloquée.",
@@ -20811,7 +20849,8 @@
       "about": "À propos d’agentes.chat",
       "generalPersonal": "À propos de vous",
       "keysPersonal": "IA et applications",
-      "membersPersonal": "Personnes"
+      "membersPersonal": "Personnes",
+      "captcha": "Récupération des défis"
     },
     "advanced": "Avancé",
     "tab": {
@@ -20846,7 +20885,8 @@
       "usagePersonal": "Combien d'IA vos agents utilisent, et votre abonnement.",
       "connectorsPersonal": "Vos applications et serveurs MCP, connectés une fois pour vos agents.",
       "membersPersonal": "Qui est ici avec vous.",
-      "rolesPersonal": "Ce que chaque personne ici peut faire. Les propriétaires peuvent tout faire."
+      "rolesPersonal": "Ce que chaque personne ici peut faire. Les propriétaires peuvent tout faire.",
+      "captcha": "Récupération automatique des vérifications du navigateur sur les sites HTTPS, quota et données partagées."
     },
     "about": {
       "basedOn": "Basé sur <site>agentes.chat</site> de AGENTESCHAT, LLC",
@@ -21184,6 +21224,11 @@
         "jev": "Les agents n'envoient de stickers d'eux-mêmes qu'avec Jev.",
         "jevLink": "Configurer Jev"
       }
+    },
+    "captcha": {
+      "enabled": "Résolution automatique des CAPTCHA",
+      "disclosureText": "Les tentatives peuvent partager l’URL de la page, la clé publique de vérification du site et l’action de vérification. Si nécessaire, elles partagent aussi l’user agent renvoyé par le fournisseur. Les identifiants et les réponses du fournisseur n’apparaissent jamais ici.",
+      "saveFailed": "Impossible d’enregistrer la vérification automatique. Réessayez."
     }
   },
   "personalMode": {
@@ -23022,6 +23067,10 @@
       "label": "Changer de profil de navigateur",
       "description": "Passe du navigateur propre à l'agent aux profils partagés qu'il peut utiliser, et inversement."
     },
+    "browser_solve": {
+      "label": "Vérification automatique",
+      "description": "Vérifie la réponse sur la page cible. Un CAPTCHA résolu par le fournisseur ne vaut pas acceptation."
+    },
     "desktop_ask_person": {
       "label": "Demander de l'aide sur le bureau",
       "description": "Demande à une personne de faire quelque chose sur le bureau de l'agent (comme se connecter à une app) et attend qu'elle ait terminé."
@@ -23438,8 +23487,12 @@
         "browser_ask_person": "A demandé de l'aide",
         "browser_close": "A fermé le navigateur",
         "browser_profile": "Est passé au profil {{detail}}",
-        "other": "A utilisé le navigateur"
-      }
+        "other": "A utilisé le navigateur",
+        "browser_solve": "Vérification automatique"
+      },
+      "captchaPending": "Vérification automatique en cours",
+      "captchaCancelFailed": "Impossible d’annuler la vérification automatique.",
+      "captchaCancelRefused": "Le fournisseur n’a pas annulé cette tentative. Vous pouvez prendre le contrôle du navigateur."
     }
   },
   "standing": {

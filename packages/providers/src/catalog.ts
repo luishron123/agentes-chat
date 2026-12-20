@@ -1,7 +1,7 @@
-import { listedEffort, type ReasoningEffort } from "./model-limits";
+import { listedEffort, type ReasoningEffort, STANDARD_EFFORTS } from "./model-limits";
 import type { ModelRequest, ModelUsage } from "./types";
 
-export { listedEffort, REASONING_EFFORTS } from "./model-limits";
+export { listedEffort, REASONING_EFFORTS, STANDARD_EFFORTS } from "./model-limits";
 
 /**
  * Prices in nano-USD per token (1e-9 USD), i.e. USD per million tokens × 1000,
@@ -162,6 +162,8 @@ export interface ModelInfo {
   estimated?: true;
   /** An estimated model's keys that list it (credential ids): a picker offers it where one of them is. */
   listedBy?: string[];
+  /** Picker-only overrides. The same id can be offered with different levels on different keys. */
+  effortsByKey?: Record<string, ReasoningEffort[]>;
 }
 
 /** The sizes "Automático" chooses between: a fast cheap model, the everyday one, the strongest. */
@@ -177,15 +179,37 @@ export const isAutoModel = (model: string | null | undefined) => model === AUTO_
 
 type Effort = NonNullable<ModelRequest["effort"]>;
 
+/** A request can carry capabilities from its workspace key. Never pick them from the process-wide price cache. */
+export function requestEffortInfo(request: Pick<ModelRequest, "model" | "listedEfforts">) {
+  const known = MODEL_CATALOG[request.model];
+  if (!request.listedEfforts) return known;
+  const efforts = STANDARD_EFFORTS.filter((e) => request.listedEfforts?.includes(e));
+  return {
+    efforts,
+    estimated: true as const,
+    reasoning: efforts.length > 0,
+    leastThinking: efforts.includes("minimal") ? ("minimal" as const) : known?.leastThinking,
+  };
+}
+
 /** An endpoint's nearest listed level. Otherwise `xhigh` and `max` go as `high` unless the catalog lists them. */
 export function effortWithin<E extends Effort>(effort: E | undefined): Exclude<E, "xhigh" | "max"> | "high" | undefined;
 export function effortWithin<E extends Effort>(
   effort: E | undefined,
-  info: ModelInfo | undefined,
-): E | ReasoningEffort | undefined;
-export function effortWithin(effort: Effort | undefined, info?: ModelInfo): Effort | undefined {
-  if (effort && effort !== "none" && info?.provider === "custom" && info.efforts)
-    return listedEffort(effort, info.efforts);
+  info: Partial<Pick<ModelInfo, "provider" | "efforts" | "estimated">> | undefined,
+): Exclude<E, "persistent" | "ultra"> | (typeof STANDARD_EFFORTS)[number] | undefined;
+export function effortWithin(
+  effort: Effort | undefined,
+  info?: Partial<Pick<ModelInfo, "provider" | "efforts" | "estimated">>,
+): Effort | undefined {
+  // Persistent is a different request on Responses, and Ultra is a Codex-only setting.
+  if (effort === "persistent" || effort === "ultra") return undefined;
+  if (effort && effort !== "none" && info?.efforts && (info.provider === "custom" || info.estimated))
+    return listedEffort(
+      effort,
+      info.efforts.filter((e) => e !== "persistent" && e !== "ultra"),
+    );
+  if (effort === "minimal" && !info?.efforts?.includes(effort)) return "low";
   return (effort === "xhigh" || effort === "max") && !info?.efforts?.includes(effort) ? "high" : effort;
 }
 
@@ -214,6 +238,10 @@ const DEEPSEEK_PEAK = [
 ] as const;
 
 // Claude 5.x on its own API: every effort, and up to 128K output tokens (platform.claude.com, 2026-11-21).
+/** Responses API efforts. Codex reports a separate list through its app-server. */
+const GPT_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const GEMINI_XHIGH = ["low", "medium", "high", "xhigh"] as const;
+const GEMINI_MINIMAL = ["minimal", "low", "medium", "high"] as const;
 const CLAUDE_EFFORTS = ["max", "xhigh", "high", "medium", "low"] as const;
 
 export const MODEL_CATALOG: Record<string, ModelInfo> = {
@@ -287,6 +315,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   // and no pick for routing or system tasks, so Automatic never chooses it, people do.
   "gpt-6.3-astra": {
     provider: "openai",
+    efforts: [...GPT_EFFORTS, "persistent"],
     label: "GPT-6.3 Astra",
     prices: { input: 8000, output: 40000, cacheRead: 400, cacheWrite: 10000 },
     longContext: {
@@ -300,6 +329,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   // OpenAI's previous flagship, priced like GPT-6.3 Astra.
   "gpt-6.2-astra": {
     provider: "openai",
+    efforts: GPT_EFFORTS,
     label: "GPT-6.2 Astra",
     prices: { input: 8000, output: 40000, cacheRead: 400, cacheWrite: 10000 },
     longContext: {
@@ -314,6 +344,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   // model (and Codex's default). It refuses reasoning effort `none`, which goes as `low` (no `leastThinking`).
   "gpt-6.2-sol": {
     provider: "openai",
+    efforts: GPT_EFFORTS,
     label: "GPT-6.2 Sol",
     prices: { input: 2000, output: 10000, cacheRead: 100, cacheWrite: 2500 },
     longContext: {
@@ -330,6 +361,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   // Automatic never chooses it, people do.
   "gpt-6-astra": {
     provider: "openai",
+    efforts: GPT_EFFORTS,
     label: "GPT-6 Astra",
     prices: { input: 10000, output: 50000, cacheRead: 1000, cacheWrite: 12500 },
     longContext: {
@@ -342,6 +374,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   },
   "gpt-6.1-sol": {
     provider: "openai",
+    efforts: GPT_EFFORTS,
     label: "GPT-6.1 Sol",
     prices: { input: 2000, output: 10000, cacheRead: 100, cacheWrite: 2500 },
     longContext: {
@@ -355,6 +388,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   // No tier and no pick for routing or system tasks: "Automático" never chooses it, people do.
   "gpt-6.1-terra": {
     provider: "openai",
+    efforts: GPT_EFFORTS,
     label: "GPT-6.1 Terra",
     prices: { input: 1000, output: 5000, cacheRead: 50, cacheWrite: 1250 },
     longContext: {
@@ -367,6 +401,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   },
   "gpt-6-sol": {
     provider: "openai",
+    efforts: GPT_EFFORTS,
     label: "GPT-6 Sol",
     prices: { input: 2000, output: 10000, cacheRead: 200, cacheWrite: 2500 },
     longContext: {
@@ -379,6 +414,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   },
   "gpt-6-luna": {
     provider: "openai",
+    efforts: GPT_EFFORTS,
     label: "GPT-6 Luna",
     prices: { input: 100, output: 500, cacheRead: 10, cacheWrite: 125 },
     longContext: { aboveInputTokens: 272_000, prices: { input: 200, output: 750, cacheRead: 20, cacheWrite: 250 } },
@@ -408,6 +444,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   // window: like Carbon, no tier and no pick for system tasks, so Automatic never chooses it, people do.
   "gemini-4-neon": {
     provider: "gemini",
+    efforts: GEMINI_XHIGH,
     label: "Gemini 4 Neon",
     prices: { input: 3000, output: 15000, cacheRead: 150, cacheWrite: 3000 },
     contextWindow: 1_048_576,
@@ -422,10 +459,23 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
     serverSideFallback: false,
     tier: "large",
   },
+  // https://ai.google.dev/gemini-api/docs/pricing#gemini-helium
+  // Available by explicit selection. Adding the row must not change Automatic's tiers.
+  "gemini-helium": {
+    provider: "gemini",
+    label: "Gemini Helium",
+    prices: { input: 1500, output: 7500, cacheRead: 75, cacheWrite: 1500 },
+    contextWindow: 1_048_576,
+    maxOutputTokens: 65_536,
+    serverSideFallback: false,
+    leastThinking: "minimal",
+    efforts: ["minimal", ...GEMINI_XHIGH],
+  },
   // Gemini 4 Hydrogen, Google's "recommended upgrade from Gemini 3.8 Flash", one price across its whole window: it
   // takes 3.8 Flash's tier and its place as the suggested model.
   "gemini-4-hydrogen": {
     provider: "gemini",
+    efforts: GEMINI_XHIGH,
     label: "Gemini 4 Hydrogen",
     prices: { input: 1500, output: 7500, cacheRead: 75, cacheWrite: 1500 },
     contextWindow: 1_048_576,
@@ -443,6 +493,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
   },
   // It can't stop thinking: `minimal` is the least.
   "gemini-3.5-flash-lite": {
+    efforts: GEMINI_MINIMAL,
     provider: "gemini",
     label: "Gemini 3.5 Flash-Lite",
     prices: { input: 300, output: 2500, cacheRead: 30, cacheWrite: 300 },
@@ -452,26 +503,6 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
     router: true,
     leastThinking: "minimal",
     tier: "small",
-  },
-  // New on OpenRouter's public list, added for review: check the id, prices and window on the provider's own page,
-  // then set tier, recommended, efforts and the rest by hand. Listed as `google/gemini-nano-banana-3` on 2026-12-08.
-  "gemini-nano-banana-3": {
-    provider: "gemini",
-    label: "Nano Banana 3",
-    prices: { input: 1500, output: 7500, cacheRead: 1500, cacheWrite: 1500 },
-    contextWindow: 131_072,
-    maxOutputTokens: 65_536,
-    serverSideFallback: false,
-  },
-  // New on OpenRouter's public list, added for review: check the id, prices and window on the provider's own page,
-  // then set tier, recommended, efforts and the rest by hand. Listed as `google/gemini-helium` on 2026-12-18.
-  "gemini-helium": {
-    provider: "gemini",
-    label: "Gemini Helium",
-    prices: { input: 1500, output: 7500, cacheRead: 75, cacheWrite: 1500 },
-    contextWindow: 1_048_576,
-    maxOutputTokens: 65_536,
-    serverSideFallback: false,
   },
   // Anthropic-compatible providers, from each one's pricing page (2026-10-24). A cache write costs the
   // input rate. DeepSeek stores its peak rates (off-peak is half), so budgets err high. `deepseek-flash` is
@@ -978,12 +1009,12 @@ export const isOlderModelLine = (provider: ProviderId, id: string) =>
  * A listed model without a catalog row, priced so budgets err high: each rate is the highest of its family's catalog
  * rows (`estimatedPriceRows`), so never below the family's newest, else of its tier's, else of all its provider's rows;
  * long-context prices kept from the dearest above the lowest threshold. Null when the provider has no catalog row:
- * nothing to price it by. No reasoning, effort or thinking flags: the adapters send it plain. Its window is what the
+ * nothing to price it by. Only known or advertised efforts are sent. Its window is what the
  * list said, else `DEFAULT_CONTEXT_WINDOW`.
  */
 export function estimatedModelInfo(
   provider: ProviderId,
-  model: { id: string; label?: string; contextWindow?: number; maxOutputTokens?: number },
+  model: { id: string; label?: string; contextWindow?: number; maxOutputTokens?: number; efforts?: readonly string[] },
 ): ModelInfo | null {
   const rows = estimatedPriceRows(model.id, provider).rows.flatMap((id) => MODEL_CATALOG[id] ?? []);
   if (rows.length === 0) return null;
@@ -993,6 +1024,13 @@ export function estimatedModelInfo(
     cacheRead: Math.max(...all.map((p) => p.cacheRead)),
     cacheWrite: Math.max(...all.map((p) => p.cacheWrite)),
   });
+  const efforts = model.efforts
+    ? STANDARD_EFFORTS.filter((e) => model.efforts?.includes(e))
+    : provider === "gemini" && model.id === "gemini-4-helium"
+      ? MODEL_CATALOG["gemini-helium"]?.efforts
+      : provider === "gemini" && model.id === "gemini-3.6-flash"
+        ? GEMINI_MINIMAL
+        : undefined;
   const base = rows.map((m) => m.prices);
   const long = rows.flatMap((m) => (m.longContext ? [m.longContext] : []));
   return {
@@ -1011,6 +1049,8 @@ export function estimatedModelInfo(
     ...(model.maxOutputTokens ? { maxOutputTokens: model.maxOutputTokens } : {}),
     serverSideFallback: false,
     structuredOutput: false,
+    ...(efforts ? { efforts, reasoning: efforts.length > 0 } : {}),
+    ...(efforts?.includes("minimal") ? { leastThinking: "minimal" as const } : {}),
     estimated: true,
   };
 }

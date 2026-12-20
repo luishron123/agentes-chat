@@ -12,6 +12,12 @@ A board task made by a helper in an agents-only room defaults to the original pr
 
 Agents resolve attachments and original voice recordings within the same conversation boundary. Knowing the clip id or sharing a requester is insufficient to copy audio between two private chats. Public files and explicitly shared resources still require their existing access checks. Confidential threads keep their additional recording restrictions.
 
+Protocol 114 is also in use by runners without named chats. A runner advertises `namedConversationFolders: true` in its hello. The hub holding the socket checks the current connection before sending any scoped operation, including one relayed from another replica. A reconnect must advertise support again. The primary conversation remains available on older computers.
+
+A named DM requires the agent's current audience and permission to talk to agents, just like an explicit request in the primary DM. The run checks the plan separately. It can use the requester's eligible account or wait for a decision. Approving once does not grant access to the requester's messages or cover another conversation.
+
+Only channels and primary DMs in the reader's ordinary directory show approval cards from one another (ADR 0172). A named conversation shows its own cards, including requests from its threads. The reader's inbox still lists every request they are allowed to see.
+
 Each provider uses the existing channel and thread session keys. The machine also receives the scope for the agent's working directory. A runner that cannot honor it refuses the work. The root and helpers keep distinct folders. This separates task history and default working files. Agent configuration, accounts, general instructions, explicitly shared resources and permissions remain those of the same agent. This is not an OS sandbox. A user who grants broad access to a device also grants the agent access to the files on it.
 
 ## Reading and closing

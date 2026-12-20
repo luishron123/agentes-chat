@@ -570,9 +570,7 @@ const PLAIN_LINE = new Set([
   // A right hand's catalog action on a server that didn't pass it what its screen needs: only the agent reads it, and
   // the app's own routes always pass it (`actionServices`).
   "action.no_service",
-  // "Pedir para falar" (talk asks): `refusalText` words the plan's refusal before `KNOWN`; the apps offer the ask only
-  // on the person's own message.
-  "audience.plan_owner_only",
+  // "Pedir para falar" (talk asks): the apps offer the ask only on the person's own message.
   "talk_ask.not_yours",
   // A DM with an agent my roles don't write to: `refusalText` words it, with the agent's name, before `KNOWN`.
   "audience.no_dm",

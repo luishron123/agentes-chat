@@ -3,6 +3,7 @@ import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, win32 } from "node:path";
 import {
+  BRAIN_EFFORTS,
   CLI_ERROR_MAX,
   CLI_GIT_MISSING,
   CLI_HOME_ONLY,
@@ -212,6 +213,21 @@ export function findOnWindowsPath(
     if (hit) return hit;
   }
   return null;
+}
+
+/** The Windows installer provides python.exe. Skip the Store shortcuts, even if they precede it on PATH. */
+export function windowsPython(
+  pathList = envValue(process.env, "PATH", "win32") ?? "",
+  exists: (file: string) => boolean = isFile,
+) {
+  const find = (name: string) =>
+    findOnWindowsPath(
+      name,
+      pathList,
+      ".exe",
+      (file) => !/[\\/]WindowsApps[\\/]python3?\.exe$/i.test(file) && exists(file),
+    );
+  return find("python3") ?? find("python");
 }
 
 /**
@@ -900,7 +916,7 @@ export const CLAUDE_MODELS_ARGS = [
 ];
 const CLAUDE_MODELS_REQUEST = `${JSON.stringify({ type: "control_request", request_id: "models", request: { subtype: "initialize" } })}\n`;
 /** Its list changes with its version or sign-in, and now and then with what Anthropic rolls out: asked again this often. */
-const CLAUDE_MODELS_TTL_MS = 3 * 60 * 60_000;
+const CLAUDE_MODELS_TTL_MS = 30 * 60_000;
 let claudeListed: { key: string; at: number; models: CursorModelInfo[] } | undefined;
 
 async function claudeModels(run: Run, key: string): Promise<CursorModelInfo[]> {
@@ -930,16 +946,32 @@ export function parseClaudeModels(output: string): CursorModelInfo[] {
     if (!Array.isArray(models)) continue;
     return models
       .filter(
-        (m): m is { value: string; displayName?: unknown; resolvedModel?: unknown; overflow?: unknown } =>
-          typeof m?.value === "string" && m.value !== "default",
+        (
+          m,
+        ): m is {
+          value: string;
+          displayName?: unknown;
+          resolvedModel?: unknown;
+          overflow?: unknown;
+          supportsEffort?: unknown;
+          supportedEffortLevels?: unknown;
+        } => typeof m?.value === "string" && m.value !== "default",
       )
       .slice(0, CURSOR_MODEL_LIMITS.models)
-      .map((m) => ({
-        id: m.value,
-        ...(typeof m.displayName === "string" ? { label: m.displayName } : {}),
-        ...(typeof m.resolvedModel === "string" && m.resolvedModel !== m.value ? { resolved: m.resolvedModel } : {}),
-        ...(m.overflow === true ? { overflow: true } : {}),
-      }));
+      .map((m) => {
+        const offered = m.supportedEffortLevels;
+        const efforts = BRAIN_EFFORTS.filter(
+          (e) =>
+            e !== "ultra" && e !== "persistent" && e !== "minimal" && Array.isArray(offered) && offered.includes(e),
+        );
+        return {
+          id: m.value,
+          ...(m.supportsEffort === false ? { efforts: [] } : Array.isArray(offered) ? { efforts } : {}),
+          ...(typeof m.displayName === "string" ? { label: m.displayName } : {}),
+          ...(typeof m.resolvedModel === "string" && m.resolvedModel !== m.value ? { resolved: m.resolvedModel } : {}),
+          ...(m.overflow === true ? { overflow: true } : {}),
+        };
+      });
   }
   return [];
 }
@@ -1033,8 +1065,8 @@ export interface ExecutorsCache {
   readonly known: boolean;
   /** The list, waiting for the first look when none is known yet. */
   ready(): Promise<Executors>;
-  /** A look now, whatever the TTL says (the app's "Check again" after an install). */
-  fresh(): Promise<Executors>;
+  /** Check again after an install. A verified copy replacing the current binary invalidates a probe in flight. */
+  fresh(reason?: "picked"): Promise<Executors>;
 }
 
 /**
@@ -1069,12 +1101,13 @@ export function cachedExecutors(
   let running: Promise<Executors> | null = null;
   let strikes: Partial<Record<string, number>> = {};
   let refresh = false;
-  // The first probe can start on PATH before CliCopies selects the verified binaries. A refresh during
-  // that probe must supersede its result (including strikes), not share its old list for the entire TTL.
-  // Coalesce all changes during one pass into a single new pass, never two simultaneous CLI probes.
+  let pass = 0;
+  // A copy selected by CliCopies supersedes the probe's paths, including any failure strikes.
+  // Rerun once per burst before publishing. Never probe two sets of binaries concurrently.
   const scan = async (): Promise<Executors> => {
     try {
       do {
+        pass++;
         await Promise.resolve()
           .then(() => opts.before?.())
           .catch(() => undefined);
@@ -1123,7 +1156,14 @@ export function cachedExecutors(
     return value;
   }) as ExecutorsCache;
   get.ready = () => (known ? Promise.resolve(get()) : look());
-  get.fresh = () => {
+  get.fresh = async (reason) => {
+    // A manual check leaves the current caller's result alone. If a new pass already started
+    // while we waited (another check or a binary change), share it instead of probing again.
+    if (running && reason !== "picked") {
+      const pending = pass;
+      await running;
+      if (pass !== pending) return running ?? value;
+    }
     refresh = true;
     return look();
   };

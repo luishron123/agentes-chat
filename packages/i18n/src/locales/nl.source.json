@@ -104,6 +104,45 @@
   "callAudio.standardInfo": {
     "value": "The workspace model writes the answer. The server reads it aloud."
   },
+  "callAudio.responseTiming": {
+    "value": "When to respond"
+  },
+  "callAudio.patient": {
+    "value": "Wait through pauses"
+  },
+  "callAudio.balanced": {
+    "value": "Balanced"
+  },
+  "callAudio.quick": {
+    "value": "Respond sooner"
+  },
+  "callAudio.liveLimit": {
+    "value": "Limit per agent per call"
+  },
+  "callAudio.captionCheck": {
+    "value": "Check Portuguese captions"
+  },
+  "callAudio.localCheck": {
+    "value": "Server only"
+  },
+  "callAudio.captionCost": {
+    "value": "When enabled, GPT-Transcribe receives uncertain clips of up to 5 seconds from speech sent to GPT-Realtime. OpenAI charges US$0.0045 per minute checked."
+  },
+  "callAudio.liveCost": {
+    "value": "US$0.05 per active minute, plus US$0.02 for video. Minimum 15 seconds per connection."
+  },
+  "callAudio.livePolicy": {
+    "value": "Uses the OpenAI key. OpenAI receives speech, context and video you allow. In groups, only the selected agent replies."
+  },
+  "callAudio.liveDisclosure": {
+    "value": "GPT-Live receives speech and context. Live video costs extra."
+  },
+  "callAudio.liveScreen": {
+    "value": "Send live screen to GPT-Live"
+  },
+  "callAudio.liveCamera": {
+    "value": "Send live camera to GPT-Live"
+  },
   "callAudio.liveInfo": {
     "value": "{{name}} receives audio, context and any screen images you authorize. It replies by voice and charges for usage."
   },
@@ -14384,6 +14423,18 @@
   "ask.bar.see": {
     "value": "See"
   },
+  "approval.planAsk.once": {
+    "value": "Answer {{person}} once"
+  },
+  "approval.planAsk.always": {
+    "value": "Always for {{person}}"
+  },
+  "approval.planAsk.everyone": {
+    "value": "Everyone"
+  },
+  "approval.planAsk.no": {
+    "value": "No"
+  },
   "approval.expiredChip": {
     "value": "Expired · {{when}}"
   },
@@ -14920,6 +14971,12 @@
   },
   "approval.titles.vault_make_password": {
     "value": "Make a password"
+  },
+  "approval.titles.answer_with_plan": {
+    "value": "Answer {{person}} with {{owner}}'s plan"
+  },
+  "approval.titles.answer_with_plan_routine": {
+    "value": "Run the routine “{{routine}}” for {{person}} with {{owner}}'s plan"
   },
   "approval.titles.pg_query": {
     "value": "Query {{target}}"
@@ -17048,6 +17105,9 @@
   "agentPage.work.brain.efforts.none": {
     "value": "Model default"
   },
+  "agentPage.work.brain.efforts.minimal": {
+    "value": "Minimal"
+  },
   "agentPage.work.brain.efforts.low": {
     "value": "Low"
   },
@@ -17063,8 +17123,17 @@
   "agentPage.work.brain.efforts.max": {
     "value": "Maximum"
   },
+  "agentPage.work.brain.efforts.ultra": {
+    "value": "Ultra"
+  },
+  "agentPage.work.brain.efforts.persistent": {
+    "value": "Persistent · up to 24 h"
+  },
   "agentPage.work.brain.effortsLower.auto": {
     "value": "automatic"
+  },
+  "agentPage.work.brain.effortsLower.minimal": {
+    "value": "minimal"
   },
   "agentPage.work.brain.effortsLower.low": {
     "value": "low"
@@ -17081,8 +17150,17 @@
   "agentPage.work.brain.effortsLower.max": {
     "value": "maximum"
   },
+  "agentPage.work.brain.effortsLower.ultra": {
+    "value": "ultra"
+  },
+  "agentPage.work.brain.effortsLower.persistent": {
+    "value": "persistent"
+  },
   "agentPage.work.brain.effortText.auto": {
     "value": "The Automatic model picks each task's effort. Pick a model to set the effort yourself."
+  },
+  "agentPage.work.brain.effortText.minimal": {
+    "value": "Uses very little reasoning for faster answers."
   },
   "agentPage.work.brain.effortText.low": {
     "value": "Answers fast. Good for simple questions."
@@ -17104,6 +17182,12 @@
   },
   "agentPage.work.brain.effortText.max": {
     "value": "Thinks as much as possible. Much slower and pricier."
+  },
+  "agentPage.work.brain.effortText.ultra": {
+    "value": "May take longer and use more of the plan than Maximum."
+  },
+  "agentPage.work.brain.effortText.persistent": {
+    "value": "May work for up to 24 hours and use more credits or plan allowance."
   },
   "agentPage.work.brain.speed": {
     "value": "Speed"

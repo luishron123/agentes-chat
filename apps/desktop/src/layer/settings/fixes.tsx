@@ -282,7 +282,7 @@ export function fixLabel(t: TFunction, fix: EssentialFix, mac: MacGrants | null,
     case "restartServer":
       return t("desktop.server.restart");
     case "systemSettings":
-      return t("desktop.prepare.openSettings");
+      return t(fix.page === "energy" ? "desktop.server.keepPowerOpen" : "desktop.server.keepAutoLoginOpen");
     default:
       return t("desktop.settings.essentials.turnOn");
   }

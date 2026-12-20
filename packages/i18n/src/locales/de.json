@@ -37,6 +37,19 @@
     "voiceId": "ElevenLabs-Stimm-ID",
     "activate": "{{model}} verwenden",
     "standardInfo": "Das Modell des Arbeitsbereichs schreibt die Antwort. Die lokale Stimme liest sie vor.",
+    "responseTiming": "Antwortzeitpunkt",
+    "patient": "Pausen abwarten",
+    "balanced": "Ausgewogen",
+    "quick": "Früher antworten",
+    "liveLimit": "Limit pro Agent und Anruf",
+    "captionCheck": "Portugiesische Untertitel prüfen",
+    "localCheck": "Nur auf dem Server",
+    "captionCost": "Wenn aktiviert, erhält GPT-Transcribe unklare Ausschnitte von bis zu 5 Sekunden aus der an GPT-Realtime gesendeten Sprache. OpenAI berechnet 0,0045 USD pro geprüfter Minute.",
+    "liveCost": "0,05 USD pro aktiver Minute, mit Video zusätzlich 0,02 USD. Mindestens 15 Sekunden je Verbindung.",
+    "livePolicy": "Nutzt den OpenAI-Schlüssel. OpenAI erhält Sprache, Kontext und freigegebenes Video. In Gruppen spricht nur der jeweils ausgewählte Agent.",
+    "liveDisclosure": "GPT-Live erhält Sprache und Kontext. Livevideo kostet extra.",
+    "liveScreen": "Bildschirm live an GPT-Live senden",
+    "liveCamera": "Kamerabild live an GPT-Live senden",
     "liveInfo": "{{name}} erhält Audio, Kontext und freigegebene Bildschirmbilder. Die Sprachantwort wird nach Nutzung berechnet.",
     "readInfo": "Das Arbeitsbereichsmodell antwortet. ElevenLabs erhält nur den Antworttext und berechnet das Vorlesen.",
     "localInfo": "Lokale Transkripte liefern Untertitel und Zusammenfassungen. Sprachnachrichten werden separat eingestellt.",
@@ -5858,6 +5871,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "{{person}} einmal antworten",
+      "always": "Immer für {{person}}",
+      "everyone": "Allen",
+      "no": "Nein"
+    },
     "expiredChip": "Abgelaufen · {{when}}",
     "canceledChip": "Abgebrochen · {{when}}",
     "line": {
@@ -6099,7 +6118,9 @@
         "pull_request_review_write": "PR #{{number}} in {{repo}} prüfen",
         "actions_run_trigger": "{{method}} in {{repo}} ausführen",
         "delete_repository": "Repository {{repo}} löschen"
-      }
+      },
+      "answer_with_plan": "{{person}} mit dem Abo von {{owner}} antworten",
+      "answer_with_plan_routine": "Routine „{{routine}}“ für {{person}} mit dem Abo von {{owner}} ausführen"
     }
   },
   "home": {
@@ -6903,29 +6924,38 @@
         "efforts": {
           "auto": "Automatisch",
           "none": "Standard des Modells",
+          "minimal": "Minimal",
           "low": "Niedrig",
           "medium": "Mittel",
           "high": "Hoch",
           "xhigh": "Sehr hoch",
-          "max": "Maximal"
+          "max": "Maximal",
+          "ultra": "Ultra",
+          "persistent": "Persistent · bis zu 24 Std."
         },
         "effortsLower": {
           "auto": "automatisch",
+          "minimal": "minimal",
           "low": "niedrig",
           "medium": "mittel",
           "high": "hoch",
           "xhigh": "sehr hoch",
-          "max": "maximal"
+          "max": "maximal",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Das automatische Modell wählt den Aufwand jeder Aufgabe. Wähle ein Modell, um den Aufwand festzulegen.",
+          "minimal": "Wenig Denkaufwand für schnellere Antworten.",
           "low": "Antwortet schnell. Gut für einfache Fragen.",
           "medium": "Der Standard. Denkt meistens genug nach.",
           "mediumKey": "Denkt meistens genug nach.",
           "none": "Das Modell denkt so viel wie üblich. Wähle eine Stufe, um den Aufwand festzulegen.",
           "high": "Denkt bei schweren Aufgaben mehr nach. Langsamer und teurer.",
           "xhigh": "Denkt bei den schwersten Aufgaben länger als bei hoch. Noch langsamer und teurer.",
-          "max": "Denkt so viel wie möglich nach. Viel langsamer und teurer."
+          "max": "Denkt so viel wie möglich nach. Viel langsamer und teurer.",
+          "ultra": "Kann mehr Zeit und Kontingent als Maximum beanspruchen.",
+          "persistent": "Kann bis zu 24 Stunden arbeiten und mehr Guthaben oder Kontingent verbrauchen."
         },
         "speed": "Geschwindigkeit",
         "speeds": {
@@ -7457,6 +7487,14 @@
       "done": "Fertig",
       "hidden": "Nur Admins und {{owner}} sehen die Ausführungen.",
       "errors": {
+        "captcha_budget_mismatch": "Das CAPTCHA-Budget hat sich unerwartet geändert. Es wurde keine weitere Gebühr erhoben. Der Versuch muss geprüft werden.",
+        "captcha_cancellation_unsupported": "Dieser CAPTCHA-Anbieter kann seine laufende Arbeit nicht abbrechen. Du kannst den Browser übernehmen.",
+        "captcha_fallback_not_allowed": "Der andere CAPTCHA-Anbieter darf für diesen Versuch nicht verwendet werden.",
+        "captcha_no_fallback": "Kein CAPTCHA-Anbieter kann diese Aufgabe mehr lösen. Übernimm den Browser.",
+        "captcha_provider_unavailable": "Der CAPTCHA-Anbieter ist nicht verfügbar. Übernimm den Browser oder versuche es später noch einmal.",
+        "captcha_reconciliation_required": "Die Gebühr des CAPTCHA-Anbieters muss vor einem weiteren Versuch abgeglichen werden.",
+        "captcha_submission_in_flight": "Die Einreichung beim CAPTCHA-Anbieter wird noch geprüft. Warte auf ihr Ergebnis, statt eine weitere zu starten.",
+        "invalid_captcha_charge": "Der CAPTCHA-Anbieter hat eine ungültige Gebühr gemeldet. Der Versuch wurde nicht als akzeptiert behandelt.",
         "budget_exceeded": "Das Monatsbudget ist aufgebraucht.",
         "too_many_tool_calls": "Das Tool-Limit für eine Ausführung wurde überschritten.",
         "stuck": "Gestoppt, weil er feststeckte.",
@@ -20193,7 +20231,8 @@
       "about": "Über agentes.chat",
       "generalPersonal": "Über dich",
       "keysPersonal": "KI und Apps",
-      "membersPersonal": "Personen"
+      "membersPersonal": "Personen",
+      "captcha": "Wiederherstellung von Aufgaben"
     },
     "advanced": "Erweitert",
     "tab": {
@@ -20228,7 +20267,8 @@
       "usagePersonal": "Wie viel KI deine Agenten nutzen, und dein Tarif.",
       "connectorsPersonal": "Deine Apps und MCP-Server, einmal für deine Agenten verbunden.",
       "membersPersonal": "Wer mit dir hier ist.",
-      "rolesPersonal": "Was jede Person hier tun kann. Inhaber können alles."
+      "rolesPersonal": "Was jede Person hier tun kann. Inhaber können alles.",
+      "captcha": "Automatische Wiederherstellung der Browserbestätigung auf HTTPS-Websites, monatliches Kontingent und Datenweitergaben."
     },
     "about": {
       "basedOn": "Basiert auf <site>agentes.chat</site> von AGENTESCHAT, LLC",
@@ -20559,6 +20599,11 @@
         "jev": "Agenten senden nur mit Jev von selbst Sticker.",
         "jevLink": "Jev einrichten"
       }
+    },
+    "captcha": {
+      "enabled": "CAPTCHA automatisch lösen",
+      "disclosureText": "Versuche können die Seiten-URL, den öffentlichen Bestätigungsschlüssel der Website und die Bestätigungshandlung teilen. Bei Bedarf wird auch der vom Anbieter zurückgegebene User Agent geteilt. Zugangsdaten und Antworten des Anbieters erscheinen hier nie.",
+      "saveFailed": "Die automatische Bestätigung konnte nicht gespeichert werden. Versuche es erneut."
     }
   },
   "personalMode": {
@@ -22358,6 +22403,10 @@
       "label": "Browserprofil wechseln",
       "description": "Wechselt zwischen dem eigenen Browser des Agenten und den geteilten Profilen, die er nutzen darf."
     },
+    "browser_solve": {
+      "label": "Automatische Bestätigung",
+      "description": "Prüft die Antwort auf der Zielseite. Ein gelöster CAPTCHA des Anbieters ist keine Annahme."
+    },
     "desktop_ask_person": {
       "label": "Auf dem Desktop um Hilfe bitten",
       "description": "Bittet eine Person, etwas auf dem Desktop des Agenten zu tun (etwa sich in einer App anzumelden), und wartet, bis sie fertig ist."
@@ -22724,8 +22773,12 @@
         "browser_ask_person": "Um Hilfe gebeten",
         "browser_close": "Den Browser geschlossen",
         "browser_profile": "Zum Profil {{detail}} gewechselt",
-        "other": "Den Browser genutzt"
-      }
+        "other": "Den Browser genutzt",
+        "browser_solve": "Automatische Bestätigung"
+      },
+      "captchaPending": "Automatische Bestätigung läuft",
+      "captchaCancelFailed": "Die automatische Bestätigung konnte nicht abgebrochen werden.",
+      "captchaCancelRefused": "Der Anbieter hat diesen Versuch nicht abgebrochen. Du kannst den Browser übernehmen."
     }
   },
   "standing": {

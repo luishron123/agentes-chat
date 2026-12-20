@@ -95,6 +95,7 @@ export async function configureEffort(session: RecordOf, rpc: Rpc, effort?: stri
 
 type Live = {
   key: string;
+  accountId: string;
   kind: Kind;
   agentId: string;
   signature: string;
@@ -108,6 +109,7 @@ type Live = {
   initialized?: RecordOf;
   authenticated?: boolean;
   session?: RecordOf;
+  nativeSession?: string;
   stderr: string;
   notify?: (method: string, params: RecordOf) => void;
   permission?: (method: string, params: RecordOf) => unknown;
@@ -132,8 +134,9 @@ async function step(conn: AcpConnection, method: string, params: RecordOf, ms = 
 /** Exclusive lease from initialize through session cleanup. One process can never relay two runs' tools. */
 export class AcpPool {
   private readonly live = new Map<string, Live>();
-  /** Presence means the slot is leased. Its followers are FIFO and can leave without waiting on that turn. */
-  private readonly queues = new Map<string, Set<(acquired: boolean) => void>>();
+  /** One reservation per session, including during startup, recovery and sign-in cleanup. */
+  private readonly active = new Map<string, Set<string>>();
+  private readonly queues = new Map<string, Set<{ key: string; finish: (acquired: boolean) => void }>>();
   private readonly steering = new Map<string, Steering>();
   private closed = false;
   constructor(
@@ -154,33 +157,48 @@ export class AcpPool {
   }
   close() {
     this.closed = true;
-    for (const waiting of this.queues.values()) for (const finish of waiting) finish(false);
+    for (const waiting of this.queues.values()) for (const entry of waiting) entry.finish(false);
     this.queues.clear();
     for (const live of this.live.values()) this.drop(live);
   }
-  private async enter(key: string, signal: AbortSignal) {
+  // Admission is synchronous, before the first await or spawn. An earlier waiter on a busy
+  // conversation cannot block a different conversation. A session itself remains strictly FIFO.
+  private enter(agentId: string, key: string, signal: AbortSignal) {
     if (signal.aborted || this.closed) return false;
-    const waiting = this.queues.get(key);
-    if (!waiting) {
-      this.queues.set(key, new Set());
+    const active = this.active.get(agentId) ?? new Set<string>();
+    if (active.size < this.max && !active.has(key)) {
+      active.add(key);
+      this.active.set(agentId, active);
       return true;
     }
+    const waiting = this.queues.get(agentId) ?? new Set<{ key: string; finish: (acquired: boolean) => void }>();
+    this.queues.set(agentId, waiting);
     return new Promise<boolean>((resolve) => {
-      const finish = (acquired: boolean) => {
-        waiting.delete(finish);
-        signal.removeEventListener("abort", abort);
-        resolve(acquired);
+      const entry = {
+        key,
+        finish: (acquired: boolean) => {
+          waiting.delete(entry);
+          if (!waiting.size) this.queues.delete(agentId);
+          signal.removeEventListener("abort", abort);
+          resolve(acquired);
+        },
       };
-      const abort = () => finish(false);
-      waiting.add(finish);
+      const abort = () => entry.finish(false);
+      waiting.add(entry);
       signal.addEventListener("abort", abort, { once: true });
     });
   }
 
-  private leave(key: string) {
-    const next = this.queues.get(key)?.values().next().value;
-    if (next) next(true);
-    else this.queues.delete(key);
+  private leave(agentId: string, key: string) {
+    const active = this.active.get(agentId);
+    if (!active?.delete(key)) return;
+    for (const entry of this.queues.get(agentId) ?? []) {
+      if (active.size >= this.max) break;
+      if (active.has(entry.key)) continue;
+      active.add(entry.key);
+      entry.finish(true);
+    }
+    if (active.size === 0) this.active.delete(agentId);
   }
   private drop(live: Live) {
     if (this.live.get(live.key) !== live) return;
@@ -216,6 +234,22 @@ export class AcpPool {
         ]),
       )
       .digest("hex");
+    // A change to the account, profile, environment or executable retires stale sibling
+    // sessions too. A busy sibling finishes normally, then disposes of its own MCP bridge.
+    if (driver.kind === "antigravity") {
+      for (const other of this.live.values()) {
+        if (
+          other.agentId !== agentId ||
+          other.accountId !== input.account.id ||
+          other.kind !== driver.kind ||
+          other.key === key ||
+          other.signature === signature
+        )
+          continue;
+        if (other.busy) other.retiring = true;
+        else this.drop(other);
+      }
+    }
     const was = this.live.get(key);
     if (was && !was.conn.closed && !was.retiring && was.signature === signature) {
       clearTimeout(was.timer);
@@ -246,6 +280,7 @@ export class AcpPool {
     }
     const live: Live = {
       key,
+      accountId: input.account.id,
       agentId,
       kind: driver.kind,
       signature,
@@ -278,15 +313,22 @@ export class AcpPool {
         code: "tools_not_locked",
         message: "A restricted turn requires a verified tool list.",
       });
-    const key = JSON.stringify([driver.kind, input.account.id, agentId]);
+    // Each Gemini conversation has its own native session and process. Grok still owns
+    // one shared config and one close/load cycle per account, so serialize it as before.
+    const key = JSON.stringify([
+      driver.kind,
+      input.account.id,
+      agentId,
+      driver.kind === "antigravity" ? input.sessionId : null,
+    ]);
     this.steering.set(input.runId, () => ({ status: "no_turn" }));
-    const acquired = await this.enter(key, opts.signal);
+    const acquired = await this.enter(agentId, key, opts.signal);
     try {
       if (!acquired) return opts.emit(cancelled);
       await this.turn(key, agentId, driver, input, opts, env);
     } finally {
       this.steering.delete(input.runId);
-      if (acquired) this.leave(key);
+      if (acquired) this.leave(agentId, key);
     }
   }
 
@@ -394,7 +436,22 @@ export class AcpPool {
           if (methodId) await step(conn, "authenticate", { methodId });
           live.authenticated = true;
         }
-        const saved = chats.get(chatKey);
+        // Never resume a sibling's native session, even with a stale mapping on disk.
+        // Reserve before awaiting the RPC so simultaneous resumes cannot both win.
+        const claimed = (native: string) =>
+          agy &&
+          Array.from(this.live.values()).some(
+            (other) =>
+              other !== live &&
+              other.kind === d.kind &&
+              other.accountId === live.accountId &&
+              other.nativeSession === native,
+          );
+        let saved = chats.get(chatKey);
+        if (saved && claimed(saved)) {
+          chats.delete(chatKey);
+          saved = undefined;
+        }
         const setup = {
           cwd: input.cwd,
           mcpServers: agy
@@ -421,6 +478,7 @@ export class AcpPool {
           delete live.session;
         }
         if (!live.session) {
+          if (agy) live.nativeSession = saved;
           loading = !!saved;
           const result = await step(conn, saved ? (agy ? "session/resume" : "session/load") : "session/new", {
             ...setup,
@@ -431,6 +489,8 @@ export class AcpPool {
         sid = string(live.session.sessionId);
         if (!sid || (saved && sid !== saved)) throw new Error("Invalid session");
         loading = false;
+        if (claimed(sid)) throw new Error("The CLI assigned a session that is already in use.");
+        if (agy) live.nativeSession = sid;
         if (!modeSafe(record(live.session.modes).currentModeId)) {
           breach();
           throw new Error("Unsafe mode");

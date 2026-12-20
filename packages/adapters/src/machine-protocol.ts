@@ -1049,6 +1049,15 @@ export const CLAUDE_RELOGIN_TOKEN_PROTOCOL = 112;
  * on every file it reaches. The server asks no computer below it.
  */
 export const SEARCH_PROTOCOL = 113;
+/**
+ * From this protocol on: `browser.captcha.detect` derives a bounded challenge from the active tab's live widget, and
+ * `browser.captcha.apply` puts its one-use artifact into that same widget when the engine's attempt and fresh state
+ * still match. `hello.browser.captcha` says whether this runner serves them. Solution text and browser user agents
+ * never appear in either reply. The server asks no older runner, which retains manual challenge handling.
+ */
+export const BROWSER_CAPTCHA_PROTOCOL = 114;
+/** The most UTF-8 bytes one serialized CAPTCHA challenge takes. */
+export const CAPTCHA_DESCRIPTOR_MAX_BYTES = 4096;
 /** `search`: the most matching lines one call answers, and the most lines of context around each. */
 export const SEARCH_LIMITS = { maxResults: 200, contextLines: 5 } as const;
 /** `browser.picture`: its width, its JPEG quality, and the most bytes it takes (a larger one isn't sent). */
@@ -1678,9 +1687,9 @@ export const USAGE_PROBE_KINDS: readonly AccountKind[] = ["claude_code", "codex"
 export const isAccountId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 
-/** How hard a computer brain thinks (Claude Code `--effort`; Codex maps `xhigh`/`max` to `high`). */
-export type BrainEffort = "low" | "medium" | "high" | "xhigh" | "max";
-export const BRAIN_EFFORTS: readonly BrainEffort[] = ["low", "medium", "high", "xhigh", "max"];
+/** The wire vocabulary. Each connection advertises only the levels its model accepts. */
+export const BRAIN_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"] as const;
+export type BrainEffort = (typeof BRAIN_EFFORTS)[number];
 export const isBrainEffort = (v: unknown): v is BrainEffort =>
   typeof v === "string" && (BRAIN_EFFORTS as readonly string[]).includes(v);
 
@@ -2240,6 +2249,8 @@ export interface RunnerBrowserInfo {
   chromeMissing?: true;
   /** `chrome` is the runner's own Chrome for Testing, fetched since the computer has no browser of its own (protocol 101). */
   chromeForTesting?: true;
+  /** Protocol 114: the private browser bridge serves `browser.captcha.detect` and `browser.captcha.apply`. */
+  captcha?: true;
 }
 
 /** `hello.desktop` (protocol 18): whether this machine can run the agents' desktops. */
@@ -3813,6 +3824,8 @@ export const ACCESS_LIMITS = {
 } as const;
 
 export interface RunnerInfo {
+  /** A fork capability, not implied by the upstream protocol number. Scoped work requires this on every connection. */
+  namedConversationFolders?: true;
   /** Protocol 4: the tasks in the runner's journal (running, and finished ones not yet acknowledged). */
   tasks?: RunnerTask[];
   /** The runner's own version (`0.1.0`). */
@@ -3955,6 +3968,33 @@ export interface AgentScope {
 export interface CommitAuthor {
   name: string;
   email: string;
+}
+
+/** A CAPTCHA challenge derived from the active tab. Its random instance never names the provider's response artifact. */
+export type BrowserCaptchaKind = "hcaptcha_standard" | "recaptcha_v2" | "recaptcha_v3" | "turnstile";
+export interface BrowserCaptchaDescriptor {
+  kind: BrowserCaptchaKind;
+  /** The web document's origin and complete address at detection time. */
+  origin: string;
+  pageUrl: string;
+  sitekey: string;
+  /** ReCAPTCHA v3's live action; no other kind takes one. */
+  action?: string;
+  /** One-use random binding of the widget, its document, and the SHA-256 challenge fingerprint. */
+  widget: {
+    id: string;
+    fingerprint: string;
+    expiresAt: number;
+  };
+}
+/** `browser.captcha.apply`: the engine's attempt and the artifact it made for this exact detection. */
+export interface BrowserCaptchaApplyRequest {
+  attemptId: string;
+  expectedFingerprint: string;
+  widgetId: string;
+  token: string;
+  userAgent?: string;
+  expiresAt: number;
 }
 
 /** What the server asks. Paths are always relative to the workspace (the agent's folder when `agent` is set). */
@@ -4115,6 +4155,10 @@ export type MachineRequest = (
   | { op: "browser.snapshot"; allowedDomains?: string[] }
   /** Protocol 107 (ADR 0040 §22): a small picture of the agent's page, or null; never starts its browser. */
   | { op: "browser.picture"; allowedDomains?: string[] }
+  /** Protocol 114: reads the current tab's supported CAPTCHA widget without starting or disturbing its browser. */
+  | { op: "browser.captcha.detect"; allowedDomains?: string[] }
+  /** Protocol 114: applies one expiring artifact to the still-current widget. `token` never appears in the reply. */
+  | ({ op: "browser.captcha.apply" } & BrowserCaptchaApplyRequest)
   /** Protocol 34: stops a browser profile's Chrome and removes its folder (the profile was deleted). */
   | { op: "browser.profile.delete" }
   /** Protocol 18: starts the agent's desktop; when it runs already, only marks it used (idempotent). */
@@ -4284,6 +4328,8 @@ export const MACHINE_OPS: readonly MachineOp[] = [
   "browser.layout",
   "browser.snapshot",
   "browser.picture",
+  "browser.captcha.detect",
+  "browser.captcha.apply",
   "browser.profile.delete",
   "desktop.session.start",
   "desktop.session.stop",
@@ -4464,6 +4510,26 @@ export interface MachineReplies {
   "browser.snapshot": { snapshot: PageSnapshot };
   /** Protocol 107: base64. Null when there is nothing to show, or nothing that may be kept (ADR 0040 §22). */
   "browser.picture": { picture: { data: string; width: number; height: number } | null };
+  /** Protocol 114: `unsupported` names only the kind when the page exposes one but its shape isn't supported. */
+  "browser.captcha.detect":
+    | { status: "detected"; descriptor: BrowserCaptchaDescriptor }
+    | { status: "none" | "cleared" | "unsupported" | "ambiguous"; kind?: BrowserCaptchaKind | "unknown" };
+  /** Protocol 114: an application reports no token or user-agent text, and a refusal leaves the attempt retryable. */
+  "browser.captcha.apply": {
+    status: "applied" | "stale" | "refused";
+    reason?:
+      | "expired"
+      | "duplicate"
+      | "attempt"
+      | "fingerprint"
+      | "tab"
+      | "document"
+      | "origin"
+      | "sitekey"
+      | "widget"
+      | "user_agent"
+      | "unavailable";
+  };
   /** `started`: it wasn't running (a fresh desktop: whatever the agent saw on it before is gone). */
   "desktop.session.start": { display: number; width: number; height: number; startedAt: string; started: boolean };
   /** `false`: it wasn't running. */
@@ -5015,14 +5081,14 @@ const denialList = (v: unknown): TaskDenial[] => {
   return out;
 };
 
-/** A Devin model's levels, its fast variant and its window (protocol 89), checked; its variants never travel. */
-function devinModelFields(m: Record<string, unknown>): Pick<CursorModelInfo, "efforts" | "fast" | "contextWindow"> {
+/** CLI model capabilities. Preserve an explicit lack of reasoning controls. */
+function cliModelFields(m: Record<string, unknown>): Pick<CursorModelInfo, "efforts" | "fast" | "contextWindow"> {
   const efforts = Array.isArray(m.efforts)
     ? [...new Set(m.efforts.filter((e): e is string => isString(e) && /^[a-z]{1,12}$/.test(e)))].slice(0, 10)
     : [];
   const window = typeof m.contextWindow === "number" && Number.isInteger(m.contextWindow) ? m.contextWindow : 0;
   return {
-    ...(efforts.length ? { efforts } : {}),
+    ...(Array.isArray(m.efforts) && (!m.efforts.length || efforts.length) ? { efforts } : {}),
     ...(m.fast === true ? { fast: true } : {}),
     ...(window > 0 && window <= 100_000_000 ? { contextWindow: window } : {}),
   };
@@ -5041,7 +5107,7 @@ export function parseCursorModels(v: unknown): CursorModelInfo[] {
       ...(label ? { label } : {}),
       ...(m.inPlan === true ? { inPlan: true } : {}),
       ...(m.free === true ? { free: true } : {}),
-      ...devinModelFields(m),
+      ...cliModelFields(m),
       ...(isString(m.resolved) && /^[\w.:/-]{1,80}$/.test(m.resolved) ? { resolved: m.resolved } : {}),
       ...(m.overflow === true ? { overflow: true } : {}),
     });
@@ -5480,6 +5546,7 @@ export function parseRunnerFrame(raw: string): RunnerFrame | null {
         token: f.token,
         version: f.version.slice(0, 40),
         protocol: f.protocol,
+        ...(f.namedConversationFolders === true ? { namedConversationFolders: true as const } : {}),
         os: (["linux", "darwin", "windows"] as const).find((o) => o === f.os) ?? "other",
         arch: isString(f.arch) ? f.arch.slice(0, 40) : "",
         ...(isString(f.windowsBuild) && /^\d{1,3}\.\d{1,3}\.\d{1,6}$/.test(f.windowsBuild)
@@ -6255,6 +6322,7 @@ export function parseBrowserInfo(v: Record<string, unknown>): RunnerBrowserInfo 
     ...(v.proxyRoutes === true ? { proxyRoutes: true as const } : {}),
     ...(v.chromeMissing === true ? { chromeMissing: true as const } : {}),
     ...(v.chromeForTesting === true ? { chromeForTesting: true as const } : {}),
+    ...(v.captcha === true ? { captcha: true as const } : {}),
   };
 }
 

@@ -207,7 +207,13 @@ describe("Gemini adapter (Interactions API, scripted transport)", () => {
     expect(await levelOf({ model: "gemini-4-argon", effort: "none" })).toBe("low");
     expect(await levelOf({ model: "gemini-3.5-flash-lite", effort: "medium" })).toBe("medium");
     expect(await levelOf({})).toBeUndefined();
-    // Gemini's levels stop at high.
+    for (const effort of ["minimal", "low", "medium", "high", "xhigh"] as const)
+      expect(await levelOf({ model: "gemini-helium", effort })).toBe(effort);
+    expect(await levelOf({ model: "gemini-4-hydrogen", effort: "xhigh" })).toBe("xhigh");
+    expect(await levelOf({ model: "gemini-future", effort: "xhigh", listedEfforts: ["medium", "xhigh"] })).toBe(
+      "xhigh",
+    );
+    expect(await levelOf({ model: "gemini-future", effort: "persistent" })).toBeUndefined();
     expect(await levelOf({ model: "gemini-4-argon", effort: "xhigh" })).toBe("high");
   });
 

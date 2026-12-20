@@ -1187,7 +1187,8 @@
       "computers": "appareils, machines, ordinateur, téléphone",
       "storage": "fichiers, S3, stockage",
       "import": "exporter, importer, migrer",
-      "audit": "journal, historique"
+      "audit": "journal, historique",
+      "captcha": "captcha, vérification, navigateur, HTTPS, quota"
     }
   },
   "homeLayout": {

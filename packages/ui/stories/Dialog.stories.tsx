@@ -269,6 +269,10 @@ export const Sections: Story = {
     ),
   },
 };
+/** The dialog's name stays over its sections and the open page keeps its heading while scrolling. */
+export const SectionsWithHeading: Story = {
+  args: { ...Sections.args, sectionTitle: "General" },
+};
 /** A search on top of the sections (the app store's): beside the page on a wide screen, over the sections on a phone. */
 export const SectionsWithSearch: Story = {
   name: "Sections with a search",

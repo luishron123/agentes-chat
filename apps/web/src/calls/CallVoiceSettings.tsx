@@ -3,14 +3,19 @@ import {
   ApiError,
   CALL_AUDIO_MODES,
   type CallAudioEdit,
+  type CallAudioKey,
   type CallAudioMode,
-  type CallAudioProvider,
   type CallAudioSettings,
   type CallAudioSupport,
   type CallSpeechSpeed,
+  callAudioKey,
   callKeys,
   isCallVoice,
+  LIVE_DEFAULTS,
+  LIVE_MINUTES,
+  LIVE_TIMINGS,
   LIVE_VOICES,
+  type LivePreferences,
   useAgents,
   useApi,
   useCallAudioSettings,
@@ -46,7 +51,12 @@ import { LocalSpeedSample, LocalVoiceOptions } from "./VoiceCallsCard";
 type Page = "calls" | "agents" | "messages";
 type Selection = CallAudioMode | "inherit";
 type Commit = (edit: CallAudioEdit) => Promise<boolean>;
-const engines = { gemini: "Gemini Live 1", openai: "GPT-Realtime 2.1", elevenlabs: "ElevenLabs v4 Turbo" };
+const engines = {
+  live: "GPT-Live 1.2",
+  gemini: "Gemini Live 1",
+  openai: "GPT-Realtime 2.1",
+  elevenlabs: "ElevenLabs v4 Turbo",
+};
 const companies = { gemini: "Google", openai: "OpenAI", elevenlabs: "ElevenLabs" };
 
 /** Installed only when the private operator advertises the audio protocol. Voice notes keep their original panel. */
@@ -116,7 +126,14 @@ export function CallVoiceSettings({ support, children }: { support: CallAudioSup
             <div className="voice-setup">
               <Card aria-label={t("callAudio.defaults")} className="voice-card">
                 <CardHeader icon="call" title={t("callAudio.defaults")} subtitle={t("callAudio.independent")} />
-                <ModeEditor canSpeed={support.speechSpeed} data={data} commit={commit} busy={busy} />
+                <ModeEditor
+                  canSpeed={support.speechSpeed}
+                  canCaption={support.captionCheck}
+                  canLive={support.liveSessions}
+                  data={data}
+                  commit={commit}
+                  busy={busy}
+                />
               </Card>
               <Card aria-label={t("callAudio.local")} className="voice-card">
                 <CardHeader icon="volume" title={t("callAudio.local")} />
@@ -128,7 +145,14 @@ export function CallVoiceSettings({ support, children }: { support: CallAudioSup
               </Card>
             </div>
           ) : (
-            <AgentChoices canSpeed={support.speechSpeed} data={data} commit={commit} busy={busy} />
+            <AgentChoices
+              canSpeed={support.speechSpeed}
+              canCaption={support.captionCheck}
+              canLive={support.liveSessions}
+              data={data}
+              commit={commit}
+              busy={busy}
+            />
           )}
         </Locked>
       )}
@@ -141,11 +165,15 @@ function AgentChoices({
   commit,
   busy,
   canSpeed,
+  canLive,
+  canCaption,
 }: {
   data: CallAudioSettings;
   commit: Commit;
   busy: boolean;
   canSpeed?: boolean;
+  canLive?: boolean;
+  canCaption?: boolean;
 }) {
   const { org } = useOrg();
   const { t } = useTranslation();
@@ -176,13 +204,24 @@ function AgentChoices({
           })}
         />
       </Field>
-      <ModeEditor key={selected.id} canSpeed={canSpeed} data={data} agent={selected} commit={commit} busy={busy} />
+      <ModeEditor
+        key={selected.id}
+        canSpeed={canSpeed}
+        canLive={canLive}
+        canCaption={canCaption}
+        data={data}
+        agent={selected}
+        commit={commit}
+        busy={busy}
+      />
     </Card>
   );
 }
 
 function ModeEditor({
   canSpeed,
+  canLive,
+  canCaption,
   data,
   agent,
   commit,
@@ -191,6 +230,8 @@ function ModeEditor({
   data: CallAudioSettings;
   agent?: Agent;
   canSpeed?: boolean;
+  canLive?: boolean;
+  canCaption?: boolean;
   commit: Commit;
   busy: boolean;
 }) {
@@ -206,7 +247,19 @@ function ModeEditor({
   const [different, setDifferent] = useState<string | null>(null);
   const choice = draft ?? saved;
   const mode = choice === "inherit" ? data.mode : choice;
-  const keyReady = mode === "standard" || data.configured.includes(mode);
+  const keyReady = mode === "standard" || data.configured.includes(callAudioKey(mode));
+  const [draftCaption, setCaption] = useState<boolean | null>();
+  const savedCaption = agent ? (current?.captionCheck ?? null) : data.captionCheck === true;
+  const caption = draftCaption === undefined ? savedCaption : draftCaption;
+  const captionChanged = canCaption && choice === "openai" && caption !== savedCaption;
+  const [draftLive, setLive] = useState<LivePreferences>();
+  const savedLive = current?.live ?? data.live ?? LIVE_DEFAULTS;
+  const live = draftLive ?? savedLive;
+  const liveChanged =
+    mode === "live" &&
+    choice !== "inherit" &&
+    canLive &&
+    (live.minutes !== savedLive.minutes || live.eagerness !== savedLive.eagerness);
   const original = mode === "standard" ? "" : agent ? (current?.voices[mode] ?? "") : (data.voices[mode] ?? "");
   const voice = different ?? original;
   // Only an agent can fall back to the workspace voice. Clearing the workspace id must also
@@ -215,14 +268,16 @@ function ModeEditor({
   const selected = mode === "standard" ? "" : useDefault ? data.voices[mode] : voice;
   const valid = choice === "inherit" || mode === "standard" || !!(keyReady && selected && isCallVoice(mode, selected));
   const voiceChanged = choice !== saved || (mode !== "standard" && choice !== "inherit" && voice !== original);
-  const dirty = voiceChanged || (canSpeed && speed !== savedSpeed);
+  const dirty = voiceChanged || liveChanged || captionChanged || (canSpeed && speed !== savedSpeed);
   const label = (id: CallAudioMode) => (id === "standard" ? t("callAudio.standard") : engines[id]);
   const info =
     mode === "standard"
       ? t("callAudio.standardInfo")
       : mode === "elevenlabs"
         ? t("callAudio.readInfo")
-        : t("callAudio.liveInfo", { name: companies[mode] });
+        : mode === "live"
+          ? t("callAudio.livePolicy")
+          : t("callAudio.liveInfo", { name: companies[mode] });
   const apply = async () => {
     if (!valid || !dirty) return;
     const ok = await commit(
@@ -230,19 +285,25 @@ function ModeEditor({
         ? {
             action: "agent",
             agentId: agent.id,
+            ...(captionChanged ? { captionCheck: caption } : {}),
             ...(canSpeed ? { speed } : {}),
+            ...(liveChanged ? { live } : {}),
             mode: choice === "inherit" ? null : mode,
             ...(voiceChanged ? { voice: choice === "inherit" || mode === "standard" ? null : voice || null } : {}),
           }
         : {
             action: "default",
             mode,
+            ...(captionChanged ? { captionCheck: caption === true } : {}),
             ...(mode === "standard" ? {} : { voice }),
             ...(canSpeed ? { speed: effective } : {}),
+            ...(liveChanged ? { live } : {}),
           },
     );
     if (ok) {
       setSpeed(undefined);
+      setLive(undefined);
+      setCaption(undefined);
       setDraft(null);
       setDifferent(null);
     }
@@ -255,13 +316,15 @@ function ModeEditor({
             value={choice}
             onValueChange={(v) => {
               setDraft(v);
+              setLive(undefined);
+              setCaption(undefined);
               setDifferent(null);
             }}
             options={[
               ...(agent
                 ? [{ value: "inherit" as const, label: t("callAudio.inherit", { model: label(data.mode) }) }]
                 : []),
-              ...CALL_AUDIO_MODES.map((value) => ({
+              ...CALL_AUDIO_MODES.filter((item) => item !== "live" || canLive || saved === "live").map((value) => ({
                 value,
                 label: label(value),
                 description: t(
@@ -290,6 +353,32 @@ function ModeEditor({
         )}
         {canSpeed && <SpeedField value={speed} set={setSpeed} inherit={agent ? standardSpeed : undefined} />}
       </div>
+      {canLive && choice === "live" && <LiveControls value={live} onChange={setLive} />}
+      {canCaption && choice === "openai" && keyReady && (
+        <>
+          <Field label={t("callAudio.captionCheck")} className="voice-setup__field">
+            <Select
+              value={caption === null ? "inherit" : caption ? "pt" : "local"}
+              onValueChange={(v) => setCaption(v === "inherit" ? null : v === "pt")}
+              options={[
+                ...(agent
+                  ? [
+                      {
+                        value: "inherit",
+                        label: t("callAudio.inherit", {
+                          model: data.captionCheck ? "GPT-Transcribe" : t("callAudio.localCheck"),
+                        }),
+                      },
+                    ]
+                  : []),
+                { value: "local", label: t("callAudio.localCheck") },
+                { value: "pt", label: "GPT-Transcribe" },
+              ]}
+            />
+          </Field>
+          <SettingNote icon="info">{t("callAudio.captionCost")}</SettingNote>
+        </>
+      )}
       <SettingNote icon="info" live>
         {info}
       </SettingNote>
@@ -297,14 +386,18 @@ function ModeEditor({
         <>
           <Credentials
             key={mode}
-            provider={mode}
+            provider={callAudioKey(mode)}
             connected={keyReady}
             busy={busy}
             commit={async (edit) => {
               const ok = await commit(edit);
               if (ok) {
                 setDifferent(null);
-                if (edit.action === "remove") setDraft(null);
+                if (edit.action === "remove") {
+                  setDraft(null);
+                  setLive(undefined);
+                  setCaption(undefined);
+                }
               }
               return ok;
             }}
@@ -320,9 +413,14 @@ function ModeEditor({
           )}
         </>
       )}
-      {mode !== "standard" && keyReady && data.revision && selected && isCallVoice(mode, selected) && (
-        <CallVoiceSample speed={effective} provider={mode} voice={selected} revision={data.revision} busy={busy} />
-      )}
+      {mode !== "standard" &&
+        (mode !== "live" || canLive) &&
+        keyReady &&
+        data.revision &&
+        selected &&
+        isCallVoice(mode, selected) && (
+          <CallVoiceSample speed={effective} provider={mode} voice={selected} revision={data.revision} busy={busy} />
+        )}
       {canSpeed && mode === "standard" && (!agent || voiceChanged) && (
         <LocalSpeedSample agent={agent} speed={effective} />
       )}
@@ -339,6 +437,8 @@ function ModeEditor({
               setDraft(null);
               setDifferent(null);
               setSpeed(undefined);
+              setLive(undefined);
+              setCaption(undefined);
             }}
           >
             {t("common.cancel")}
@@ -354,13 +454,44 @@ function ModeEditor({
   );
 }
 
+function LiveControls({ value, onChange }: { value: LivePreferences; onChange: (value: LivePreferences) => void }) {
+  const { t, i18n } = useTranslation();
+  const minutes = new Intl.NumberFormat(i18n.language, { style: "unit", unit: "minute" });
+  const timing = { low: t("callAudio.patient"), medium: t("callAudio.balanced"), high: t("callAudio.quick") };
+  return (
+    <div className="voice-setup__pair">
+      <Field label={t("callAudio.responseTiming")} className="voice-setup__which">
+        <Select
+          value={value.eagerness}
+          onValueChange={(eagerness: LivePreferences["eagerness"]) => onChange({ ...value, eagerness })}
+          options={LIVE_TIMINGS.map((id) => ({ value: id, label: timing[id] }))}
+        />
+      </Field>
+      <Field
+        label={t("callAudio.liveLimit")}
+        hint={{ name: t("callAudio.liveLimit"), text: t("callAudio.liveCost") }}
+        className="voice-setup__which"
+      >
+        <Select
+          value={String(value.minutes)}
+          onValueChange={(v) => {
+            const selected = LIVE_MINUTES.find((n) => String(n) === v);
+            if (selected) onChange({ ...value, minutes: selected });
+          }}
+          options={LIVE_MINUTES.map((n) => ({ value: String(n), label: minutes.format(n) }))}
+        />
+      </Field>
+    </div>
+  );
+}
+
 function Credentials({
   provider,
   connected,
   busy,
   commit,
 }: {
-  provider: CallAudioProvider;
+  provider: CallAudioKey;
   connected: boolean;
   busy: boolean;
   commit: Commit;

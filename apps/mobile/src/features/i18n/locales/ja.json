@@ -1023,7 +1023,8 @@
       "computers": "デバイス, マシン, コンピュータ, スマホ",
       "storage": "ファイル, S3, ストレージ",
       "import": "エクスポート, インポート, 移行",
-      "audit": "ログ, 履歴"
+      "audit": "ログ, 履歴",
+      "captcha": "captcha, 検証, ブラウザ, HTTPS, 利用枠"
     }
   },
   "homeLayout": {

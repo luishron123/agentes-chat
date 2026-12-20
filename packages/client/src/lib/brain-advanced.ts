@@ -21,7 +21,7 @@ const FIXED_PLAN_LEVELS: readonly EffortLevel[] = ["low", "medium", "high", "max
 /**
  * The effort levels a model takes on `kind`, lowest first: its catalog row's (`efforts`), else up to high, as the
  * gateway sends them (`effortWithin`). `model` is a catalog id (an alias resolved, `[1m]` and dates allowed). Codex,
- * Grok and Antigravity's CLIs stop at high; Cursor and OpenCode take none, nor an Antigravity model that takes none
+ * without a list, Grok and Antigravity stop at high here. Cursor and OpenCode take none, nor an Antigravity model that takes none
  * (`antigravityTakesEffort`).
  * No `model` at all: the fixed list the pickers before the one AI choice show (a key's three, a plan's four).
  */
@@ -44,21 +44,26 @@ export function effortLevelsFor(
   kind: BrainKind,
   model: string | null | undefined,
   options: readonly Pick<BrainOption, "kind" | "models" | "defaultModel">[],
-  source?: { catalog?: readonly Pick<Model, "id" | "efforts">[]; provider?: string | null },
+  source?: {
+    catalog?: readonly Pick<Model, "id" | "efforts" | "effortsByKey">[];
+    provider?: string | null;
+    keyId?: string;
+  },
 ): readonly EffortLevel[] {
   const option = options.find((o) => o.kind === kind);
   const value = model ?? option?.defaultModel;
   const plan = kind === "claude_code" && planOf(source?.provider);
+  const api = kind === "model" ? source?.catalog?.find((m) => m.id === value) : undefined;
   const listed =
     kind === "model"
-      ? source?.catalog?.find((m) => m.id === value)?.efforts
+      ? ((source?.keyId ? api?.effortsByKey?.[source.keyId] : undefined) ?? api?.efforts)
       : plan
         ? planModel(plan, model).efforts
         : undefined;
   if (listed) return EFFORT_LEVELS.filter((l) => listed.includes(l));
   const found = option?.models.find((m) => m.value === value);
-  // A Devin family's own levels, as its account listed them (ADR 0253).
-  if (found?.efforts?.length) return EFFORT_LEVELS.filter((l) => found.efforts?.includes(l));
+  // Prefer what the current computer lists. Codex and the Responses API differ even for the same id.
+  if (found?.efforts) return EFFORT_LEVELS.filter((l) => found.efforts?.includes(l));
   // An Antigravity slug's catalog id drops the level it names (`gemini-4-argon-high` → `gemini-4-argon`).
   if (kind === "antigravity" && !antigravityTakesEffort(value)) return [];
   return effortLevelsOf(kind, found?.modelId ?? value ?? null);
@@ -68,7 +73,8 @@ export function effortLevelsFor(
 export function shownEffort(stored: EffortLevel, levels: readonly EffortLevel[]): EffortLevel {
   if (levels.length === 0 || levels.includes(stored)) return stored;
   const at = EFFORT_LEVELS.indexOf(stored);
-  return levels.filter((l) => EFFORT_LEVELS.indexOf(l) <= at).at(-1) ?? (levels[0] as EffortLevel);
+  const standard = levels.filter((l) => l !== "ultra" && l !== "persistent");
+  return standard.filter((l) => EFFORT_LEVELS.indexOf(l) <= at).at(-1) ?? standard[0] ?? stored;
 }
 
 /**
@@ -106,14 +112,16 @@ export function effortChoiceOf(
   if (isAuto(stored)) return kind === "model" ? "" : AUTO;
   if (!stored) return kind === "model" ? "" : null;
   const level = effortLevel(stored);
+  if ((level === "persistent" || level === "ultra") && !levels.includes(level)) return kind === "model" ? "" : AUTO;
   return kind === "model" || kind === "claude_code" ? (listedEffort(level, levels) ?? "") : shownEffort(level, levels);
 }
 
 /** An Esforço choice as saved: the model's default on a key is `auto` there (its default unless the model is). */
 export const effortToSave = (c: EffortChoice): EffortLevel | typeof AUTO => c || AUTO;
 
-/** Automático as the model picks the effort too; any other model keeps the effort as it was, Automático included. */
-export const effortWithModel = <E>(model: string, effort: E): E | typeof AUTO => (isAuto(model) ? AUTO : effort);
+/** Ordinary levels can follow a change of model. Long tasks need a fresh explicit choice. */
+export const effortWithModel = <E>(model: string, effort: E): E | typeof AUTO =>
+  isAuto(model) || effort === "persistent" || effort === "ultra" ? AUTO : effort;
 
 /** Ask before replacing an explicit level the next model cannot run. */
 export function changedEffort(kind: BrainKind, model: string, levels: readonly EffortLevel[], stored?: string | null) {

@@ -379,6 +379,9 @@ test("audio keys require the compatible private service and administrator. Paid 
     (await owner(url, { method: "PUT", json: { revision: null, action: "default", mode: "standard", speed: 1.2 } }))
       .status,
   ).toBe(404);
+  expect((await owner(url, { method: "PUT", json: { revision: null, action: "default", mode: "live" } })).status).toBe(
+    404,
+  );
   const result = await owner(url, { method: "PUT", json });
   expect(result.status).toBe(200);
   const cfg = (await result.json()) as { revision: string };
@@ -422,4 +425,32 @@ test("an older service has no audio settings and preserves its original contract
   const { owner, orgId } = await start();
   const result = await owner(`/api/app/organizations/${orgId}/call-audio`);
   expect(result.status).toBe(404);
+});
+
+test("Live support is advertised separately, needs a shared OpenAI key and validates both timing and the time limit", async () => {
+  const { owner, orgId } = await start(createFakeVoiceService({ audioProfiles: 1, liveSessions: 1 }));
+  const path = `/api/app/organizations/${orgId}`;
+  const url = `${path}/call-audio`;
+  const available = async () => (await owner(`${path}/calls/available`)).json();
+  expect(await available()).toMatchObject({ audio: { providers: [], liveSessions: true } });
+  const save = (json: object) => owner(url, { method: "PUT", json });
+  const credential = { action: "key", apiKey: "example-test-credential", revision: null };
+  expect((await save({ ...credential, provider: "live" })).status).toBe(400);
+  const initial = (await (await save({ ...credential, provider: "openai" })).json()) as { revision: string };
+  expect(initial).toMatchObject({ mode: "standard", configured: ["openai"] });
+  const change = { action: "default", mode: "live", voice: "bossa", revision: initial.revision };
+  for (const live of [
+    { eagerness: "low", minutes: 0 },
+    { eagerness: "auto", minutes: 5 },
+    { minutes: 120, eagerness: "high" },
+    { eagerness: "low", minutes: 5, store: true },
+  ])
+    expect((await save({ ...change, live })).status).toBe(400);
+  const live = { eagerness: "low", minutes: 5 };
+  const activated = await save({ ...change, live });
+  expect(activated.status).toBe(200);
+  const view = await activated.json();
+  expect(view).toMatchObject({ mode: "live", live, configured: ["openai"] });
+  expect(JSON.stringify(view)).not.toContain(credential.apiKey);
+  expect(await available()).toMatchObject({ audio: { providers: ["live"], liveSessions: true } });
 });

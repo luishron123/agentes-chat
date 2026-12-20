@@ -799,19 +799,23 @@ const SU = inWorld("setting-up");
  * Signed in with no workspace yet: the first run's first page, which the app opens by itself, and its name's step; then
  * a workspace still being set up, where the first run resumes at its first agent's work, the agent's step with no agent
  * made yet (its name and work to type, as "Other"), and an app's key on the first run's own screen.
+ * A cold launch resumes at /onboarding/area, so the next two links need that same running app.
  */
 const FIRST_RUN: Shot[] = [
   N("Onboarding", "First run", "No workspace yet", "onboarding/index.tsx", "/onboarding"),
   { ...N("Onboarding", "First run", "Workspace name", "onboarding/[step].tsx", "/onboarding/name"), after: true },
   SU("Onboarding", "First run", "First agent's work", "onboarding/[step].tsx", "/onboarding/area"),
-  SU("Onboarding", "First run", "Agent to make", "onboarding/[step].tsx", "/onboarding/agent"),
-  SU(
-    "Onboarding",
-    "First run",
-    "Sentry's key",
-    "onboarding/connect.tsx",
-    `/onboarding/connect?org=${ORG_ID}&def=sentry`,
-  ),
+  { ...SU("Onboarding", "First run", "Agent to make", "onboarding/[step].tsx", "/onboarding/agent"), after: true },
+  {
+    ...SU(
+      "Onboarding",
+      "First run",
+      "Sentry's key",
+      "onboarding/connect.tsx",
+      `/onboarding/connect?org=${ORG_ID}&def=sentry`,
+    ),
+    after: true,
+  },
 ];
 
 /** Signed out: the ways in that open with no step before them. */
@@ -876,6 +880,20 @@ const CALLS: Shot[] = [
   inWorld("grouped")("Chat", "Conversation", "Grouped messages", main("chat/[channelId].tsx"), `/chat/${ENG_ID}`),
   inWorld("events")("Chat", "Conversation", "Channel events", main("chat/[channelId].tsx"), `/chat/${ENG_ID}`),
   inWorld("stopped")("Chat", "Conversation", "Stopped replies", main("chat/[channelId].tsx"), `/chat/${ENG_ID}`),
+  inWorld("thread-approval")(
+    "Chat",
+    "Conversation",
+    "An approval in another thread with Ada",
+    main("chat/[channelId].tsx"),
+    `/chat/${DM_ADA_ID}`,
+  ),
+  inWorld("thread-approvals-in-channel")(
+    "Chat",
+    "Conversation",
+    "Two approvals in separate threads",
+    main("chat/[channelId].tsx"),
+    `/chat/${ENG_ID}`,
+  ),
   inWorld("bubble-requests")(
     "Chat",
     "Conversation",

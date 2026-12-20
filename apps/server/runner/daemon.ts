@@ -114,6 +114,7 @@ import { BrowserManager } from "./browser";
 import { ensureBrowserBindPolicy, prepareAgents } from "./browser-bind-policy";
 import { BrowserProxyClient } from "./browser-proxy-client";
 import { BrowserViews } from "./browser-views";
+import { ChromeForTesting } from "./chrome-for-testing";
 import {
   CLI_COMMAND,
   CLI_OF_BRAIN,
@@ -158,7 +159,14 @@ import {
 } from "./egress-relay";
 import { EgressShare } from "./egress-share";
 import { NetworkChangingError, RUNNER_VERSION, RunnerError } from "./errors";
-import { cachedExecutors, EXECUTORS_TTL_MS, type ExecutorRun, inHomeDirs, setCodexForAgents } from "./executors";
+import {
+  cachedExecutors,
+  EXECUTORS_TTL_MS,
+  type ExecutorRun,
+  type ExecutorsCache,
+  inHomeDirs,
+  setCodexForAgents,
+} from "./executors";
 import { systemGitCache } from "./git";
 import { closeIdleUnderPressure, type HandlerContext, type RequestObserver, type RequestOutcome } from "./handlers";
 import { Holds } from "./holds";
@@ -461,7 +469,7 @@ export interface DaemonOptions {
   fetch?: FetchFn;
   /** Tests: an address observation without network or a real agent process. */
   probeEgress?: typeof probeEgress;
-  executors?: () => RunnerInfo["executors"];
+  executors?: (() => RunnerInfo["executors"]) & Partial<Pick<ExecutorsCache, "fresh" | "known">>;
   /** App mode: takes the login shell's PATH again before "Check again" looks for the coding CLIs. */
   refreshPath?: () => void;
   /** Tests: how the coding CLIs' looks run (the background cache stays real). */
@@ -622,7 +630,7 @@ export class RunnerDaemon implements RequestObserver {
   private readonly localTools: LocalToolsSeen;
   /** False until the first look on a new install: `hello` then leaves the CLIs out, so the server keeps "unknown". */
   private readonly executorsKnown: () => boolean;
-  private readonly executorsFresh: () => Promise<unknown>;
+  private readonly executorsFresh: ExecutorsCache["fresh"];
   private readonly now: () => number;
   /** The computer brains' accounts (ADR 0041): machine-wide, kept across pairings and sessions. */
   readonly accounts: AccountManager;
@@ -774,8 +782,8 @@ export class RunnerDaemon implements RequestObserver {
       if (found.codex && codexSandbox) found.codex = codexSandbox(found.codex, this.access().tools.codex);
       return found;
     };
-    this.executorsKnown = () => !("known" in exec) || exec.known === true;
-    this.executorsFresh = (exec as { fresh?: () => Promise<unknown> }).fresh ?? (async () => this.executors());
+    this.executorsKnown = () => exec.known ?? true;
+    this.executorsFresh = exec.fresh ?? (async () => this.executors());
     const lent = system
       ? (opts.systemAccounts ?? {
           root: SYSTEM_ACCOUNTS_ROOT,
@@ -807,7 +815,7 @@ export class RunnerDaemon implements RequestObserver {
             if (cli === "codex") this.session?.codexApp.retireBinary();
             this.session?.drivers.binaryChanged(cli);
             this.session?.supervisor?.stateChanged();
-            void this.clisLook().then(() => this.accounts.refresh(true).catch(() => undefined));
+            void this.clisLook("picked").then(() => this.accounts.refresh(true).catch(() => undefined));
           },
           onFetch: (cli, fetch) => this.send({ type: "cli.fetch", cli, fetch }),
           ...(typeof opts.cliCopies === "object" ? opts.cliCopies : {}),
@@ -1373,7 +1381,12 @@ export class RunnerDaemon implements RequestObserver {
         void this.session?.browser.closeAll();
       }
       // On: what the first command would install is installed now (system mode's comes with its installer).
-      if (prevAccess.tools.browser !== true && nextAccess.tools.browser === true && !this.session?.supervisor) {
+      if (
+        this.opts.mode !== "app" &&
+        prevAccess.tools.browser !== true &&
+        nextAccess.tools.browser === true &&
+        !this.session?.supervisor
+      ) {
         void this.session?.browser.prepareInBackground();
       }
       if (prevAccess.tools.desktop === true && nextAccess.tools.desktop !== true) void this.desktops.stopAll();
@@ -1705,7 +1718,11 @@ export class RunnerDaemon implements RequestObserver {
       startPageData: (agent) => this.startPageData(agent.id),
       locale: (agent) => this.agents.find((a) => a.id === agent.id)?.locale,
       // System mode: the agents' workers serve the browser on the Chrome root installed, never a copy in root's home.
-      ...(config.mode === "system" ? { chromeForTesting: false as const } : {}),
+      ...(config.mode === "system"
+        ? { chromeForTesting: false as const }
+        : typeof this.opts.cliCopies === "object" && this.opts.cliCopies.preparedHome
+          ? { chromeForTesting: new ChromeForTesting({ home, log, preparedHome: this.opts.cliCopies.preparedHome }) }
+          : {}),
       // An older server drops it: its next hello carries the same.
       infoChanged: (info) => this.send({ type: "browser.changed", browser: { ...info, ...routeCapability } }),
     });
@@ -1913,7 +1930,9 @@ export class RunnerDaemon implements RequestObserver {
     };
     // Agents working as this runner's user: what their browsers' first command would install is installed now (in
     // system mode, the installer shares it with every agent).
-    if (!supervisor && this.access().tools.browser === true) void browser.prepareInBackground();
+    // The app offers to download a browser. When skipped, wait until someone actually asks for it.
+    if (this.opts.mode !== "app" && !supervisor && this.access().tools.browser === true)
+      void browser.prepareInBackground();
     this.toolchains ??= this.opts.toolchains
       ? { get: this.opts.toolchains, stop: () => {} }
       : cachedToolchains(path.join(home, TOOLCHAINS_FILE), undefined, {
@@ -2846,6 +2865,7 @@ export class RunnerDaemon implements RequestObserver {
 
   /** The app's "Check again": the PATH and the coding CLIs looked up now, then the status with what was found. */
   async executorsCheck(): Promise<ControlStatus> {
+    await this.copies?.pickPrepared();
     await this.clisLook();
     return this.status();
   }
@@ -2862,9 +2882,9 @@ export class RunnerDaemon implements RequestObserver {
   }
 
   /** The PATH read again and the coding CLIs looked up now; a change reaches the server (`executors.changed`). */
-  private async clisLook() {
+  private async clisLook(reason?: "picked") {
     this.refreshPath?.();
-    await this.executorsFresh();
+    await this.executorsFresh(reason);
   }
 
   /** Installing a coding CLI from the apps; once installed, looked up again at once, so the apps move on by themselves. */

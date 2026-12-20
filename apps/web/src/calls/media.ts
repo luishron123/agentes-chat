@@ -50,6 +50,7 @@ export interface CallMedia {
   setCamera(on: boolean): Promise<void>;
   setScreen(on: boolean): Promise<void>;
   setScreenFollow?(on: boolean): Promise<void>;
+  setLiveVideo?(source: "screen" | "camera" | null): Promise<void>;
   /** What shows behind me on my camera, now and whenever it turns on in this call. */
   setBackground(background: CallBackground): Promise<void>;
   /**

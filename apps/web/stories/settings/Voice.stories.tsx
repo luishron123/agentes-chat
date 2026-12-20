@@ -39,6 +39,43 @@ export const CallModels: StoryObj = {
   ...settingsScreen(`/org/${ORG_ID}/settings/voice`, { state: { voiceCalls: live() } }),
   tags: ["phone-widths", "long-text"],
 };
+export const RealtimeCaptions: StoryObj = {
+  ...settingsScreen(`/org/${ORG_ID}/settings/voice`, {
+    state: {
+      voiceCalls: fakeVoiceCalls({
+        support: { providers: ["openai"], speechSpeed: true, captionCheck: true, liveSessions: true },
+        settings: {
+          revision: "sample",
+          mode: "openai",
+          voices: { openai: "marin" },
+          configured: ["openai"],
+          captionCheck: true,
+          agents: [],
+        },
+      }),
+    },
+  }),
+  tags: ["phone-widths", "long-text"],
+};
+export const LiveSession: StoryObj = {
+  ...settingsScreen(`/org/${ORG_ID}/settings/voice`, {
+    state: {
+      voiceCalls: fakeVoiceCalls({
+        support: { providers: ["live"], speechSpeed: true, liveSessions: true },
+        settings: {
+          revision: "sample",
+          mode: "live",
+          voices: { live: "bossa" },
+          configured: ["openai"],
+          speed: 1,
+          live: { minutes: 15, eagerness: "low" },
+          agents: [],
+        },
+      }),
+    },
+  }),
+  tags: ["phone-widths", "long-text"],
+};
 export const PerAgent: StoryObj = {
   ...settingsScreen(`/org/${ORG_ID}/settings/voice`, {
     state: { voiceCalls: live() },

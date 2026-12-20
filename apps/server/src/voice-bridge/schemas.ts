@@ -206,10 +206,13 @@ export const VoiceEvents = z.object({ events: z.array(VoiceEventSchema).max(200)
 
 export const VoiceOk = z.object({ ok: z.literal(true) }).openapi("VoiceOk");
 
-const AudioProfile = z.object({ provider: z.enum(["gemini", "openai", "elevenlabs"]), revision: z.uuid() }).strict();
+const AudioProfile = z
+  .object({ provider: z.enum(["gemini", "openai", "live", "elevenlabs"]), revision: z.uuid() })
+  .strict();
 export const VoiceContext = z
   .object({
     audio: AudioProfile.optional(),
+    captionCheck: z.literal(true).optional(),
     speechSpeed: z.literal(CALL_SPEECH_SPEEDS).optional(),
     call: z.object({
       orgId: z.uuid(),
@@ -288,6 +291,17 @@ export const VoiceReply = z
   })
   .openapi("VoiceReply");
 
+export const VoiceLive = VoiceReply.pick({ callId: true, agentId: true, system: true, notes: true })
+  .extend({
+    profile: AudioProfile.extend({ provider: z.literal("live") }),
+    speaker: z.string().regex(/^u:[A-Za-z0-9_-]{1,64}$/),
+    group: z.boolean(),
+    messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(4000) })).max(16),
+    sdp: z.string().startsWith("v=0").max(48_000),
+  })
+  .strict()
+  .openapi("VoiceLive");
+
 export const VoicePrepare = z
   .object({
     callId: z.uuid(),
@@ -306,6 +320,7 @@ export const VoiceAudio = z
         profile: AudioProfile.extend({ provider: z.enum(["gemini", "openai"]) }),
         speaker: z.string().regex(/^u:[A-Za-z0-9_-]{1,64}$/),
         audio: z.base64().min(4268).max(1_280_000),
+        checkCaption: z.literal(true).optional(),
       })
       .strict(),
     z

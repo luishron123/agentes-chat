@@ -3,7 +3,13 @@
  * `call.*` events. The media itself goes to the media server named in a join answer, never through core.
  */
 
-import type { CallAudioMode, CallAudioProvider, CallSpeechSpeed } from "@agenteschat/providers/call-voices";
+import type {
+  CallAudioKey,
+  CallAudioMode,
+  CallAudioProvider,
+  CallSpeechSpeed,
+  LivePreferences,
+} from "@agenteschat/providers/call-voices";
 import type { CallMarks } from "../lib/call-room";
 import type { CallAgentActivity } from "../lib/call-store";
 
@@ -12,6 +18,8 @@ export * from "@agenteschat/providers/call-voices";
 export interface CallAudioSupport {
   providers: CallAudioProvider[];
   speechSpeed?: boolean;
+  liveSessions?: boolean;
+  captionCheck?: boolean;
   transcriptionModel?: string;
   speechModel?: string;
 }
@@ -26,19 +34,37 @@ export interface CallAudioSettings {
   mode: CallAudioMode;
   speed?: CallSpeechSpeed;
   voices: Voices;
-  configured: CallAudioProvider[];
-  agents: { agentId: string; mode: CallAudioMode | null; voices: Voices; speed?: CallSpeechSpeed }[];
+  live?: LivePreferences;
+  captionCheck?: boolean;
+  configured: CallAudioKey[];
+  agents: {
+    agentId: string;
+    mode: CallAudioMode | null;
+    voices: Voices;
+    speed?: CallSpeechSpeed;
+    live?: LivePreferences;
+    captionCheck?: boolean;
+  }[];
 }
 export type CallAudioEdit =
-  | { action: "key"; provider: CallAudioProvider; apiKey: string }
-  | { action: "remove"; provider: CallAudioProvider }
-  | { action: "default"; mode: CallAudioMode; voice?: string; speed?: CallSpeechSpeed }
+  | { action: "key"; provider: CallAudioKey; apiKey: string }
+  | { action: "remove"; provider: CallAudioKey }
+  | {
+      action: "default";
+      mode: CallAudioMode;
+      voice?: string;
+      speed?: CallSpeechSpeed;
+      live?: LivePreferences;
+      captionCheck?: boolean;
+    }
   | {
       action: "agent";
       agentId: string;
       mode: CallAudioMode | null;
       voice?: string | null;
       speed?: CallSpeechSpeed | null;
+      live?: LivePreferences | null;
+      captionCheck?: boolean | null;
     };
 export interface VoiceListing {
   id: string;

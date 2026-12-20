@@ -1269,7 +1269,8 @@
       "computers": "urządzenia, maszyny, komputer, telefon",
       "storage": "pliki, S3, przechowywanie",
       "import": "eksport, import, migracja",
-      "audit": "dziennik, historia"
+      "audit": "dziennik, historia",
+      "captcha": "captcha, weryfikacja, przeglądarka, HTTPS, limit"
     }
   },
   "homeLayout": {

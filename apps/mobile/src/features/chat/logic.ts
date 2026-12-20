@@ -1,6 +1,7 @@
 import type {
   Agent,
   AgentQuestion,
+  Approval,
   LiveConsult,
   LiveRun,
   Message,
@@ -1107,6 +1108,11 @@ export function askTitleOf(card: {
   if (card.heading) return "heading";
   if (ASKING.has(card.kind) && card.lead) return "lead";
   return card.headless ? null : "kind";
+}
+
+/** A shared card can offer the decision without saying the agent asked me personally. */
+export function approvalAsksMe(approval: Pick<Approval, "canDecide">, neutral = false) {
+  return approval.canDecide && !neutral;
 }
 
 /** Other approvers belong on their own line. A decision or my own actions already say whose turn it is. */

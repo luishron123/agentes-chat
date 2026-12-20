@@ -37,6 +37,19 @@
     "voiceId": "ID suara ElevenLabs",
     "activate": "Pakai {{model}}",
     "standardInfo": "Model ruang kerja menulis jawaban. Suara lokal membacakannya.",
+    "responseTiming": "Kapan menjawab",
+    "patient": "Tunggu selama jeda",
+    "balanced": "Seimbang",
+    "quick": "Jawab lebih cepat",
+    "liveLimit": "Batas tiap agen per panggilan",
+    "captionCheck": "Periksa teks bahasa Portugis",
+    "localCheck": "Hanya di server",
+    "captionCost": "Jika diaktifkan, GPT-Transcribe menerima bagian ucapan yang kurang jelas hingga 5 detik dari audio yang dikirim ke GPT-Realtime. Biaya OpenAI sebesar US$0,0045 per menit yang diperiksa.",
+    "liveCost": "US$0,05 per menit aktif, tambah US$0,02 untuk video. Minimal 15 detik per koneksi.",
+    "livePolicy": "Menggunakan kunci OpenAI. OpenAI menerima ucapan, konteks, dan video yang Anda izinkan. Dalam grup, hanya agen yang dipilih yang menjawab saat gilirannya.",
+    "liveDisclosure": "GPT-Live menerima ucapan dan konteks. Video langsung dikenai biaya tambahan.",
+    "liveScreen": "Kirim layar langsung ke GPT-Live",
+    "liveCamera": "Kirim video kamera langsung ke GPT-Live",
     "liveInfo": "{{name}} menerima audio, konteks, dan gambar layar yang diizinkan. Jawaban suara dikenai biaya sesuai pemakaian.",
     "readInfo": "Model ruang kerja menjawab. ElevenLabs hanya menerima teks jawaban dan mengenakan biaya pembacaan.",
     "localInfo": "Transkripsi lokal dipakai untuk teks dan ringkasan. Pesan suara diatur terpisah.",
@@ -5650,6 +5663,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "Jawab {{person}} sekali",
+      "always": "Selalu untuk {{person}}",
+      "everyone": "Semua orang",
+      "no": "Tidak"
+    },
     "expiredChip": "Kedaluwarsa · {{when}}",
     "canceledChip": "Dibatalkan · {{when}}",
     "line": {
@@ -5880,7 +5899,9 @@
         "pull_request_review_write": "Tinjau PR #{{number}} di {{repo}}",
         "actions_run_trigger": "Jalankan {{method}} di {{repo}}",
         "delete_repository": "Hapus repositori {{repo}}"
-      }
+      },
+      "answer_with_plan": "Menjawab {{person}} dengan paket milik {{owner}}",
+      "answer_with_plan_routine": "Menjalankan rutinitas “{{routine}}” untuk {{person}} dengan paket milik {{owner}}"
     }
   },
   "home": {
@@ -6648,29 +6669,38 @@
         "efforts": {
           "auto": "Otomatis",
           "none": "Default model",
+          "minimal": "Minimal",
           "low": "Rendah",
           "medium": "Sedang",
           "high": "Tinggi",
           "xhigh": "Sangat tinggi",
-          "max": "Maksimum"
+          "max": "Maksimum",
+          "ultra": "Ultra",
+          "persistent": "Persistent · hingga 24 jam"
         },
         "effortsLower": {
           "auto": "otomatis",
+          "minimal": "minimal",
           "low": "rendah",
           "medium": "sedang",
           "high": "tinggi",
           "xhigh": "sangat tinggi",
-          "max": "maksimum"
+          "max": "maksimum",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "Model Otomatis memilih upaya tiap tugas. Pilih model untuk menetapkan upayanya.",
+          "minimal": "Sedikit penalaran untuk menjawab lebih cepat.",
           "low": "Menjawab cepat. Cocok untuk pertanyaan sederhana.",
           "medium": "Default. Berpikir cukup hampir setiap saat.",
           "mediumKey": "Berpikir cukup hampir setiap saat.",
           "none": "Model berpikir seperti biasanya. Pilih tingkat untuk menetapkan upaya.",
           "high": "Berpikir lebih banyak untuk tugas sulit. Lebih lambat dan lebih mahal.",
           "xhigh": "Berpikir lebih lama dari tinggi untuk tugas tersulit. Lebih lambat dan lebih mahal lagi.",
-          "max": "Berpikir semaksimal mungkin. Jauh lebih lambat dan lebih mahal."
+          "max": "Berpikir semaksimal mungkin. Jauh lebih lambat dan lebih mahal.",
+          "ultra": "Mungkin lebih lama dan memakai kuota lebih banyak dari Maksimum.",
+          "persistent": "Bisa bekerja hingga 24 jam dan memakai lebih banyak kredit atau kuota."
         },
         "speed": "Kecepatan",
         "speeds": {
@@ -7179,6 +7209,14 @@
       "done": "Selesai",
       "hidden": "Hanya admin dan {{owner}} yang melihat proses.",
       "errors": {
+        "captcha_budget_mismatch": "Anggaran CAPTCHA berubah secara tak terduga. Tidak ada biaya lebih lanjut. Percobaan ini perlu ditinjau.",
+        "captcha_cancellation_unsupported": "Penyedia CAPTCHA ini tidak dapat membatalkan pekerjaan yang sedang berjalan. Kamu dapat mengambil alih browser.",
+        "captcha_fallback_not_allowed": "Penyedia CAPTCHA lain tidak dapat digunakan untuk percobaan ini.",
+        "captcha_no_fallback": "Tidak ada penyedia CAPTCHA yang dapat menyelesaikan tantangan ini. Ambil alih browser.",
+        "captcha_provider_unavailable": "Penyedia CAPTCHA tidak tersedia. Ambil alih browser atau coba lagi nanti.",
+        "captcha_reconciliation_required": "Biaya penyedia CAPTCHA harus direkonsiliasi sebelum percobaan lain.",
+        "captcha_submission_in_flight": "Pengiriman ke penyedia CAPTCHA masih diperiksa. Tunggu hasilnya daripada memulai pengiriman lain.",
+        "invalid_captcha_charge": "Penyedia CAPTCHA mengembalikan biaya yang tidak valid. Percobaan ini tidak dianggap diterima.",
         "budget_exceeded": "Anggaran bulanan sudah habis.",
         "too_many_tool_calls": "Melewati batas alat untuk satu proses.",
         "stuck": "Berhenti karena macet.",
@@ -19571,7 +19609,8 @@
       "about": "Tentang agentes.chat",
       "generalPersonal": "Tentang kamu",
       "keysPersonal": "AI dan aplikasi",
-      "membersPersonal": "Orang"
+      "membersPersonal": "Orang",
+      "captcha": "Pemulihan tantangan"
     },
     "advanced": "Lanjutan",
     "tab": {
@@ -19606,7 +19645,8 @@
       "usagePersonal": "Seberapa banyak AI yang dipakai agen-agenmu, dan paketmu.",
       "connectorsPersonal": "Aplikasi dan server MCP-mu, dihubungkan sekali untuk agen-agenmu.",
       "membersPersonal": "Siapa yang ada di sini bersamamu.",
-      "rolesPersonal": "Apa yang bisa dilakukan setiap orang di sini. Pemilik bisa melakukan semuanya."
+      "rolesPersonal": "Apa yang bisa dilakukan setiap orang di sini. Pemilik bisa melakukan semuanya.",
+      "captcha": "Pemulihan otomatis verifikasi browser di situs HTTPS, jatah, dan data yang dibagikan."
     },
     "about": {
       "basedOn": "Berdasarkan <site>agentes.chat</site> oleh AGENTESCHAT, LLC",
@@ -19930,6 +19970,11 @@
         "jev": "Agen mengirim stiker sendiri hanya dengan Jev.",
         "jevLink": "Siapkan Jev"
       }
+    },
+    "captcha": {
+      "enabled": "Penyelesaian CAPTCHA otomatis",
+      "disclosureText": "Percobaan dapat membagikan URL halaman, kunci verifikasi publik situs, dan tindakan verifikasi. Jika diperlukan, user agent yang dikembalikan penyedia juga dibagikan. Kredensial dan respons penyedia tidak pernah muncul di sini.",
+      "saveFailed": "Verifikasi otomatis tidak dapat disimpan. Coba lagi."
     }
   },
   "personalMode": {
@@ -21703,6 +21748,10 @@
       "label": "Ganti profil browser",
       "description": "Beralih antara browser milik agen sendiri dan profil bersama yang boleh dipakainya."
     },
+    "browser_solve": {
+      "label": "Verifikasi otomatis",
+      "description": "Memeriksa jawaban di halaman tujuan. CAPTCHA yang diselesaikan penyedia bukan berarti diterima."
+    },
     "desktop_ask_person": {
       "label": "Minta bantuan di desktop",
       "description": "Meminta seseorang melakukan sesuatu di desktop agen (misalnya masuk ke aplikasi) dan menunggu sampai selesai."
@@ -22065,8 +22114,12 @@
         "browser_ask_person": "Meminta bantuan",
         "browser_close": "Menutup browser",
         "browser_profile": "Beralih ke profil {{detail}}",
-        "other": "Memakai browser"
-      }
+        "other": "Memakai browser",
+        "browser_solve": "Verifikasi otomatis"
+      },
+      "captchaPending": "Verifikasi otomatis sedang berlangsung",
+      "captchaCancelFailed": "Verifikasi otomatis tidak dapat dibatalkan.",
+      "captchaCancelRefused": "Penyedia tidak membatalkan percobaan ini. Anda dapat mengambil alih browser."
     }
   },
   "standing": {

@@ -1023,7 +1023,8 @@
       "computers": "기기, 머신, 컴퓨터, 휴대폰",
       "storage": "파일, S3, 저장소",
       "import": "내보내기, 가져오기, 이전",
-      "audit": "로그, 기록"
+      "audit": "로그, 기록",
+      "captcha": "captcha, 확인, 브라우저, HTTPS, 허용량"
     }
   },
   "homeLayout": {

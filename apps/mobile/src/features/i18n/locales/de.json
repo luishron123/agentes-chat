@@ -1105,7 +1105,8 @@
       "computers": "Geräte, Rechner, Computer, Handy",
       "storage": "Dateien, S3, Speicher",
       "import": "exportieren, importieren, migrieren",
-      "audit": "Protokoll, Verlauf"
+      "audit": "Protokoll, Verlauf",
+      "captcha": "captcha, Verifizierung, Browser, HTTPS, Kontingent"
     }
   },
   "homeLayout": {

@@ -230,11 +230,16 @@ export function aiChoiceModels(
   if (row.type === "key") {
     const k = row.apiKey;
     const chosen = same ? (ctx.current?.model ?? AUTO) : AUTO;
-    const list = ctx.models.filter((m) =>
+    const available = ctx.models.filter((m) =>
       k?.endpoint
         ? m.endpoint?.credentialId === k.id
-        : m.provider === k?.provider && m.pick !== false && (!m.listedBy || (!!k && m.listedBy.includes(k.id))),
+        : m.provider === k?.provider && (!m.listedBy || (!!k && m.listedBy.includes(k.id))),
     );
+    // Google lists Helium under two ids. Keep an existing selection verbatim.
+    const list =
+      k?.provider === "gemini" && available.some((m) => m.id === "gemini-helium")
+        ? available.filter((m) => m.id !== "gemini-4-helium" || chosen === m.id)
+        : available;
     return [
       { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint"), checked: isAuto(chosen) },
       ...(!isAuto(chosen) && !list.some((m) => m.id === chosen)
@@ -268,11 +273,11 @@ export const aiChoiceEfforts = (
   row: AiChoiceRow,
   model: string | null | undefined,
   options: readonly BrainOption[],
-  catalog?: readonly Pick<Model, "id" | "efforts">[],
+  catalog?: readonly Pick<Model, "id" | "efforts" | "effortsByKey">[],
 ): readonly EffortLevel[] =>
   row.type === "workspace"
     ? []
-    : effortLevelsFor(row.brain, model, options, { catalog, provider: row.account?.provider });
+    : effortLevelsFor(row.brain, model, options, { catalog, provider: row.account?.provider, keyId: row.apiKey?.id });
 
 /** The choice a row makes, keeping the model and effort when the brain (and API key) stays. */
 export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice {
@@ -288,8 +293,10 @@ export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice
     row.account.modelOptions &&
     !row.account.modelOptions.some((m) => m.value === current.model || m.modelId === current.model);
   const keep = current?.brain === row.brain && !unavailable && (row.type !== "key" || sameKey);
+  const extended = current?.effort === "persistent" || current?.effort === "ultra";
+  const accountChanged = row.type !== "key" && (row.account?.id ?? null) !== (current?.account ?? null);
   const rest = keep
-    ? { model: current?.model ?? null, effort: current?.effort ?? null }
+    ? { model: current?.model ?? null, effort: extended && accountChanged ? null : (current?.effort ?? null) }
     : { model: row.type === "key" && current?.brain === "model" ? AUTO : null, effort: null };
   if (row.type === "plan" && row.account)
     return {
@@ -316,7 +323,16 @@ export function accountChange(
   if (row.type === "plan" && choice.model === AUTO) return { choice, confirm: AUTO };
   if (row.type !== "key" || !row.apiKey) return { choice };
   const canKeep = available.some((m) => m.value === current.model && !m.unlisted);
-  if (canKeep) return { choice: { ...choice, model: current.model, effort: current.effort } };
+  if (canKeep) {
+    const extended = current.effort === "persistent" || current.effort === "ultra";
+    return {
+      choice: {
+        ...choice,
+        model: current.model,
+        effort: extended && !keyChosen(current, row.apiKey) ? null : current.effort,
+      },
+    };
+  }
   if (row.apiKey.endpoint) {
     const qualified = modelOnKey(row.apiKey, current.model, []).model;
     const model =

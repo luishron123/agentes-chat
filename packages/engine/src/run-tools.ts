@@ -1147,6 +1147,7 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
       threadRootId: approval.threadRootId,
       runId: run.id,
       exceptId: approval.id,
+      tool: approval.tool,
     });
     if (joined && (await linkRunActions(tx, run.orgId, run.id, joined)) > 0) out.withReceipts.push(joined);
     const messageId = joined ?? (await card(to, `Approval request: ${approval.title}`, meta)).id;

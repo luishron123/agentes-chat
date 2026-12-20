@@ -16,9 +16,12 @@ import {
   createCredential,
   createOrganization,
   enableModelListing,
+  invalidateDefaults,
   modelInfoFor,
   pickerModels,
   refreshListedModels,
+  refreshProviderCatalog,
+  rotateCredential,
   updateAgent,
   updateOrgSettings,
 } from "../src";
@@ -32,7 +35,7 @@ afterEach(async () => {
 });
 
 /** OpenAI's list as a fake answers it, and every ask it got. */
-function fakeOpenAI(answer: () => Response = () => Response.json({ data: LISTED })) {
+function fakeOpenAI(answer: () => Response | Promise<Response> = () => Response.json({ data: LISTED })) {
   const asked: string[] = [];
   const http = (async (url: string, init: RequestInit) => {
     // The fixture's Claude key is asked too, at Anthropic's address: it lists nothing here.
@@ -109,7 +112,7 @@ test("the budget is checked at the estimate: a call the catalog's model fits in 
   expect(f.openaiProvider.calls.map((c) => c.request.model)).toEqual(["gpt-6.2-sol"]);
 });
 
-test("a list that fails keeps the last one, and is asked again only after the hour", async () => {
+test("a list that fails keeps the last one, and is asked again only when due", async () => {
   f = await setup({ reply: () => ({ chunks: ["ok"] }) });
   let up = true;
   const openai = fakeOpenAI(() => (up ? Response.json({ data: LISTED }) : new Response("down", { status: 503 })));
@@ -124,7 +127,7 @@ test("a list that fails keeps the last one, and is asked again only after the ho
     .from(schema.providerCredentials)
     .where(eq(schema.providerCredentials.provider, "openai"));
   expect(cred?.options.listed?.models.map((m) => m.id)).toEqual(["gpt-7-nova", "gpt-6.2-sol"]);
-  // The failed ask waits the hour like a good one.
+  // The failed ask waits the usual interval.
   await pickerModels(f.db, [f.org.id]);
   expect(openai.asked).toHaveLength(2);
 });
@@ -189,7 +192,7 @@ test("a model two workspaces' keys list is offered in each: the picker keeps bot
   }
 });
 
-test("a key that can't be opened keeps its last list and waits the hour like any other", async () => {
+test("a key that can't be opened keeps its last list and waits the normal interval", async () => {
   f = await setup({ reply: () => ({ chunks: ["ok"] }) });
   const openai = fakeOpenAI();
   await withOpenAIKey(f, openai.http);
@@ -212,6 +215,109 @@ test("a key that can't be opened keeps its last list and waits the hour like any
     .from(schema.providerCredentials)
     .where(eq(schema.providerCredentials.provider, "openai"));
   expect(cred?.options.listed).toMatchObject({ at: expect.any(String), models: [] });
+});
+
+test("background refresh discovers a new model and per-key levels with no picker, preserves good data on failure", async () => {
+  f = await setup();
+  let up = true;
+  let version = "first";
+  const provider = fakeOpenAI(() =>
+    up
+      ? Response.json({
+          data: [
+            {
+              id: `gpt-${version}`,
+              supportedReasoningEfforts: [{ reasoningEffort: "medium" }, { reasoningEffort: "max" }],
+            },
+            { id: "gpt-6.3-astra", reasoning_efforts: ["low", "high"] },
+          ],
+        })
+      : new Response("down", { status: 503 }),
+  );
+  await withOpenAIKey(f, provider.http);
+  await refreshProviderCatalog(f.db, () => true);
+  expect(provider.asked).toHaveLength(0);
+  await Promise.all([refreshProviderCatalog(f.db), refreshProviderCatalog(f.db)]);
+  expect(provider.asked).toHaveLength(1);
+  const [cred] = await f.db
+    .select()
+    .from(schema.providerCredentials)
+    .where(eq(schema.providerCredentials.provider, "openai"));
+  if (!cred?.options.listed) throw new Error("missing list");
+  const expire = async () => {
+    const [row] = await f.db
+      .select()
+      .from(schema.providerCredentials)
+      .where(eq(schema.providerCredentials.id, cred.id));
+    if (!row?.options.listed) throw new Error("missing list");
+    await f.db
+      .update(schema.providerCredentials)
+      .set({
+        options: {
+          ...row.options,
+          listed: { ...row.options.listed, at: new Date(Date.now() - 16 * 60_000).toISOString() },
+        },
+      })
+      .where(eq(schema.providerCredentials.id, cred.id));
+    invalidateDefaults(f.org.id);
+  };
+  version = "second";
+  await refreshProviderCatalog(f.db);
+  expect(provider.asked).toHaveLength(1);
+  await expire();
+  await refreshProviderCatalog(f.db);
+  expect(provider.asked).toHaveLength(2);
+  const picker = new Map(await pickerModels(f.db, [f.org.id]));
+  expect(picker.has("gpt-first")).toBe(false);
+  expect(picker.get("gpt-second")?.effortsByKey?.[cred.id]).toEqual(["medium", "max"]);
+  expect(picker.get("gpt-6.3-astra")?.effortsByKey?.[cred.id]).toEqual(["low", "high", "persistent"]);
+  expect(new Map(await pickerModels(f.db)).get("gpt-6.3-astra")?.effortsByKey).toBeUndefined();
+  up = false;
+  await expire();
+  await refreshProviderCatalog(f.db);
+  expect(provider.asked).toHaveLength(3);
+  expect(new Map(await pickerModels(f.db, [f.org.id])).has("gpt-second")).toBe(true);
+});
+
+test("an in-flight response cannot populate a replacement key, even before its first successful read", async () => {
+  f = await setup();
+  const db = f.db;
+  const read = async () =>
+    (await db.select().from(schema.providerCredentials).where(eq(schema.providerCredentials.provider, "openai")))[0];
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let old = true;
+  const provider = fakeOpenAI(async () => {
+    if (!old) return Response.json({ data: [{ id: "gpt-replacement" }] });
+    entered.resolve();
+    await gate.promise;
+    return Response.json({ data: [{ id: "gpt-stale" }] });
+  });
+  await withOpenAIKey(f, provider.http);
+  const first = await read();
+  if (!first) throw new Error("missing key");
+  const running = refreshProviderCatalog(db);
+  await entered.promise;
+  try {
+    await rotateCredential(
+      db,
+      f.keyWrapper,
+      f.owner.id,
+      f.org.id,
+      first.id,
+      {
+        apiKey: "replacement-fixture-key",
+      },
+      { fetch: provider.http },
+    );
+    old = false;
+  } finally {
+    gate.resolve();
+    await running;
+  }
+  expect((await read())?.options.listed).toBeUndefined();
+  await refreshProviderCatalog(db);
+  expect((await read())?.options.listed?.models.map((m) => m.id)).toEqual(["gpt-replacement"]);
 });
 
 test("refreshing one key is throttled and an empty upstream response keeps its last successful list", async () => {

@@ -45,6 +45,21 @@ export const ptBR = {
     voiceId: "ID da voz da ElevenLabs",
     activate: "Usar {{model}}",
     standardInfo: "O modelo de respostas do espaço escreve. A voz local lê em voz alta.",
+    responseTiming: "Quando responder",
+    patient: "Esperar nas pausas",
+    balanced: "Equilibrado",
+    quick: "Responder mais cedo",
+    liveLimit: "Limite por agente na chamada",
+    captionCheck: "Conferir legendas em português",
+    localCheck: "Só no servidor",
+    captionCost:
+      "Se ativado, o GPT-Transcribe recebe trechos duvidosos de até 5 segundos da fala enviada ao GPT-Realtime. A OpenAI cobra US$ 0,0045 por minuto verificado.",
+    liveCost: "US$ 0,05 por minuto ativo, mais US$ 0,02 com vídeo. Mínimo de 15 segundos por conexão.",
+    livePolicy:
+      "Usa a chave da OpenAI, que recebe fala, contexto e vídeo autorizado. Em grupo, só fala o agente escolhido na vez.",
+    liveDisclosure: "O GPT-Live recebe sua fala e o contexto. Vídeo ao vivo tem custo extra.",
+    liveScreen: "Enviar tela ao vivo ao GPT-Live",
+    liveCamera: "Enviar câmera ao vivo ao GPT-Live",
     liveInfo: "{{name}} recebe áudio, contexto e imagens da tela que você autorizar. Responde por voz e cobra por uso.",
     readInfo: "O modelo do espaço responde. A ElevenLabs recebe só o texto da resposta e cobra pela leitura.",
     localInfo:
@@ -6339,6 +6354,13 @@ export const ptBR = {
     },
   },
   approval: {
+    /** A plan ask's buttons, for the plan's owner or an admin: `person` (first name) is whom it would answer. */
+    planAsk: {
+      once: "Responder {{person}} uma vez",
+      always: "Sempre para {{person}}",
+      everyone: "Todos",
+      no: "Não",
+    },
     expiredChip: "Expirou · {{when}}",
     canceledChip: "Cancelado · {{when}}",
     /** After an approved request's outcome on a shared card: it runs in the order asked. */
@@ -6586,6 +6608,10 @@ export const ptBR = {
       },
       deleteNamed: "Apagar {{target}}",
       vault_make_password: "Criar uma senha",
+      /** A plan ask (`answer_with_plan`): the agent's plan doesn't answer `person` yet; `owner`: the plan's owner. */
+      answer_with_plan: "Responder {{person}} com o plano de {{owner}}",
+      /** The same ask for a routine's run (`origin` names it): `person` is its creator. */
+      answer_with_plan_routine: "Rodar a rotina «{{routine}}» para {{person}} com o plano de {{owner}}",
       pg_query: "Consultar {{target}}",
       request_approval: {
         merge: "Fazer merge de {{target}}",
@@ -7460,22 +7486,29 @@ export const ptBR = {
         efforts: {
           auto: "Automático",
           none: "Padrão do modelo",
+          minimal: "Mínimo",
           low: "Baixo",
           medium: "Médio",
           high: "Alto",
           xhigh: "Muito alto",
           max: "Máximo",
+          ultra: "Ultra",
+          persistent: "Persistent · até 24 h",
         },
         effortsLower: {
           auto: "automático",
+          minimal: "mínimo",
           low: "baixo",
           medium: "médio",
           high: "alto",
           xhigh: "muito alto",
           max: "máximo",
+          ultra: "ultra",
+          persistent: "persistent",
         },
         effortText: {
           auto: "O modelo Automático escolhe o esforço de cada tarefa. Escolha um modelo para fixar o esforço.",
+          minimal: "Usa pouca reflexão e prioriza a velocidade.",
           low: "Responde rápido. Bom para perguntas simples.",
           medium: "O padrão. Pensa o suficiente na maioria das vezes.",
           mediumKey: "Pensa o suficiente na maioria das vezes.",
@@ -7483,6 +7516,8 @@ export const ptBR = {
           high: "Pensa mais em tarefas difíceis. Demora e gasta mais.",
           xhigh: "Pensa mais que o alto nas tarefas mais difíceis. Demora e gasta ainda mais.",
           max: "Pensa o máximo que puder. Bem mais lento e caro.",
+          ultra: "Pode demorar e consumir mais do plano que o Máximo.",
+          persistent: "Pode trabalhar por até 24 horas e consumir mais créditos ou limite do plano.",
         },
         /** Velocidade (ADR 0149): shown on a ChatGPT plan with a model that has Fast mode. `2,5×` is OpenAI's rate. */
         speed: "Velocidade",
@@ -8143,6 +8178,20 @@ export const ptBR = {
         provider_said: "A resposta de {{provider}}: {{detail}}",
         canceled: "Alguém parou a tarefa.",
         interrupted: "Interrompida porque o servidor reiniciou.",
+        captcha_budget_mismatch:
+          "A franquia de CAPTCHA mudou inesperadamente. Nenhuma nova cobrança foi feita. A tentativa precisa de revisão.",
+        captcha_cancellation_unsupported:
+          "Este provedor de CAPTCHA não consegue cancelar o trabalho em andamento. Você pode assumir o navegador.",
+        captcha_fallback_not_allowed: "O outro provedor de CAPTCHA não pode ser usado nesta tentativa.",
+        captcha_no_fallback: "Não resta nenhum provedor de CAPTCHA para este desafio. Assuma o navegador.",
+        captcha_provider_unavailable:
+          "O provedor de CAPTCHA está indisponível. Assuma o navegador ou tente de novo mais tarde.",
+        captcha_reconciliation_required:
+          "A cobrança do provedor de CAPTCHA precisa ser reconciliada antes de outra tentativa.",
+        captcha_submission_in_flight:
+          "O envio ao provedor de CAPTCHA ainda está sendo verificado. Espere o resultado em vez de iniciar outro.",
+        invalid_captcha_charge:
+          "O provedor de CAPTCHA devolveu uma cobrança inválida. A tentativa não foi considerada aceita.",
         missing_credential: "Falta uma chave {{provider}} no workspace.",
         credential_revoked: "A chave deste agente foi revogada.",
         credential_unreadable:
@@ -21059,6 +21108,7 @@ export const ptBR = {
       access: "Agentes e acesso",
       connectors: "Aplicativos",
       skills: "Skills",
+      captcha: "Recuperação de desafios",
       storage: "Armazenamento",
       computers: "Computadores",
       devices: "Dispositivos",
@@ -21076,6 +21126,12 @@ export const ptBR = {
       keysPersonal: "IA e apps",
       membersPersonal: "Pessoas",
     },
+    captcha: {
+      enabled: "Resolução automática de CAPTCHA",
+      disclosureText:
+        "As tentativas podem compartilhar a URL da página, a chave pública de verificação do site e a ação de verificação. Quando necessário, também compartilham o user agent retornado pelo provedor. Credenciais e respostas do provedor nunca aparecem aqui.",
+      saveFailed: "Não deu para salvar a verificação automática. Tente de novo.",
+    },
     advanced: "Avançado",
     tab: { account: "Perfil" },
     sectionText: {
@@ -21092,6 +21148,8 @@ export const ptBR = {
       access: "O que cada agente pode usar: um nível por app.",
       connectors: "Apps e servidores MCP, conectados para a equipe ou só para você.",
       skills: "Instruções que os agentes abrem quando precisam.",
+      captcha:
+        "Recuperação automática de verificações no navegador em sites HTTPS, sua franquia e os dados compartilhados.",
       storage: "Onde ficam os arquivos do workspace.",
       usage: "As contas de IA do workspace, e quanto cada pessoa e agente usa.",
       audit: "O que os agentes fizeram fora da conversa e o que as pessoas mudaram.",
@@ -23450,6 +23508,10 @@ export const ptBR = {
       label: "Pedir ajuda no navegador",
       description: "Pede para uma pessoa fazer algo na página (como entrar numa conta) e espera ela terminar.",
     },
+    browser_solve: {
+      label: "Resolver CAPTCHA",
+      description: "Pede ao provedor configurado do workspace para resolver o CAPTCHA atual e lê a página de novo.",
+    },
     browser_close: {
       label: "Fechar o navegador",
       description: "Fecha o navegador do agente. Os logins continuam salvos.",
@@ -23859,6 +23921,9 @@ export const ptBR = {
       title: "No navegador",
       live: "Ao vivo",
       takeover: "Assumir",
+      captchaPending: "Verificação automática em andamento",
+      captchaCancelFailed: "Não deu para cancelar a verificação automática.",
+      captchaCancelRefused: "O provedor não cancelou esta tentativa. Você pode assumir o navegador.",
       stop: "Parar",
       stopAsk: "Parar o {{name}}?",
       stopAsk_female: "Parar a {{name}}?",
@@ -23886,6 +23951,7 @@ export const ptBR = {
         browser_make_password: "Criou uma senha",
         browser_wait: "Esperou a página",
         browser_screenshot: "Tirou um print",
+        browser_solve: "Verificação automática",
         browser_ask_person: "Pediu ajuda",
         browser_close: "Fechou o navegador",
         browser_profile: "Trocou para o perfil {{detail}}",

@@ -1,4 +1,5 @@
 import { and, desc, type Executor, eq, gt, rowsOf, schema, sql } from "@agenteschat/db";
+import { askedOfSql, decidableBySql } from "./approvals";
 import { UUID } from "./authority";
 import { CONFIDENTIAL_STUB, confidentialThreadSql } from "./confidential";
 import { ago, cutText, fromNow } from "./format";
@@ -155,29 +156,55 @@ export interface OpenApproval {
 /** The most approval cards the block lists; it reads one more to say older ones wait too. */
 export const MAX_OPEN_APPROVALS = 8;
 
+// Several rows can share a card. Its leading request can already be closed.
+// Do not trust a dangling message id or metadata for a card from another room.
+const cardPresent = () => sql`${messages.deletedAt} is null and (
+  ${messages.meta}->>'approvalId' = ${approvals.id}::text or exists (
+    select 1 from ${approvals} lead_card
+    where lead_card.org_id = ${approvals.orgId} and lead_card.channel_id = ${approvals.channelId}
+      and lead_card.message_id = ${approvals.messageId} and lead_card.agent_id = ${approvals.agentId}
+      and lead_card.id = case when ${messages.meta}->>'approvalId' ~* ${UUID.source}
+        then (${messages.meta}->>'approvalId')::uuid end
+  )
+)`;
+
 /**
  * The agent's own pending approval cards across ordinary rooms or inside one separate chat, newest first: one statement on the approvals'
  * `(org_id, status, created_at)` index. Whether each may be described here is decided in it too, for the few rows read.
  */
-export async function openApprovalsOf(
+function approvalRows(
   db: Executor,
   orgId: string,
   agentId: string,
   channelId: string,
-): Promise<OpenApproval[]> {
-  const rows = await db
+  part: "own" | "here" | "settled",
+  now: Date,
+  personId?: string | null,
+) {
+  const own = part === "own";
+  const sealed = confidentialThreadSql(sql`${approvals.orgId}`, sql`${approvals.threadRootId}`);
+  const pending = and(eq(approvals.status, "pending"), gt(approvals.expiresAt, now));
+  return db
     .select({
+      part: sql<string>`${part}::text`,
+      status: approvals.status,
+      asked:
+        part === "here" && personId
+          ? sql<boolean>`(${askedOfSql(personId)} and ${decidableBySql(personId)})`
+          : sql<boolean>`false`,
       id: approvals.id,
       title: approvals.title,
       tool: approvals.tool,
       channelId: approvals.channelId,
-      messageId: approvals.messageId,
+      messageId: sql<string | null>`case when ${messages.deletedAt} is null then ${messages.id} end`,
       threadId: messages.threadId,
       channelName: channels.name,
       channelKind: channels.kind,
       createdAt: approvals.createdAt,
       expiresAt: approvals.expiresAt,
-      shown: sql<boolean>`(not ${confidentialThreadSql(sql`${approvals.orgId}`, sql`${approvals.threadRootId}`)}
+      shown: !own
+        ? sql<boolean>`true`
+        : sql<boolean>`(not ${sealed}
         and (${approvals.channelId} = ${channelId}::uuid
           or (${channels.kind} = 'channel' and ${channels.visibility} = 'public')
           or (exists (select 1 from ${everyReaderSql(sql`${orgId}::uuid`, sql`${channelId}::uuid`)} h)
@@ -186,27 +213,208 @@ export async function openApprovalsOf(
     })
     .from(approvals)
     .innerJoin(channels, eq(channels.id, approvals.channelId))
-    .leftJoin(messages, and(eq(messages.orgId, approvals.orgId), eq(messages.id, approvals.messageId)))
+    .leftJoin(
+      messages,
+      and(
+        eq(messages.orgId, approvals.orgId),
+        eq(messages.id, approvals.messageId),
+        eq(messages.channelId, approvals.channelId),
+      ),
+    )
     .where(
       and(
         eq(approvals.orgId, orgId),
-        eq(approvals.status, "pending"),
-        eq(approvals.agentId, agentId),
+        part === "settled"
+          ? and(gt(approvals.createdAt, new Date(now.getTime() - 24 * 60 * 60 * 1000)), sql`not (${pending})`)
+          : pending,
+        own ? eq(approvals.agentId, agentId) : eq(approvals.channelId, channelId),
+        own ? undefined : sql`not ${sealed} and ${cardPresent()}`,
         // Apply the chat boundary before the limit and the audience check. Even the fact that a card
         // is waiting belongs to that chat. Two ordinary rooms both have a null conversation id.
-        sql`exists (select 1 from ${channels} origin
+        own
+          ? sql`exists (select 1 from ${channels} origin
           where origin.id = ${channelId}::uuid and origin.org_id = ${approvals.orgId}
-            and origin.conversation_id is not distinct from ${channels.conversationId})`,
-        gt(approvals.expiresAt, new Date()),
+            and origin.conversation_id is not distinct from ${channels.conversationId})`
+          : undefined,
       ),
     )
     .orderBy(desc(approvals.createdAt))
-    .limit(MAX_OPEN_APPROVALS + 1);
-  return rows.map(({ channelId: cid, messageId, threadId, ...r }) => ({
-    ...r,
-    shown: r.shown === true,
+    .limit(part === "settled" ? 4 : MAX_OPEN_APPROVALS + 1);
+}
+
+type CardRow = Awaited<ReturnType<typeof approvalRows>>[number];
+
+function asOpen(
+  orgId: string,
+  {
+    channelId: cid,
+    messageId,
+    threadId,
+    id,
+    title,
+    tool,
+    channelName,
+    channelKind,
+    createdAt,
+    expiresAt,
+    shown,
+  }: CardRow,
+): OpenApproval {
+  return {
+    id,
+    title,
+    tool,
+    channelName,
+    channelKind,
+    createdAt,
+    expiresAt,
+    shown: shown === true,
     link: messageId ? messageLink(orgId, { id: messageId, channelId: cid, threadId }) : null,
-  }));
+  };
+}
+
+export async function openApprovalsOf(
+  db: Executor,
+  orgId: string,
+  agentId: string,
+  channelId: string,
+): Promise<OpenApproval[]> {
+  return (await approvalRows(db, orgId, agentId, channelId, "own", new Date())).map((row) => asOpen(orgId, row));
+}
+
+export interface ApprovalPlace {
+  orgId: string;
+  channelId: string;
+  agentId: string;
+  personId?: string | null;
+}
+
+const CARD_RULE =
+  "For approval cards use this check over earlier messages, tool output or a colleague's report. A card may have closed while you waited. Only direct this person to a matching live card below, with its link. A decision alone never proves the action ran. Never claim you opened a card before the tool actually does so.";
+export const CARD_UNKNOWN =
+  "Approval status could not be verified. Do not claim there is a card to click, assume consent or repeat a request based on an earlier report.";
+
+/** Keep the ordinary turn at one database round trip, with separate bounds so other rooms
+ * cannot crowd out the current chat. Never relay the contents of a colleague's closed card. */
+export async function approvalContext(
+  db: Executor,
+  { orgId, agentId, channelId, personId }: ApprovalPlace,
+  now = new Date(),
+) {
+  const rows = await approvalRows(db, orgId, agentId, channelId, "own", now)
+    .unionAll(approvalRows(db, orgId, agentId, channelId, "here", now, personId))
+    .unionAll(approvalRows(db, orgId, agentId, channelId, "settled", now));
+  const by = (part: string) =>
+    rows.filter((r) => r.part === part).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const own = by("own")
+    .filter((r) => r.channelId !== channelId || !r.shown)
+    .map((r) => asOpen(orgId, r));
+  const here = by("here");
+  const recent = by("settled");
+  // An ordinary turn with no request history needs no extra prompt. The draft check
+  // below is independent and still catches claims about a nonexistent card.
+  if (!own.length && !here.length && !recent.length) return "";
+  const lines = here
+    .slice(0, MAX_OPEN_APPROVALS)
+    .flatMap((row) => (row.asked ? [openApprovalLine(asOpen(orgId, row), now.getTime())] : []));
+  return [
+    openRequestsBlock([], own),
+    "# Approval check in this conversation",
+    CARD_RULE,
+    ...(lines.length
+      ? ["Pending cards addressed to the person who wrote, including colleagues' requests:", ...lines]
+      : [
+          here.length
+            ? "No verified card to point this person to in this list. Someone else may need to decide."
+            : "No visible approval card pending here at this check.",
+        ]),
+    here.length > MAX_OPEN_APPROVALS ? "Older cards omitted. Do not guess their status." : null,
+    recent.length
+      ? "Recent closed requests here, newest first: " +
+        recent.map((r) => (r.status === "pending" ? "expired" : r.status)).join(", ") +
+        ". Never ask to approve these again."
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** A narrow second check for a draft explicitly claiming a clickable approval. A request
+ * for feedback, permission in ordinary text, code, quotes and directions for other apps
+ * are not evidence of an in-app card. These patterns never authorize or execute an action. */
+function cardClaim(text: string, request: string) {
+  if (!/aprov|approv/i.test(text)) return null;
+  const words = text
+    .replace(/\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|$)|^\s*>.*$/gm, "")
+    .replace(/[*_]/g, "")
+    .trim();
+  if (
+    !words ||
+    request.includes(words) ||
+    /\b(?:exemplo|exemplos|tutorial|rascunho|example|draft)\s*[:\n]/i.test(words)
+  )
+    return null;
+  const pt =
+    /\b(?:abri|abriu|abriram|criei|criou|enviei|mandei|deixei|gerei)\s+(?:(?:um|o|os|dois|uma|a|novos?|agora|já|te|para você)\s+){0,3}(?:pedidos?|solicitaç(?:ão|ões)|cart(?:ão|ões)|caixas?|cards?) de aprovaç(?:ão|ões)\b/i;
+  const click =
+    /\b(?:clique|clica|toque|aperte|pressione)\s+(?:aqui\s+)?(?:em |n[oa] |no botão )?["“'‘]?aprovar\b|\baprov(?:e|a|ar) (?:n[oa]|pela) (?:aba de |aba |cartão de |caixa de )?aprovaç(?:ão|ões)\b/i;
+  const inbox =
+    /\b(?:aprovaç(?:ão|ões) pendentes? (?:aqui|na (?:aba|caixa|conversa))|(?:aprove|aprova|aprovar) (?:o |no |esse |este )?(?:meu )?(?:cartão|card|pedido) de aprovação|(?:cartão|pedido|card) de aprovação (?:está |ficou )?pendente)\b/i;
+  const en =
+    /\b(?:opened|sent|created|posted) (?:you )?(?:an? |the )?approval (?:requests?|cards?)\b|\b(?:click|tap) (?:on )?(?:the )?["“'‘]?approve\b/i;
+  const line = words.split(/[.!?\n]/).find((s) => {
+    if (
+      /\b(?:expirou|aprovad[oa]s?|recusad[oa]s?|cancelad[oa]s?|aprovou|já decidiu|already approved|expired|denied|cancelled|canceled|rejected)\b/i.test(
+        s,
+      )
+    )
+      return false;
+    if (
+      /\b(?:não|nunca|quando|caso|se|como|when|if|how|never|don't|not)\s+(?:(?:você|eu|ele|ela|you|I)\s+)?(?:cliqu|abri|mandei|enviei|criei|aprovar|click|tap|sent|open)/i.test(
+        s,
+      )
+    )
+      return false;
+    return pt.test(s) || click.test(s) || inbox.test(s) || en.test(s);
+  });
+  if (!line || /\b(?:github|gitlab|banco|paypal|e-mail|email|slack|whatsapp|extern[oa]|external)\b/i.test(line))
+    return null;
+  return en.test(line) ? "en" : "pt";
+}
+
+/** Recheck before publishing. A concurrent decision can invalidate even a correct initial
+ * snapshot. Omit the check for a real tool pause, which posts its card in the same transaction. */
+export async function approvalClaimCheck(db: Executor, place: ApprovalPlace, text: string, request: string) {
+  const language = cardClaim(text, request);
+  if (!language) return null;
+  const rows = await approvalRows(
+    db,
+    place.orgId,
+    place.agentId,
+    place.channelId,
+    "here",
+    new Date(),
+    place.personId,
+  ).catch(() => null);
+  const refs = Array.from(text.matchAll(/\/org\/[\da-f-]+\/(?:c|threads)\/[\da-f-]+\?m=([\da-f-]{36})/gi), (m) => m[1]);
+  if (rows?.some((row) => (!place.personId || row.asked) && (!refs.length || refs.includes(row.messageId ?? ""))))
+    return null;
+  const verified = rows?.length === 0;
+  // Never infer a decision from absence, including when a different person is responsible.
+  const notice =
+    language === "pt"
+      ? verified
+        ? "Não há uma caixa de aprovação pendente nesta conversa. Nenhum clique é necessário aqui."
+        : "Não consegui confirmar uma caixa de aprovação para você nesta conversa."
+      : verified
+        ? "There is no pending approval card in this conversation. No click is needed here."
+        : "I could not verify an approval card for you in this conversation.";
+  return {
+    nudge:
+      "Not posted: your draft claims an approval card that is not currently verified for this person in this conversation. Rewrite the answer once without directing them to approve. Keep useful facts. Do not repeat an action, open a replacement request or call a tool. Absence of a card is neither consent nor proof of completion.",
+    // Preserve separate paragraphs about completed work if a rewrite is empty or repeats the instruction.
+    fallback: [notice, ...text.split(/\n{2,}/).filter((p) => !/aprov|approv/i.test(p) && p.trim())].join("\n\n"),
+  };
 }
 
 /** One card as the agent reads it: what, where, when; a hidden one only that it waits. */

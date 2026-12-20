@@ -1023,7 +1023,8 @@
       "computers": "perangkat, mesin, komputer, ponsel",
       "storage": "file, S3, penyimpanan",
       "import": "ekspor, impor, migrasi",
-      "audit": "log, riwayat"
+      "audit": "log, riwayat",
+      "captcha": "captcha, verifikasi, browser, HTTPS, kuota"
     }
   },
   "homeLayout": {

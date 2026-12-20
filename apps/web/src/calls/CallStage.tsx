@@ -605,27 +605,54 @@ function AudioNotice() {
   const agents = members.filter((m) => m.kind === "agent");
   const mine = members.find((m) => m.kind === "person" && m.id === me.user.id);
   const following = !!mine?.followingScreen;
-  const sharing = mine?.screenOn && (following || agents.length > 0);
+  const sharing = mine?.screenOn && (following || agents.some((a) => a.audioProvider !== "live"));
   const external = agents.filter((m) => !m.quiet && m.voice !== "capped").map((m) => m.audioProvider);
   const names = [external.includes("gemini") ? "Google" : null, external.includes("openai") ? "OpenAI" : null].filter(
     Boolean,
   );
   const reads = external.includes("elevenlabs");
+  const live = !!support.liveSessions && external.includes("live");
+  const video = mine?.liveVideo;
+  const sources = (["screen", "camera"] as const).filter(
+    (source) => video === source || (live && (source === "camera" ? mine?.cameraOn : mine?.screenOn)),
+  );
   const speed = callOrg === org.id && support.speechSpeed && agents.some((a) => a.speechSpeed && a.voice !== "capped");
-  if (!sharing && !names.length && !reads && !speed) return null;
+  if (!sharing && !names.length && !live && !sources.length && !reads && !speed) return null;
   return (
     <div className="call-audio-notice">
       {speed && callId && <CallSpeed key={callId} agents={agents} callId={callId} orgId={org.id} />}
-      {(names.length > 0 || reads) && (
+      {(names.length > 0 || live || reads) && (
         <SettingNote icon="info" live>
           {[
             names.length ? t("callAudio.liveNotice", { name: names.join(", ") }) : "",
+            live ? t("callAudio.liveDisclosure") : "",
             reads ? t("callAudio.readNotice") : "",
           ]
             .filter(Boolean)
             .join(" ")}
         </SettingNote>
       )}
+      {sources.map((source) => {
+        const name = t(source === "screen" ? "callAudio.liveScreen" : "callAudio.liveCamera");
+        return (
+          <label key={source} className="call-audio-notice__follow" htmlFor={`${switchId}-${source}`}>
+            <Switch
+              id={`${switchId}-${source}`}
+              checked={video === source}
+              disabled={saving}
+              aria-label={name}
+              onCheckedChange={(on) => {
+                setSaving(true);
+                void calls
+                  .setLiveVideo(on ? source : null)
+                  .catch(() => toast.show(t("callAudio.watchError"), "error"))
+                  .finally(() => setSaving(false));
+              }}
+            />
+            <strong>{name}</strong>
+          </label>
+        );
+      })}
       {sharing && (
         <label className="call-audio-notice__follow" htmlFor={switchId}>
           <Switch

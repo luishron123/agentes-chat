@@ -1776,6 +1776,7 @@ type FakedParts =
   | "invites"
   | "joinRequests"
   | "storage"
+  | "captcha"
   | "artifacts"
   | "issues"
   | "routines"
@@ -5955,6 +5956,55 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
         state.calls.push({ method: "joinRequests.cancel", args: [orgId, requestId] });
         state.suggestions = state.suggestions?.filter((s) => s.id !== requestId);
       },
+    },
+    captcha: {
+      get: async (orgId) => {
+        state.calls.push({ method: "captcha.get", args: [orgId] });
+        return {
+          policy: {
+            enabled: true,
+            fallback: true,
+            domains: [],
+            disclosures: ["page_url", "sitekey", "action", "user_agent"],
+            providerConfigured: true,
+            monthlyCapNanoUsd: 2_000_000_000,
+            dailyCapNanoUsd: 2_000_000_000,
+            maxAttemptsPerChallenge: 1,
+            maxAttemptsPerRun: 1,
+            concurrency: 1,
+            minimumScore: 0.9,
+            version: 0,
+          },
+          usage: {
+            capNanoUsd: 2_000_000_000,
+            spentNanoUsd: 0,
+            reservedNanoUsd: 0,
+            remainingNanoUsd: 2_000_000_000,
+            attempts: 0,
+            accepted: 0,
+            rejected: 0,
+            pending: 0,
+          },
+        };
+      },
+      save: async (orgId, input) => {
+        state.calls.push({ method: "captcha.save", args: [orgId, input] });
+        return {
+          enabled: input.enabled ?? true,
+          fallback: true,
+          domains: [],
+          disclosures: ["page_url", "sitekey", "action", "user_agent"],
+          providerConfigured: true,
+          monthlyCapNanoUsd: 2_000_000_000,
+          dailyCapNanoUsd: 2_000_000_000,
+          maxAttemptsPerChallenge: 1,
+          maxAttemptsPerRun: 1,
+          concurrency: 1,
+          minimumScore: 0.9,
+          version: 1,
+        };
+      },
+      cancel: async () => ({ state: "cancelled", cancellationRequested: true }),
     },
     storage: createMockStorage(
       () => state.storagePlatform,

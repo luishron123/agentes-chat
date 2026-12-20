@@ -1105,7 +1105,8 @@
       "computers": "cihazlar, makineler, bilgisayar, telefon",
       "storage": "dosyalar, S3, depolama",
       "import": "dışa aktar, içe aktar, taşı",
-      "audit": "kayıt, geçmiş"
+      "audit": "kayıt, geçmiş",
+      "captcha": "captcha, doğrulama, tarayıcı, HTTPS, kota"
     }
   },
   "homeLayout": {

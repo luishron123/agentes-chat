@@ -4,6 +4,7 @@ import { and, eq, schema } from "@agenteschat/db";
 import { systemText } from "@agenteschat/providers";
 import {
   ASK_APPROVALS_TOGETHER,
+  approvalContext,
   buildRunContext,
   cancelRun,
   decideApproval,
@@ -81,6 +82,18 @@ test("four approvals asked in one turn: one card lists all four, each its own ro
   const cards = await cardsOf();
   expect(cards).toHaveLength(1);
   expect(rows.every((r) => r.messageId === cards[0]?.id)).toBe(true);
+  const check = () =>
+    approvalContext(f.db, { orgId: f.org.id, channelId: f.general.id, agentId: f.agent.id, personId: f.owner.id });
+  const waiting = await check();
+  expect(waiting).toContain("Pending cards addressed");
+  for (const month of MONTHS) expect(waiting).toContain(`Meta de ${month}`);
+  await f.db
+    .update(schema.approvals)
+    .set({ status: "approved", decidedAt: new Date() })
+    .where(eq(schema.approvals.id, String(cards[0]?.meta.approvalId)));
+  const partial = await check();
+  expect(partial.match(/Meta de /g)).toHaveLength(3);
+  expect(partial).toContain("newest first: approved");
   // One waiting notification for the card, not one per request.
   const inbox = await f.db
     .select()
@@ -119,6 +132,10 @@ test("'Aprovar tudo' approves the four rows, resumes the run once, and the card'
   expect(after?.status).toBe("done");
   // One model call to ask, one after the decisions: the run resumed once.
   expect(f.provider.calls).toHaveLength(2);
+  const last = f.provider.calls.at(-1)?.request;
+  expect(JSON.stringify([last?.system, last?.messages])).toContain(
+    "Recent closed requests here, newest first: approved, approved, approved, approved",
+  );
 });
 
 test("stopping the run cancels its requests and takes their card out of the inbox", async () => {

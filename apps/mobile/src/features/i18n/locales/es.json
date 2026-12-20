@@ -1187,7 +1187,8 @@
       "computers": "dispositivos, máquinas, computadora, teléfono",
       "storage": "archivos, S3, almacenamiento",
       "import": "exportar, importar, migrar",
-      "audit": "registro, historial"
+      "audit": "registro, historial",
+      "captcha": "captcha, verificación, navegador, HTTPS, franquicia"
     }
   },
   "homeLayout": {

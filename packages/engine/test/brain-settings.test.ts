@@ -171,6 +171,40 @@ describe("brain settings", () => {
     expect(brainModelId("codex", "gpt-6.1-codex")).toBe("gpt-6.1-codex");
   });
 
+  test("machine efforts for new models, catalog models and aliases survive discovery", () => {
+    const machine = {
+      executors: {
+        claude: {
+          version: "2.1.0",
+          models: [
+            { id: "opus", resolved: "claude-opus-5-5", efforts: ["medium", "high"] },
+            { id: "zephyr", efforts: [] },
+          ],
+        },
+        codex: {
+          version: "0.179.0",
+          models: [
+            { id: "gpt-6.3-astra", efforts: ["low", "high", "max", "ultra", "persistent", "unknown"] },
+            { id: "gpt-next", efforts: ["low", "xhigh"] },
+          ],
+        },
+      },
+    };
+    const codex = brainModelOptions("codex", machine);
+    expect(codex.find((m) => m.value === "gpt-6.3-astra")?.efforts).toEqual([
+      "low",
+      "high",
+      "max",
+      "ultra",
+      "persistent",
+    ]);
+    expect(codex.find((m) => m.value === "gpt-next")?.efforts).toEqual(["low", "xhigh"]);
+    const claude = brainModelOptions("claude_code", machine);
+    expect(claude.find((m) => m.value === "opus")?.efforts).toEqual(["medium", "high"]);
+    expect(claude.find((m) => m.value === "zephyr")?.efforts).toEqual([]);
+    expect(brainModelOptions("codex").find((m) => m.value === "gpt-6.3-astra")?.efforts).toBeUndefined();
+  });
+
   test("Claude Code and Codex: what the computer's CLI lists joins their own list, so a newer model shows", () => {
     const executors = {
       claude: {
@@ -740,6 +774,43 @@ describe("Velocidade (ADR 0149)", () => {
     expect((await setAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id, { brain: "model" })).speed).toBe("fast");
     expect(await row()).toMatchObject({ brain: "model", brainSpeed: "fast" });
   });
+});
+
+test("Codex effort survives a save and reload, is refused where absent and never follows an implicit switch", async () => {
+  const { fx, deps, machineId, row } = await world();
+  const model = "gpt-6.3-astra";
+  const second = "gpt-test-future";
+  await fx.db
+    .update(schema.machines)
+    .set({
+      executors: {
+        codex: {
+          version: "0.179.0",
+          loggedIn: true,
+          models: [
+            { id: model, efforts: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] },
+            { id: second, efforts: ["high", "persistent"] },
+            { id: "gpt-test-basic", efforts: ["low", "high"] },
+          ],
+        },
+        detectedAt: new Date().toISOString(),
+      },
+    })
+    .where(eq(schema.machines.id, machineId));
+  const args = [deps, fx.owner.id, fx.org.id, fx.agent.id] as const;
+  const saved = await setAgentBrain(...args, { brain: "codex", model, effort: "persistent" });
+  expect(saved).toMatchObject({ model, effort: "persistent" });
+  expect(await getAgentBrain(...args)).toMatchObject({ model, effort: "persistent" });
+  await expect(setAgentBrain(...args, { model: "gpt-test-basic", effort: "persistent" })).rejects.toBeInstanceOf(
+    ValidationError,
+  );
+  expect(await row()).toMatchObject({ brainModel: model, brainEffort: "persistent" });
+  await setAgentBrain(...args, { model: second });
+  expect((await row()).brainEffort).toBeNull();
+  await setAgentBrain(...args, { effort: "persistent" });
+  expect((await row()).brainEffort).toBe("persistent");
+  await setAgentBrain(...args, { brain: "model" });
+  expect((await row()).brainEffort).toBeNull();
 });
 
 describe("a plan answers its owner until it answers other people (Atende outras pessoas)", () => {

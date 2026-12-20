@@ -1317,6 +1317,10 @@ test("who answers a turn on the calls' reply model by default: a short JSON list
 
   whoReply = () => ({ chunks: ['{"answer": []}'] });
   expect((await ask("kkk")).answer).toEqual([]);
+  whoReply = () => ({ chunks: ['{"answer":["a1","a2"]}'] });
+  expect((await ask("o que vocês acham?")).answer).toEqual([f.agent.id]);
+  expect((await ask("max e ada, como foi?")).answer).toEqual([max, f.agent.id]);
+  expect((await ask("todos respondam um por um")).answer).toEqual([f.agent.id, max]);
 
   // A failing or slow model: a conflict, and the service has nobody answer.
   whoReply = () => new Error("provider down");

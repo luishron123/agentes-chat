@@ -89,6 +89,7 @@ export function ChatDock({
   awayAsk,
   seeAsk,
   asking,
+  approvalsAway,
   runs,
   lineBase,
   consultData,
@@ -160,7 +161,16 @@ export function ChatDock({
   Pick<ChatRows, "lineBase" | "consultData"> &
   Pick<
     FollowEnd,
-    "far" | "atEnd" | "readHold" | "unseen" | "toEnd" | "seeAsk" | "waitingFirst" | "waitingHere" | "seeWaiting"
+    | "far"
+    | "atEnd"
+    | "readHold"
+    | "unseen"
+    | "toEnd"
+    | "seeAsk"
+    | "waitingFirst"
+    | "waitingHere"
+    | "approvalsAway"
+    | "seeWaiting"
   > &
   Pick<ListPlacement, "peekAgentId" | "pull"> &
   Pick<ConversationActions, "seeConsult" | "openBrowserLine" | "returnLine"> &
@@ -283,7 +293,7 @@ export function ChatDock({
             conversation's last line (`WORK_FOOTER`), scrolling with it. */}
         {member && awayAsk ? (
           <LineAskBar
-            away={awayAsk}
+            away={waitingHere.length ? { ...awayAsk, more: awayAsk.more + waitingHere.length } : awayAsk}
             onSee={seeAsk}
             runs={runs}
             consults={lineBase}
@@ -292,9 +302,7 @@ export function ChatDock({
             onStop={stopRun}
           />
         ) : null}
-        {member && waitingFirst ? (
-          <WaitingHereBar count={waitingHere.length} item={waitingFirst} onSee={seeWaiting} />
-        ) : null}
+        {member && waitingFirst ? <WaitingHereBar items={waitingHere} onOpen={seeWaiting} /> : null}
         {member && !awayAsk && !waitingFirst && !showList ? (
           // As wide as the field under it, its columns the field's.
           <Animated.View style={capsuleRest}>
@@ -317,7 +325,7 @@ export function ChatDock({
             field to the box's foot, a sheet the field stands in (`AskDock`). */}
         {member ? (
           <View style={styles.sheet}>
-            <AskDock messages={asking} under={under} pad={bottomPad} />
+            <AskDock messages={asking} approvals={approvalsAway} onSee={seeWaiting} under={under} pad={bottomPad} />
           </View>
         ) : null}
         <View onLayout={onUnderLayout}>

@@ -85,6 +85,109 @@ function setup(kind: keyof typeof drivers, idleMs?: number, max?: number) {
     pool.steer("agent", { runId: "run", session: "session", messages: [{ uuid, text: uuid }] });
   return { events, turn, frames, steer, runs, pool, home, chats, log };
 }
+test("Antigravity: a question can finish during a long task while the task's own follow-up stays queued", async () => {
+  const { turn, frames, pool, chats, runs } = setup("antigravity");
+  const task: CodexBrainEvent[] = [];
+  const question: CodexBrainEvent[] = [];
+  const follow: CodexBrainEvent[] = [];
+  const running = turn(
+    "WAIT",
+    undefined,
+    { runId: "large", sessionId: "task", mcp: { token: "task-token" } },
+    {},
+    task,
+  );
+  await waitFor(() => task.some((e) => e.type === "text_delta"));
+  const next = turn("Later", undefined, { runId: "later", sessionId: "task" }, {}, follow);
+  const short = turn(
+    "How far?",
+    undefined,
+    { runId: "quick", sessionId: "main", mcp: { token: "main-token" } },
+    {},
+    question,
+  );
+  await waitFor(() => question.at(-1)?.type === "done", 2500);
+  await short;
+  expect(question.at(-1)).toMatchObject({ type: "done", text: "ok" });
+  expect(follow).toEqual([]);
+  expect([...runs.values()].map((r) => [r.runId, r.serverToken])).toEqual([["large", "task-token"]]);
+  expect(
+    pool.steer("agent", { runId: "large", session: "main", messages: [{ uuid: "bad", text: "other" }] })?.status,
+  ).not.toBe("accepted");
+  for (const uuid of ["one", "two"]) {
+    expect(pool.steer("agent", { runId: "large", session: "task", messages: [{ uuid, text: uuid }] })?.status).toBe(
+      "accepted",
+    );
+  }
+  await Promise.all([running, next]);
+  expect(task.at(-1)).toMatchObject({ type: "done", text: "waitingsteeredsteereddone" });
+  expect(follow.at(-1)).toMatchObject({ type: "done", text: "ok" });
+  const prompts = frames().filter((f) => f.method === "session/prompt");
+  expect(new Set(prompts.map((f) => f.pid)).size).toBe(2);
+  expect(chats.get("account:task")).not.toBe(chats.get("account:main"));
+  expect(prompts.map((f) => f.sessionId)).toEqual(
+    ["task", "main", "task", "task", "task"].map((room) => chats.get(`account:${room}`)),
+  );
+  expect(runs.size).toBe(0);
+});
+
+test("Antigravity: a stale duplicate mapping and a crash do not touch the ongoing conversation", async () => {
+  const { turn, frames, chats, runs, events } = setup("antigravity");
+  const job: CodexBrainEvent[] = [];
+  const stop = new AbortController();
+  const task = turn("WAIT", stop, { runId: "job", sessionId: "job" }, {}, job);
+  await waitFor(() => job.some((e) => e.type === "text_delta"), 2500);
+  const active = chats.get("account:job");
+  if (!active) throw new Error("missing test session");
+  chats.set("account:session", active);
+  await turn("CRASH", undefined, { promptFresh: "CRASH on a fresh session" });
+  expect(events.at(-1)).toMatchObject({ type: "error", retryable: false });
+  expect(events.some((e) => e.type === "session_fresh")).toBe(true);
+  expect(frames().filter((f) => f.method === "session/resume")).toHaveLength(0);
+  expect(chats.get("account:session")).not.toBe(active);
+  await turn("again");
+  expect(events.at(-1)).toMatchObject({ type: "done" });
+  expect([...runs.values()].map((r) => r.runId)).toEqual(["job"]);
+  expect(frames().filter((f) => f.method === "session/prompt" && f.sessionId === active)).toHaveLength(1);
+  expect(chats.get("account:job")).toBe(active);
+  stop.abort();
+  await task;
+  expect(runs.size).toBe(0);
+});
+
+test("Antigravity: capacity includes reservations before spawn, aborts release one waiter and Stop stays local", async () => {
+  const { turn, frames, pool, runs, chats } = setup("antigravity");
+  const begin = (id: string, prompt: string) => {
+    const output: CodexBrainEvent[] = [];
+    const stop = new AbortController();
+    const done = turn(prompt, stop, { runId: id, sessionId: id, mcp: { token: id } }, {}, output);
+    return { output, stop, done };
+  };
+  const a = begin("one", "WAIT"),
+    b = begin("two", "WAIT"),
+    c = begin("three", "never"),
+    d = begin("four", "now");
+  await waitFor(() => [a, b].every((r) => r.output.some((e) => e.type === "text_delta")), 2500);
+  expect(runs.size).toBe(2);
+  expect(c.output).toEqual([]);
+  expect(d.output).toEqual([]);
+  c.stop.abort();
+  await c.done;
+  expect(c.output).toEqual([expect.objectContaining({ type: "error", code: "canceled" })]);
+  expect(chats.get("account:three")).toBeUndefined();
+  a.stop.abort();
+  await Promise.all([a.done, d.done]);
+  expect(a.output.at(-1)).toMatchObject({ type: "error", code: "canceled" });
+  expect(d.output.at(-1)).toMatchObject({ type: "done", text: "ok" });
+  expect([...runs.values()].map((r) => r.serverToken)).toEqual(["two"]);
+  expect(b.output.some((e) => e.type === "error")).toBe(false);
+  pool.close();
+  await b.done;
+  expect(b.output.at(-1)).toMatchObject({ type: "error", code: "canceled" });
+  expect(frames().filter((f) => f.method === "session/prompt")).toHaveLength(3);
+  expect(runs.size).toBe(0);
+});
+
 for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
   test(`${kind} ACP keeps the process, sends the entire UTF-8 prompt and handles overlapping steers`, async () => {
     const { turn, events, frames, steer, runs } = setup(kind);
@@ -116,7 +219,7 @@ for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
     expect(prompts[1]?.bytes).toBeLessThan(100);
   });
   test(`${kind} canceling a queued chat returns immediately while the active chat and next session stay intact`, async () => {
-    const { turn, frames, pool, home, chats, runs } = setup(kind);
+    const { turn, frames, pool, home, chats, runs } = setup(kind, undefined, 1);
     const folder = (name: string) => path.join(path.dirname(home), name);
     for (const room of ["paper", "photo", "clip"]) mkdirSync(folder(room));
     const one: CodexBrainEvent[] = [],
@@ -156,7 +259,7 @@ for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
     expect(runs.size).toBe(0);
   });
   test(`${kind} shutting down with queued chats releases every waiter exactly once without starting another child`, async () => {
-    const { turn, runs, pool, frames } = setup(kind);
+    const { turn, runs, pool, frames } = setup(kind, undefined, 1);
     const outputs: CodexBrainEvent[][] = Array.from({ length: 4 }, () => []);
     const submit = (id: string, target: CodexBrainEvent[]) =>
       turn("WAIT", undefined, { runId: id, sessionId: id }, {}, target);

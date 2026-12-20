@@ -37,6 +37,19 @@
     "voiceId": "ElevenLabs 音声 ID",
     "activate": "{{model}} を使用",
     "standardInfo": "ワークスペースのモデルが回答を作り、ローカル音声が読み上げます。",
+    "responseTiming": "応答のタイミング",
+    "patient": "間が空いても待つ",
+    "balanced": "バランス",
+    "quick": "早めに応答",
+    "liveLimit": "通話ごとのエージェント別上限",
+    "captionCheck": "ポルトガル語の字幕を確認",
+    "localCheck": "サーバーのみ",
+    "captionCost": "有効にすると、GPT-Realtime に送信した音声のうち、不明瞭な部分が最大5秒ずつ GPT-Transcribe に送られます。OpenAI の料金は確認した音声1分あたり0.0045米ドルです。",
+    "liveCost": "アクティブな時間は1分あたり0.05米ドル、動画は追加で0.02米ドル。接続ごとに最低15秒分かかります。",
+    "livePolicy": "OpenAI のキーを使い、音声、文脈、許可した映像を OpenAI に送ります。グループではその都度選ばれたエージェントだけが応答します。",
+    "liveDisclosure": "GPT-Live に音声と文脈を送ります。ライブ映像には追加料金がかかります。",
+    "liveScreen": "画面を GPT-Live にライブ送信",
+    "liveCamera": "カメラ映像を GPT-Live にライブ送信",
     "liveInfo": "{{name}} に音声、文脈、許可した画面画像が送られます。音声で応答し、従量課金されます。",
     "readInfo": "ワークスペースのモデルが回答します。ElevenLabs には回答文だけが送られ、読み上げは有料です。",
     "localInfo": "ローカルで文字起こしを行い、字幕や要約に使います。音声メッセージは別に設定できます。",
@@ -5632,6 +5645,12 @@
     }
   },
   "approval": {
+    "planAsk": {
+      "once": "今回だけ{{person}}さんに返信",
+      "always": "{{person}}さんには常に",
+      "everyone": "全員",
+      "no": "いいえ"
+    },
     "expiredChip": "期限切れ · {{when}}",
     "canceledChip": "キャンセル済み · {{when}}",
     "line": {
@@ -5862,7 +5881,9 @@
         "pull_request_review_write": "{{repo}}のPR #{{number}}をレビュー",
         "actions_run_trigger": "{{repo}}で{{method}}を実行",
         "delete_repository": "リポジトリ{{repo}}を削除"
-      }
+      },
+      "answer_with_plan": "{{owner}}さんのプランで{{person}}さんに返信",
+      "answer_with_plan_routine": "{{owner}}さんのプランで{{person}}さんのルーティン「{{routine}}」を実行"
     }
   },
   "home": {
@@ -6626,29 +6647,38 @@
         "efforts": {
           "auto": "自動",
           "none": "モデルのデフォルト",
+          "minimal": "最小",
           "low": "低",
           "medium": "中",
           "high": "高",
           "xhigh": "さらに高い",
-          "max": "最大"
+          "max": "最大",
+          "ultra": "Ultra",
+          "persistent": "Persistent · 最大24時間"
         },
         "effortsLower": {
           "auto": "自動",
+          "minimal": "最小",
           "low": "低",
           "medium": "中",
           "high": "高",
           "xhigh": "さらに高い",
-          "max": "最大"
+          "max": "最大",
+          "ultra": "ultra",
+          "persistent": "persistent"
         },
         "effortText": {
           "auto": "自動のモデルはタスクごとに思考レベルを選びます。思考レベルを固定するにはモデルを選んでください。",
+          "minimal": "推論を最小限に抑えてすばやく回答します。",
           "low": "すばやく返信します。簡単な質問に向いています。",
           "medium": "デフォルトです。たいていは十分に考えます。",
           "mediumKey": "たいていは十分に考えます。",
           "none": "モデルはいつもどおりに考えます。レベルを選ぶと固定できます。",
           "high": "難しいタスクでより深く考えます。時間とコストがかかります。",
           "xhigh": "最も難しいタスクで「高」より長く考えます。さらに遅く、費用もかかります。",
-          "max": "できる限り深く考えます。かなり時間とコストがかかります。"
+          "max": "できる限り深く考えます。かなり時間とコストがかかります。",
+          "ultra": "最大よりも時間がかかり、利用枠を多く消費する場合があります。",
+          "persistent": "最大24時間処理を続け、クレジットや利用枠を多く消費する場合があります。"
         },
         "speed": "速度",
         "speeds": {
@@ -7157,6 +7187,14 @@
       "done": "完了",
       "hidden": "実行履歴を見られるのは管理者と{{owner}}だけです。",
       "errors": {
+        "captcha_budget_mismatch": "CAPTCHA の利用枠が予期せず変更されました。追加料金は発生していません。この試行は確認が必要です。",
+        "captcha_cancellation_unsupported": "この CAPTCHA プロバイダーは進行中の処理をキャンセルできません。ブラウザーを引き継げます。",
+        "captcha_fallback_not_allowed": "この試行では別の CAPTCHA プロバイダーを使用できません。",
+        "captcha_no_fallback": "このチャレンジを解決できる CAPTCHA プロバイダーがありません。ブラウザーで対応してください。",
+        "captcha_provider_unavailable": "CAPTCHA プロバイダーを利用できません。ブラウザーで対応するか、後でもう一度お試しください。",
+        "captcha_reconciliation_required": "別の試行の前に CAPTCHA プロバイダーの料金を照合する必要があります。",
+        "captcha_submission_in_flight": "CAPTCHA プロバイダーへの送信をまだ確認しています。別の送信を始めずに結果をお待ちください。",
+        "invalid_captcha_charge": "CAPTCHA プロバイダーが無効な料金を返しました。この試行は受理されたものとして扱われませんでした。",
         "budget_exceeded": "月間予算を使い切りました。",
         "too_many_tool_calls": "1回の実行でのツール使用上限を超えました。",
         "stuck": "行き詰まったため停止しました。",
@@ -19514,7 +19552,8 @@
       "about": "agentes.chat について",
       "generalPersonal": "あなたについて",
       "keysPersonal": "AIとアプリ",
-      "membersPersonal": "メンバー"
+      "membersPersonal": "メンバー",
+      "captcha": "チャレンジの復旧"
     },
     "advanced": "詳細設定",
     "tab": {
@@ -19549,7 +19588,8 @@
       "usagePersonal": "エージェントが使うAIの量と、あなたのプラン。",
       "connectorsPersonal": "あなたのアプリとMCPサーバー。一度接続すればエージェントが使えます。",
       "membersPersonal": "ここで一緒にいる人。",
-      "rolesPersonal": "ここで各メンバーができること。オーナーはすべてできます。"
+      "rolesPersonal": "ここで各メンバーができること。オーナーはすべてできます。",
+      "captcha": "HTTPS サイトのブラウザ確認の自動復旧、月間利用枠、共有データ。"
     },
     "about": {
       "basedOn": "AGENTESCHAT, LLC の <site>agentes.chat</site> をもとにしています",
@@ -19873,6 +19913,11 @@
         "jev": "エージェントが自分からステッカーを送るのは、Jevを使っている場合だけです。",
         "jevLink": "Jevを設定"
       }
+    },
+    "captcha": {
+      "enabled": "CAPTCHA を自動で解決",
+      "disclosureText": "試行では、ページ URL、サイトの公開確認キー、確認アクションが共有されることがあります。必要な場合は、プロバイダーから返されたユーザーエージェントも共有されます。プロバイダーの認証情報と応答はここに表示されません。",
+      "saveFailed": "自動確認を保存できませんでした。もう一度お試しください。"
     }
   },
   "personalMode": {
@@ -21646,6 +21691,10 @@
       "label": "ブラウザのプロファイルを切り替え",
       "description": "エージェント専用のブラウザと、使える共有プロファイルを切り替えます。"
     },
+    "browser_solve": {
+      "label": "自動確認",
+      "description": "対象ページで回答を確認します。プロバイダーが解決した CAPTCHA は受理とは限りません。"
+    },
     "desktop_ask_person": {
       "label": "デスクトップで助けを求める",
       "description": "エージェントのデスクトップでの操作（アプリへのログインなど）を人に依頼し、終わるまで待ちます。"
@@ -22008,8 +22057,12 @@
         "browser_ask_person": "助けを求めました",
         "browser_close": "ブラウザを閉じました",
         "browser_profile": "プロファイル{{detail}}に切り替えました",
-        "other": "ブラウザを使用しました"
-      }
+        "other": "ブラウザを使用しました",
+        "browser_solve": "自動確認"
+      },
+      "captchaPending": "自動確認を実行中",
+      "captchaCancelFailed": "自動確認をキャンセルできませんでした。",
+      "captchaCancelRefused": "プロバイダーはこの試行をキャンセルしませんでした。ブラウザを引き継げます。"
     }
   },
   "standing": {

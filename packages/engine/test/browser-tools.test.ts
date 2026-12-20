@@ -6,6 +6,7 @@ import {
   BROWSER_VIEWPORT_PROTOCOL,
   BROWSER_WARM_PROTOCOL,
   CHROME_FAILURES,
+  channelTopic,
   createFakeErrorReporter,
   DESKTOP_PROTOCOL,
   type ErrorReporter,
@@ -109,6 +110,11 @@ async function browserSetup(
     ...(options.vision ? { vision: () => true } : {}),
     ...(options.now ? { now: options.now } : {}),
     ...(options.errors ? { errors: options.errors } : {}),
+    // The fixture's own, once it exists.
+    pubsub: {
+      publish: (topic, event) => f.pubsub.publish(topic, event),
+      subscribe: (topic, handler) => f.pubsub.subscribe(topic, handler),
+    },
     publicUrl: "http://localhost:3000",
   });
   f = await setup({ toolSources: [source] });
@@ -211,6 +217,8 @@ test("browser_solve comes with browser:use alone: an agent with no CAPTCHA grant
   expect(await attempts()).toEqual([]);
 
   withForm = true;
+  const heard: unknown[] = [];
+  f.pubsub.subscribe(channelTopic(b.ctx.channelId), (e) => heard.push(e));
   const out = await b.call("browser_solve", {});
   expect(out.isError).toBeFalsy();
   expect(out.content).toContain("Automatic verification started on https://example.com");
@@ -220,6 +228,15 @@ test("browser_solve comes with browser:use alone: an agent with no CAPTCHA grant
     .where(eq(schema.captchaAttempts.agentId, f.agent.id));
   expect(attempt?.state).toBe("policy_checked");
   expect(attempt?.descriptor.form).toEqual(form);
+  // The run waits now, with no live block: this is what keeps its browser card in the conversation.
+  expect(heard.filter((e) => (e as { type: string }).type === "browser.captcha.updated")).toEqual([
+    {
+      type: "browser.captcha.updated",
+      channelId: b.ctx.channelId,
+      threadId: null,
+      captcha: { attemptId: attempt?.id, runId: b.ctx.runId, agentId: f.agent.id, phase: "solving" },
+    },
+  ]);
   const jobs = await f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, CAPTCHA_ADVANCE_JOB));
   expect(jobs.map((j) => j.status)).toEqual(["pending"]);
 

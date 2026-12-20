@@ -44,6 +44,7 @@ import {
   type LiveRun,
   type Message,
   markStopping,
+  noteCaptchaAttempt,
   type OpenConsult,
   openConversation,
   quietRunsByChannel,
@@ -440,6 +441,10 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
         cacheMessageMeta(qc, orgId, channelId, handoff.id, () => ({ browserHandoff: handoff }));
       break;
     }
+    case "browser.captcha.updated":
+      // An agent's automatic verification: its run's browser card stays while it solves, then says how it ended.
+      noteCaptchaAttempt(event);
+      break;
     case "machine.task":
       if (event.task.threadId) void qc.invalidateQueries({ queryKey: keys.threadTasks(orgId, event.task.threadId) });
       if (event.task.missionId) void qc.invalidateQueries({ queryKey: keys.mission(orgId, event.task.missionId) });

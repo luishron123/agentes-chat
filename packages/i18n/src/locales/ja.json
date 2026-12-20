@@ -22145,7 +22145,13 @@
       "title": "ブラウザ内",
       "live": "ライブ",
       "takeover": "操作を代わる",
-      "captchaPending": "自動確認を実行中",
+      "captcha": {
+        "solving": "確認を解決中…",
+        "passed": "確認に合格し、フォームを送信しました。",
+        "needsPerson": "確認を人が完了する必要があります。",
+        "cancelled": "確認をキャンセルしました。",
+        "failed": "確認に合格しませんでした。"
+      },
       "captchaCancelFailed": "自動確認をキャンセルできませんでした。",
       "captchaCancelRefused": "プロバイダーはこの試行をキャンセルしませんでした。ブラウザを引き継げます。",
       "stop": "停止",

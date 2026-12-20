@@ -24260,7 +24260,13 @@
       "title": "W przeglądarce",
       "live": "Na żywo",
       "takeover": "Przejmij",
-      "captchaPending": "Automatyczna weryfikacja w toku",
+      "captcha": {
+        "solving": "Rozwiązywanie weryfikacji…",
+        "passed": "Weryfikacja zaliczona, formularz został wysłany.",
+        "needsPerson": "Weryfikację musi dokończyć człowiek.",
+        "cancelled": "Weryfikacja anulowana.",
+        "failed": "Weryfikacja nie przeszła."
+      },
       "captchaCancelFailed": "Nie udało się anulować automatycznej weryfikacji.",
       "captchaCancelRefused": "Dostawca nie anulował tej próby. Możesz przejąć przeglądarkę.",
       "stop": "Zatrzymaj",

@@ -59,6 +59,7 @@ import {
   useAiStatus,
   useArtifact,
   useCachedMessages,
+  useCaptchaPlaces,
   useChannelMembers,
   useChannels,
   useChannelThreads,
@@ -343,7 +344,7 @@ import { MessageFileCards } from "@/components/artifacts/MessageFileCards";
 import { useMaybeArtifactViewer } from "@/components/artifacts/viewer-context";
 import { HandedWorkLines, MessageWorkLine, RoutineRunLines } from "@/components/BackgroundWork";
 import { usePlanToast } from "@/components/BillingLinkButton";
-import { HeldBrowserCard, RunBrowserCard, useHeldTakeover } from "@/components/browser/BrowserCard";
+import { HeldBrowserCard, RunBrowserCard, useHeldCaptcha, useHeldTakeover } from "@/components/browser/BrowserCard";
 import { BrowserHandoffCard } from "@/components/browser/BrowserHandoffCard";
 import { BrowserTrailCard } from "@/components/browser/BrowserTrailCard";
 import { requestBrowserCard } from "@/components/browser/open";
@@ -4468,15 +4469,17 @@ const Timeline = memo(function Timeline({
   }, [cardShown, drawn, items, from]);
   // A take over whose run has no live block and no message here: its card at the end (`HeldBrowserRow`).
   const heldPlaces = useHeldPlaces();
+  // An automatic verification holds its run's card the same way while the run waits on it.
+  const captchaPlaces = useCaptchaPlaces();
   const held = useMemo(
     () =>
-      heldRowsIn(heldPlaces, {
+      heldRowsIn([...heldPlaces, ...captchaPlaces.filter((c) => !heldPlaces.some((h) => h.runId === c.runId))], {
         channelId,
         visible: (threadId) => runVisible.current({ threadId: threadId ?? null }),
         live: new Set(slots.map((x) => x.runId)),
         landed: new Set(lastByRun.keys()),
       }),
-    [heldPlaces, channelId, runVisible, slots, lastByRun],
+    [heldPlaces, captchaPlaces, channelId, runVisible, slots, lastByRun],
   );
   const shownMessages = useMemo(() => items.flatMap((i) => (i.kind === "message" ? [i.message] : [])), [items]);
   const myId = useOrg().me.user.id;
@@ -4671,16 +4674,17 @@ const Timeline = memo(function Timeline({
 });
 
 /**
- * A person holds the agent's browser (Assumir) for a run that has no live block and posted nothing
- * here (it paused without a word, or ended): the card stays at the end of its conversation, as the
- * agent's row, until the browser is handed back.
+ * A person holds the agent's browser (Assumir), or an automatic verification runs in it, for a run that has no live
+ * block and posted nothing here (it paused without a word, or ended): the card stays at the end of its conversation,
+ * as the agent's row, until the browser is handed back or the verification has ended.
  */
 function HeldBrowserRow({ place }: { place: HeldPlace }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const dir = useDirectory(org.id);
   const held = useHeldTakeover(place.agentId, place.runId);
-  if (!held) return null;
+  const captcha = useHeldCaptcha(place.agentId, place.runId);
+  if (!held && !captcha) return null;
   const name = dir.agentById.get(place.agentId)?.name ?? t("channel.unknownAgent");
   return (
     <Message

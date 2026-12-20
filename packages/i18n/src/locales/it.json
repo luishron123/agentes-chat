@@ -23593,7 +23593,13 @@
       "title": "Nel browser",
       "live": "In diretta",
       "takeover": "Prendi il controllo",
-      "captchaPending": "Verifica automatica in corso",
+      "captcha": {
+        "solving": "Risoluzione della verifica…",
+        "passed": "Verifica superata e il modulo è stato inviato.",
+        "needsPerson": "Una persona deve completare la verifica.",
+        "cancelled": "Verifica annullata.",
+        "failed": "La verifica non è stata superata."
+      },
       "captchaCancelFailed": "Impossibile annullare la verifica automatica.",
       "captchaCancelRefused": "Il fornitore non ha annullato questo tentativo. Puoi prendere il controllo del browser.",
       "stop": "Ferma",

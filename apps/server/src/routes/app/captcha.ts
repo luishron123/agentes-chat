@@ -7,6 +7,7 @@ import {
   captchaAllowance,
   captchaRunnerOperations,
   getCaptchaPolicy,
+  publishCaptchaAttempt,
   reportCancelledCaptcha,
   requirePermission,
   setCaptchaPolicy,
@@ -200,6 +201,7 @@ export function captchaRoutes(deps: AppDeps) {
         attemptId,
       );
       await reportCancelledCaptcha(solvers, row);
+      await publishCaptchaAttempt({ db, pubsub: deps.adapters.pubsub }, row).catch(() => {});
       return c.json({ state: row.state, cancellationRequested: row.state === "cancelled" }, 200);
     },
   );

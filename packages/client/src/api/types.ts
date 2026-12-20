@@ -2701,6 +2701,13 @@ export type ChannelEvent =
       threadId: string | null;
       handoff: BrowserHandoff;
     }
+  /** An agent's automatic browser verification started, moved to a fallback, or ended. */
+  | {
+      type: "browser.captcha.updated";
+      channelId: string;
+      threadId: string | null;
+      captcha: CaptchaAttemptView;
+    }
   /** An agent changed its memory because a person asked (with an undo), or proposed a change. */
   | {
       type: "memory.updated";
@@ -4677,6 +4684,15 @@ export interface CaptchaUsage {
 export interface CaptchaSettings {
   policy: CaptchaPolicy;
   usage: CaptchaUsage;
+}
+
+/** Where one automatic verification stands, as its run's conversation hears it. Never its provider, token or charge. */
+export interface CaptchaAttemptView {
+  attemptId: string;
+  runId: string;
+  agentId: string;
+  /** `solving` while it is open; then how it ended. */
+  phase: "solving" | "passed" | "needs_person" | "cancelled" | "failed";
 }
 
 export interface CaptchaCancellation {

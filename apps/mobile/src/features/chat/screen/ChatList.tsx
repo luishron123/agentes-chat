@@ -960,10 +960,15 @@ export function ChatList({
         case "unseen":
           return <UnseenLine />;
         case "browser": {
-          const agentId = item.run ? item.run.agentId : item.handoff.agentId;
           return (
             <Animated.View entering={isFresh(item.key) ? ENTER : undefined} style={cardRow}>
-              {item.run ? <BrowserRunCard run={item.run} /> : <BrowserCard agentId={agentId} handoff={item.handoff} />}
+              {item.run ? (
+                <BrowserRunCard run={item.run} />
+              ) : item.handoff ? (
+                <BrowserCard agentId={item.handoff.agentId} handoff={item.handoff} />
+              ) : (
+                <BrowserCard agentId={item.captcha.agentId} runId={item.captcha.runId} />
+              )}
             </Animated.View>
           );
         }

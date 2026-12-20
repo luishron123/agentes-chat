@@ -31,9 +31,10 @@ export type Row =
   | { kind: "codingProgress"; key: string; provider: CodingProvider; text: string }
   /** A run in line for its computer (`conversationWaits`): no live row of its own, this one for all its messages. */
   | { kind: "wait"; key: string; wait: ConversationWait }
-  /** An agent's browser card: its live run in the browser, or (no run row) a take over held here. */
-  | { kind: "browser"; key: string; run: LiveRun; handoff?: undefined }
-  | { kind: "browser"; key: string; run: null; handoff: BrowserHandoff }
+  /** An agent's browser card: its live run in the browser, or (no run row) a take over or a verification held here. */
+  | { kind: "browser"; key: string; run: LiveRun; handoff?: undefined; captcha?: undefined }
+  | { kind: "browser"; key: string; run: null; handoff: BrowserHandoff; captcha?: undefined }
+  | { kind: "browser"; key: string; run: null; handoff?: undefined; captcha: { runId: string; agentId: string } }
   /** Where the picture an agent is making will show (`makingImage`), until its reply takes its place. */
   | { kind: "image"; key: string; run: LiveRun }
   | { kind: "unseen"; key: string };

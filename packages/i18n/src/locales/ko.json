@@ -22137,7 +22137,13 @@
       "title": "브라우저에서",
       "live": "실시간",
       "takeover": "제어하기",
-      "captchaPending": "자동 확인 진행 중",
+      "captcha": {
+        "solving": "확인을 해결하는 중…",
+        "passed": "확인을 통과했고 양식을 보냈습니다.",
+        "needsPerson": "사람이 확인을 마쳐야 합니다.",
+        "cancelled": "확인을 취소했습니다.",
+        "failed": "확인을 통과하지 못했습니다."
+      },
       "captchaCancelFailed": "자동 확인을 취소하지 못했습니다.",
       "captchaCancelRefused": "제공업체가 이 시도를 취소하지 않았습니다. 브라우저를 인계받을 수 있습니다.",
       "stop": "중지",

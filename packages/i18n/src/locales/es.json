@@ -23439,7 +23439,13 @@
       "title": "En el navegador",
       "live": "En vivo",
       "takeover": "Tomar el control",
-      "captchaPending": "Verificación automática en curso",
+      "captcha": {
+        "solving": "Resolviendo la verificación…",
+        "passed": "Verificación superada y el formulario se envió.",
+        "needsPerson": "Una persona tiene que terminar la verificación.",
+        "cancelled": "Verificación cancelada.",
+        "failed": "La verificación no pasó."
+      },
       "captchaCancelFailed": "No se pudo cancelar la verificación automática.",
       "captchaCancelRefused": "El proveedor no canceló este intento. Puedes tomar el control del navegador.",
       "stop": "Detener",

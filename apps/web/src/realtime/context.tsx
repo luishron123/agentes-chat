@@ -83,6 +83,7 @@ import {
   keys,
   markStopping,
   nextPointer,
+  noteCaptchaAttempt,
   type OpenConsult,
   openConversation,
   quietRunsByChannel,
@@ -953,6 +954,8 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
       // An agent's browser request changed (ADR 0040): its card, the live view, the agent's open request.
       if (event.type === "browser.handoff.updated")
         applyBrowserHandoff(qc, orgId, event.handoff, { channelId: event.channelId, threadId: event.threadId });
+      // An agent's automatic verification: its run's browser card stays while it solves, then says how it ended.
+      if (event.type === "browser.captcha.updated") noteCaptchaAttempt(event);
       // Missions (ADR 0029): the pinned card, the cards in the thread, the lists; a task's row.
       if (event.type === "mission.updated") applyMissionEvent(qc, orgId, event);
       if (event.type === "machine.task") applyTaskEvent(qc, orgId, event.task);

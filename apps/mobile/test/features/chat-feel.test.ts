@@ -153,7 +153,7 @@ describe("the conversation's rows", () => {
       "}, [isThread, threadId, list, replyCount, superseded, style, relays, t, coding, request]);",
     );
     expect(chat).toContain("const relays = useMemo(() => relaysNow, [relaysKey]);");
-    expect(chat).toContain("[browsing, held, making, waits, progress, task?.provider],");
+    expect(chat).toContain("[browsing, held, captchas, making, waits, progress, task?.provider],");
     expect(chat).toContain('() => messageRows.flatMap((r) => (r.kind === "message" ? [r.message] : [])),');
     expect(chat).toContain("shownRef.current = keepSameRows(shownRef.current, next);");
   });

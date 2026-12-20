@@ -24630,7 +24630,14 @@ export const en = {
       title: "In the browser",
       live: "Live",
       takeover: "Take over",
-      captchaPending: "Automatic verification in progress",
+      /** Automatic verification on the browser card: open, then how it ended. */
+      captcha: {
+        solving: "Solving the verification…",
+        passed: "Verification passed and the form was sent.",
+        needsPerson: "A person needs to finish the verification.",
+        cancelled: "Verification cancelled.",
+        failed: "The verification didn't pass.",
+      },
       captchaCancelFailed: "Couldn't cancel automatic verification.",
       captchaCancelRefused: "The provider didn't cancel this attempt. You can take over the browser.",
       stop: "Stop",

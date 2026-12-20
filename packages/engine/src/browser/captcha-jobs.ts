@@ -1,6 +1,7 @@
 import type { CaptchaSolver, PubSub } from "@agenteschat/adapters";
 import { and, type Database, eq, schema } from "@agenteschat/db";
 import { NotFoundError } from "../errors";
+import { type CaptchaAttemptView, publishChannelEvent } from "../events";
 import type { Judge } from "../judge";
 import type { MachineCaller } from "../machine-hub";
 import {
@@ -13,6 +14,7 @@ import {
   PermanentJobError,
 } from "../outbox";
 import { resumeRunWithResult } from "../run-resume";
+import { runWhere } from "../run-tools";
 import {
   advanceCaptchaAttempt,
   type CaptchaAttemptRow,
@@ -192,11 +194,51 @@ export function captchaFeedback(row: CaptchaAttemptRow): CaptchaFeedback | null 
     : "error";
 }
 
+/** A person's Cancel: before a fresh verification, or after a solve that wasn't applied yet. */
+const CANCELLED_BY_PERSON = new Set(["decision_cancelled", "cancelled_before_fresh_verification"]);
+
+/**
+ * `solving` until the attempt ends; `failed` covers every end that neither sent the form, handed it to a person, nor
+ * was cancelled.
+ */
+export function captchaPhaseOf(row: CaptchaAttemptRow): CaptchaAttemptView["phase"] {
+  if (row.state === "accepted") return "passed";
+  if (row.state === "cancelled" || (row.errorClass && CANCELLED_BY_PERSON.has(row.errorClass))) return "cancelled";
+  if (row.state === "manual_required") return "needs_person";
+  return row.completedAt ? "failed" : "solving";
+}
+
+/**
+ * Tells the run's conversation where its attempt stands: the run waits meanwhile (no live block), so this is what keeps
+ * its browser card there.
+ */
+export async function publishCaptchaAttempt(
+  deps: Pick<CaptchaJobDeps, "db" | "pubsub">,
+  row: CaptchaAttemptRow,
+): Promise<void> {
+  if (!row.runId || !deps.pubsub) return;
+  const [run] = await deps.db
+    .select()
+    .from(schema.agentRuns)
+    .where(and(eq(schema.agentRuns.id, row.runId), eq(schema.agentRuns.orgId, row.orgId)));
+  if (!run) return;
+  // A run sealed into a confidential thread mid-run answers under its root, which the row doesn't say: the apps keep
+  // the place its start was heard in (`noteCaptchaAttempt`).
+  const where = runWhere(run);
+  await publishChannelEvent(deps.pubsub, {
+    type: "browser.captcha.updated",
+    channelId: where.channelId,
+    threadId: where.threadId,
+    captcha: { attemptId: row.id, runId: run.id, agentId: row.agentId, phase: captchaPhaseOf(row) },
+  });
+}
+
 export async function resumeCaptchaRun(
   deps: Pick<CaptchaJobDeps, "db" | "pubsub">,
   row: CaptchaAttemptRow,
 ): Promise<void> {
   if (!row.runId) return;
+  await publishCaptchaAttempt(deps, row).catch(() => {});
   await resumeRunWithResult(deps.db, {
     runId: row.runId,
     waitId: row.id,
@@ -308,6 +350,7 @@ export async function runCaptchaJob(deps: CaptchaJobDeps, attemptId: string, org
   if ((row.state === "failed" || row.state === "expired") && captchaProvidersOf(row, deps)[row.attemptOrdinal + 1]) {
     const next = await createCaptchaFallback(await recoveryDeps(deps, row), orgId, row.id);
     await enqueueCaptchaAttempt(deps.db, next);
+    await publishCaptchaAttempt(deps, next).catch(() => {});
     return;
   }
   await reportCaptcha(deps, row);

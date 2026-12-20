@@ -23574,7 +23574,13 @@
       "title": "Dans le navigateur",
       "live": "En direct",
       "takeover": "Prendre la main",
-      "captchaPending": "Vérification automatique en cours",
+      "captcha": {
+        "solving": "Résolution de la vérification…",
+        "passed": "Vérification réussie et le formulaire a été envoyé.",
+        "needsPerson": "Une personne doit terminer la vérification.",
+        "cancelled": "Vérification annulée.",
+        "failed": "La vérification n’a pas réussi."
+      },
       "captchaCancelFailed": "Impossible d’annuler la vérification automatique.",
       "captchaCancelRefused": "Le fournisseur n’a pas annulé cette tentative. Vous pouvez prendre le contrôle du navigateur.",
       "stop": "Arrêter",

@@ -2723,7 +2723,7 @@ test("a cancel while the run waits for its computer ends it at once", async () =
   expect(seen.length).toBe(0);
   // The agent's own "stopped" line ends what people read (the notice after it is the agent's, ADR 0128).
   const main = (await timeline(f)).filter((m) => !m.meta.notice);
-  expect(main.at(-1)?.body).toBe("_Stopped by ana._");
+  expect(main.at(-1)?.body).toBe("_Interrompido por ana._");
   expect(main.some((m) => m.meta.bodyCode === "brain_unavailable")).toBe(false);
 });
 
@@ -4528,7 +4528,7 @@ test("stopped between calls: the stopped reply keeps the stretch it was on, neve
   await drainOutbox(f.db, handlers);
 
   expect((await f.db.select().from(schema.agentRuns))[0]?.status).toBe("canceled");
-  expect((await timeline(f)).at(-1)?.body).toBe("Resumo das lojas:\n\n_Stopped by ana._");
+  expect((await timeline(f)).at(-1)?.body).toBe("Resumo das lojas:\n\n_Interrompido por ana._");
 });
 
 test("two gated bridged calls in one turn both wait; a gated call for a run that isn't running posts nothing", async () => {

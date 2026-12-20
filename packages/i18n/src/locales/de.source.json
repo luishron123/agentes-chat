@@ -25294,6 +25294,12 @@
   "routines.code.stoppedBy": {
     "value": "Stopped by {{name}}"
   },
+  "routines.code.declined": {
+    "value": "Not run this time: the plan's owner said no"
+  },
+  "routines.code.declinedBy": {
+    "value": "Not run this time: {{name}} said no"
+  },
   "routines.code.stalled": {
     "value": "Let go: nothing moved in it for 20 minutes"
   },
@@ -53675,6 +53681,12 @@
   },
   "chat.body.call_voice_capped": {
     "value": "Voice time for this month is used up. Agents in this call still listen, take notes and answer here in the chat. Voice comes back on {{date}}."
+  },
+  "chat.body.routine_declined": {
+    "value": "Ok, I won't run it this time. It runs again {{when}}."
+  },
+  "chat.body.routine_declinedNoNext": {
+    "value": "Ok, I won't run it this time."
   },
   "chat.body.lodi_slowed": {
     "value": "I noticed the daily summaries aren't helping, so I'll write less often. When something needs you, I'll still tell you that day."

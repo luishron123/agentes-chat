@@ -523,8 +523,8 @@ export function replyStopOf(canceled: unknown): ReplyStop {
 }
 
 /**
- * A message of a stopped run (`meta.canceled`, `true` or an object) ends with the server's English "_Stopped by
- * Walter._": that line leaves the text, and the apps word the stop in the person's language from the meta.
+ * A message of a stopped run (`meta.canceled`, `true` or an object) ends with the server's line ("_Stopped by
+ * Walter._", in the language of whom the agent works for): that line leaves the text, and the apps word the stop in the person's language from the meta.
  */
 export function splitCanceled(
   body: string,

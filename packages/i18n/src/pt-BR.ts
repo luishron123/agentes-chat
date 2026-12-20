@@ -11205,6 +11205,8 @@ export const ptBR = {
       waiting_budget_late: "Perdeu o horário: o orçamento renovou tarde demais",
       stopped: "Parada por alguém",
       stoppedBy: "Parada por {{name}}",
+      declined: "Não rodou desta vez: o dono do plano disse não",
+      declinedBy: "Não rodou desta vez: {{name}} disse não",
       stalled: "Liberada: nada andou nela por 20 minutos",
       no_report: "Terminou sem contar o resultado",
       handoff_blocked: "Não pôde contar: a rotina foi pausada ou quem criou não pode mais falar ali",
@@ -22959,6 +22961,8 @@ export const ptBR = {
       call_recording: "Gravação da chamada: {{name}}",
       call_voice_capped:
         "O tempo de voz deste mês acabou. Os agentes nesta chamada continuam ouvindo, anotando e respondendo aqui no chat. A voz volta em {{date}}.",
+      routine_declined: "Ok, desta vez não vou rodar. Ela roda de novo {{when}}.",
+      routine_declinedNoNext: "Ok, desta vez não vou rodar.",
       lodi_slowed:
         "Notei que os resumos diários não estão ajudando, então vou escrever menos. Quando algo precisar de você, aviso no mesmo dia.",
       weekly_check_stopped:

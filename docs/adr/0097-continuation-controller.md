@@ -135,3 +135,11 @@ Two ends still left a person reading "here is the next step" with nothing happen
 Asking means waiting (ADR 0131 §1) is unchanged: an offer that ends asking the person still waits for their answer. All the new text is read by the model only; the question a person reads is the agent's own, in their language.
 
 Tests: autonomy S71 (a give-up past its tries: one ask nudge, then the question card, the run waiting on the person), S72 (a reply naming its own next step goes on and takes it), S73 (a reply asking for a token in the chat: never posted, the secure card instead), S74 (told not to stop, a return waiting on an export stays pending while another item is done, then the return wakes the rest); the rules and bounds in `web-tools.test.ts` and `follow-through.test.ts`. Eval: `return-meanwhile-keep-going` in `bun run eval:turn-end`.
+
+## Amendment 2026-12-20: a promise's next turn, and a return with no news
+
+A promise's reply (rule `promise`) was posted and the run nudged; a next turn that only set a follow-up and restated the reply, or said nothing changed, went out as a second message. A promise in a person's conversation now goes out the way an `untried` reply does (`shownNudge`, `Transcript.addsTo = "promise"`): what the next turn adds goes out below it, a restatement is dropped by `held_reply`. The dropped words are still judged, so a promise only repeated without progress still gets its ask nudge.
+
+A run its own follow-up woke, whose calls were only reads and a new follow-up that was set, and whose reply `held_reply` reads as adding nothing to its last message there ("still running"), ends without a post (`noNewsOnReturn`, recorded as `passed.how = "no_news"`): the new follow-up's line already shows it is on it. A judge error posts.
+
+Tests: `kept-replies.test.ts` (a promise then a follow-up and its restatement: one post; a follow-up run that only reschedules with no news: no post; one with news: posted).

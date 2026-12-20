@@ -61,7 +61,7 @@ import { type Agent, getAgentCached } from "./agents";
 import { agentsDmReads, readerOfRun } from "./agents-dm-reads";
 import { reachFamily } from "./agents-reach";
 import { planKeyFallbackOn } from "./ai-accounts/fallback";
-import { insertPlanAsk } from "./ai-accounts/plan-ask";
+import { insertPlanAsk, refusedFiring } from "./ai-accounts/plan-ask";
 import { runAsker } from "./ai-accounts/reply";
 import { type AgentAi, agentAiState, noAiReasonOf, ownNotSignedIn } from "./ai-status";
 import { heldBehind, markNotRun, notRunAfter, notRunText, wakeLine } from "./approval-order";
@@ -265,6 +265,7 @@ import {
   heldReplyRead,
   type LearnSignal,
   localPathsCited,
+  noNewsOnReturn,
   readReturns,
   repeatedCalls,
   reportRunFailure,
@@ -387,7 +388,7 @@ import {
   routedAsFollowUp,
   stripSentinel,
 } from "./reply-policy";
-import { routineCreatorOf, wikiPersonOf } from "./requester";
+import { lineLocale, routineCreatorOf, wikiPersonOf } from "./requester";
 import {
   isRightHand,
   locksTurn,
@@ -477,6 +478,7 @@ import {
   runAtWork,
   runErrorDetail,
   STUCK_ERROR,
+  stopError,
   stopNote,
   transitionRun,
 } from "./runs";
@@ -798,10 +800,11 @@ export interface Transcript {
    */
   held?: string;
   /**
-   * Its last message was a reply judged `untried` and posted at once (`shownNudge`): the next words go out below it,
-   * unless they only restate it or say there is nothing to add (`heldWords`).
+   * Its last message was a reply judged `untried`, or a promise (`"promise"`), posted at once (`shownNudge`): the next
+   * words go out below it, unless they only restate it or say there is nothing to add (`heldWords`). Words a promise's
+   * next turn drops that way are still judged: a promise only repeated is still unkept.
    */
-  addsTo?: true;
+  addsTo?: true | "promise";
   /**
    * A reply held for its wording (`tool_names`, `local_paths`), always one the run would otherwise have posted: unseen,
    * and never merged into its next words. It goes out wherever the run ends before any (an empty rewrite, a pass, a
@@ -3951,7 +3954,7 @@ async function executeRunInner(
     // Cut mid-stream: what it was writing stays in the transcript too ("Continuar" picks up from there).
     if (partial.trim() && t.messages.at(-1)?.role !== "assistant")
       t.messages.push({ role: "assistant", content: [{ type: "text", text: partial.trim() }] });
-    const note = stopNote(person?.name, stopper?.name);
+    const note = stopNote(await lineLocale(db, run.orgId, null, run.id), person?.name, stopper?.name);
     const message = await db.transaction(async (tx) => {
       // What rides on the reply (files, memory, its browser's trail).
       const carried = takeMemoryUpdates(t);
@@ -4615,7 +4618,7 @@ async function executeRunInner(
    * only the silence word, or nothing. A message that came in meanwhile is read first instead (false).
    * A run that changed something posts its receipts instead (`endWithReceipts`).
    */
-  const endQuietly = async (how: "pass" | "sentinel" | "empty", reason: string): Promise<boolean> => {
+  const endQuietly = async (how: "pass" | "sentinel" | "empty" | "no_news", reason: string): Promise<boolean> => {
     const still = { pending: await unreadNow(db, run.id, { awaitTriage }) };
     const t = transcript as Transcript;
     if (still.pending.length > 0) {
@@ -4715,6 +4718,40 @@ async function executeRunInner(
     await publishPauseCards(deps, run, pause);
     await publishChannelEvent(deps.pubsub, event("waiting_approval"));
     await finished("waiting_approval");
+    return true;
+  };
+
+  /**
+   * A routine firing whose plan's owner said No to its plan ask: that firing alone ends, stopped by them, so it counts
+   * as no failure and the routine keeps its schedule. One line under the card says so and when it runs next. False:
+   * this is no such firing.
+   */
+  const endRefusedFiring = async (): Promise<boolean> => {
+    const refused = await refusedFiring(db, run).catch(() => null);
+    if (!refused) return false;
+    await deferred;
+    const stopped = await transitionRun(db, run.id, "running", "canceled", {
+      error: stopError({ type: "person", id: refused.byUserId }),
+    });
+    if (!stopped) throw new PermanentJobError("run changed state while executing");
+    await closeRoutine({ status: "canceled", code: "declined", byUserId: refused.byUserId });
+    const card = refused.messageId ? await getMessage(db, run.orgId, refused.messageId) : null;
+    if (card) {
+      const next = refused.nextRunAt && refused.nextRunAt.getTime() > Date.now() ? refused.nextRunAt : null;
+      const line = await insertMessage(db, {
+        orgId: run.orgId,
+        channelId: card.channelId,
+        threadId: card.threadId,
+        author: { type: "agent", agentId: run.agentId, runId: run.id, hop: run.hop },
+        body: next
+          ? `Ok, I won't run it this time. It runs again at ${next.toISOString()}.`
+          : "Ok, I won't run it this time.",
+        meta: next ? bodyCode("routine_declined", { at: next.toISOString() }) : bodyCode("routine_declinedNoNext"),
+      });
+      await publishMessageCreated(deps.pubsub, messageView(line));
+    }
+    await publishChannelEvent(deps.pubsub, event("canceled"));
+    await finished("canceled");
     return true;
   };
 
@@ -5118,6 +5155,7 @@ async function executeRunInner(
         return "waited";
       }
       if (await askPlanOwner()) return "waited";
+      if (await endRefusedFiring()) return "failed";
       await fail(PLAN_NOT_SHARED, { code: u.code, detail: u.message });
       return "failed";
     }
@@ -7932,7 +7970,20 @@ async function executeRunInner(
         continue;
       }
       // Nobody called it by name: it passed, or ended with nothing to say. Nothing is posted. (A reaction, a GIF or
-      // a sticker it sent is an answer: below.)
+      // a sticker it sent is an answer: below.) Nor when, back on its own follow-up, it only set another and says
+      // nothing changed (`noNewsOnReturn`).
+      const noNews =
+        policy.mayPass &&
+        !transcript.passed &&
+        judge !== undefined &&
+        updates.length === 0 &&
+        !saved &&
+        (await noNewsOnReturn(db, judge, run, {
+          trigger: triggerMessage,
+          reply: said,
+          tools: [...granted, ...tools],
+          threadId: replyThreadId,
+        }).catch(() => false));
       if (
         policy.mayPass &&
         // Asks passed on to a background work that ended: only `pass`, which checks each has an answer, ends it quiet.
@@ -7947,9 +7998,10 @@ async function executeRunInner(
             (transcript.executedCalls ?? 0) <= transcript.takenOver &&
             updates.length === 0 &&
             !saved) ||
-          (!anythingPosted && (wantsQuiet || !said) && updates.length === 0 && !saved && !transcript.reported))
+          (!anythingPosted && (wantsQuiet || !said) && updates.length === 0 && !saved && !transcript.reported) ||
+          noNews)
       ) {
-        const how = transcript.passed ? "pass" : wantsQuiet ? "sentinel" : "empty";
+        const how = transcript.passed ? "pass" : noNews ? "no_news" : wantsQuiet ? "sentinel" : "empty";
         if (await endQuietly(how, transcript.passed?.reason ?? "")) return;
         continue;
       }
@@ -7996,7 +8048,7 @@ async function executeRunInner(
       const judged = !silent
         ? held && words === held
           ? ""
-          : words
+          : words || (transcript.addsTo === "promise" ? said : "")
         : plan.missionId && t.reported
           ? said || (await missionReportSince(db, run, replyThreadId).catch(() => ""))
           : "";
@@ -8262,13 +8314,13 @@ async function executeRunInner(
       if (decision.outcome !== "continue") learnLater(decision);
       if (decision.outcome === "ask_card") return askWithCard(text || judged);
       let keep: string | null = null;
-      let addsTo = false;
+      let addsTo: Transcript["addsTo"];
       if (decision.outcome === "continue" && decision.nudge) {
-        // In a foreground conversation a person sees an untried answer while the run tries again. Calls and
-        // agents' DMs get one answer at the end. Background jobs keep their draft with its files below.
+        // Only a foreground reply that actually goes out may tell the next turn the person already read it.
+        // Calls and agents' DMs hold an untried answer. Work keeps its draft and files for one report below.
         const holdUntried = decision.rule === "untried" && (betweenAgents || Boolean(callAsk));
-        const shown = decision.rule === "untried" && !holdUntried && !run.workId;
-        // A reply beside a return of its own waits for the work it goes on with now (RETURN_MEANWHILE_NUDGE).
+        const shown =
+          (decision.rule === "untried" || decision.rule === "promise") && !betweenAgents && !callAsk && !run.workId;
         if (holdUntried || decision.rule === "meanwhile") t.held = text;
         // A check that couldn't run says so in its own nudge (`uncheckedNudge`).
         const nudge = shown
@@ -8319,7 +8371,7 @@ async function executeRunInner(
           continue;
         }
         keep = decision.nudge;
-        if (shown) addsTo = true;
+        if (shown) addsTo = decision.rule === "promise" ? "promise" : true;
       }
       // No words after being asked for them: a computer brain's CLI answered nothing (`cli_empty`, whose line says to
       // ask again and check that program there); the API's model fails saying how its last call ended.
@@ -8408,13 +8460,13 @@ async function executeRunInner(
                 const m = await post(tx, replyThreadId, text, withFallback(t, withCode(takeMemoryUpdates(t), code)));
                 t.postedUpTo = t.messages.length;
                 t.postedCount++;
-                if (addsTo) t.addsTo = true;
+                if (addsTo) t.addsTo = addsTo;
                 await addRunStep(tx, run, "message", { messageId: m.id });
                 await saveTranscript(tx, t);
                 return m;
               })
             : null;
-        if (addsTo) t.addsTo = true;
+        if (addsTo) t.addsTo = addsTo;
         if (posted) {
           const [view] = await withWikiLinks(db, run.orgId, [messageView(posted)]);
           // Not its end: the apps keep its working row while it reads on.

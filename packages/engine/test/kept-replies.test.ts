@@ -322,3 +322,67 @@ describe("a final answer beside a follow-up of its own", () => {
     await assertInvariants(w);
   });
 });
+
+describe("a promise it is sent to keep", () => {
+  const PROMISE = "Vou rodar a exportação do Sul e te mando o resultado.";
+  const RESTATED = "A exportação do Sul está rodando; te mando o resultado quando terminar.";
+
+  test("a nudged turn that only sets a follow-up and restates the promise posts nothing more", async () => {
+    const w = await world({
+      agents: ["otto"],
+      judge: {
+        followThrough: (s) => (s.reply === PROMISE ? "continue" : "done"),
+        heldReply: (s) => (s.reply === RESTATED ? "held" : "reply"),
+      },
+      script: {
+        otto: [
+          { text: PROMISE },
+          { calls: [{ name: "follow_up", input: { minutes: 15, note: "Ver a exportação do Sul.", about: "o Sul" } }] },
+          { text: RESTATED },
+        ],
+      },
+    });
+    await w.say("@otto roda a exportação do Sul");
+    await w.settle();
+    expect(await nudges(w, "promise")).toBe(1);
+    expect((await w.posts("otto")).map((p) => p.body)).toEqual([PROMISE]);
+    // The nudged turn read its reply as already posted.
+    const after = requestsOf(w, "otto").at(-2) ?? [];
+    expect(textOf(after.at(-1)?.content ?? "")).toContain("Posted: they have read your reply above.");
+    await assertInvariants(w);
+  });
+});
+
+describe("a run its own follow-up woke", () => {
+  const STARTED = "Comecei a exportação do Sul; volto quando terminar.";
+  const STILL = "A exportação do Sul ainda está rodando; volto a olhar daqui a pouco.";
+  const NEWS = "A exportação do Sul terminou: 1.240 linhas, e a planilha já está no Drive.";
+  const followUp = { name: "follow_up", input: { minutes: 15, note: "Ver a exportação do Sul.", about: "o Sul" } };
+  const run = (back: string, heldReply: "held" | "reply") =>
+    world({
+      agents: ["otto"],
+      judge: { followThrough: () => "done", heldReply: (s) => (s.reply === back ? heldReply : "reply") },
+      script: { otto: [{ calls: [followUp] }, { text: STARTED }, { calls: [followUp] }, { text: back }] },
+    });
+
+  test("only setting another follow-up and saying it is still running posts nothing", async () => {
+    const w = await run(STILL, "held");
+    await w.say("@otto roda a exportação do Sul");
+    await w.settle();
+    await w.advance(16);
+    expect((await w.runs("otto")).length).toBe(2);
+    expect((await w.posts("otto")).map((p) => p.body)).toEqual([STARTED]);
+    // Read against what people already have: its last message here.
+    expect(w.judgedAs("held_reply").at(-1)?.state).toMatchObject({ held: STARTED, reply: STILL });
+    await assertInvariants(w);
+  });
+
+  test("with real news it still posts, even beside another follow-up", async () => {
+    const w = await run(NEWS, "reply");
+    await w.say("@otto roda a exportação do Sul");
+    await w.settle();
+    await w.advance(16);
+    expect((await w.posts("otto")).map((p) => p.body)).toEqual([STARTED, NEWS]);
+    await assertInvariants(w);
+  });
+});

@@ -553,6 +553,29 @@ test("a work draft survives a silent continuation with one copy of its file", as
   expect(rows.find((m) => m.body === draft)?.meta.workEnd).toBeDefined();
   expect(rows.filter((m) => m.meta.artifacts)).toHaveLength(1);
   expect(await f.threadRoots(f.dm)).toHaveLength(0);
+  // A promise in an unsent report must not get the prompt used for a promise the person has already seen.
+  const turns = f.t.provider.calls.filter(({ request }) => request.tools?.length && !request.outputSchema);
+  const last = JSON.stringify(turns.at(-1)?.request.messages);
+  expect(last).toContain("Your draft has not been sent.");
+  expect(last).not.toContain("Posted: they have read your reply above.");
+});
+
+test("a promise in a thread's work draft yields only the final report, with its file", async () => {
+  f.script(say("Vamos conferir os valores."));
+  const root = await f.send(f.dm, "Vamos revisar os preços");
+  await f.drain();
+  const draft = "Preparei o simulador. Vou validar a margem antes de entregar.";
+  const report = "Terminei a revisão. O simulador mostra a margem para cada preço.";
+  f.drafts.add(draft);
+  f.script(begin("A margem"), calculator(), say(draft), say(report));
+  await f.send(f.dm, "Monta o simulador e confere a margem", root.id);
+  await f.drain();
+  const rows = await f.rows(f.dm);
+  expect(rows.some((m) => m.body === draft)).toBe(false);
+  const ends = rows.filter((m) => m.meta.workEnd);
+  expect(ends.map((m) => [m.threadId, m.body])).toEqual([[root.id, report]]);
+  expect(ends[0]?.meta.artifacts).toHaveLength(1);
+  expect(rows.filter((m) => m.meta.artifacts)).toHaveLength(1);
 });
 
 test("replying to a completed channel report without a mention reaches its agent in place", async () => {

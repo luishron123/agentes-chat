@@ -1,5 +1,5 @@
 import { PERMISSION_TOOL, type PubSub } from "@agenteschat/adapters";
-import { and, type Database, eq, inArray, schema, sql } from "@agenteschat/db";
+import { and, type Database, desc, eq, inArray, isNull, or, schema, sql } from "@agenteschat/db";
 import type { ModelMessage } from "@agenteschat/providers";
 import { type Agent, getAgentCached } from "./agents";
 import { answersOthers, audienceOf } from "./audience";
@@ -14,12 +14,13 @@ import {
   decisionNudge,
   FOLLOW_THROUGH_NUDGE,
   FOLLOW_THROUGH_NUDGE_DM,
+  FOLLOW_UP_TOOL,
   MISSION_ASK_NUDGE,
   type RunReturn,
 } from "./follow-through";
 import { cutText, cutTextEnd } from "./format";
 import { type Judge, JudgeBudgetError, type JudgeQuestion } from "./judge";
-import type { NoticeKind } from "./notices";
+import { isSelfWake, type NoticeKind } from "./notices";
 import { notifyRunFailed } from "./notification-producers";
 import { isPlatformCapError } from "./platform-cap";
 import { ANSWER_NUDGE } from "./reply-policy";
@@ -28,6 +29,7 @@ import type { AgentRun } from "./runs";
 import { isSayNow } from "./say-now";
 import { runStretchOf } from "./stretch";
 import { handOverStep } from "./tools/directory";
+import { type PolicyTool, toolKind } from "./tools/run-policy";
 import { neutralizeUntrusted, untrustedBlock } from "./untrusted";
 
 /**
@@ -159,6 +161,54 @@ export async function heldReplyRead(
   });
   const choice = answers.read?.choice;
   return choice === "both" || choice === "held" ? choice : "reply";
+}
+
+/**
+ * A run its own follow-up woke that only looked (reads) and set another follow-up, and whose `reply` adds nothing to
+ * its last message here ("still running", "nothing changed"): nothing is posted, the new follow-up's line shows it is
+ * still on it. Read with `held_reply` against that last message, which people already have; a judge error posts.
+ */
+export async function noNewsOnReturn(
+  db: Database,
+  judge: Judge,
+  run: AgentRun,
+  input: {
+    trigger: { authorAgentId: string | null; meta?: Record<string, unknown> | null } | null | undefined;
+    reply: string;
+    tools: PolicyTool[];
+    threadId: string | null;
+  },
+): Promise<boolean> {
+  if (!input.reply.trim() || !input.trigger || !isSelfWake(input.trigger, run.agentId)) return false;
+  const kinds = new Map(input.tools.map((t) => [t.name, toolKind(t).kind]));
+  const calls = await runCalls(db, run);
+  if (!calls.some((c) => c.name === FOLLOW_UP_TOOL && c.result && !c.result.isError)) return false;
+  if (!calls.every((c) => c.name === FOLLOW_UP_TOOL || kinds.get(c.name) === "read")) return false;
+  const m = schema.messages;
+  const [last] = await db
+    .select({ body: m.body })
+    .from(m)
+    .where(
+      and(
+        eq(m.orgId, run.orgId),
+        eq(m.channelId, run.channelId),
+        eq(m.authorAgentId, run.agentId),
+        isNull(m.deletedAt),
+        sql`${m.meta}->'notice' is null`,
+        input.threadId ? or(eq(m.threadId, input.threadId), eq(m.id, input.threadId)) : isNull(m.threadId),
+      ),
+    )
+    .orderBy(desc(m.createdAt))
+    .limit(1);
+  if (!last?.body.trim()) return false;
+  const read = await heldReplyRead(judge, {
+    orgId: run.orgId,
+    agentId: run.agentId,
+    runId: run.id,
+    held: last.body,
+    reply: input.reply,
+  }).catch(() => "reply" as const);
+  return read === "held";
 }
 
 /**

@@ -270,6 +270,21 @@ test("the voice-capped line names the day voice comes back, in the reader's word
   );
 });
 
+test("a routine's declined firing says when it runs next, in the reader's words", async () => {
+  const { resources } = await import("@agenteschat/i18n");
+  const i18next = (await import("i18next")).default;
+  const { serverBody } = await import("../src/lib/message-body");
+  const instance = i18next.createInstance();
+  void instance.init({ lng: "en", fallbackLng: "en", resources, initAsync: false });
+  const t = instance.t.bind(instance) as unknown as import("i18next").TFunction;
+  const at = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  const line = serverBody(t, "FALLBACK", { bodyCode: "routine_declined", bodyParams: { at } }, "en");
+  expect(line).toStartWith("Ok, I won't run it this time. It runs again on ");
+  expect(serverBody(t, "FALLBACK", { bodyCode: "routine_declinedNoNext", bodyParams: {} }, "en")).toBe(
+    "Ok, I won't run it this time.",
+  );
+});
+
 test("a call event carries the whole call: the live list takes it, an ended one leaves", async () => {
   const { QueryClient } = await import("@tanstack/react-query");
   const { applyCallEvent, callKeys, callRecapUpdateOf } = await import("../src/calls");

@@ -4,7 +4,7 @@ import { PHONE_QUERY } from "@/components/NavDrawer";
 import { type FakeState, seedDm } from "../../test/fake-api";
 import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen, storyI18n } from "../app";
 import { plateGone } from "../plays";
-import { workInThread } from "./background-work";
+import { workConversation, workInThread } from "./background-work";
 import { said } from "./said";
 import { listStill } from "./still";
 
@@ -149,6 +149,25 @@ export const WorkInThread: StoryObj = {
     },
   }),
   parameters: threadLink,
+  tags: ["long-text", "phone-widths", "mid-width"],
+};
+
+/** Reading the earlier discussion and moving the open question back into it are distinct actions. */
+export const WorkWithHistory: StoryObj = {
+  ...screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
+    state: workConversation,
+    prepare: async (api) => {
+      await api.chat.post(ORG_ID, ENG_ID, { threadId: "schedule", body: "Send it tomorrow.", openThread: true });
+    },
+    play: async (context) => {
+      const { t } = storyI18n(context);
+      const button = await page().findByRole("button", { name: t("work.continueInThisThread") }, { timeout: 5000 });
+      await expect(button).toBeVisible();
+      await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
+      await expect(page().getByText("Who should get the announcement?")).toBeVisible();
+      await plateGone();
+    },
+  }),
   tags: ["long-text", "phone-widths", "mid-width"],
 };
 

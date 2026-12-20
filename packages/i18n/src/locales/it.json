@@ -21851,6 +21851,7 @@
       "provider_unreachable": "La connessione dal nostro server a {{provider}} non è riuscita."
     },
     "continueInThread": "Continua in un thread",
+    "continueInThisThread": "Continua in questo thread",
     "backToMain": "Continua nella chat principale",
     "moveFailed": "Al momento non è possibile spostare questa attività.",
     "viewQuestion": "Vedi la domanda",

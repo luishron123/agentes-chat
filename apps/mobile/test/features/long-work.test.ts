@@ -112,6 +112,7 @@ test("only the requester can take live or queued work into its own thread and ba
   const flat = work({ threadId: null });
   const move = { runId: "r1", inThread: true, label: "work.continueInThread" };
   expect(workThreadAction(flat, "me", false)).toEqual(move);
+  expect(workThreadAction(flat, "me", false, true)).toEqual({ ...move, label: "work.continueInThisThread" });
   expect(workThreadAction({ ...flat, status: "queued" }, "me", false)).toEqual(move);
   expect(workThreadAction(flat, "me", true)).toBeNull();
   const moved = work({ homeThreadId: "a1" });
@@ -156,6 +157,8 @@ test("Reply opens an ordinary file's comments but keeps a job, its report and th
   expect(replyTalkFile(false, { ...main, longWork: work() }, file)).toBe("file1");
   expect(replyTalkFile(false, { ...main, longWork: flat }, file)).toBeNull();
   expect(replyTalkFile(false, { ...main, meta: { workEnd: { id: flat.id } } }, file)).toBeNull();
+  expect(replyTalkFile(false, { ...main, meta: { workReply: true } }, file)).toBeNull();
+  expect(replyTalkFile(false, { ...main, meta: { work: { steps: 1 } } }, file)).toBe("file1");
   expect(replyTalkFile(true, main, file)).toBeNull();
   expect(replyTalkFile(true, { threadId: "root" }, file)).toBeNull();
 });

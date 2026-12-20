@@ -20482,6 +20482,7 @@
       "provider_unreachable": "저희 서버와 {{provider}}의 연결이 실패했어요."
     },
     "continueInThread": "스레드에서 계속하기",
+    "continueInThisThread": "이 스레드에서 계속하기",
     "backToMain": "메인 채팅에서 계속하기",
     "moveFailed": "지금은 이 작업을 옮길 수 없습니다.",
     "viewQuestion": "질문 보기",

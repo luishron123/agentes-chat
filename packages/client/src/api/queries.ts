@@ -244,6 +244,7 @@ import type {
   ProblemReportSendInput,
   Proposal,
   ReactionCount,
+  RecentPlace,
   Reminder,
   ReminderInput,
   RightHandApprovals,
@@ -5953,9 +5954,33 @@ export function cacheMovedMessages(
   inThread: boolean,
   ids?: string[],
 ) {
+  if (!inThread) {
+    // A visit can outlive an empty work thread even if the job moved before its first request.
+    // The server knows whether the old thread still has a name or a conversation of its own.
+    const recent = keys.recents(orgId);
+    if (qc.getQueryData<RecentPlace[]>(recent)?.some((p) => p.channelId === channelId && p.threadId === root))
+      void qc.invalidateQueries({ queryKey: recent });
+  }
   if (!ids?.length) return;
   const key = inThread ? keys.messages(orgId, channelId) : keys.thread(orgId, channelId, root);
   const moved = new Set(ids);
+  if (!inThread) {
+    // The link under the card comes from a separate read. Don't offer "1 reply · waiting for you"
+    // beside the very request that just came back. Keep a real discussion and its title intact.
+    const rows = qc.getQueryData<Message[]>(key);
+    const anchor =
+      rows?.find((m) => m.id === root) ??
+      qc.getQueryData<Message[]>(keys.messages(orgId, channelId))?.find((m) => m.id === root);
+    if (anchor?.longWork && !rows?.some((m) => m.id !== root && !moved.has(m.id))) {
+      const index = keys.channelThreads(orgId, channelId, "all");
+      qc.setQueryData<ThreadPage>(index, (page) => {
+        const entry = page?.threads.find((t) => t.id === root);
+        if (!page || !entry || entry.replyCount !== moved.size || entry.context || entry.mission) return;
+        const empty = { ...entry, replyCount: 0, lastMessage: null, needsYou: false };
+        return { ...page, threads: page.threads.map((t) => (t === entry ? empty : t)) };
+      });
+    }
+  }
   qc.setQueryData<Message[]>(key, (list) =>
     list?.some((m) => moved.has(m.id)) ? list.filter((m) => !moved.has(m.id)) : undefined,
   );

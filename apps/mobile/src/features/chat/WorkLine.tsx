@@ -517,7 +517,7 @@ export function MessageWorkLine({
   const inside = Boolean(work.threadId && thread === work.threadId);
   const change =
     canMove && !message.threadId && !message.meta?.confidential && (!thread || inside)
-      ? workThreadAction(work, me, inside)
+      ? workThreadAction(work, me, inside, threaded)
       : null;
   const hidden =
     work.threadId && !inside

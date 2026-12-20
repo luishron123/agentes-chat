@@ -1153,14 +1153,18 @@ export async function insertMessageWithRuns(
               and exists (select 1 from ${channels} mc where mc.id = ${input.channelId}::uuid and mc.kind = 'channel')
               and ${maySql(sql`om.org_id`, sql`om.user_id`, "administrator")}))
       ), work_target as (
-        -- Resolve a quote of an anchor or report from the stored message. A client never picks a work id.
+        -- Resolve a quote of an anchor, intermediate reply or report from the stored message.
+        -- A preview addresses the job, but only quoting its live card can select a pending option.
         -- The report can reach the reader just before endWork links it, or be from a previous continuation.
         select w.id, w.agent_id, (wm.id = w.anchor_message_id and w.status = 'live') as on_card
         from ${schema.agentWorks} w
         join ${messages} wm on wm.org_id = w.org_id and wm.channel_id = w.channel_id and wm.author_agent_id = w.agent_id
           and wm.id = ${replyId}::uuid and wm.deleted_at is null and wm.thread_id is not distinct from ${threadId}::uuid
         where ${startRuns && person && !!replyId}::boolean and w.org_id = ${input.orgId}::uuid and w.channel_id = ${input.channelId}::uuid
-          and (w.anchor_message_id = wm.id or wm.meta->'workEnd'->>'id' = w.id::text)
+          and (w.anchor_message_id = wm.id or wm.meta->'workEnd'->>'id' = w.id::text
+            or (wm.meta->'workReply' = 'true'::jsonb and exists (
+              select 1 from ${agentRuns} wr where wr.org_id = w.org_id and wr.id = wm.agent_run_id
+                and wr.work_id = w.id and wr.agent_id = w.agent_id and wr.channel_id = w.channel_id)))
           and w.home_thread_id is not distinct from ${threadId}::uuid
           and w.how <> 'handed' and not ${forAnother(sql`w.agent_id`)}
           and not exists (select 1 from mentioned_people)

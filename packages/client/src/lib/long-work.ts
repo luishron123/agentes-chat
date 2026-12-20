@@ -263,11 +263,12 @@ export function handedReportsShown(
   return new Set(rows.flatMap((r) => (reports.has(r.id) && !workContinuable(r.meta) ? [r.id] : [])));
 }
 
-/** A reply to the progress card or report belongs beside it. Starting a thread remains a separate action. */
+/** Keep replies beside the job, including a preview before a question. A thread is a separate action. */
 export const replyToWorkHere = (m: Pick<Message, "threadId" | "longWork" | "meta">) =>
   !m.threadId &&
   Boolean(
     (m.longWork && !m.longWork.threadId) ||
+      m.meta?.workReply === true ||
       m.meta?.workEnd ||
       (m.meta?.replyTo && (m.meta.questionId || m.meta.approvalId || m.meta.secretRequestId)),
   );
@@ -282,11 +283,20 @@ export const inWorkThread = (work: WorkView | null | undefined) =>
   );
 
 /** Only the asker's live card can move. Show the return action at the root inside the chosen thread. */
-export function workThreadAction(work: WorkView, viewer: string | null | undefined, inside: boolean) {
+export function workThreadAction(
+  work: WorkView,
+  viewer: string | null | undefined,
+  inside: boolean,
+  hasHistory = false,
+) {
   if (!viewer || viewer !== work.requestedByUserId || !work.runId || work.how === "handed" || workIsOver(work))
     return null;
   if (inside ? !inWorkThread(work) : work.homeThreadId || work.threadId) return null;
-  return { runId: work.runId, inThread: !inside, label: inside ? "work.backToMain" : "work.continueInThread" } as const;
+  return {
+    runId: work.runId,
+    inThread: !inside,
+    label: inside ? "work.backToMain" : hasHistory ? "work.continueInThisThread" : "work.continueInThread",
+  } as const;
 }
 
 /**

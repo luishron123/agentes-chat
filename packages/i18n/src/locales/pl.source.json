@@ -51796,6 +51796,9 @@
   "work.continueInThread": {
     "value": "Continue in a thread"
   },
+  "work.continueInThisThread": {
+    "value": "Continue in this thread"
+  },
   "work.backToMain": {
     "value": "Continue in the main chat"
   },

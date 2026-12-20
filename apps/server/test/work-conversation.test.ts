@@ -571,6 +571,46 @@ test("replying to a completed channel report without a mention reaches its agent
   expect(await f.threadRoots(f.channelId)).toHaveLength(0);
 });
 
+test("a reply to the preview before a question addresses that job without deciding either open question", async () => {
+  const options = ["Natural", "Animado"];
+  const intro = "Segue o roteiro de abertura.";
+  f.script(
+    begin("A narração"),
+    progress("Revisei o roteiro."),
+    tool("create_artifact", { kind: "document", title: "Roteiro", markdown: "# Abertura" }),
+    { ...ask("Qual tom prefere para a narração?", options), chunks: [intro] },
+  );
+  await f.send(f.channelId, "@dev prepara a narração");
+  await f.drain();
+  const [job] = await f.jobs();
+  const preview = (await f.rows(f.channelId)).find((m) => m.body === intro);
+  if (!job || !preview?.agentRunId) throw new Error("missing preview");
+  expect(preview.meta.artifacts).toHaveLength(1);
+  expect(preview.threadId).toBeNull();
+  expect(preview.meta.workEnd).toBeUndefined();
+
+  f.script(begin("A chamada"), ask("Qual tom prefere para a chamada?", options));
+  await f.send(f.channelId, "@dev prepara a chamada também");
+  await f.drain();
+  await setThreads(true);
+  const note = await quote(f.channelId, preview.id, "Mantém o nome da campanha");
+  const posted = (await f.rows(f.channelId)).find((m) => m.id === note.id);
+  expect(posted?.meta.replyToWorkId).toBe(job.id);
+  expect(posted?.meta.answersQuestionId).toBeUndefined();
+  f.script(say("Vou manter o nome."));
+  await f.drain();
+  expect((await cards()).map((q) => q.status)).toEqual(["open", "open"]);
+  expect(await f.threadRoots(f.channelId)).toEqual([]);
+
+  // A historical preview is still readable here. It cannot target the job in its new conversation.
+  expect((await f.api(`/runs/${preview.agentRunId}/work-thread`, { json: { inThread: true } })).ok).toBe(true);
+  const later = await quote(f.channelId, preview.id, "Me passa o título");
+  const rows = await f.rows(f.channelId);
+  expect(rows.find((m) => m.id === later.id)?.meta.replyToWorkId).toBeUndefined();
+  expect(rows.find((m) => m.id === preview.id)?.threadId).toBeNull();
+  expect(rows.filter((m) => m.meta.artifacts)).toHaveLength(1);
+});
+
 test("a new DM request never answers the only waiting job, but a typed option can", async () => {
   f.script(begin("A capa"), ask("Qual é o formato?", ["Vertical", "Horizontal"]));
   await f.send(f.dm, "Prepara a capa do vídeo");

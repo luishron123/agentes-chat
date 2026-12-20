@@ -21758,6 +21758,7 @@
       "provider_unreachable": "Falló la conexión de nuestro servidor con {{provider}}."
     },
     "continueInThread": "Continuar en un hilo",
+    "continueInThisThread": "Continuar en este hilo",
     "backToMain": "Continuar en el chat principal",
     "moveFailed": "No se puede mover esta tarea ahora.",
     "viewQuestion": "Ver la pregunta",

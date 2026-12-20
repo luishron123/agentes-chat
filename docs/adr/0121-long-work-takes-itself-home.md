@@ -207,8 +207,10 @@ thread and hand-offs between agents. No history is copied or rewritten.
 - **An optional action on the progress card.** A person who asked for a live or queued job in the main
   conversation can choose “Continue in a thread”. Nothing waits for this decision. The progress card
   becomes the root, opens the thread and stays in the main conversation as the way back into the work.
+  With earlier replies, “Continue in this thread” reuses their thread. Opening the replies alone changes no destination.
   Closing the panel only changes what the person sees. “Continue in the main chat” on the thread's
-  root brings the job back. Both clients use the same choices. Work that started in another thread,
+  root brings the job back. Both clients use the same choices. Only the requester can move the work
+  on the card. Lodi and connected MCP apps cannot move it on their behalf. Work that started in another thread,
   legacy progress threads, hand-offs and confidential conversations keep their existing rules.
 - **One destination for new messages and open decisions.** The server checks the requester and their
   current permission to post. Each action sets a destination, so duplicate clicks are safe. The run,
@@ -233,6 +235,9 @@ thread and hand-offs between agents. No history is copied or rewritten.
   the public report before redirecting an answer away from the old progress thread.
 - **Keep parallel requests apart.** In the main conversation, a decision and a report quote the original
   request when it is safe to show it. The server resolves quotes of a work card or report from stored messages.
+  An intermediate message such as a file preview before a question carries `workReply`. Reply quotes it in
+  place and addresses its stored run's job only while the conversation matches. It never selects a question.
+  The file's own comments remain available separately.
   A correction to a particular job cannot be forwarded to or stop another one. A new request can start while
   the first is waiting. A background question there accepts a response on its card, a direct quote, or a
   matching typed option when a single asking run has one visible question offering it. A bare reply with

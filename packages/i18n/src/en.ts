@@ -22675,6 +22675,7 @@ export const en = {
       provider_unreachable: "The connection from our server to {{provider}} failed.",
     },
     continueInThread: "Continue in a thread",
+    continueInThisThread: "Continue in this thread",
     backToMain: "Continue in the main chat",
     moveFailed: "This task can't be moved right now.",
     viewQuestion: "View question",

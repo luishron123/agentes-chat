@@ -5,7 +5,7 @@ import { postRefusal, requireChannelAccess } from "./channels";
 import { isConfidential, threadIsConfidential } from "./confidential";
 import { requireDmWriter } from "./dms";
 import { ConflictError, NotFoundError } from "./errors";
-import { publishChannelEvent, publishUserEvent } from "./events";
+import { publishChannelEvent, publishPlaceVisited, publishUserEvent } from "./events";
 import { followThread } from "./follows";
 import { missionOfThread } from "./missions";
 import { notificationView } from "./notifications";
@@ -16,7 +16,17 @@ import { syncSecretMessage } from "./secrets";
 import { closedRefusal } from "./standing";
 import { announceWork, workTopic, workView } from "./works";
 
-const { agentRuns, agentWorks, agentQuestions, approvals, messages, notifications, secretRequests, threads } = schema;
+const {
+  agentRuns,
+  agentWorks,
+  agentQuestions,
+  approvals,
+  messages,
+  notifications,
+  secretRequests,
+  threadReads,
+  threads,
+} = schema;
 const cannotMove = () => new ConflictError("This work cannot change conversations now", "work.cannot_move");
 
 /**
@@ -213,8 +223,17 @@ export async function setWorkThread(
     const to = inThread ? root : null;
     if ((from && from !== root) || replyThreadOf(run) !== from) throw cannotMove();
     const [anchor] = await tx
-      .select({ meta: messages.meta })
+      .select({ meta: messages.meta, visitedAt: threadReads.lastReadAt })
       .from(messages)
+      .leftJoin(
+        threadReads,
+        and(
+          eq(threadReads.orgId, orgId),
+          eq(threadReads.channelId, channelId),
+          eq(threadReads.rootMessageId, messages.id),
+          eq(threadReads.userId, userId),
+        ),
+      )
       .where(
         and(
           eq(messages.orgId, orgId),
@@ -225,7 +244,7 @@ export async function setWorkThread(
           isNull(messages.deletedAt),
         ),
       )
-      .for("update");
+      .for("update", { of: messages });
     if (!anchor || isConfidential(anchor.meta) || (await threadIsConfidential(tx, orgId, run.threadRootId)))
       throw cannotMove();
     if (from === to) return null;
@@ -282,7 +301,7 @@ export async function setWorkThread(
       target: { type: "agent_work", id: workId },
       details: { runId, channelId, from, to },
     });
-    return { root, ids, notices, state: thread?.state ?? "open" };
+    return { root, ids, notices, state: thread?.state ?? "open", visitedAt: anchor.visitedAt };
   });
   if (moved) {
     await pubsub?.publish(workTopic(runId), { type: "run.moved", runId }).catch(() => {});
@@ -294,6 +313,10 @@ export async function setWorkThread(
       state: moved.state,
       ...(moved.ids.length <= 50 ? { messageIds: moved.ids } : {}),
     });
+    // The asker's other devices can be on Home, with no channel subscription. Refresh the
+    // existing visit on their private topic without recording a new read or changing its time.
+    if (moved.visitedAt)
+      await publishPlaceVisited(pubsub, orgId, userId, { channelId, threadId: moved.root, at: moved.visitedAt });
     await announceWork(pubsub, db, orgId, workId);
     for (const notice of moved.notices) {
       await publishUserEvent(pubsub, orgId, notice.userId, {

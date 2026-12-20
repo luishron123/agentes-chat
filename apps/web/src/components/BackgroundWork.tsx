@@ -236,7 +236,7 @@ function AnchorLine({
   const movedAway = !inThread && inWorkThread(work);
   const destinationChange =
     !readOnly && actions?.canMoveWork && (inThread ? actions.openMain : actions.openThread)
-      ? workThreadAction(work, me.user.id, inThread)
+      ? workThreadAction(work, me.user.id, inThread, threaded)
       : null;
   const changePlace = async () => {
     if (!destinationChange || move.isPending) return;

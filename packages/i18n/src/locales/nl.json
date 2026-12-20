@@ -21251,6 +21251,7 @@
       "provider_unreachable": "De verbinding van onze server met {{provider}} is mislukt."
     },
     "continueInThread": "Doorgaan in een thread",
+    "continueInThisThread": "Doorgaan in deze thread",
     "backToMain": "Doorgaan in de hoofdchat",
     "moveFailed": "Deze taak kan nu niet worden verplaatst.",
     "viewQuestion": "Vraag bekijken",

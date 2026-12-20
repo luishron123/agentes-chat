@@ -122,7 +122,29 @@ describe("moving a live job from its progress card", () => {
     await settle(8);
     expect(document.querySelector(".thread-panel")).toBeNull();
     expect(document.querySelectorAll('[data-message-id="ask"]').length).toBe(1);
+    expect(document.querySelector(".thread-line")).toBeNull();
     expect(within(line).getByRole("button", { name: "Continuar em uma thread" })).toBeDefined();
+  });
+
+  test("reusing the card's existing discussion brings the pending question to the same history", async () => {
+    const line = await open(work({ threadId: null }));
+    const { api, queryClient } = rendered.services;
+    await act(async () => {
+      await api.chat.post(ORG_ID, ENG_ID, { threadId: "anchor", body: "O envio é amanhã.", openThread: true });
+      await queryClient.invalidateQueries({ queryKey: keys.channelThreads(ORG_ID, ENG_ID, "all") });
+    });
+    const move = await within(line).findByRole("button", { name: "Continuar nesta thread" });
+    expect(within(line).queryByRole("button", { name: "Continuar em uma thread" })).toBeNull();
+    await act(async () => fireEvent.click(move));
+    await settle(8);
+    const panel = document.querySelector(".thread-panel") as HTMLElement;
+    expect(panel?.textContent).toContain("O envio é amanhã.");
+    expect(panel?.textContent).toContain(QUESTION);
+    expect(document.querySelectorAll('[data-message-id="ask"]')).toHaveLength(1);
+    await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Continuar no chat principal" })));
+    await settle(8);
+    expect(document.querySelectorAll(".thread-line")).toHaveLength(1);
+    expect(within(line).getByRole("button", { name: "Continuar nesta thread" })).toBeDefined();
   });
 
   test("when a live update removes the clicked row before the response, the thread still opens once", async () => {

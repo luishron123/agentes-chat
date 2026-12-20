@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import type { ApiClient, Approval, Message, ThreadInfo, WaitingList } from "../src/index";
+import type { ApiClient, Approval, Message, ThreadInfo, ThreadPage, WaitingList, WorkView } from "../src/index";
 import {
   cacheContinued,
   cacheMessage,
@@ -52,6 +52,51 @@ test("a move evicts only the old copy of each pending card before a refetch or a
   cacheMovedMessages(qc, "org", "c1", "anchor", false, ["request"]);
   expect(qc.getQueryData(thread)).toEqual([anchor, answered]);
   expect(qc.getQueryData(main)).toEqual([anchor, request]);
+  qc.clear();
+});
+
+test("returning before the first reply refreshes a visit to that thread only", () => {
+  const qc = new QueryClient();
+  const recent = keys.recents("org");
+  qc.setQueryData(recent, [{ channelId: "c1", threadId: "root" }]);
+  cacheMovedMessages(qc, "org", "c1", "another", false, []);
+  cacheMovedMessages(qc, "org", "c1", "root", true, []);
+  expect(qc.getQueryState(recent)?.isInvalidated).toBe(false);
+  cacheMovedMessages(qc, "org", "c1", "root", false, []);
+  expect(qc.getQueryState(recent)?.isInvalidated).toBe(true);
+  qc.clear();
+});
+
+test("returning the only card clears its old waiting link while preserving discussion links and names", () => {
+  const qc = new QueryClient();
+  const index = keys.channelThreads("org", "c1", "all");
+  const anchor = msg({ id: "root", longWork: { anchorMessageId: "root" } as WorkView });
+  const request = msg({ id: "ask", threadId: "root" });
+  const other = msg({ id: "history", threadId: "root" });
+  const info = { id: "root", title: "Cartazes", channelId: "c1", needsYou: true, replyCount: 1 } as ThreadInfo;
+  const thread = keys.thread("org", "c1", anchor.id);
+  qc.setQueryData(keys.messages("org", "c1"), [anchor]);
+  const back = (cached: Message[] | undefined, summary: ThreadInfo) => {
+    qc.removeQueries({ queryKey: thread });
+    if (cached) qc.setQueryData(thread, cached);
+    qc.setQueryData<ThreadPage>(index, { threads: [summary], nextCursor: null });
+    cacheMovedMessages(qc, "org", "c1", anchor.id, false, [request.id]);
+    cacheMovedMessages(qc, "org", "c1", anchor.id, false, [request.id]);
+    return qc.getQueryData<ThreadPage>(index)?.threads[0];
+  };
+  expect(back([anchor, request], info)).toMatchObject({ title: "Cartazes", needsYou: false, replyCount: 0 });
+  expect(back(undefined, info)).toMatchObject({ needsYou: false, replyCount: 0 });
+  expect(back([anchor, other, request], info)).toMatchObject({ needsYou: true, replyCount: 1 });
+  expect(back([anchor, request], { ...info, replyCount: 2 })).toMatchObject({ replyCount: 2 });
+  expect(back([anchor, request], { ...info, context: { count: 1 } as ThreadInfo["context"] })).toMatchObject({
+    replyCount: 1,
+  });
+  expect(back([anchor, request], { ...info, mission: { id: "plan" } as ThreadInfo["mission"] })).toMatchObject({
+    replyCount: 1,
+  });
+  // The same event also covers ordinary threads. Leave their summaries to the server.
+  qc.setQueryData(keys.messages("org", "c1"), [msg({ id: "root" })]);
+  expect(back(undefined, info)).toEqual(info);
   qc.clear();
 });
 

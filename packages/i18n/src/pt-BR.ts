@@ -22104,6 +22104,7 @@ export const ptBR = {
       provider_unreachable: "A conexão do nosso servidor com {{provider}} falhou.",
     },
     continueInThread: "Continuar em uma thread",
+    continueInThisThread: "Continuar nesta thread",
     backToMain: "Continuar no chat principal",
     moveFailed: "Não foi possível mover esta tarefa agora.",
     viewQuestion: "Ver pergunta",

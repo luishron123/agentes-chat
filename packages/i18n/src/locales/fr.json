@@ -21833,6 +21833,7 @@
       "provider_unreachable": "La connexion de notre serveur à {{provider}} a échoué."
     },
     "continueInThread": "Continuer dans un fil",
+    "continueInThisThread": "Continuer dans ce fil",
     "backToMain": "Continuer dans la discussion principale",
     "moveFailed": "Impossible de déplacer cette tâche pour le moment.",
     "viewQuestion": "Voir la question",

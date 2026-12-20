@@ -34,23 +34,26 @@ const origin = `http://localhost:${port}`;
 type Fixture = Awaited<ReturnType<typeof workConversation>>;
 type Tab = Awaited<ReturnType<typeof openTab>>;
 
-function slowReplies() {
-  const read = Promise.withResolvers<void>();
-  let pending = false;
+function delayedReads() {
+  let gate: { match: (url: URL) => boolean; pending: boolean; read: PromiseWithResolvers<void> } | undefined;
   return {
-    async hold(req: Request) {
-      const url = new URL(req.url);
-      if (url.pathname.endsWith("/messages") && url.searchParams.has("threadId")) {
-        pending = true;
-        await read.promise;
-      }
+    pause(match: (url: URL) => boolean) {
+      gate = { match, pending: false, read: Promise.withResolvers<void>() };
     },
-    pending: () => pending,
-    release: read.resolve,
+    async hold(req: Request) {
+      if (!gate?.match(new URL(req.url))) return;
+      gate.pending = true;
+      await gate.read.promise;
+    },
+    pending: () => gate?.pending === true,
+    release() {
+      gate?.read.resolve();
+      gate = undefined;
+    },
   };
 }
 
-async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnType<typeof slowReplies>) {
+async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<typeof delayedReads>) {
   const { script, rows, jobs, drain, dm, channelId, orgId, agentId } = f;
   const root = `${origin}/org/${orgId}`;
   const url = `${root}/dm/agent/${agentId}`;
@@ -143,6 +146,7 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
 
   const transfer = async () => {
     step("DM · move a live question to a thread, then bring it back without restarting the job", 65_000);
+    await f.read("/me/start", { method: "PUT", json: { page: "last" } });
     await open();
     const question = "Qual o destino do material impresso?";
     const title = "Os cartazes para o evento";
@@ -176,17 +180,18 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
       await checkOther(false);
       // Hold the actual reply request while the new composer is on screen. The inbox can still
       // have the DM link, but the question is about to appear in this thread.
+      delay.pause((url) => url.pathname.endsWith("/messages") && url.searchParams.get("threadId") === anchor);
       try {
         await press(controls, "Continuar em uma thread");
         await wait(
           "the thread never started loading",
-          async () => firstRead.pending() && (await count(".thread-panel .ac-composer textarea")) === 1,
+          async () => delay.pending() && (await count(".thread-panel .ac-composer textarea")) === 1,
         );
         assert.equal(await count(threadCard), 0);
         assert.equal(await count('.thread-panel [data-ask="true"]'), 0, "a shortcut appeared before the card loaded");
         await shot("15-loading");
       } finally {
-        firstRead.release();
+        delay.release();
       }
       await tab.settle();
       await wait("the thread did not open at its question", async () => (await count(threadCard)) === 1);
@@ -197,8 +202,25 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
       assert.equal(await tab.run("document.documentElement.scrollWidth <= innerWidth"), true);
       await checkOther(true);
       await shot("15-moved");
-      await click(`.thread-panel ${controls}`, "Continuar no chat principal");
-      await wait("did not return to the original chat", async () => (await count(".thread-panel")) === 0);
+      // The channel's thread index may arrive after the messages. The old link must go as soon
+      // as the only request is back, on both screens, even before that read finishes.
+      delay.pause((url) => url.pathname.endsWith(`/channels/${dm}/threads`));
+      try {
+        await press(`.thread-panel ${controls}`, "Continuar no chat principal");
+        await wait(
+          "did not return to the original chat",
+          async () => delay.pending() && (await count(".thread-panel")) === 0 && (await count(askCard)) === 1,
+        );
+        await checkOther(false);
+        assert.equal(await count(".thread-line"), 0, "the empty thread still offers a reply");
+        assert(
+          await observer.run<boolean>('!document.querySelector(".thread-line")'),
+          "the other screen kept a stale link",
+        );
+        await shot("15-return-loading");
+      } finally {
+        delay.release();
+      }
       await shown(question);
       await assertSingle(card.id);
       assert.equal(await cardPlace(), null);
@@ -209,6 +231,13 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
     } finally {
       await observer.close();
     }
+    step("DM · reopen the workspace after another device reads the now empty thread");
+    assert.equal((await f.api(`/threads/${anchor}/read`, { json: {} })).status, 204);
+    await open(root);
+    await shown(question);
+    await assertSingle(card.id);
+    assert.equal(await count(".thread-panel, .thread-line"), 0, "the last place resurrected the empty thread");
+    await shot("15-resume");
     step("DM · reopen the selected thread after reload and deliver the answer there only");
     await click(controls, "Continuar em uma thread");
     await wait("question missing after the second move", async () => (await count(threadCard)) === 1);
@@ -290,6 +319,61 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
     assert.equal(published[0]?.agentRunId, request.agentRunId);
     assert.equal(f.executed.length, executions + 1);
     await shot("16-approved");
+
+    step("Channel · keep the answered question in the thread and bring only the next one back", 65_000);
+    const first = "Qual o formato do folheto?";
+    const next = "Em qual papel devo imprimir?";
+    const brochure = "A impressão dos folhetos";
+    script(begin(brochure), ask(first, ["A4", "A5"]));
+    await type("@dev prepara os folhetos da feira", channelId);
+    await drain();
+    await shown(first);
+    const printing = (await jobs()).find((j) => j.title === brochure);
+    const format = (await rows(channelId)).find((m) => m.body === first);
+    assert(printing && format);
+    const rootId = printing.anchorMessageId;
+    const printButton = `[data-message-id="${rootId}"] .work-card button`;
+    const oldCard = `[data-message-id="${format.id}"]`;
+    await click(printButton, "Continuar em uma thread");
+    await wait("first question did not move", async () => (await count(`.thread-panel ${oldCard}`)) === 1);
+    script(ask(next, ["Fosco", "Brilhante"]));
+    await click(`.thread-panel ${oldCard} .rq__choice`, "A5");
+    await drain();
+    await shown(next);
+    const paper = (await rows(channelId)).find((m) => m.body === next);
+    assert(paper && paper.threadId === rootId);
+    const newCard = `[data-message-id="${paper.id}"]`;
+    await click(`.thread-panel ${printButton}`, "Continuar no chat principal");
+    await wait(
+      "lost the new question or the link to the previous answer",
+      async () =>
+        (await count(".thread-panel")) === 0 && (await count(newCard)) === 1 && (await count(".thread-line")) === 1,
+    );
+    assert.equal(await count(oldCard), 0);
+    const history = await rows(channelId);
+    assert.equal(history.find((m) => m.id === format.id)?.threadId, rootId);
+    assert.equal(history.find((m) => m.id === paper.id)?.threadId, null);
+    await shown("Continuar nesta thread");
+    assert.equal(await text("Continuar em uma thread"), false);
+    await shot("17-history-link");
+    await click(".thread-line");
+    await wait("earlier answer missing from history", async () => (await count(`.thread-panel ${oldCard}`)) === 1);
+    assert.equal(await count(`.thread-panel ${newCard}`), 0);
+    await click(`.thread-panel ${printButton}`, "Ver pergunta");
+    await wait(
+      "history did not link to the main question",
+      async () => (await count(".thread-panel")) === 0 && (await count(newCard)) === 1,
+    );
+    const done = "Os folhetos em A5 estão prontos em papel fosco.";
+    script(say(done));
+    await click(`${newCard} .rq__choice`, "Fosco");
+    await drain();
+    await shown(done);
+    const printed = (await rows(channelId)).filter((m) => m.body === done);
+    assert.equal(printed.length, 1);
+    assert.equal(printed[0]?.agentRunId, format.agentRunId);
+    assert.equal(printed[0]?.threadId, null);
+    await shot("17-history-intact");
   };
   if (transferOnly) return transfer();
 
@@ -363,7 +447,13 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
   const title = "As capas do vídeo";
   const request = "Prepara as capas do vídeo da campanha";
   const question = "Qual formato você prefere para as capas?";
-  script(begin(title), progress("Conferi o material da campanha."), ask(question, ["Vertical", "Quadrado"]));
+  const preview = "Segue o primeiro esboço.";
+  script(
+    begin(title),
+    progress("Conferi o material da campanha."),
+    tool("create_artifact", { kind: "document", title: "Esboço da capa", markdown: "# Abertura" }),
+    { ...ask(question, ["Vertical", "Quadrado"]), chunks: [preview] },
+  );
   await type(request);
   await drain();
   await shown(question);
@@ -383,6 +473,21 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
   await open();
   await shown(question);
   await flat();
+  step("DM · reply to a file sent before the question without starting another thread or answering the question");
+  const file = (await rows(dm)).find((m) => m.body === preview);
+  assert(file?.meta.artifacts);
+  assert.equal(file.agentRunId, card.agentRunId);
+  await assertSingle(file.id);
+  const ack = "Vou manter a cor da marca.";
+  script(say(ack));
+  const note = await replyTo(file.id, "Mantém a cor da marca.");
+  assert.equal(note.meta.replyToWorkId, work.id);
+  assert.equal(note.meta.answersQuestionId, undefined);
+  await drain();
+  await shown(ack);
+  await assertSingle(card.id);
+  await flat();
+  await shot("01-preview-reply");
   await click(".work-card button", "Ver pergunta");
   await assertSingle(card.id);
   assert.equal(await count(".work-card__question"), 0);
@@ -397,6 +502,8 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
   const done = (await jobs()).find((w) => w.id === work.id);
   assert(done?.resultMessageId);
   const result = (await rows(dm)).find((m) => m.id === done.resultMessageId);
+  assert.equal(result?.agentRunId, file.agentRunId);
+  assert.equal((await rows(dm)).filter((m) => m.meta.artifacts).length, 1);
   assert.deepEqual((result?.meta.replyTo as { messageId: string })?.messageId, original?.id);
   assert.equal(
     (await f.api(`/questions/${card.meta.questionId}/answer`, { json: { choice: "Quadrado" } })).status,
@@ -1114,13 +1221,13 @@ const browser = await launch(findChrome(), profile);
 try {
   for (const size of realTimer ? SIZES.slice(0, 1) : SIZES) {
     const f = await workConversation(origin, web);
-    const replies = slowReplies();
+    const delay = delayedReads();
     const server = Bun.serve({
       port,
       hostname: "127.0.0.1",
       fetch: (req, srv) =>
         f.t.realtime.fetch(req, srv, async (r) => {
-          if (transferOnly) await replies.hold(r);
+          if (transferOnly) await delay.hold(r);
           return f.t.app.fetch(r);
         }),
       websocket: f.t.realtime.websocket,
@@ -1128,7 +1235,7 @@ try {
     try {
       const tab = await openTab(browser, size, { origin, cookies: f.cookie });
       try {
-        await tab.guard(exercise(f, tab, size.name, replies));
+        await tab.guard(exercise(f, tab, size.name, delay));
       } catch (error) {
         // A stalled renderer may not answer the capture either. Keep the original failure.
         if (shots)

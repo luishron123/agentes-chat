@@ -13,6 +13,8 @@ export function createFakeThreads(
 ): ApiClient["threads"] & {
   /** `chat.post` with `openThread`: the thread's row says when (made here when it had none). */
   openByReply(orgId: string, threadId: string, at: string): Promise<void>;
+  /** Recount open requests after moving a job. Earlier replies and named threads survive. */
+  syncWorkThread(orgId: string, threadId: string, inThread: boolean): Promise<void>;
   /** The server closing a thread when the run that answered there ends with nothing waiting: by nobody. */
   closeByItself(orgId: string, threadId: string): Promise<void>;
 } {
@@ -99,6 +101,18 @@ export function createFakeThreads(
       }
       const view = await fromMessage(orgId, threadId);
       if (view) all.push({ ...view, openedByReplyAt: at });
+    },
+    syncWorkThread: async (orgId, threadId, inThread) => {
+      const view = await fromMessage(orgId, threadId);
+      if (!view) return;
+      const all = await store(orgId);
+      const kept = all.find((t) => t.id === threadId);
+      if (!inThread && !view.replyCount && !kept?.title && !kept?.context && !kept?.mission) {
+        if (kept) all.splice(all.indexOf(kept), 1);
+      } else if (kept) {
+        const { replyCount, lastActivityAt, lastMessage, participants } = view;
+        Object.assign(kept, { replyCount, lastActivityAt, lastMessage, participants });
+      } else all.push(view);
     },
     closeByItself: async (orgId, threadId) => {
       const thread = await find(orgId, threadId);

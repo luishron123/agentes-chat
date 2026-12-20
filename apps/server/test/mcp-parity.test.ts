@@ -389,6 +389,7 @@ const AGENT_PACKAGES = "only the sender can decide on the package in Lodi's prev
 const ANALYTICS = "the person's consent to the app's own analytics, given in the app";
 const APPS_AND_TOKENS = "an app could mint itself more access or outlive its revocation";
 const AT_THE_DEVICE = "needs the person at the screen or the device";
+const WORK_DESTINATION = "the requester chooses where work continues on the progress card in chat (ADR 0121)";
 const WORKSPACE_SWITCH = "the workspace's own CAPTCHA switch and cancellation controls, not a general agent action";
 const BILLING = "payment and plan changes stay on the billing pages; workspace_admin billing_link opens them";
 const CODING =
@@ -429,8 +430,6 @@ const GAP_WEBHOOKS = "not in the MCP yet: incoming webhooks (GitHub, Sentry)";
 
 /** Write routes that stay in the app, with why. The `GAP_` ones are owed: the next tool actions to add. */
 const APP_ONLY: Record<string, string> = {
-  "POST /runs/:runId/work-thread":
-    "Only the requester in the app chooses where live work and its open approvals appear.",
   "PUT /call-audio": "Only a workspace administrator in the app can supply keys or authorize paid call audio.",
   "POST /call-audio/preview": "Only a person managing call settings can spend workspace credits on a voice sample.",
   "POST /call-audio/voices": "Only a person can request the external voice library with the workspace key.",
@@ -444,6 +443,7 @@ const APP_ONLY: Record<string, string> = {
   "POST /agent-conversations/empty-trash":
     "Only the owner confirms permanent removal of the listed private chats in the app.",
   "POST /agents/:agentId/brain/models": "User-initiated refresh of the current credential’s model picker.",
+  "POST /runs/:runId/work-thread": WORK_DESTINATION,
   "PUT /captcha": WORKSPACE_SWITCH,
   "POST /captcha/:attemptId/cancel": WORKSPACE_SWITCH,
   // AGENT_PACKAGES

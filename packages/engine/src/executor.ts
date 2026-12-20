@@ -2989,10 +2989,8 @@ async function executeRunInner(
     // The caller read where the run answers before its last tool call may have moved it.
     followThread();
     if (ctx.confidential && threadId === null) threadId = replyThreadId;
-    if (run.workId && !ctx.confidential) {
-      const place = await lockWorkPlace(tx, run);
-      if (place) threadId = place.threadId;
-    }
+    const place = run.workId && !ctx.confidential ? await lockWorkPlace(tx, run) : null;
+    if (place) threadId = place.threadId;
     const tagged = report && !note ? { routine: report } : {};
     const said = note ? body : await publishable(tx, threadId, body);
     // Team actions (ADR 0064): what the run didn't repeat because the team already did it rides on its reply.
@@ -3113,6 +3111,9 @@ async function executeRunInner(
       {
         ...shown,
         ...(request ? { replyTo: request } : {}),
+        // Replying to a preview sent before a question stays beside the work. The server
+        // resolves its job from the stored run, never from a client-supplied work id.
+        ...(place?.threadId === null && !note && !shown.workEnd ? { workReply: true } : {}),
         ...(files ? { artifacts: files } : {}),
         ...runMeta,
         ...tagged,

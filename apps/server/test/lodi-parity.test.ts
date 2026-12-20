@@ -36,8 +36,6 @@ const INSTALL = "install-level settings of the server (self-hosted), not a works
 const OWN_WORDS = "the person's own words in the chat: Lodi speaks as itself, never as the person";
 
 const LODI_APP_ONLY: Record<string, string> = {
-  "POST /runs/:runId/work-thread":
-    "Only the requester in the app chooses where live work and its open approvals appear.",
   "PUT /call-audio": "Only a workspace administrator in the app can supply keys or authorize paid call audio.",
   "POST /call-audio/preview": "Only a person managing call settings can spend workspace credits on a voice sample.",
   "POST /call-audio/voices": "Only a person can request the external voice library with the workspace key.",
@@ -277,6 +275,7 @@ const LODI_APP_ONLY: Record<string, string> = {
   "DELETE /first-agents/rest": SCREEN_STATE,
   "POST /first-agents/start": SCREEN_STATE,
   "POST /action-cards/:messageId/:decision": CARD_TAP,
+  "POST /runs/:runId/work-thread": CARD_TAP,
   "POST /agent-packages/:messageId": CARD_TAP,
   "POST /actions/:actionId/redo": CARD_TAP,
   "POST /actions/:actionId/undo": CARD_TAP,

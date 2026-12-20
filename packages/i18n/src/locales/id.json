@@ -20547,6 +20547,7 @@
       "provider_unreachable": "Koneksi dari server kami ke {{provider}} gagal."
     },
     "continueInThread": "Lanjutkan di utas",
+    "continueInThisThread": "Lanjutkan di utas ini",
     "backToMain": "Lanjutkan di obrolan utama",
     "moveFailed": "Tugas ini belum bisa dipindahkan.",
     "viewQuestion": "Lihat pertanyaan",

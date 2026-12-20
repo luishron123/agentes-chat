@@ -156,6 +156,41 @@ test("bringing back the only question leaves no empty thread and never removes a
   expect(await listed()).toMatchObject([{ id: root, title: "Plano do time" }]);
 });
 
+async function recentThreads(channelId: string) {
+  const { places } = await f.read<{ places: { channelId: string; threadId: string | null }[] }>("/recents");
+  return places.filter((p) => p.channelId === channelId).map((p) => p.threadId);
+}
+
+test("recents follows the job back even after a late read, but keeps a named thread", async () => {
+  const { root, run, job } = await asking(f.dm);
+  if (!job.requestedByUserId) throw new Error("No requester");
+  const visits: RealtimeEvent[] = [];
+  await f.t.adapters.pubsub.subscribe(userTopic(f.orgId, job.requestedByUserId), (event) => {
+    if (event.type === "place.visited") visits.push(event);
+  });
+  const visit = async () => expect((await f.api(`/threads/${root}/read`, { json: {} })).status).toBe(204);
+  await place(run.id);
+  expect(visits).toHaveLength(0);
+  await visit();
+  expect(visits).toHaveLength(1);
+  expect(await recentThreads(f.dm)).toEqual([root]);
+  await place(run.id, false);
+  await place(run.id, false);
+  // Home has only the user's subscription. Re-announce the actual visit once, at the same time.
+  expect(visits).toHaveLength(2);
+  expect(visits[1]).toEqual(visits[0]);
+  expect(await recentThreads(f.dm)).toEqual([null]);
+  await visit();
+  expect(await recentThreads(f.dm)).toEqual([null]);
+
+  await place(run.id);
+  await visit();
+  expect(await recentThreads(f.dm)).toEqual([root]);
+  await f.t.db.insert(threads).values({ orgId: f.orgId, channelId: f.dm, rootMessageId: root, title: "Plano do time" });
+  await place(run.id, false);
+  expect(await recentThreads(f.dm)).toEqual([root]);
+});
+
 test("a channel job can return with its next question, preserving the answered one in the thread", async () => {
   const { root, run, q } = await asking(f.channelId);
   await place(run.id);
@@ -165,10 +200,12 @@ test("a channel job can return with its next question, preserving the answered o
   const next = (await questions()).find((a) => a.id !== q.id);
   if (!next?.messageId) throw new Error("No next question");
   expect(next.threadId).toBe(root);
+  expect((await f.api(`/threads/${root}/read`, { json: {} })).status).toBe(204);
   expect(await pending(next.messageId)).toMatchObject([{ source: { threadId: root } }]);
   for (const result of await Promise.all([place(run.id, false), place(run.id, false)])) {
     expect(result.work).toMatchObject({ threadId: null, homeThreadId: null, question: { messageId: next.messageId } });
   }
+  expect(await recentThreads(f.channelId)).toEqual([root]);
   const notices = await pending(next.messageId);
   expect(notices.length).toBe(1);
   expect(notices[0]?.source.threadId).toBeUndefined();

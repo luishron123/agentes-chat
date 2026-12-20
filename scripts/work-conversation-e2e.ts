@@ -70,9 +70,17 @@ async function exercise(f: Fixture, tab: Tab, size: string, firstRead: ReturnTyp
     throw new Error(`${why} — ${await tab.run("document.body.innerText.slice(-1200)")}`);
   };
   const open = async (where = url) => {
+    // Separate a stalled renderer from a slow reply in the CI log. Keep the original
+    // watchdog and do not log the path, cookies or message bodies.
+    const started = Date.now();
+    const phase = (name: string) => console.log(`[${size}] ${name} at ${Date.now() - started} ms`);
+    phase("navigate");
     await tab.navigate(where);
+    phase("document requested");
     await tab.settle();
+    phase("settled");
     await wait("missing composer", () => tab.run("Boolean(document.querySelector('.ac-composer textarea'))"));
+    phase("composer ready");
   };
   const count = (selector: string) => tab.run<number>(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
   const text = (s: string) => tab.run<boolean>(`document.body.innerText.includes(${JSON.stringify(s)})`);

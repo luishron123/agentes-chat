@@ -26,6 +26,7 @@ export * from "./missions";
 export * from "./notifications";
 export * from "./operator";
 export * from "./plugins";
+export * from "./proactivity";
 export * from "./push";
 export * from "./runtime";
 export * from "./sandbox";

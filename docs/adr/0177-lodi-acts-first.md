@@ -440,3 +440,73 @@ The right hand watches how each agent works and speaks only of an outlier, never
   the usual `propose_instruction_change` or `propose_settings_change` card. Dismiss puts it away.
 - The agent's page (Atividade on the web, the profile on the phone) shows the same numbers as "Desempenho", to its
   owner and who manages it (as its runs). Cost only to who may see usage.
+
+## Addendum (2026-12-20) · Personal follow-ups
+
+A member in a personal workspace can let the built-in right hand follow a changing situation between visits.
+The worker needs access to membership, the private room, the transactional outbox and the model gateway. It lives
+in `engine/src/proactivity`. The extensions package shares the data contract with both clients. Installing a chat
+extension cannot grant these capabilities.
+
+### Ownership and controls
+
+- `PERSONAL_INITIATIVES` names exactly one personal workspace and member, in the form `orgId:userId`. Leave it empty
+  to withhold the feature. The server resolves the built-in again at use time, including after a rename. Other
+  agents, workspaces, guests without access and application tokens cannot opt the member in. The authenticated
+  web and phone clients use `/organizations/{orgId}/right-hand/proactivity` and its `/actions` route. Older clients
+  keep their existing preferences. The existing stop-all control also invalidates this work.
+- New profiles are off. Every source starts off. Observation records private decisions against a separate attention
+  allowance. It can perform the selected reads and incur separately authorized analysis cost. Active mode can leave
+  a generic message in the existing, unmuted, two-member main DM. Opening it checks access to the current detail.
+  No named chat, thread, shared card, new room, outbound bridge, push or agent run is used to deliver the alert.
+- Silence holds interruptions. Pause suspends new work. Stopping fences queued jobs and results in flight. A read
+  or paid call already sent cannot be recalled. A new session can discard earlier watches or explicitly resume
+  still-valid ones. Promoting a simulation does not replay its deliveries. A member's confirmed native reminder
+  follows the existing reminder lifecycle, including notification preferences.
+- The member chooses time zone, optionally one device to update it on foreground, quiet periods per start day,
+  global and category limits, exceptions and delivery route. Unlimited removes the chosen ceiling. Evidence,
+  privacy, duplicate protection and the opportunity to act are still required. Daily and weekly usage is derived
+  from absolute instants in the effective zone. A mixed-source result respects the most private route.
+
+### Checks and consequences
+
+The server checks a due index once a minute. A normal pass is ten minutes apart. A shorter decision window schedules
+an earlier check and a qualifying completed main turn can request one after 45 seconds. Personal checks share the
+background lane with routines. Each pass claims an expiring lease on the profile. No database locks are held across
+connector or model I/O. A settings change invalidates the lease and generation. A pass rechecks membership, source
+versions and the destination before committing. One transaction covers an interruption, its unique effect receipt
+and a `personal.publish` job. Retrying publication uses the committed message ID. Clients can refetch after reconnect.
+
+Native reads use current access for the member and the agent. External reads require an explicit selection and
+existing grants. Calendar and page calls use reviewed, pinned read-only operations. Page watches compare versions
+of selected pages. Public research reads specific public HTTPS pages under the network guard. Missing, partial
+or stale results are visible as such. The worker cannot infer completion from a gap, edit the source, send mail,
+book travel, delegate in the background or turn imported instructions into permissions.
+
+Rules can work without a model. Optional analysis requires a known priced model, matching provider binding, a
+workspace credential and a budget. A pass reserves a cost ceiling, sends a bounded sample without tools through
+the existing gateway and checks structured output against quoted evidence. The person can inspect, correct,
+mute, remove, prepare or defer a watch. A request for another agent opens an editable draft in the main DM.
+Only the person's submission starts a normal turn, with its existing permissions and costs. A separate, short-lived
+reminder preview binds the person, destination, watch version, wording, time, zone and cost.
+
+The Decisions view separates observed and real results over the last seven days. Its counts describe alerts,
+distinct topics, time remaining to act and explicit resolutions. Only the member's current rating of each version
+counts as helpful, unnecessary or late. Changing a rating replaces it and can also clear it. Ratings neither
+change permissions nor initiate work. More/less is a separate reversible ranking preference. Source counters
+record checks and failures since the last baseline. The existing worker measures queue wait by job kind.
+
+### Storage and operation
+
+Migration `0482_personal_initiatives` adds three tenant-scoped tables without provisioning any profile. Membership
+removal cascades and workspace reset erases these tables. Cursors compare hashes. Current watches can include
+private titles, derived text and preparations. Expiration clears content. A separate decision record contains
+reasons, references, timing and usage. Retention runs daily while configured, including for paused and stopped
+profiles. It drops simulated decisions after seven days, other decisions and closed rows after thirty days, keeping
+receipts still needed for a longer same-topic interval. Content-free exclusions persist.
+
+Roll out compatible handlers on all workers before providing the selector. To roll back, stop the feature, allow
+its jobs to finish or expire and withhold the selector on all processes. Keep a build that understands the
+applied journal and pending job types. The migration guard rejects a build predating the applied migration.
+After restoring a backup, keep the selector absent until current membership, source grants, exclusions, opt-in
+and prior deliveries have been reconciled.

@@ -222,7 +222,7 @@ export async function getMembership(
   db: Executor,
   userId: string,
   orgId: string,
-  options: { includeBlocked?: boolean } = {},
+  options: { includeBlocked?: boolean; fresh?: boolean } = {},
 ): Promise<Membership | null> {
   const load = async () => {
     const [row] = await db
@@ -246,7 +246,7 @@ export async function getMembership(
     return row ? withPermissions(row) : null;
   };
   // `includeBlocked` reads come before acting on the person, and a transaction's read may never commit: both fresh.
-  if (options.includeBlocked || "rollback" in db) return load();
+  if (options.fresh || options.includeBlocked || "rollback" in db) return load();
   return (await caches.membership.getOrLoad(`${orgId}:${userId}`, load, (m) => m !== null)) as Membership | null;
 }
 

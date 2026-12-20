@@ -1659,6 +1659,13 @@ export const SHOTS: Shot[] = [
   ...CALLS,
   ...STATUS,
   ...DAY_GREETING,
+  inWorld("personal-follow-ups")(
+    "Settings",
+    "Proactive mode",
+    "Off",
+    main("settings/proactivity.tsx"),
+    "/settings/proactivity",
+  ),
   inWorld("wiki-git-setup")("Files", "Wiki Git sync", "Setup", main("wiki-git-sync.tsx"), "/wiki-git-sync"),
   inWorld("wiki-git")("Files", "Wiki Git sync", "Connected", main("wiki-git-sync.tsx"), "/wiki-git-sync"),
   inWorld("gallery")("Chat", "Conversation", "Image mosaic", main("chat/[channelId].tsx"), `/chat/${DM_ADA_ID}`),

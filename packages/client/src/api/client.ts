@@ -7,6 +7,13 @@ import type {
   ExtensionShelf,
   ModuleReport,
 } from "@agenteschat/extensions";
+import type {
+  Browsing,
+  InitiativeAction,
+  InitiativeEdit,
+  InitiativePanel,
+  InitiativeReply,
+} from "@agenteschat/extensions/proactivity";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
 import type { PackageCard, PackageChoices, PackageDetails } from "@agenteschat/tokens/agent-package";
@@ -957,6 +964,9 @@ export interface ApiClient {
     refuseMoreUsage(orgId: string, userId: string): Promise<void>;
     /** Lodi's weekly card (ADR 0137 §9): when mine comes, or that it is off. */
     teamWeek(orgId: string): Promise<LodiPrefs>;
+    initiativePanel(orgId: string, query?: Browsing): Promise<InitiativePanel>;
+    saveInitiatives(orgId: string, edit: InitiativeEdit): Promise<{ revision: number }>;
+    actInitiative(orgId: string, action: InitiativeAction): Promise<InitiativeReply>;
     setTeamWeek(orgId: string, patch: LodiPrefsPatch | LegacyPrefsPatch): Promise<LodiPrefs>;
     /** A row of my weekly card applied as me (a routine, a message), or "Agora não". */
     actOnTeamWeek(orgId: string, messageId: string, act: TeamWeekAct): Promise<void>;

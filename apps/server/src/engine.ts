@@ -1070,6 +1070,7 @@ export function buildEngine(o: EngineOptions) {
       }
     : undefined;
   const jobDeps: JobDeps = {
+    personalInitiatives: config.PERSONAL_INITIATIVES,
     calls,
     feedbackBlobs: adapters.platformBlobs,
     feedbackFetch: o.http,

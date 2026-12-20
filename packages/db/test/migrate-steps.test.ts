@@ -121,3 +121,28 @@ test("the open jobs' key index: one built by hand is kept, one a cut-short build
     await close();
   }
 });
+
+test("private initiatives add empty tables over an existing personal workspace without enabling a check", async () => {
+  const before = migrations.findIndex((m) => m.sql.some((s) => s.includes('CREATE TABLE "initiative_profiles"')));
+  expect(before).toBeGreaterThan(0);
+  const pg = new PGlite({ extensions: { vector } });
+  const db = drizzle(pg);
+  try {
+    await migrateInSteps(db, migrationsFolder, before);
+    await pg.exec(`with tenant as (insert into organizations (name) values ('Sample workspace') returning id)
+    insert into organization_settings(org_id,mode,timezone) select id,'personal','Europe/Paris' from tenant`);
+    const beforeState = await pg.query("select * from organization_settings");
+    await migrateInSteps(db, migrationsFolder, before + 1);
+    await migrateInSteps(db, migrationsFolder, before + 1);
+    expect((await pg.query("select * from organization_settings")).rows).toEqual(beforeState.rows);
+    const { rows } = await pg.query(`select
+   (select count(*)::int from initiative_profiles) as profiles,
+   (select count(*)::int from initiative_items) as items,
+   (select count(*)::int from initiative_decisions) as decisions,
+   (select count(*)::int from outbox where kind like 'personal.%') as jobs,
+   (select count(*)::int from drizzle.__drizzle_migrations) as migrations`);
+    expect(rows).toEqual([{ profiles: 0, items: 0, decisions: 0, jobs: 0, migrations: before + 1 }]);
+  } finally {
+    await pg.close();
+  }
+}, 30_000);

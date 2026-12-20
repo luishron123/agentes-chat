@@ -1,4 +1,1039 @@
 {
+  "proactivity.facts.overlap": {
+    "value": "{{first}} overlaps {{second}} on {{date}}."
+  },
+  "proactivity.facts.compare": {
+    "value": "Choose which one to move or check whether you can leave one early."
+  },
+  "proactivity.facts.compareWhy": {
+    "value": "There is still time to change plans before the first event."
+  },
+  "proactivity.facts.comparePlan": {
+    "value": "Option 1. Keep {{first}} and check availability after {{endFirst}} for {{second}}.\nOption 2. Keep {{second}} and check availability after {{endSecond}} for {{first}}. No time has been reserved."
+  },
+  "proactivity.facts.eventChanged": {
+    "value": "The time or location changed. The current start is {{date}}."
+  },
+  "proactivity.facts.eventNow": {
+    "value": "The event starts at {{date}} and has a location."
+  },
+  "proactivity.facts.eventNext": {
+    "value": "Check the address and your travel time before leaving."
+  },
+  "proactivity.facts.changeNext": {
+    "value": "Check how the change affects your plans before and after the event."
+  },
+  "proactivity.facts.eventWhy": {
+    "value": "You can still adjust your plans before it starts."
+  },
+  "proactivity.facts.eventPlan": {
+    "value": "{{date}} · {{title}}\nConfirm the location, travel time and what to bring. Check your next commitment before changing anything."
+  },
+  "proactivity.facts.dependency": {
+    "value": "The preceding step, {{name}}, is complete."
+  },
+  "proactivity.facts.dependencyNext": {
+    "value": "Review the next step before starting."
+  },
+  "proactivity.facts.dependencyWhy": {
+    "value": "You can move forward now. The rest of the work is still open."
+  },
+  "proactivity.facts.deadline": {
+    "value": "The due date moved up to {{date}}. No specific time was set."
+  },
+  "proactivity.facts.deadlineWhy": {
+    "value": "There is less time to finish the remaining steps."
+  },
+  "proactivity.facts.deadlineNext": {
+    "value": "Check what still fits before this date."
+  },
+  "proactivity.facts.remaining": {
+    "value": "Remaining checks for {{title}} · {{qty}}\nReview the open steps, decide which one to finish first and confirm the new date."
+  },
+  "proactivity.facts.updated": {
+    "value": "The source has a new version."
+  },
+  "proactivity.facts.reviewNext": {
+    "value": "Review the change before using the previous information."
+  },
+  "proactivity.facts.watchWhy": {
+    "value": "You chose to track changes to this item."
+  },
+  "proactivity.facts.noReport": {
+    "value": "Delivery of the scheduled report has not been confirmed."
+  },
+  "proactivity.facts.reportNext": {
+    "value": "Check the original conversation before relying on the report."
+  },
+  "proactivity.facts.reportWhy": {
+    "value": "Your checkpoint and grace period passed. You can still decide."
+  },
+  "proactivity.facts.manualPlan": {
+    "value": "Goal · {{title}}\nCheck · {{fact}}\nNext step · {{next}}\nReview by {{date}}."
+  },
+  "proactivity.facts.watch": {
+    "value": "Recheck the condition you set."
+  },
+  "proactivity.title": {
+    "value": "Proactive mode"
+  },
+  "proactivity.summary": {
+    "value": "Review my follow-ups"
+  },
+  "proactivity.section": {
+    "value": "Section"
+  },
+  "proactivity.intro": {
+    "value": "I can follow the sources you choose while the chat is closed, prepare next steps and let you know when you have a decision to make."
+  },
+  "proactivity.overview": {
+    "value": "Overview"
+  },
+  "proactivity.coverage": {
+    "value": "Sources"
+  },
+  "proactivity.timing": {
+    "value": "Quiet hours"
+  },
+  "proactivity.limits": {
+    "value": "Adjust limits"
+  },
+  "proactivity.watch": {
+    "value": "Following"
+  },
+  "proactivity.history": {
+    "value": "Decisions"
+  },
+  "proactivity.mode": {
+    "value": "Mode"
+  },
+  "proactivity.modes.off": {
+    "value": "Off"
+  },
+  "proactivity.modes.observe": {
+    "value": "Observe only"
+  },
+  "proactivity.modes.active": {
+    "value": "Active"
+  },
+  "proactivity.modeHelp.off": {
+    "value": "All new checks stop. Chat history stays intact."
+  },
+  "proactivity.modeHelp.observe": {
+    "value": "See what I would do here. I send no messages. Optional AI can still use your budget."
+  },
+  "proactivity.modeHelp.active": {
+    "value": "I only notify you in our main private conversation. I never take external actions on my own."
+  },
+  "proactivity.resume": {
+    "value": "Resume previous follow-ups"
+  },
+  "proactivity.resumeHelp": {
+    "value": "Leave off to start fresh and keep exclusions."
+  },
+  "proactivity.noSource": {
+    "value": "Choose sources or add a follow-up manually."
+  },
+  "proactivity.delivery": {
+    "value": "Delivery"
+  },
+  "proactivity.deliveries.now": {
+    "value": "When useful"
+  },
+  "proactivity.deliveries.digest": {
+    "value": "Daily summary"
+  },
+  "proactivity.deliveries.panel": {
+    "value": "Panel only"
+  },
+  "proactivity.deliveries.inherit": {
+    "value": "Use main setting"
+  },
+  "proactivity.deliveryHelp": {
+    "value": "Individual sources can have different settings."
+  },
+  "proactivity.digestOff": {
+    "value": "Your daily summary is off. Follow-ups stay here."
+  },
+  "proactivity.daily": {
+    "value": "Daily limit"
+  },
+  "proactivity.weekly": {
+    "value": "Weekly limit"
+  },
+  "proactivity.unlimited": {
+    "value": "No limit"
+  },
+  "proactivity.maximum": {
+    "value": "Maximum alerts"
+  },
+  "proactivity.quiet": {
+    "value": "Scheduled silence"
+  },
+  "proactivity.quietHint": {
+    "value": "Adjust days and times in Quiet hours. Current zone · {{zone}}"
+  },
+  "proactivity.noWindow": {
+    "value": "No time available"
+  },
+  "proactivity.used": {
+    "value": "{{used}} of {{max}}"
+  },
+  "proactivity.weekCount": {
+    "value": "This week · {{qty}}"
+  },
+  "proactivity.today": {
+    "value": "Alerts today"
+  },
+  "proactivity.nextWindow": {
+    "value": "Next available time"
+  },
+  "proactivity.notScheduled": {
+    "value": "An alert still needs a useful reason."
+  },
+  "proactivity.nextCheck": {
+    "value": "Next check"
+  },
+  "proactivity.checking": {
+    "value": "Checking now"
+  },
+  "proactivity.pause": {
+    "value": "Take a break"
+  },
+  "proactivity.status": {
+    "value": "Activity"
+  },
+  "proactivity.afterSave": {
+    "value": "The preview uses your edits. Changes take effect after saving."
+  },
+  "proactivity.pauseUntil": {
+    "value": "Pause everything until"
+  },
+  "proactivity.pauseUntilHelp": {
+    "value": "Suspends checks, preparation and alerts."
+  },
+  "proactivity.silentUntil": {
+    "value": "Mute alerts until"
+  },
+  "proactivity.silentUntilHelp": {
+    "value": "I keep checking and preparing. No alerts, even urgent ones."
+  },
+  "proactivity.until": {
+    "value": "Until"
+  },
+  "proactivity.dateFormat": {
+    "value": "Date and time in {{zone}} · YYYY-MM-DD HH:mm"
+  },
+  "proactivity.hours1": {
+    "value": "1 hour"
+  },
+  "proactivity.hours24": {
+    "value": "1 day"
+  },
+  "proactivity.hours168": {
+    "value": "1 week"
+  },
+  "proactivity.followDevice": {
+    "value": "Follow this device"
+  },
+  "proactivity.otherDevice": {
+    "value": "Another device sets the time zone. Turn this on to replace it."
+  },
+  "proactivity.deviceSeen": {
+    "value": "Last confirmed · {{time}}"
+  },
+  "proactivity.deviceHelp": {
+    "value": "When the app opens, I use the time zone of this device. I keep the last one while offline."
+  },
+  "proactivity.zone": {
+    "value": "Time zone"
+  },
+  "proactivity.fixed": {
+    "value": "Choosing a time zone here stops device updates."
+  },
+  "proactivity.weekday": {
+    "value": "Day"
+  },
+  "proactivity.allDay": {
+    "value": "All day"
+  },
+  "proactivity.quietDay": {
+    "value": "Silence on this day"
+  },
+  "proactivity.from": {
+    "value": "Start"
+  },
+  "proactivity.to": {
+    "value": "End"
+  },
+  "proactivity.crossMidnight": {
+    "value": "An earlier end time means the next day. Use HH:mm."
+  },
+  "proactivity.all": {
+    "value": "Every day"
+  },
+  "proactivity.weekdays": {
+    "value": "Weekdays"
+  },
+  "proactivity.weekend": {
+    "value": "Weekend"
+  },
+  "proactivity.apply": {
+    "value": "Apply this interval to"
+  },
+  "proactivity.quietPreview": {
+    "value": "The day is when silence starts. The end time is available for alerts."
+  },
+  "proactivity.interval": {
+    "value": "Hours between alerts on the same topic"
+  },
+  "proactivity.intervalHelp": {
+    "value": "Use 0 to remove this interval. I still skip duplicates."
+  },
+  "proactivity.removeLimits": {
+    "value": "Remove all frequency limits"
+  },
+  "proactivity.defaults": {
+    "value": "Restore suggested limits and hours"
+  },
+  "proactivity.category": {
+    "value": "Category"
+  },
+  "proactivity.muteCategory": {
+    "value": "Mute this category"
+  },
+  "proactivity.categoryLimit": {
+    "value": "Daily category limit"
+  },
+  "proactivity.allowQuiet": {
+    "value": "Allow during scheduled silence"
+  },
+  "proactivity.allowQuota": {
+    "value": "Allow above the frequency limits"
+  },
+  "proactivity.urgentOnly": {
+    "value": "Only for a verified deadline that cannot wait."
+  },
+  "proactivity.limitHelp": {
+    "value": "Weeks start on Monday. Removing a limit keeps the other rules in place."
+  },
+  "proactivity.urgentHelp": {
+    "value": "Urgency never overrides a full pause, manual silence or access restrictions."
+  },
+  "proactivity.ai": {
+    "value": "Optional AI analysis"
+  },
+  "proactivity.aiHelp": {
+    "value": "Model · {{model}}. Checks context and connections between sources."
+  },
+  "proactivity.noAi": {
+    "value": "No supported API model is available. Rule-based checks still work."
+  },
+  "proactivity.cents": {
+    "value": "Daily budget in US cents"
+  },
+  "proactivity.budgetHint": {
+    "value": "0 stops AI calls. This budget also applies in observation mode."
+  },
+  "proactivity.cost": {
+    "value": "AI usage today"
+  },
+  "proactivity.apiUsage": {
+    "value": "Uses your workspace API with selected excerpts. Your conversation model stays the same. Calls already started may cost money."
+  },
+  "proactivity.reviews": {
+    "value": "Reviews"
+  },
+  "proactivity.review.off": {
+    "value": "Off"
+  },
+  "proactivity.review.daily": {
+    "value": "Daily"
+  },
+  "proactivity.review.weekly": {
+    "value": "Weekly"
+  },
+  "proactivity.review.both": {
+    "value": "Daily and weekly"
+  },
+  "proactivity.reviewHelp": {
+    "value": "Reassess the selected sources without adding another schedule."
+  },
+  "proactivity.lead": {
+    "value": "Preparation lead time in minutes"
+  },
+  "proactivity.leadHelp": {
+    "value": "From 5 minutes to 7 days."
+  },
+  "proactivity.tolerance": {
+    "value": "Report grace period in minutes"
+  },
+  "proactivity.toleranceHelp": {
+    "value": "After the expected time, from 0 to 1,440 minutes."
+  },
+  "proactivity.back": {
+    "value": "Previous"
+  },
+  "proactivity.next": {
+    "value": "Next"
+  },
+  "proactivity.source": {
+    "value": "Source"
+  },
+  "proactivity.tracking": {
+    "value": "Follow-ups"
+  },
+  "proactivity.learnOff": {
+    "value": "Enable conversation learning first to use this source."
+  },
+  "proactivity.permissionsHelp": {
+    "value": "Suggestions wait for your approval. Automatic checks cover new items within the scope you choose."
+  },
+  "proactivity.lastRead": {
+    "value": "{{qty}} items · {{at}}"
+  },
+  "proactivity.notRead": {
+    "value": "No reading yet"
+  },
+  "proactivity.sourceNext": {
+    "value": "Next check · {{at}}. Valid through {{until}}."
+  },
+  "proactivity.scopeHelp": {
+    "value": "I only use sources you enable and can still access."
+  },
+  "proactivity.research": {
+    "value": "Check public pages"
+  },
+  "proactivity.researchHelp": {
+    "value": "I check the exact pages below. I send no personal questions to websites."
+  },
+  "proactivity.urls": {
+    "value": "Public HTTPS pages"
+  },
+  "proactivity.urlHelp": {
+    "value": "One per line, up to 12. Leave out private links, parameters and sign-in details."
+  },
+  "proactivity.missingAccount": {
+    "value": "No compatible account with read access"
+  },
+  "proactivity.noOptions": {
+    "value": "Save to load available items. An empty source may have no eligible items."
+  },
+  "proactivity.default": {
+    "value": "Default"
+  },
+  "proactivity.include": {
+    "value": "Include"
+  },
+  "proactivity.exclude": {
+    "value": "Exclude"
+  },
+  "proactivity.unselected": {
+    "value": "Unselected"
+  },
+  "proactivity.clearScope": {
+    "value": "Clear selection"
+  },
+  "proactivity.prepare": {
+    "value": "Prepare materials"
+  },
+  "proactivity.prepareHelp": {
+    "value": "Keep alternatives and drafts here, with their sources."
+  },
+  "proactivity.consult": {
+    "value": "Offer a consultation"
+  },
+  "proactivity.consultHelp": {
+    "value": "Open an editable request in chat. You decide whether to send it."
+  },
+  "proactivity.lookback": {
+    "value": "Days to look back"
+  },
+  "proactivity.lookbackHelp": {
+    "value": "0 starts now. You can authorize up to 30 days."
+  },
+  "proactivity.choose": {
+    "value": "Choose items"
+  },
+  "proactivity.accountHelp": {
+    "value": "Select each account. New connections stay out until you choose them."
+  },
+  "proactivity.selectionHelp": {
+    "value": "Included · {{include}}. Excluded · {{exclude}}. Selecting items restricts the scope to those items."
+  },
+  "proactivity.topic": {
+    "value": "Topic"
+  },
+  "proactivity.condition": {
+    "value": "What should I check?"
+  },
+  "proactivity.bind": {
+    "value": "Link to a source"
+  },
+  "proactivity.bindItem": {
+    "value": "Item to follow"
+  },
+  "proactivity.noLink": {
+    "value": "Keep a private note"
+  },
+  "proactivity.bindingHelp": {
+    "value": "Only a linked change can trigger a check. Use reminders for a specific time."
+  },
+  "proactivity.expected": {
+    "value": "Expected report time"
+  },
+  "proactivity.track": {
+    "value": "Track"
+  },
+  "proactivity.add": {
+    "value": "Add follow-up"
+  },
+  "proactivity.manualHelp": {
+    "value": "Choose a stop date within a year. A note alone stays here until then."
+  },
+  "proactivity.why": {
+    "value": "Why this suggestion?"
+  },
+  "proactivity.confidence": {
+    "value": "Evidence · {{qty}}/4"
+  },
+  "proactivity.nextStep": {
+    "value": "Next step"
+  },
+  "proactivity.reviewAt": {
+    "value": "Check again · {{time}}"
+  },
+  "proactivity.prepared": {
+    "value": "Prepared for me"
+  },
+  "proactivity.draftHelp": {
+    "value": "Private draft. Nothing was sent."
+  },
+  "proactivity.ask": {
+    "value": "Continue in chat"
+  },
+  "proactivity.askHelp": {
+    "value": "Check the draft before sending it to your assistant."
+  },
+  "proactivity.later": {
+    "value": "Remind me later"
+  },
+  "proactivity.correct": {
+    "value": "Correct"
+  },
+  "proactivity.cancel": {
+    "value": "Discard changes"
+  },
+  "proactivity.confirm": {
+    "value": "Confirm"
+  },
+  "proactivity.removeHelp": {
+    "value": "This removes the follow-up and blocks its sources for this occurrence. Your chat stays intact."
+  },
+  "proactivity.accept": {
+    "value": "Follow this"
+  },
+  "proactivity.prepareNow": {
+    "value": "Prepare now"
+  },
+  "proactivity.undo": {
+    "value": "Undo"
+  },
+  "proactivity.more": {
+    "value": "More like this"
+  },
+  "proactivity.less": {
+    "value": "Less like this"
+  },
+  "proactivity.resolve": {
+    "value": "Mark as done"
+  },
+  "proactivity.mute": {
+    "value": "Stop following"
+  },
+  "proactivity.remove": {
+    "value": "Delete"
+  },
+  "proactivity.hide": {
+    "value": "Hide details"
+  },
+  "proactivity.showAll": {
+    "value": "Show all"
+  },
+  "proactivity.restoreMuted": {
+    "value": "Restore muted topics"
+  },
+  "proactivity.stopped": {
+    "value": "Open the overview to start or resume."
+  },
+  "proactivity.expiredItem": {
+    "value": "This item expired or is no longer available."
+  },
+  "proactivity.empty": {
+    "value": "No items here yet."
+  },
+  "proactivity.private": {
+    "value": "Only you can see these details."
+  },
+  "proactivity.stop": {
+    "value": "Turn off now"
+  },
+  "proactivity.saving": {
+    "value": "Saving…"
+  },
+  "proactivity.saved": {
+    "value": "Saved"
+  },
+  "proactivity.conflict": {
+    "value": "This changed elsewhere. Discard your edits to see the latest settings."
+  },
+  "proactivity.failed": {
+    "value": "Could not confirm the change. Check your connection and try again."
+  },
+  "proactivity.invalid": {
+    "value": "Check dates, times, limits and addresses before saving."
+  },
+  "proactivity.save": {
+    "value": "Save"
+  },
+  "proactivity.categories.change": {
+    "value": "Change"
+  },
+  "proactivity.categories.deadline": {
+    "value": "Deadline"
+  },
+  "proactivity.categories.conflict": {
+    "value": "Conflict"
+  },
+  "proactivity.categories.opportunity": {
+    "value": "Opportunity"
+  },
+  "proactivity.categories.dependency": {
+    "value": "Dependency"
+  },
+  "proactivity.categories.preparation": {
+    "value": "Preparation"
+  },
+  "proactivity.states.watching": {
+    "value": "Following"
+  },
+  "proactivity.states.proposed": {
+    "value": "Suggestion"
+  },
+  "proactivity.states.later": {
+    "value": "Deferred"
+  },
+  "proactivity.states.ready": {
+    "value": "Ready"
+  },
+  "proactivity.states.done": {
+    "value": "Done"
+  },
+  "proactivity.states.muted": {
+    "value": "Muted"
+  },
+  "proactivity.health.off": {
+    "value": "Off"
+  },
+  "proactivity.health.ready": {
+    "value": "Up to date"
+  },
+  "proactivity.health.waiting": {
+    "value": "Waiting"
+  },
+  "proactivity.health.limited": {
+    "value": "Partial reading"
+  },
+  "proactivity.health.missing": {
+    "value": "Unavailable"
+  },
+  "proactivity.health.error": {
+    "value": "Failed to check"
+  },
+  "proactivity.health.paused": {
+    "value": "Paused"
+  },
+  "proactivity.permissions.off": {
+    "value": "Off"
+  },
+  "proactivity.permissions.selected": {
+    "value": "Selected only"
+  },
+  "proactivity.permissions.suggest": {
+    "value": "Suggest first"
+  },
+  "proactivity.permissions.auto": {
+    "value": "Automatic"
+  },
+  "proactivity.sources.conversation": {
+    "value": "Private chat"
+  },
+  "proactivity.sources.memory": {
+    "value": "Personal memory"
+  },
+  "proactivity.sources.calendar": {
+    "value": "Calendar"
+  },
+  "proactivity.sources.tasks": {
+    "value": "Tasks"
+  },
+  "proactivity.sources.routines": {
+    "value": "Schedules"
+  },
+  "proactivity.sources.work": {
+    "value": "Background work"
+  },
+  "proactivity.sources.mail": {
+    "value": "Email"
+  },
+  "proactivity.sources.documents": {
+    "value": "Documents"
+  },
+  "proactivity.sources.connected": {
+    "value": "Connected calendars"
+  },
+  "proactivity.sources.web": {
+    "value": "Public pages"
+  },
+  "proactivity.about.conversation": {
+    "value": "Only your own messages in the main private chat. Context analysis needs AI."
+  },
+  "proactivity.about.memory": {
+    "value": "Verified personal memories. Context analysis needs AI."
+  },
+  "proactivity.about.calendar": {
+    "value": "Upcoming appointments and changes in the next 14 days."
+  },
+  "proactivity.about.tasks": {
+    "value": "Linked dependencies, changed deadlines and remaining steps."
+  },
+  "proactivity.about.routines": {
+    "value": "Scheduled reports in your private conversations."
+  },
+  "proactivity.about.work": {
+    "value": "Only the status of work you requested. No other conversations."
+  },
+  "proactivity.about.mail": {
+    "value": "Subject and short preview. No attachments. Context analysis needs AI."
+  },
+  "proactivity.about.documents": {
+    "value": "Titles and version changes for accessible files."
+  },
+  "proactivity.about.connected": {
+    "value": "Requires an approved read-only calendar connection."
+  },
+  "proactivity.about.web": {
+    "value": "Changes to the public addresses you enter."
+  },
+  "proactivity.reasons.new": {
+    "value": "New fact"
+  },
+  "proactivity.reasons.seen": {
+    "value": "Already covered"
+  },
+  "proactivity.reasons.low": {
+    "value": "Not enough evidence"
+  },
+  "proactivity.reasons.silent": {
+    "value": "Quiet hours or muted alerts"
+  },
+  "proactivity.reasons.limit": {
+    "value": "Daily limit reached"
+  },
+  "proactivity.reasons.wait": {
+    "value": "Waiting for a useful time"
+  },
+  "proactivity.reasons.closed": {
+    "value": "Closed"
+  },
+  "proactivity.reasons.superseded": {
+    "value": "Source changed"
+  },
+  "proactivity.reasons.digest": {
+    "value": "Saved for the daily summary"
+  },
+  "proactivity.reasons.panel": {
+    "value": "Panel only"
+  },
+  "proactivity.reasons.unavailable": {
+    "value": "Source unavailable"
+  },
+  "proactivity.reasons.restricted": {
+    "value": "Permission or preference blocks this"
+  },
+  "proactivity.reasons.proposed": {
+    "value": "Waiting for confirmation"
+  },
+  "proactivity.reasons.sent": {
+    "value": "Sent privately"
+  },
+  "proactivity.reasons.wouldSend": {
+    "value": "Would have sent"
+  },
+  "proactivity.reasons.refused": {
+    "value": "Declined"
+  },
+  "proactivity.reasons.budget": {
+    "value": "AI budget unavailable"
+  },
+  "proactivity.reasons.analysis": {
+    "value": "Context checked"
+  },
+  "proactivity.reasons.error": {
+    "value": "Could not check"
+  },
+  "proactivity.reasons.disabled": {
+    "value": "Mode turned off"
+  },
+  "proactivity.reasons.partial": {
+    "value": "Partial reading"
+  },
+  "proactivity.reasons.stale": {
+    "value": "Evidence expired"
+  },
+  "proactivity.reasons.busy": {
+    "value": "Conversation in progress"
+  },
+  "proactivity.reasons.noDestination": {
+    "value": "Private chat unavailable or muted"
+  },
+  "proactivity.reasons.wrongTime": {
+    "value": "Too late to be useful"
+  },
+  "proactivity.reasons.manual": {
+    "value": "Added manually"
+  },
+  "proactivity.reasons.invalid": {
+    "value": "Unverified analysis"
+  },
+  "proactivity.reasons.paused": {
+    "value": "Paused"
+  },
+  "proactivity.reasons.watching": {
+    "value": "Watching for changes"
+  },
+  "proactivity.reasons.expired": {
+    "value": "Expired"
+  },
+  "proactivity.reasons.revised": {
+    "value": "Preferences saved"
+  },
+  "proactivity.reasons.duplicate": {
+    "value": "Duplicate"
+  },
+  "proactivity.reasons.review": {
+    "value": "Review completed"
+  },
+  "proactivity.reasons.prepared": {
+    "value": "Draft ready"
+  },
+  "proactivity.reasons.confirmed": {
+    "value": "Confirmed"
+  },
+  "proactivity.reasons.declined": {
+    "value": "Declined"
+  },
+  "proactivity.reasons.weeklyLimit": {
+    "value": "Weekly limit reached"
+  },
+  "proactivity.reasons.topicLimit": {
+    "value": "Waiting between alerts on this topic"
+  },
+  "proactivity.reasons.categoryLimit": {
+    "value": "Category limit reached"
+  },
+  "proactivity.reasons.accepted": {
+    "value": "Accepted"
+  },
+  "proactivity.reasons.removed": {
+    "value": "Deleted"
+  },
+  "proactivity.reasons.muted": {
+    "value": "Muted"
+  },
+  "proactivity.reasons.more": {
+    "value": "More like this"
+  },
+  "proactivity.reasons.less": {
+    "value": "Less like this"
+  },
+  "proactivity.reasons.correct": {
+    "value": "Corrected"
+  },
+  "proactivity.reasons.later": {
+    "value": "Deferred"
+  },
+  "proactivity.reasons.resolve": {
+    "value": "Resolved"
+  },
+  "proactivity.reasons.prepare": {
+    "value": "Prepared"
+  },
+  "proactivity.project": {
+    "value": "Project · {{name}}"
+  },
+  "proactivity.folder": {
+    "value": "Folder · {{name}}"
+  },
+  "proactivity.changedModel": {
+    "value": "Analysis stopped because the model or account changed. Turn AI off and on again to confirm the new choice."
+  },
+  "proactivity.facts.openChecks": {
+    "value": "The task is marked done, but some checks remain open."
+  },
+  "proactivity.linkHelp": {
+    "value": "Select the item to watch. I will report a verified change and leave the decision to you."
+  },
+  "proactivity.linkAction": {
+    "value": "Link and follow"
+  },
+  "proactivity.linkNeed": {
+    "value": "Enable a calendar, tasks or documents in Sources to link this proposal."
+  },
+  "proactivity.manualSource": {
+    "value": "Added by me"
+  },
+  "proactivity.facts.reminder": {
+    "value": "Review my private follow-ups in Proactive mode."
+  },
+  "proactivity.remind": {
+    "value": "Set a reminder"
+  },
+  "proactivity.remindPreview": {
+    "value": "Review reminder"
+  },
+  "proactivity.remindWhen": {
+    "value": "Reminder time"
+  },
+  "proactivity.remindNotice": {
+    "value": "This reminder goes to your main private chat. It can notify your phone even if you turn off Proactive mode. Cancel it under Reminders."
+  },
+  "proactivity.remindCost": {
+    "value": "No AI charge. Confirm by {{time}}."
+  },
+  "proactivity.remindDone": {
+    "value": "Reminder created"
+  },
+  "proactivity.confirmRemind": {
+    "value": "Confirm reminder"
+  },
+  "proactivity.consultant": {
+    "value": "Who should review this?"
+  },
+  "proactivity.myAssistant": {
+    "value": "Only my assistant"
+  },
+  "proactivity.consultNote": {
+    "value": "Only the request you write here goes into the draft. Sending may use your agent’s budget. Keep any earlier draft and finish it first."
+  },
+  "proactivity.objective": {
+    "value": "Question without private details"
+  },
+  "proactivity.criterion": {
+    "value": "What would count as a useful answer?"
+  },
+  "proactivity.reviewDraft": {
+    "value": "Review in my main chat"
+  },
+  "proactivity.facts.reviewRequest": {
+    "value": "Help me think through this question. {{question}}\nI need {{goal}} by {{time}}. Ask me before contacting anyone, using a paid tool or making changes."
+  },
+  "proactivity.facts.consultRequest": {
+    "value": "First review this request for {{name}} with me. Question · {{question}}\nUseful result · {{goal}}\nDeadline · {{time}}\nUse only this text. Tell me the cost and wait for me to confirm before consulting. No further delegation or other actions."
+  },
+  "proactivity.how": {
+    "value": "How I can help"
+  },
+  "proactivity.dailyRange": {
+    "value": "Every day · {{range}} · {{zone}}"
+  },
+  "proactivity.chooseSources": {
+    "value": "Choose sources"
+  },
+  "proactivity.adjustTime": {
+    "value": "Edit days and times"
+  },
+  "proactivity.sources.notion": {
+    "value": "Notion pages and tasks"
+  },
+  "proactivity.about.notion": {
+    "value": "I only check the pages you specify. I keep titles and versions, with no page body or attachments."
+  },
+  "proactivity.notionPages": {
+    "value": "Page links or IDs"
+  },
+  "proactivity.notionHelp": {
+    "value": "Choose one account and enter up to 8 pages, one per line. Only the page IDs are saved."
+  },
+  "proactivity.separate": {
+    "value": "Reminders, summaries, memory and schedules keep their own settings."
+  },
+  "proactivity.travel": {
+    "value": "Plan when to leave"
+  },
+  "proactivity.travelHelp": {
+    "value": "Use your own estimate for this event only. A location change cancels the estimate."
+  },
+  "proactivity.minutes": {
+    "value": "Travel time in minutes"
+  },
+  "proactivity.margin": {
+    "value": "Extra minutes"
+  },
+  "proactivity.facts.start": {
+    "value": "The event starts at {{date}}."
+  },
+  "proactivity.facts.travelWhy": {
+    "value": "Your estimate is {{minutes}} min plus {{margin}} min of extra time."
+  },
+  "proactivity.facts.leaveBy": {
+    "value": "Plan to leave by {{time}}."
+  },
+  "proactivity.facts.travelPlan": {
+    "value": "{{title}} · {{date}}\nCheck the route. Planned departure · {{time}}"
+  },
+  "proactivity.reasons.unrated": {
+    "value": "Not rated"
+  },
+  "proactivity.reasons.helpful": {
+    "value": "Helpful"
+  },
+  "proactivity.reasons.unneeded": {
+    "value": "Unnecessary"
+  },
+  "proactivity.reasons.missed": {
+    "value": "Too late"
+  },
+  "proactivity.rate": {
+    "value": "How was this suggestion?"
+  },
+  "proactivity.rateHint": {
+    "value": "Only your ratings count. They never change permissions or frequency."
+  },
+  "proactivity.checks": {
+    "value": "Checks since setup"
+  },
+  "proactivity.checksCount": {
+    "value": "Checks · {{total}}\nFailed · {{failed}}"
+  },
+  "proactivity.lastSeven": {
+    "value": "Last 7 days"
+  },
+  "proactivity.alertCount": {
+    "value": "Alerts · {{countAlerts}}\nTopics · {{topics}}"
+  },
+  "proactivity.meanLead": {
+    "value": "Average time left to act · {{minutes}} min"
+  },
+  "proactivity.ratings": {
+    "value": "Your ratings"
+  },
+  "proactivity.ratedCount": {
+    "value": "Helpful · {{helpful}}\nUnnecessary · {{unneeded}}\nToo late · {{missed}}"
+  },
+  "proactivity.resolvedCount": {
+    "value": "Marked as resolved by you"
+  },
   "callFinish.save": {
     "value": "Save call"
   },
@@ -53690,6 +54725,9 @@
   },
   "chat.body.routine_declinedNoNext": {
     "value": "Ok, I won't run it this time."
+  },
+  "chat.body.personal_initiative": {
+    "value": "I have a suggestion for you. Open Proactive mode in my preferences to see the details."
   },
   "chat.body.lodi_slowed": {
     "value": "I noticed the daily summaries aren't helping, so I'll write less often. When something needs you, I'll still tell you that day."

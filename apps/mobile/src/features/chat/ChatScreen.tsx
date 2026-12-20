@@ -610,7 +610,7 @@ function Chat({
     return holdOpenConversation({ orgId, channelId, threadId });
   }, [focused, orgId, channelId, threadId]);
   // "Falar com o Theo" from two agents' conversation: "@theo " in this field, once this screen is in view again.
-  const composerRequest = useComposerRequest(channelId);
+  const composerRequest = useComposerRequest(channelId, meId, threadId);
   const prefill = focused ? composerRequest : null;
   // Reply from an album or the picture viewer: its quote over the field, as the message's own Responder.
   const replyRef = useRef(onReply);

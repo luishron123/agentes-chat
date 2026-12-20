@@ -101,7 +101,7 @@ const MESSAGE_ID = { type: "string", minLength: 1, maxLength: 500, description: 
 const utcDayStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
 /** Why a message is outside what the agent may read; null = inside. */
-function messageRefusal(policy: MailPolicy, m: MailSummary, now: Date): string | null {
+export function messageRefusal(policy: MailPolicy, m: MailSummary, now: Date): string | null {
   const inside = m.folders ?? (m.folder ? [m.folder] : []);
   if (policy.folders.length > 0 && !policy.folders.some((folder) => inside.includes(folder))) {
     return `Not allowed: this agent may only read mail in the folders ${shown(policy.folders)}.`;

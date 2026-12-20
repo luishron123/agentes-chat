@@ -68,6 +68,7 @@ import { chatHref } from "../links/logic";
 import { useFailed } from "../routines/hooks";
 import { AgentFace } from "../shared/Face";
 import { useColors, useDirectory, useMeId } from "../shared/hooks";
+import { openInitiatives } from "./Initiatives";
 import { teamWeekControls } from "./logic";
 import { openRightHandSettings } from "./SettingsScreen";
 
@@ -214,6 +215,17 @@ function WeekCard({ message, card }: { message: Message; card: TeamWeekCard }) {
             </Text>
           ) : null}
         </View>
+        {card.period === "day" &&
+        !dismissed &&
+        prefs?.personalInitiatives &&
+        !prefs.dayOff &&
+        prefs.personalDigest === message.id ? (
+          <Button
+            variant="text"
+            label={t("proactivity.summary")}
+            onPress={() => openInitiatives(undefined, message.id)}
+          />
+        ) : null}
         {card.lead ? (
           <Text variant="subhead" tone="ink" style={styles.weekLead}>
             {card.lead}

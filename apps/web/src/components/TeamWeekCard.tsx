@@ -47,6 +47,7 @@ import { type ReactNode, useContext, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { isReviewing, ProposalAction, proposalOutcome } from "@/components/ChatCards";
+import { InitiativeLaunch } from "@/components/Initiatives";
 import { useOrg } from "@/components/org-context";
 import { WaitMark } from "@/components/RequestCard";
 import { RequestDockProvider } from "@/components/RequestDock";
@@ -193,6 +194,7 @@ export function TeamWeekCardView({ message, card }: { message: Message; card: Te
           </span>
         )}
       </div>
+      {card.period === "day" && !dismissed && <InitiativeLaunch summary={message.id} />}
       {card.lead && <p className="tw__lead">{card.lead}</p>}
       {kpis.length > 0 && <div className="tw__list tw__kpis">{kpis.map(placeRow)}</div>}
       {dismissed ? (

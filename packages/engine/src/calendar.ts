@@ -194,7 +194,7 @@ export function occurrences(e: SeriesFields, from: Date, to: Date) {
 }
 
 /** Expands rows (series, single events and edited occurrences) into what the calendar shows. */
-async function expand(db: Database, orgId: string, rows: EventRow[], from: Date, to: Date) {
+export async function expandCalendarSeries(db: Database, orgId: string, rows: EventRow[], from: Date, to: Date) {
   // An edited occurrence can be outside this range or have different guests. Its original slot is still taken
   // out of the series. Only read the keys of these exceptions, never show event details to a removed guest.
   const series = rows.filter((r) => !r.overrideOf && storedRule(r)).map((r) => r.id);
@@ -222,6 +222,8 @@ async function expand(db: Database, orgId: string, rows: EventRow[], from: Date,
       .map((o) => ({ row: r, ...o }));
   });
 }
+
+const expand = expandCalendarSeries;
 
 async function attendeesOf(db: Database, eventIds: string[]) {
   if (eventIds.length === 0) return [];

@@ -2188,6 +2188,14 @@ export const WORLDS: Record<string, World> = {
     prepare: teamApi,
   },
   work: workWorld,
+  "personal-follow-ups": {
+    signedIn: true,
+    state: (state) => {
+      const s = withRightHand(team(state));
+      s.teamWeek = { personalInitiatives: true };
+      return s;
+    },
+  },
   "wiki-git-setup": {
     ...workWorld,
     locale: "pt-BR",

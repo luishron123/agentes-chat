@@ -27,11 +27,19 @@ export interface LodiPrefs {
   dayTimezone: string;
   /** The switches whose feature the server has. None from an older server. */
   switches: LodiSwitch[];
+  personalInitiatives?: true;
+  personalDigest?: string;
+  personalClock?: { device: string; revision: number; zone: string };
   /** The server is from before the two cards were told apart: it keeps one card and is saved with `legacyPatch`. */
   legacy?: boolean;
 }
 
-export type LodiPrefsPatch = Partial<Omit<LodiPrefs, "timezone" | "dayTimezone" | "switches" | "legacy">>;
+export type LodiPrefsPatch = Partial<
+  Omit<
+    LodiPrefs,
+    "timezone" | "dayTimezone" | "switches" | "legacy" | "personalInitiatives" | "personalClock" | "personalDigest"
+  >
+>;
 
 /** What a server from before the two cards takes: one switch, the daily card in place of the weekly, one hour. */
 export interface LegacyPrefsPatch {
@@ -63,6 +71,9 @@ export function lodiPrefsOf(raw: unknown): LodiPrefs {
     timezone,
     dayTimezone: r.dayTimezone ?? timezone,
     switches: Array.isArray(r.switches) ? r.switches : [],
+    ...(r.personalDigest ? { personalDigest: r.personalDigest } : {}),
+    ...(r.personalClock ? { personalClock: r.personalClock } : {}),
+    ...(r.personalInitiatives === true ? { personalInitiatives: true } : {}),
     ...(r.weekOff === undefined ? { legacy: true } : {}),
   };
 }

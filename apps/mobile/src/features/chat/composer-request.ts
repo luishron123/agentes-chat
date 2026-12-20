@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
  * so the one the person went back to gets it.
  */
 export interface ComposerRequest {
+  mainFor?: string;
   channelId: string;
   text: string;
   /**
@@ -32,6 +33,16 @@ export function requestComposerText(channelId: string, text: string): void {
   changed();
 }
 
+/** Only a consultation reviewed by this user in the main private conversation. */
+export function requestPrivateReview(channelId: string, user: string, text: string) {
+  const request = { channelId, text, at: Date.now(), mainFor: user };
+  pending = request;
+  changed();
+  setTimeout(() => {
+    if (pending === request) takeComposerRequest(request.at);
+  }, 15000);
+}
+
 /** Answer this message in its conversation once it is in view again: the reply's quote over the field, and the focus. */
 export function requestComposerReply(message: Message): void {
   pending = { channelId: message.channelId, text: "", reply: message, at: Date.now() };
@@ -49,13 +60,25 @@ export function takeComposerRequest(at: number): void {
 export const currentComposerRequest = (): ComposerRequest | null => pending;
 
 /** The request waiting for this conversation, if any. */
-export const composerRequestFor = (request: ComposerRequest | null, channelId: string): ComposerRequest | null =>
-  request?.channelId === channelId ? request : null;
+export function composerRequestFor(
+  request: ComposerRequest | null,
+  channelId: string,
+  person?: string | null,
+  threadId?: string | null,
+): ComposerRequest | null {
+  if (!request || request.channelId !== channelId) return null;
+  if (request.mainFor !== undefined && (!person || request.mainFor !== person || threadId)) return null;
+  return request;
+}
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
 
-export const useComposerRequest = (channelId: string): ComposerRequest | null =>
-  useSyncExternalStore(subscribe, () => composerRequestFor(currentComposerRequest(), channelId));
+export const useComposerRequest = (
+  channelId: string,
+  person: string | null,
+  threadId: string | null,
+): ComposerRequest | null =>
+  useSyncExternalStore(subscribe, () => composerRequestFor(currentComposerRequest(), channelId, person, threadId));

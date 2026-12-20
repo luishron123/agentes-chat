@@ -139,6 +139,7 @@ import { surfaceTagText } from "../me/surface";
 import { DecisionCard, MissionCard, PlanCard, ReviewCard, SetupFailedCard } from "../missions/cards";
 import { NoInternetFoot } from "../outages/NoInternet";
 import { AwayPill, BrainWait } from "../outages/WaitCard";
+import { openInitiatives } from "../right-hand/Initiatives";
 import { SettingsProposals } from "../right-hand/SettingsCard";
 import { ReplyChips, TeamCard } from "../right-hand/TeamCard";
 import { TeamWeek } from "../right-hand/TeamWeekCard";
@@ -1484,6 +1485,14 @@ function RowBody({
                   {isAgent && agentProposalOf(meta) ? <ProposalCard message={m} /> : null}
                   {isAgent && teamProposalOf(meta) ? <TeamCard message={m} /> : null}
                   {isAgent && replyChipsOf(meta) ? <ReplyChips message={m} /> : null}
+                  {isAgent && meta?.bodyCode === "personal_initiative" && typeof meta.initiative === "string" ? (
+                    <Button
+                      variant="text"
+                      size="sm"
+                      label={t("proactivity.why")}
+                      onPress={() => openInitiatives(String(meta.initiative))}
+                    />
+                  ) : null}
                   {isAgent && actionCardOf(meta) ? <OfferCard message={m} /> : null}
                   {isAgent && filesTextOnlyOf(meta) ? <FilesTextOnlyFix message={m} /> : null}
                   {isAgent && messageProposalCards(meta).length > 0 ? <InstructionProposals message={m} /> : null}

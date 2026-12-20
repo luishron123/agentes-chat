@@ -157,6 +157,7 @@ import type {
 } from "@agenteschat/client/lib/surface-view";
 import { outlookSource } from "@agenteschat/client/lib/usage-overview";
 import { type ExtensionShelf, extensionPrefs } from "@agenteschat/extensions";
+import { type InitiativePanel, initialPreferences, sources } from "@agenteschat/extensions/proactivity";
 import { applyEdit } from "@agenteschat/extensions/schema";
 import { driveFolder, isSecretFile } from "@agenteschat/ui/names";
 import { createFakeAccess } from "./fakes/access";
@@ -767,6 +768,7 @@ export interface FakeState {
   personLimits?: PersonLimits;
   /** What Lodi does by itself for the signed-in person; unset: both cards on, no other switch. */
   teamWeek?: Partial<LodiPrefs>;
+  initiativePanel?: InitiativePanel;
   /** The workspace's own switches of Lodi; unset: on. */
   lodiSwitches?: { teamWatch?: boolean; welcomePeople?: boolean };
   /** The workspace's approvals level (ADR 0173); unset: `risky`. */
@@ -3205,6 +3207,63 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
       },
       refuseMoreUsage: async (orgId, userId) => {
         log("orgs.refuseMoreUsage", orgId, userId);
+      },
+      initiativePanel: async (orgId, query) => {
+        log("orgs.initiativePanel", orgId, query);
+        if (!state.teamWeek?.personalInitiatives) throw new ApiError(404, "not_found", "Not found");
+        state.initiativePanel ??= {
+          preferences: initialPreferences("UTC"),
+          revision: 0,
+          agentId: state.agents.find((a) => a.builtin === "right_hand")?.id ?? "",
+          room: null,
+          consultants: [],
+          items: [],
+          total: 0,
+          decisions: [],
+          options: [],
+          scopeMore: false,
+          decisionMore: false,
+          hasMuted: false,
+          hasPrevious: false,
+          reviewing: false,
+          deviceSeenAt: null,
+          lastReview: null,
+          lastWeek: null,
+          nextCheck: null,
+          nextWindow: null,
+          usedToday: 0,
+          usedWeek: 0,
+          costNanoUsd: 0,
+          model: null,
+          binding: null,
+          hasAi: false,
+          digestEnabled: true,
+          learningEnabled: true,
+          overview: sources.map((source) => ({
+            source,
+            status: "off" as const,
+            checkedAt: null,
+            nextAt: null,
+            validUntil: null,
+            count: 0,
+          })),
+        };
+        return structuredClone(state.initiativePanel);
+      },
+      saveInitiatives: async (orgId, edit) => {
+        log("orgs.saveInitiatives", orgId, edit);
+        const p = state.initiativePanel;
+        if (!p || p.revision !== edit.revision) throw new ApiError(409, "version_conflict", "Changed");
+        p.preferences = structuredClone(edit.preferences);
+        return { revision: ++p.revision };
+      },
+      actInitiative: async (orgId, input) => {
+        log("orgs.actInitiative", orgId, input);
+        const p = state.initiativePanel;
+        if (!p) throw new ApiError(404, "not_found", "Not found");
+        if (input.op === "stop") p.preferences.mode = "off";
+        if (input.op === "device") p.preferences.zone = input.zone;
+        return { revision: ++p.revision };
       },
       teamWeek: async () => lodiPrefs(state),
       setTeamWeek: async (orgId, patch) => {

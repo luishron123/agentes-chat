@@ -6,6 +6,7 @@ import {
   composerRequestFor,
   currentComposerRequest,
   requestComposerText,
+  requestPrivateReview,
   takeComposerRequest,
 } from "../../src/features/chat/composer-request";
 import { keepLineItems, lineOwnItem } from "../../src/features/chat/logic";
@@ -88,4 +89,18 @@ test("the team's right hand asked: one quiet line says whom it worked for and wh
   // First names from the viewer's directory; one it lacks is left out.
   expect(screen).toContain("return name ? firstName(name) : undefined;");
   expect(screen).toMatch(/\{thought \? \(\s*<Text variant="caption" tone="faint"/);
+});
+
+test("a personal review cannot be taken by another signed-in member, a thread or a named chat", () => {
+  requestPrivateReview("c1", "u1", "What time should I reserve?");
+  const asked = currentComposerRequest();
+  expect(asked).toBeTruthy();
+  expect(composerRequestFor(asked, "c1")).toBeNull();
+  expect(composerRequestFor(asked, "c1", null, null)).toBeNull();
+  expect(composerRequestFor(asked, "c1", "u2", null)).toBeNull();
+  expect(composerRequestFor(asked, "named", "u1", null)).toBeNull();
+  expect(composerRequestFor(asked, "c1", "u1", "thread")).toBeNull();
+  expect(composerRequestFor(asked, "c1", "u1", null)).toBe(asked);
+  takeComposerRequest(asked?.at ?? 0);
+  expect(currentComposerRequest()).toBeNull();
 });

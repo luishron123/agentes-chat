@@ -19,11 +19,13 @@ import {
   type ThreadFollowEvent,
   type ThreadInfo,
 } from "@agenteschat/client";
+import { useInitiativeZone } from "@agenteschat/client/lib/proactivity";
 import { hearRelay } from "@agenteschat/client/lib/relay";
 import { playSound, soundForEvent } from "@agenteschat/client/lib/sounds";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppState } from "react-native";
+import { initiativeClock } from "@/lib/initiative-clock";
 import { countReconnect } from "@/lib/perf";
 import { feedIsland, island } from "../island/island";
 import { useConnection, useOrgId } from "./hooks";
@@ -37,6 +39,7 @@ import { useConnection, useOrgId } from "./hooks";
 export function useUserEvents() {
   const connection = useConnection();
   const orgId = useOrgId();
+  useInitiativeZone(orgId, initiativeClock);
   const qc = useQueryClient();
   useEffect(() => {
     if (!connection) return;

@@ -6,7 +6,10 @@ import { dialogOpen, press } from "../plays";
 const meta = {
   title: "Web/Agents/Right hand dialogs",
   parameters: {
-    covers: { route: "/org/$orgId/agents/$agentId/", files: ["components/RightHandSettings.tsx"] },
+    covers: {
+      route: "/org/$orgId/agents/$agentId/",
+      files: ["components/RightHandSettings.tsx", "components/Initiatives.tsx"],
+    },
   },
 } satisfies Meta;
 export default meta;
@@ -28,5 +31,14 @@ export const ChangeLook: StoryObj = screen(LODI, {
   play: async () => {
     await press(/^Change .*look/);
     await dialogOpen("Change look");
+  },
+});
+
+/** Only an eligible member sees the optional private mode. The profile begins turned off. */
+export const ProactiveMode: StoryObj = screen(LODI, {
+  state: (s) => ({ ...withRightHand(s), teamWeek: { personalInitiatives: true } }),
+  play: async () => {
+    await press(/^Proactive mode/);
+    await dialogOpen("Proactive mode");
   },
 });

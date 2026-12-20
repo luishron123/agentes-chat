@@ -703,6 +703,7 @@ async function boot(
   // SVG pictures drawn as PNGs for exports and models (ADR 0196 §8); without it they are left out of those.
   if (!(await enableSvgRasterizer())) log.warn("svg pictures", { drawn: false, because: "resvg didn't load" });
   const workers = startWorkers({
+    personalInitiatives: config.PERSONAL_INITIATIVES,
     db: database.db,
     handlers: engine.handlers,
     pubsub: adapters.pubsub,

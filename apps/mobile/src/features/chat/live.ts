@@ -76,6 +76,7 @@ import { newerBlockState } from "@agenteschat/client/lib/blocks";
 import { deviceWaitEventOf } from "@agenteschat/client/lib/devices";
 import { isReturnLine } from "@agenteschat/client/lib/notices";
 import { playSound } from "@agenteschat/client/lib/sounds";
+import { teamWeekCardOf } from "@agenteschat/client/lib/team-week";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { callRecordingUpdateOf } from "../calls/recording";
@@ -318,6 +319,8 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
       // channel's members, roster, pins and the rest under its key.
       else refreshMessageLists(qc, orgId, channelId, event.threadId);
       // A return set, canceled or come: the dock's line reads its list again.
+      if (event.message && teamWeekCardOf(event.message.meta)?.period === "day")
+        void qc.invalidateQueries({ queryKey: keys.teamWeek(orgId) });
       if (event.message && isReturnLine(event.message.meta))
         void qc.invalidateQueries({ queryKey: keys.followUps(orgId, channelId) });
       // A new top-level message may get agent replies in its thread: start that list.

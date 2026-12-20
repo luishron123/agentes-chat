@@ -143,6 +143,13 @@ import { checkParkedRun, EARLY_CHECK_JOB, scheduleParkedChecks } from "./parked-
 import { PARTNER_WAITLIST_CONTACT_JOB, savePartnerWaitlistContact } from "./partner-waitlist";
 import { notifyPersonLimit, PERSON_LIMIT_JOB } from "./person-usage";
 import {
+  afterPersonalTurn,
+  INITIATIVE_JOB,
+  INITIATIVE_PUBLICATION,
+  repeatPublication,
+  runInitiatives,
+} from "./proactivity/jobs";
+import {
   PRODUCT_DELETE_JOB,
   PRODUCT_EVENT_JOB,
   type ProductDeletePayload,
@@ -232,6 +239,7 @@ async function maybeEnqueueReflection(deps: JobDeps, orgId: string, threadId: st
 }
 
 export interface JobDeps extends RunExecutorDeps {
+  personalInitiatives?: string;
   maxHops: number;
   /** Search index (jobs `search.index`, `search.reindex`). */
   search?: SearchIndexResolver;
@@ -393,6 +401,14 @@ async function jevPicks(key: JevKeySource | undefined): Promise<boolean> {
 export function createJobHandlers(deps: JobDeps): JobHandlers {
   // Listening from now on, so typing sent while a run reads its context (before its first model call) counts.
   if (deps.quietMs) typingLogFor(deps.pubsub);
+  const personal = {
+    db: deps.db,
+    selection: deps.personalInitiatives,
+    gateway: deps.gateway,
+    pubsub: deps.pubsub,
+    connectors: deps.connectors,
+    mail: deps.connectors ? { ...deps.connectors, mail: deps.mail } : undefined,
+  };
   const routing = messageRouter(deps);
   // The week's card's lead, by the workspace's small model (the router's, also when routing is off).
   const weekLead = createWeekLeadWriter({
@@ -938,6 +954,10 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
       );
       // A mission's main-session turn that ended: write items queued behind it may start (ADR 0044).
       await afterMissionRunEnded(missions, String(job.payload.runId)).catch(() => 0);
+      if (deps.personalInitiatives)
+        await afterPersonalTurn(deps.db, deps.personalInitiatives, orgOf(job), String(job.payload.runId)).catch(
+          () => {},
+        );
     },
     // An agent's wake waiting for its agent to leave the computer's line (ADR 0032 "Calm wakes").
     [INBOX_JOB]: async (job) => {
@@ -1456,6 +1476,12 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
     },
     // What else the right hand does by itself: each lane's own jobs (`right-hand-lane.ts`).
     ...lodiLaneHandlers(deps),
+    [INITIATIVE_JOB]: async (job) => {
+      await runInitiatives(personal, job);
+    },
+    [INITIATIVE_PUBLICATION]: async (job) => {
+      await repeatPublication(personal, orgOf(job), job.payload);
+    },
     // Live files (ADR 0196): their changes folded into the state, and a version after a quiet spell.
     ...liveJobHandlers({ artifacts: deps.artifacts, pubsub: deps.pubsub, log: deps.log }),
     // Pictures asked for on a canvas (ADR 0197): made through the gateway, placed where their placeholders wait.

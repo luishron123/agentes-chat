@@ -74,6 +74,17 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   };
   const draftA = `Revisar o texto ${engine}`;
   const draftB = `Separar as fotos ${engine}`;
+  // A two-line release notice used to cover the thread target and composer on a phone. Keep this
+  // interception on the separate touch page so it never disables the cache in the timed switches.
+  const release = "9.9.9";
+  if (touch) {
+    await page.route(/^https:\/\/api\.github\.com\/repos\/agentes-chat\/agentes-chat\/releases(?:\?|$)/, (route) =>
+      route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: [{ tag_name: `v${release}`, draft: false, prerelease: false }],
+      }),
+    );
+  }
   await page.goto(chat(a), { waitUntil: "domcontentloaded", timeout: 20_000 });
   await current.waitFor();
   await body.waitFor();
@@ -167,7 +178,11 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   assert.equal(await body.inputValue(), "");
   await body.fill(draftB);
   assert.equal(await message(a.delivery).count(), 0);
-  await message(b.threadId).locator(".thread-line").first().click();
+  const replies = message(b.threadId).locator(".thread-line").first();
+  if (touch) {
+    assert.equal(await page.getByRole("button", { name: "Como atualizar" }).count(), 0);
+    await replies.tap();
+  } else await replies.click();
   await visibleDelivery();
   assert.equal(new URL(page.url()).searchParams.get("thread"), b.threadId);
   await shot(page, `${engine}-named-thread`);
@@ -199,6 +214,10 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     await enter(a);
     assert.equal(await body.inputValue(), draftA);
     report("touchConversations", { threadReload: true, draft: true });
+    await page.goto(`${here}/settings/about`, { waitUntil: "domcontentloaded", timeout: 20_000 });
+    await page.getByRole("heading", { name: `Atualize para a ${release}` }).waitFor();
+    await page.getByRole("button", { name: "Como atualizar" }).waitFor();
+    report("updateOutsideChat", true);
     return;
   }
 

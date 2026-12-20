@@ -54,6 +54,8 @@ export interface ToastAction {
 }
 
 interface ToastApi {
+  /** Remove only the notice that owns this exact action, even when the wording changes. */
+  dismissAction: (action: ToastAction) => void;
   show: (
     text: ToastText,
     tone?: Toast["tone"],
@@ -63,7 +65,7 @@ interface ToastApi {
   ) => void;
 }
 
-const ToastContext = createContext<ToastApi>({ show: () => {} });
+const ToastContext = createContext<ToastApi>({ show: () => {}, dismissAction: () => {} });
 
 /**
  * How long a toast stays; a word said in a toast's place (`useSaid`) stays as long, and so does an action that waits
@@ -144,7 +146,16 @@ export function ToastProvider({
     [store],
   );
   // Stable: a toast appearing must not re-render everything that can show one.
-  const value = useMemo(() => ({ show }), [show]);
+  const value = useMemo<ToastApi>(
+    () => ({
+      show,
+      dismissAction(action) {
+        const item = store.get().find((t) => t.actions?.includes(action));
+        if (item) store.dismiss(item.id);
+      },
+    }),
+    [show, store],
+  );
   const stack = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: other toasts are other boxes to lift
   useLayoutEffect(() => {

@@ -5,16 +5,17 @@ import { shownAddress } from "@agenteschat/client/lib/sites";
 import { DOCS_SITE } from "@agenteschat/i18n/docs";
 import { Card, CardHeader, codeAndBold, Icon, SettingRow, SettingRows } from "@agenteschat/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { LoadingLine } from "@/components/Loading";
 import { CommandBlock } from "@/components/machine-bits";
 import { useOrg } from "@/components/org-context";
 import { useServerUpdate } from "@/hooks/useServerUpdate";
+import { isChatPath, isPlace } from "@/lib/start";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
-import { useToast } from "@/lib/toast";
+import { type ToastAction, useToast } from "@/lib/toast";
 
 /** An outside page in a new tab, in the house link style. */
 function Out({ href, children }: { href: string; children?: ReactNode }) {
@@ -120,13 +121,26 @@ export function ServerUpdateNotice() {
   const toast = useToast();
   const navigate = useNavigate();
   const version = useServerUpdate().update?.version;
+  // On a small screen this two-line notice covers the composer and the last thread's button. Save it
+  // for the next workspace page, including when a cold start is still redirecting to a conversation.
+  const canAnnounce = useRouterState({
+    select: ({ location: { pathname } }) =>
+      isPlace(org.id, pathname) && !isChatPath(pathname) && !/^\/org\/[^/]+\/(threads|call)(\/|$)/.test(pathname),
+  });
+  const shown = useRef<ToastAction | null>(null);
   useEffect(() => {
-    if (!version || storage.get(STORAGE_KEYS.serverUpdateSeen) === version) return;
+    if (!canAnnounce || !version) {
+      if (shown.current) toast.dismissAction(shown.current);
+      shown.current = null;
+      return;
+    }
+    if (storage.get(STORAGE_KEYS.serverUpdateSeen) === version) return;
     storage.set(STORAGE_KEYS.serverUpdateSeen, version);
-    toast.show(t("settings.about.update.notice", { version }), "info", {
+    shown.current = {
       label: t("settings.about.update.how"),
       run: () => void navigate({ to: "/org/$orgId/settings/$section", params: { orgId: org.id, section: "about" } }),
-    });
-  }, [version, toast, t, navigate, org.id]);
+    };
+    toast.show(t("settings.about.update.notice", { version }), "info", shown.current);
+  }, [canAnnounce, version, toast, t, navigate, org.id]);
   return null;
 }

@@ -76,3 +76,10 @@ export type StatusWords = string | IconWords;
 
 /** The line as words alone: what a screen reader says and what a changed line is told apart by. */
 export const wordsOf = (w: StatusWords): string => (typeof w === "string" ? w : `${w.lead}${w.text}`);
+
+/** The subtitle of a direct conversation also goes to the screen reader. */
+export function dmStatusWords(face: string, line: Omit<IconWords, "lead"> | null, detail?: string): StatusWords {
+  const text = (line?.text ?? detail)?.trim();
+  if (!text || text.toLowerCase() === face.trim().toLowerCase()) return face;
+  return line ? { lead: `${face} · `, icon: line.icon, text } : `${face} · ${text}`;
+}

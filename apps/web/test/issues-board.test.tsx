@@ -383,6 +383,13 @@ describe("Tarefas: + in a column's head", () => {
     await api.issues.addColumn(ORG_ID, { name: "Benachrichtigungseinstellungen", stage: "todo" });
     await go(state, api);
     expect(screen().getByRole("button", { name: "Nova tarefa em Benachrichtigungseinstellungen" })).toBeTruthy();
+    const title = screen().getByRole("heading", { name: "Benachrichtigungseinstellungen" });
+    expect(title.closest(".issues-col__head")).toBeTruthy();
+    const css = await Bun.file(new URL("../src/pages/issues.css", import.meta.url).pathname).text();
+    const rule = css.split("\n.issues-col__head h2 {")[1]?.split("}")[0];
+    expect(rule).toContain("hyphens: auto");
+    expect(rule).toContain("overflow-wrap: anywhere");
+    expect(rule).not.toContain("ellipsis");
     cleanup();
     const viewer = seedState();
     const org = viewer.me?.organizations[0];

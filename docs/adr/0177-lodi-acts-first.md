@@ -516,7 +516,8 @@ interest stated by the member even when there is no calendar event.
 The worker rediscovers relevant tools on a change of context, review or periodic check. It rotates bounded
 samples across eligible connections. It rechecks permissions, tool definitions and exclusions before use and
 before consuming results. Native operations use the server catalog. MCP operations need a matching approved
-definition or the application's versioned toolkit. A supported Composio router must advertise a verified
+definition or the application's versioned toolkit. A private MCP endpoint must also pass the existing operator
+network policy on the live connection (ADR 0210). A supported Composio router must advertise a verified
 discovery and execution pair. Only a single permitted read with a live account from that session can be
 wrapped. Unknown schemas, interactive credentials, unrestricted requests and approval-only actions are skipped.
 A failed account does not prevent other lookups. The panel distinguishes discovery, successful calls and errors.

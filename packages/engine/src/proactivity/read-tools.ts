@@ -2,7 +2,7 @@ import { connectorKeyOf, countToolCall } from "../connector-usage";
 import { CONNECTOR_CATALOG } from "../connectors/catalog";
 import { composioServiceOf } from "../connectors/composio";
 import { connectionHeaders, connectionSecret } from "../connectors/connections";
-import { COMPOSIO_EXECUTOR } from "../connectors/custom";
+import { COMPOSIO_EXECUTOR, isCustom } from "../connectors/custom";
 import { connectOverHttp, type McpSession, type McpTool } from "../connectors/mcp";
 import { NATIVE_SERVICES } from "../connectors/native/services";
 import { toolFingerprint } from "../connectors/pins";
@@ -115,7 +115,9 @@ export function toolSession(
         ];
       });
     }
-    if (r.kind !== "toolkit") await assertPublicHttpsUrl(c.serverUrl, setup.resolveHost);
+    if (r.kind !== "toolkit") {
+      await assertPublicHttpsUrl(c.serverUrl, setup.resolveHost, { localMcp: r.kind === "mcp" && isCustom(c) });
+    }
     await ensure();
     const headers =
       r.kind === "toolkit"

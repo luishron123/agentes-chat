@@ -25,6 +25,7 @@ import {
 import { exposedToolName, type McpTool } from "../src/connectors/mcp";
 import { toolFingerprint } from "../src/connectors/pins";
 import { appMessageById } from "../src/integrations/traffic";
+import { allowOutbound } from "../src/net-guard";
 import {
   afterPersonalTurn,
   enqueueInitiatives,
@@ -2279,4 +2280,61 @@ test("automatic checks isolate an unavailable service and refresh the tool list 
   required(deps.connectors).interactiveHosts = new Set(["server.example.com"]);
   await tick(hour);
   expect(calls).toHaveLength(3);
+});
+
+test("automatic private MCP reads follow the existing operator allowlist and reject public HTTP", async () => {
+  const x = await personal({
+    reply: (r) => ({
+      chunks: [
+        JSON.stringify(JSON.parse(textOf(r.messages.at(-1)?.content ?? "")).menu ? { reads: [] } : { results: [] }),
+      ],
+    }),
+  });
+  await enableAnalysis(x);
+  const { db, deps, p, save, tick, current } = x;
+  const tools = [readTool("list_events")];
+  let connected = 0;
+  let reads = 0;
+  const server = await addServer(x, tools, async () => {
+    connected++;
+    return {
+      listTools: async () => tools,
+      close: async () => {},
+      callTool: async () => {
+        reads++;
+        return { content: '{"events":[]}', isError: false };
+      },
+    };
+  });
+  const host = "calendar.example.org";
+  await db
+    .update(schema.connectorConnections)
+    .set({ serverUrl: `http://${host}:8080/mcp` })
+    .where(eq(schema.connectorConnections.id, server.id));
+  const setup = required(deps.connectors);
+  let ip = "10.0.0.12";
+  setup.resolveHost = async () => [ip];
+  p.sources.tools.mode = "auto";
+  await save(p);
+  try {
+    await tick();
+    expect(connected).toBe(0);
+    allowOutbound({ hosts: [host] });
+    await tick(hour);
+    expect(connected).toBe(1);
+    expect(reads).toBe(1);
+    expect((await current()).connections?.[0]?.state).toBe("ready");
+    ip = "93.184.216.34";
+    await tick(hour);
+    expect(connected).toBe(1);
+    expect(reads).toBe(1);
+    ip = "10.0.0.12";
+    allowOutbound();
+    await tick(hour);
+    expect(connected).toBe(1);
+    expect(reads).toBe(1);
+    expect((await current()).connections?.[0]?.state).toBe("error");
+  } finally {
+    allowOutbound();
+  }
 });

@@ -45,7 +45,10 @@ export function readName(name: string) {
 function host(c: ConnectorConnection) {
   try {
     const url = new URL(c.serverUrl);
-    return url.protocol === "https:" && !url.username && !url.password ? url.host : "";
+    // Registration is not network authorization. The live session applies the same local MCP
+    // rules as the connection screen before resolving any credentials or contacting a server.
+    const supported = url.protocol === "https:" || (isCustom(c) && url.protocol === "http:");
+    return supported && !url.username && !url.password ? url.host : "";
   } catch {
     return "";
   }

@@ -1,0 +1,168 @@
+name: Fork checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The pinned WebKit build supports Ubuntu 24.04. Keep that one runner independent of ubuntu-latest.
+  reviews:
+    name: Conversations and media (Chrome and WebKit)
+    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &setup-bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - &cache-bun
+        name: Cache Bun downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      - &install
+        run: bun install --frozen-lockfile
+      - name: Build web app
+        working-directory: apps/web
+        run: bun run build
+      # Additional interactive checks only on an explicitly requested full run. No live accounts or external media.
+      - name: Chat under latency, history, delegation and media (Chrome and WebKit)
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          check_dir="$RUNNER_TEMP/chat-check"
+          mkdir -p "$check_dir"
+          npm install --prefix "$check_dir" --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          "$check_dir/node_modules/.bin/playwright" install --with-deps webkit
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get install -y -qq ffmpeg; fi
+          # Two synthetic test clips, same bytes apart from the location of the MP4 index.
+          ffmpeg -loglevel error -f lavfi -i 'testsrc2=size=960x540:rate=24' -t 12 -pix_fmt yuv420p -c:v libx264 -preset ultrafast "$check_dir/tail.mp4"
+          ffmpeg -loglevel error -i "$check_dir/tail.mp4" -c copy -movflags +faststart "$check_dir/fast.mp4"
+          # A visibly different second version for the Drive card, with its index at the end.
+          ffmpeg -loglevel error -f lavfi -i 'testsrc2=size=270x480:rate=24' -t 5 -pix_fmt yuv420p -c:v libx264 -preset ultrafast "$check_dir/portrait.mp4"
+          # When this base is available, measure both UIs against identical server fixtures on the same runner.
+          previous="$(cat .github/actions/fork-compose/previous)"
+          git fetch --no-tags --depth=1 origin "$previous"
+          {
+            mkdir -p "$check_dir/previous"
+            git archive "$previous" | tar -x -C "$check_dir/previous"
+            (cd "$check_dir/previous" && bun install --frozen-lockfile --ignore-scripts && cd apps/web && bun run build >"$check_dir/build.log")
+            bun scripts/geometry/review-harness.ts "$check_dir" "$check_dir/previous/apps/web/dist" base
+          }
+          bun scripts/geometry/review-harness.ts "$check_dir" "$PWD/apps/web/dist" candidate
+      - name: Save measurements and synthetic examples
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-logs-reviews
+          path: review-checks
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Separate machines keep the two real-clock browsers from competing for frames when both
+  # capture the four-minute boundary. Each check keeps the same deadline and reload assertions.
+  conversation-timers:
+    name: Conversation timer (${{ matrix.scenario }})
+    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: idle
+            flag: --safety-net
+          - scenario: updated
+            flag: --recent-update
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *setup-bun
+      - *cache-bun
+      - *install
+      - name: Build web app
+        working-directory: apps/web
+        run: bun run build
+      # Match the browser used by the other screenshot checks, independent of runner image updates.
+      - uses: ./.github/actions/chrome-for-testing
+      - name: Conversation on the real clock
+        timeout-minutes: 12
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          FLAG: ${{ matrix.flag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "timers/$SCENARIO"
+          bun run check:work-conversation "$FLAG" --shots "timers/$SCENARIO" 2>&1 | tee "timers/$SCENARIO.log"
+      - name: Save timer logs and synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-logs-timer-${{ matrix.scenario }}
+          path: timers
+          if-no-files-found: error
+          retention-days: 3
+
+  browser-extension:
+    name: Browser extension (isolated Chromium)
+    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *setup-bun
+      - *cache-bun
+      - *install
+      - name: Build web app
+        working-directory: apps/web
+        run: bun run build
+      # A separate profile and X11 display. The fixture serves its own pages and simulated model.
+      - uses: ./.github/actions/chrome-for-testing
+      - name: Browser extension on isolated test sites
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth xdotool scrot locales
+          sudo locale-gen pt_BR.UTF-8
+          bun run --cwd apps/browser-extension typecheck:e2e
+          LANG=pt_BR.UTF-8 LANGUAGE=pt_BR:pt xvfb-run -a -s '-screen 0 1440x970x24 -nolisten tcp' bun run --cwd apps/browser-extension e2e
+
+  autonomy:
+    name: Autonomy (${{ matrix.shard }}/6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *setup-bun
+      - *cache-bun
+      - *install
+      - name: Autonomy scenarios on a full run
+        timeout-minutes: 4
+        env:
+          AUTONOMY_STRICT: "1"
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          # The seven scenario files live below the engine test glob. pending.test.ts is the backlog.
+          case "$SHARD" in
+            1) suites=(turn-end) ;;
+            2) suites=(needs-person) ;;
+            3) suites=(failures resourceful) ;;
+            4) suites=(handoffs) ;;
+            5) suites=(addressing) ;;
+            6) suites=(routines) ;;
+          esac
+          for suite in "${suites[@]}"; do
+            bun test "./packages/engine/test/autonomy/$suite.test.ts" --timeout 90000 --max-concurrency=1 2>&1 | tee -a test.log
+          done

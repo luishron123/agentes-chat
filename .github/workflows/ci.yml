@@ -361,6 +361,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  fork-tests:
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
+    uses: ./.github/workflows/fork-tests.yml
+
   # The backend suite (PGlite, servers) on six runners at once. One file after another, a third of it took
   # 13 to 20 minutes on a runner whose other cores sat idle (2026-11-10), so each runner now spreads its files
   # over its cores and Bun does the split. In three, a shard took 9 to 17 minutes on GitHub's 4 vCPU runners
@@ -728,6 +732,7 @@ jobs:
           context: .
           load: true
           tags: ${{ env.AGENTES_IMAGE }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=app-amd64
           cache-to: ${{ github.event_name == 'push' && 'type=gha,scope=app-amd64,mode=max' || '' }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -789,6 +794,8 @@ jobs:
           docker compose exec -T postgres createdb -U agentes restored
           docker compose exec -T postgres pg_restore -U agentes -d restored --exit-on-error < ci.dump
           docker compose exec -T postgres psql -U agentes -d restored -tAc 'select email from users' | grep -x owner@ci.invalid
+      - uses: ./.github/actions/fork-compose
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
       # Continuous backups as SELF_HOSTING.md turns them on, encrypted to a key made here: pitr refused while
       # archiving is off; then archiving on (a restart of Postgres), the service's first base backup read from
       # its read-only mount of the data directory, a row, a restore point, another row, Postgres killed mid-way,
@@ -881,6 +888,7 @@ jobs:
     name: Image (${{ matrix.slug }})
     needs: [changes, check, test-backend, secrets, compose]
     if: >-
+      github.repository == 'agentes-chat/agentes-chat' &&
       github.event_name == 'push' && needs.changes.outputs.image == 'true' &&
       (github.ref_type == 'tag' || !github.event.repository.private) &&
       !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -1092,6 +1100,7 @@ jobs:
       [
         changes,
         check,
+        fork-tests,
         test-backend,
         test-web,
         geometry,

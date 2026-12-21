@@ -1,4 +1,4 @@
-# 0294. Persistent ACP sessions and live CLI pins
+# Persistent ACP sessions and live CLI pins
 
 This amends ADRs 0142, 0143 and 0228 §6. The account, rotation, sandbox and chat restrictions of ADRs 0053, 0137,
 0142 and 0143 still apply. Existing runners need one upgrade to gain ACP and process retirement.

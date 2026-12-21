@@ -1,0 +1,108 @@
+name: Fork upgrade and recovery
+description: Check the previous application with the new journal and keep the verified build
+runs:
+  using: composite
+  steps:
+    # Only use the read-only image's public assets. Cookies, the fixture DB and configuration stay on this runner.
+    - name: Collect the exact web app and runner that passed the boot test
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -fs "$URL/downloads/agentes-chat-chromium.zip" -o browser.zip
+        unzip -p browser.zip manifest.json | jq -e --arg version "$(jq -r .version apps/browser-extension/package.json)" '.version == $version'
+        dist="$(mktemp -d)"
+        docker cp "$(docker compose ps -q agentes):/app/apps/web/dist/." "$dist/"
+        cmp runner.mjs "$dist/runner/agentes-runner.mjs"
+        tar -C "$dist" -cf web-runner.tar .
+        sha256sum web-runner.tar
+    - name: Start the previous backend on the upgraded database with the same migration journal
+      shell: bash
+      run: |
+        set -euo pipefail
+        COMPAT_REVISION="$(cat "$GITHUB_ACTION_PATH/previous")"
+        if ! git fetch --no-tags --depth=1 origin "$COMPAT_REVISION"; then
+          echo "Cannot test the previous revision against this database."
+          exit 1
+        fi
+        previous="$RUNNER_TEMP/previous-code"
+        mkdir -p "$previous"
+        # Keep the previous manifest, lockfile, dependencies and build as a unit. Mounting just
+        # its sources into the new image breaks when a dependency has since been removed.
+        git archive "$COMPAT_REVISION" | tar -x -C "$previous"
+        journal=packages/db/migrations/meta/_journal.json
+        jq -e --slurpfile old "$previous/$journal" '.entries[:($old[0].entries | length)] == $old[0].entries' "$journal"
+        git diff --exit-code --diff-filter=DMRT "$COMPAT_REVISION" HEAD -- 'packages/db/migrations/*.sql'
+        cp -R packages/db/migrations/. "$previous/packages/db/migrations/"
+        docker buildx build --load --label "org.opencontainers.image.revision=$COMPAT_REVISION" -t agentes:compat "$previous"
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_name='usage_records' and column_name='cost_estimated'" | grep -x NO
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.agent_works_handed_thread_id_channel_id_index')" | grep -x t
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from pg_index where indexrelid in (to_regclass('public.search_documents_fold_tsv_idx'), to_regclass('public.search_documents_fold_pending_idx')) and indisvalid and indisready" | grep -x 2
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select tgenabled from pg_trigger where tgrelid='search_documents'::regclass and tgname='search_documents_fold_tsv'" | grep -x O
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='server_processes' and column_name in ('external_bytes','array_buffers_bytes','machine_hellos_busy')" | grep -x 3
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('dashboard_widget_recipes','dashboard_widget_samples')" | grep -x 2
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisunique from pg_index where indexrelid=to_regclass('public.dashboards_one_default')" | grep -x t
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_schema='public' and table_name='agents' and column_name='voice_source'" | grep -x YES
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='channels' and column_name in ('conversation_id','conversation_trashed_at','conversation_revision')" | grep -x 3
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.conversation_rooms')" | grep -x t
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('calls','stage_agent_id'),('calls','stage_file_id'),('agents','camera_scene'))" | grep -x 3
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique from pg_index where indexrelid=to_regclass('public.call_recordings_one_live')" | grep -x t
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from org_roles where 'post'=any(permissions) and not ('record_calls'=any(permissions))" | grep -x 0
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('call_participants','mic_on'),('call_participants','camera_on'),('call_participants','screen_on'),('oauth_clients','retired_at'),('approvals','approve_always_off'),('routing_decisions','dropped'))" | grep -x 6
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique and pg_get_expr(indpred, indrelid) ilike '%retired_at IS NULL%' from pg_index where indexrelid=to_regclass('public.oauth_clients_org_issuer')" | grep -x t
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('browser_proxies','browser_proxy_bindings','call_audio_settings','call_saves','routine_scripts','wiki_git_syncs','wiki_git_sync_files')" | grep -x 7
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('captcha_attempts','captcha_budget_months','captcha_policies','managed_captcha_policy')" | grep -x 4
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('agents','share_office'),('call_recordings','started_by_agent_id'),('skills','scope_version'),('skills','scope_changed_at'))" | grep -x 4
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.outbox_open_created_idx')" | grep -x t
+        docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_schema='public' and table_name='organizations' and column_name='limit_mcp_calls_per10_min'" | grep -x YES
+        docker compose stop agentes
+        AGENTES_IMAGE=agentes:compat docker compose run --no-deps --pull never -d --name previous --service-ports agentes
+        test "$(docker inspect previous --format '{{.Image}}')" = "$(docker image inspect agentes:compat --format '{{.Id}}')"
+        wait_for_app() {
+          for _ in $(seq 60); do
+            if curl -fs --max-time 5 "$URL/api/health" -o health.json &&
+              jq -e --arg v "$1" '.database == "ok" and .status == "ok" and .version == $v' health.json; then
+              return 0
+            fi
+            sleep 2
+          done
+          docker inspect previous --format '{{.State.Status}} ({{.State.ExitCode}})'
+          return 1
+        }
+        wait_for_app "$(jq -r .version "$previous/apps/server/package.json")"
+        curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
+        docker stop previous
+        docker compose start agentes
+        wait_for_app "$(jq -r .version apps/server/package.json)"
+        curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
+        # Retired private follow-ups must have neither a scheduler nor a queue after an upgrade and rollback test.
+        docker compose exec -T postgres psql -X -U agentes -d agentes -tAc \
+          "select count(*) from initiative_profiles where mode <> 'off' or next_check is not null" | grep -x 0
+        docker compose exec -T postgres psql -X -U agentes -d agentes -tAc \
+          "select count(*) from outbox where kind in ('personal.check', 'personal.publish') and status in ('pending', 'processing')" | grep -x 0
+    # Export the original image, never a running container or its test data. No registry credentials required.
+    - name: Export the tested Linux image and checksum
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/tested-app"
+        cd "$RUNNER_TEMP/tested-app"
+        tag="agentes-local:chat-${GITHUB_SHA:0:10}"
+        docker tag "$AGENTES_IMAGE" "$tag"
+        test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$tag")" = "$GITHUB_SHA"
+        docker image save "$tag" | zstd -T2 -4 -o app.tar.zst
+        sha256sum app.tar.zst > SHA256SUMS
+    - name: Keep the boot-tested image for two days
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: tested-app-amd64
+        path: ${{ runner.temp }}/tested-app
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 2
+    - name: Keep tested static files for two days
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: tested-web-runner
+        path: web-runner.tar
+        if-no-files-found: error
+        retention-days: 2

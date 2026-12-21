@@ -19,14 +19,14 @@ afterEach(() => {
   removeDirs(dirs);
 });
 const drivers = { grok: runGrokTurn, antigravity: runAntigravityTurn };
-function setup(kind: keyof typeof drivers, idleMs?: number, max?: number) {
+function setup(kind: keyof typeof drivers, idleMs?: number, max?: number, now?: () => number) {
   const root = tempDir("acp-");
   dirs.push(root);
   const home = path.join(root, "account");
   mkdirSync(home);
   const log = path.join(root, "events");
   const runs = new Map();
-  const pool = new AcpPool(runs, idleMs, max);
+  const pool = new AcpPool(runs, idleMs, max, now);
   pools.push(pool);
   const chats = new CodexThreads(path.join(root, "chats.json"));
   const events: CodexBrainEvent[] = [];
@@ -189,6 +189,44 @@ test("Antigravity: capacity includes reservations before spawn, aborts release o
 });
 
 for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
+  test(`${kind} preserves active and recent processes under pressure and resumes after a long idle`, async () => {
+    let now = 10;
+    const { pool, turn, frames, events, steer } = setup(kind, undefined, undefined, () => now);
+    await turn("one");
+    now += 299_999;
+    expect(await pool.reclaimIdle()).toBe(false);
+    await turn("two");
+    now += 1;
+    expect(pool.idleCandidate()).toBeNull();
+    now += 300_000;
+    expect(pool.idleCandidate("agent:other")).toBeNull();
+    expect(await pool.reclaimIdle("agent:session")).toBe(false);
+    expect(pool.idleCandidate("other:session")).toEqual({ acp: true, spare: false, since: 300_009 });
+    const running = turn("WAIT");
+    expect(await pool.reclaimIdle()).toBe(false);
+    await waitFor(() => events.some((e) => e.type === "text_delta"));
+    now += 600_000;
+    expect(await pool.reclaimIdle()).toBe(false);
+    expect(steer("one")?.status).toBe("accepted");
+    expect(steer("two")?.status).toBe("accepted");
+    await running;
+    expect(new Set(frames().map((f) => f.pid)).size).toBe(1);
+    expect(await pool.reclaimIdle()).toBe(false);
+    now += 300_000;
+    expect(await pool.reclaimIdle()).toBe(true);
+    expect(await pool.reclaimIdle()).toBe(false);
+    const count = frames().length;
+    await turn("after pressure");
+    expect(events.at(-1)).toMatchObject({ type: "done", text: "ok" });
+    expect(events.some((e) => e.type === "session_fresh")).toBe(false);
+    expect(new Set(frames().map((f) => f.pid)).size).toBe(2);
+    expect(
+      frames()
+        .slice(count)
+        .filter((f) => f.method === (kind === "grok" ? "session/load" : "session/resume")),
+    ).toHaveLength(1);
+  });
+
   test(`${kind} refuses native permissions, reports the failed tool and keeps the next turn usable`, async () => {
     const { turn, events, frames, runs } = setup(kind);
     await turn("DENIED_NATIVE");

@@ -765,6 +765,16 @@ test("room for a turn: root closes one idle CLI, the least recently used across 
   answer(bia, 8, { closed: true });
   expect(await codexLast).toBe(true);
   expect(asks(ana)).toHaveLength(6);
+
+  // An ACP that has passed its grace period still comes after an idle Codex app-server.
+  const acpLast = t.sup.reclaimBrains("ana:s1");
+  await waitFor(() => asks(ana).length === 7 && asks(bia).length === 10);
+  answer(ana, 6, { closed: false, idle: { since: 10, spare: false, acp: true } });
+  answer(bia, 9, { closed: false, idle: { since: 100, spare: false, codex: true } });
+  await waitFor(() => asks(bia).length === 11);
+  answer(bia, 10, { closed: true });
+  expect(await acpLast).toBe(true);
+  expect(asks(ana)).toHaveLength(7);
   for (const [w, q] of [
     [ana, await requestOn(ana)],
     [bia, await requestOn(bia)],

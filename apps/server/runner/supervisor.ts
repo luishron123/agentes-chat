@@ -215,8 +215,8 @@ function desktopUseOf(req: MachineRequest): WorkerDesktopUse | null {
   return BROWSER_SETUP_OPS.has(req.op) && "desktop" in req && req.desktop === true ? "browser" : null;
 }
 
-/** Which worker's idle CLI closes first: a Claude Code, then a Codex app-server, the waiting session's own last. */
-const reclaimRank = (idle: IdleCli) => (idle.spare ? 2 : idle.codex ? 1 : 0);
+/** Which worker's idle CLI closes first: a Claude Code, Codex, long-idle ACP, then the waiting session's own. */
+const reclaimRank = (idle: IdleCli) => (idle.spare ? 3 : idle.acp ? 2 : idle.codex ? 1 : 0);
 
 /** The link's own frames, besides the machine protocol's. */
 /** A worker's answer to `brain.reclaim`. */
@@ -852,7 +852,7 @@ export class Supervisor {
 
   /**
    * A brain turn found no room on the computer: one idle CLI closes, the least recently used across the workers
-   * (never one mid-turn or holding its agent's work; Claude Code's before Codex app-servers, `spare`, the waiting
+   * (never one mid-turn or holding its agent's work; Claude Code, Codex, long-idle ACP, `spare`, the waiting
    * turn's own session, last: `reclaimRank`). Every worker
    * says which it would close, then they are asked in that order until one did. A worker that doesn't answer in
    * time counts as none.
@@ -1575,6 +1575,7 @@ export class Supervisor {
                 since: idle.since as number,
                 spare: idle.spare as boolean,
                 ...(idle.codex === true ? { codex: true } : {}),
+                ...(idle.acp === true ? { acp: true } : {}),
               },
             }
           : {}),

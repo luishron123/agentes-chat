@@ -8,6 +8,7 @@ import { ACP_PROTOCOL_VERSION, AcpConnection, AcpError } from "./acp";
 import type { AntigravityTurnInput, AntigravityTurnOptions } from "./brain-antigravity";
 import { type CodexBrainEvent, codexThreadKey } from "./brain-codex";
 import { OpencodeTurnReader, opencodeBridge, opencodePrompt } from "./brain-opencode";
+import type { IdleCli } from "./brain-route";
 import { endTree } from "./exec";
 import { cliSpawn } from "./executors";
 import { CODEX_MCP_ENV, type McpTaskInfo, newMcpToken } from "./mcp";
@@ -106,6 +107,7 @@ type Live = {
   timer?: ReturnType<typeof setTimeout>;
   retiring: boolean;
   busy: boolean;
+  idleSince?: number;
   initialized?: RecordOf;
   authenticated?: boolean;
   session?: RecordOf;
@@ -131,6 +133,20 @@ async function step(conn: AcpConnection, method: string, params: RecordOf, ms = 
   }
 }
 
+const PRESSURE_GRACE_MS = 5 * 60_000;
+function waitForExit(child: ChildProcess, ms: number) {
+  if (!child.pid || child.exitCode != null || child.signalCode) return;
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      (child as unknown as EventEmitter).off("exit", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    (child as unknown as EventEmitter).once("exit", done);
+  });
+}
+
 /** Exclusive lease from initialize through session cleanup. One process can never relay two runs' tools. */
 export class AcpPool {
   private readonly live = new Map<string, Live>();
@@ -143,7 +159,34 @@ export class AcpPool {
     private readonly runs: Map<string, McpTaskInfo>,
     private readonly idleMs = numberSetting(process.env.AGENTES_ACP_IDLE_MS, 600_000, 86_400_000),
     private readonly max = numberSetting(process.env.AGENTES_ACP_MAX_PER_AGENT, 2, 16),
+    private readonly now: () => number = Date.now,
   ) {}
+
+  // A turn can have reserved a key without reaching acquire yet. Grok can share a process
+  // across conversations, so spare the whole waiting agent and any agent with a queue.
+  private reclaimable(spare?: string) {
+    const cutoff = this.now() - PRESSURE_GRACE_MS;
+    for (const live of this.live.values()) {
+      if (live.busy || live.idleSince === undefined || live.idleSince > cutoff) continue;
+      if (spare?.startsWith(`${live.agentId}:`) || this.queues.has(live.agentId)) continue;
+      if (!this.active.get(live.agentId)?.has(live.key)) return { live, since: live.idleSince };
+    }
+    return null;
+  }
+
+  idleCandidate(spare?: string): IdleCli | null {
+    const idle = this.reclaimable(spare);
+    return idle && { since: idle.since, spare: false, acp: true };
+  }
+
+  async reclaimIdle(spare?: string) {
+    // Recheck synchronously, even after a supervisor peek.
+    const idle = this.reclaimable(spare);
+    if (!idle) return false;
+    this.drop(idle.live);
+    await waitForExit(idle.live.child, 2000);
+    return true;
+  }
 
   steer(agentId: string, req: BrainSteerRequest) {
     return this.steering.get(req.runId)?.(agentId, req);
@@ -608,19 +651,10 @@ export class AcpPool {
         if (conn.closed || live.retiring || d.borrowed || input.keepAlive === false) {
           this.drop(live);
           // Do not release a borrowed Google sign-in while the CLI can still write a refresh.
-          if (d.borrowed && live.child.pid && live.child.exitCode == null && !live.child.signalCode) {
-            await new Promise<void>((resolve) => {
-              const done = () => {
-                clearTimeout(timer);
-                (live.child as unknown as EventEmitter).off("exit", done);
-                resolve();
-              };
-              const timer = setTimeout(done, 2500);
-              (live.child as unknown as EventEmitter).once("exit", done);
-            });
-          }
+          if (d.borrowed) await waitForExit(live.child, 2500);
         } else {
           live.busy = false;
+          live.idleSince = this.now();
           this.live.delete(key);
           this.live.set(key, live);
           live.timer = setTimeout(() => this.drop(live), this.idleMs);

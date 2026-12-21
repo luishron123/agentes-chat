@@ -8,6 +8,9 @@ still uses the account and engine conversation. A different profile, working dir
 file or selected executable retires the process. The MCP relay knows the server token only during a lease. It can
 list tools during setup and call them only during a prompt. Borrowed Google credentials require eviction at release.
 An idle process expires after AGENTES_ACP_IDLE_MS (600000 by default). AGENTES_ACP_MAX_PER_AGENT defaults to 2.
+Under memory pressure only, the runner can also close an ACP after five idle minutes, after other idle Claude
+and Codex processes. Active, reserved and queued work and the waiting agent are protected. The next turn on
+an evicted process pays startup time once and reuses the saved session. The normal idle timeout is unchanged.
 A new key displaces the least recently used idle process. The runner reserves capacity before spawning any process.
 When all slots are busy, further requests wait and remain cancelable. Antigravity scopes the lease to one engine
 session within the account and agent. A second conversation can answer while a background task runs. Two turns

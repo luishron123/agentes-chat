@@ -246,6 +246,8 @@ export interface IdleCli {
   spare: boolean;
   /** A Codex app-server: system mode's root closes one only after every other worker's idle Claude Code. */
   codex?: boolean;
+  /** A long-idle Antigravity or Grok process. */
+  acp?: boolean;
 }
 
 interface IdleClis {
@@ -254,18 +256,23 @@ interface IdleClis {
 }
 
 /**
- * Short of memory, one idle CLI closes: a Claude Code, else a Codex app-server, else the waiting turn's own Claude Code
+ * Short of memory, one idle CLI closes: a Claude Code, then a Codex app-server, then a long-idle ACP, then the waiting turn's own Claude Code
  * (`spare`), which a turn would start again at once.
  */
-export async function reclaimIdleCli(claude: IdleClis, codex: IdleClis, spare?: string): Promise<boolean> {
+export async function reclaimIdleCli(
+  claude: IdleClis,
+  codex: IdleClis,
+  spare?: string,
+  acp?: IdleClis,
+): Promise<boolean> {
   if (claude.idleCandidate(spare)?.spare === false) return claude.reclaimIdle(spare);
-  return (await codex.reclaimIdle()) || claude.reclaimIdle(spare);
+  return (await codex.reclaimIdle()) || (await acp?.reclaimIdle(spare)) || claude.reclaimIdle(spare);
 }
 
 /** What `reclaimIdleCli` would close. */
-export function idleCliCandidate(claude: IdleClis, codex: IdleClis, spare?: string): IdleCli | null {
+export function idleCliCandidate(claude: IdleClis, codex: IdleClis, spare?: string, acp?: IdleClis): IdleCli | null {
   const c = claude.idleCandidate(spare);
-  return c && !c.spare ? c : (codex.idleCandidate() ?? c);
+  return c && !c.spare ? c : (codex.idleCandidate() ?? acp?.idleCandidate(spare) ?? c);
 }
 
 /** Codex's small model per sign-in, looked up at most hourly (each lookup starts the CLI). */

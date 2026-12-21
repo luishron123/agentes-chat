@@ -429,3 +429,21 @@ test("short of memory: an idle Claude Code closes first, then a Codex app-server
   expect(await reclaimIdleCli(claude, codex)).toBe(false);
   expect(closed).toEqual(["claude", "codex", "claude"]);
 });
+
+test("memory pressure tries a long-idle ACP before disturbing the waiting turn's own CLI", async () => {
+  const closed: string[] = [];
+  const candidate = (name: string, idle: IdleCli | null) => ({
+    idleCandidate: () => idle,
+    reclaimIdle: async () => {
+      if (!idle) return false;
+      closed.push(name);
+      return true;
+    },
+  });
+  const own = candidate("own", { since: 5, spare: true });
+  const empty = candidate("empty", null);
+  const acp = candidate("acp", { since: 9, spare: false, acp: true });
+  expect(idleCliCandidate(own, empty, "agent:session", acp)).toEqual(acp.idleCandidate());
+  expect(await reclaimIdleCli(own, empty, "agent:session", acp)).toBe(true);
+  expect(closed).toEqual(["acp"]);
+});

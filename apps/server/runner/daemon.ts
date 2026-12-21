@@ -1223,7 +1223,7 @@ export class RunnerDaemon implements RequestObserver {
     const s = this.session;
     if (!s) return false;
     if (s.supervisor) return s.accountBrains?.reclaim("") ?? s.supervisor.reclaimBrains();
-    return reclaimIdleCli(s.brains, s.codexApp);
+    return reclaimIdleCli(s.brains, s.codexApp, undefined, s.drivers.pool);
   }
 
   /**
@@ -1637,12 +1637,12 @@ export class RunnerDaemon implements RequestObserver {
       commitHost: () => this.workerState().commitHost,
       ...(this.opts.taskRoom ? { room: this.opts.taskRoom } : {}),
       pushHarder: config.pushHarder === true,
-      // A task without room closes idle CLIs, then idle Codex app-servers, then idle browsers, as a turn does (system
+      // A task without room closes idle CLIs, then idle Codex servers and long-idle ACPs, then browsers (system
       // mode: the workers').
       reclaim: async () => {
         const s = this.session?.supervisor;
         if (s) return (await s.reclaimBrains("")) || s.reclaimBrowsers();
-        return (await reclaimIdleCli(brains, codexApp, "")) || browser.reclaimIdle();
+        return (await reclaimIdleCli(brains, codexApp, "", drivers.pool)) || browser.reclaimIdle();
       },
       ...(this.opts.caffeinate !== undefined ? { caffeinate: this.opts.caffeinate } : {}),
     });
@@ -1984,7 +1984,7 @@ export class RunnerDaemon implements RequestObserver {
       reclaimBrains: supervisor
         ? async (spare) =>
             (await (accountBrains?.reclaim(spare) ?? supervisor.reclaimBrains(spare))) || supervisor.reclaimBrowsers()
-        : async (spare) => (await reclaimIdleCli(brains, codexApp, spare)) || browser.reclaimIdle(),
+        : async (spare) => (await reclaimIdleCli(brains, codexApp, spare, drivers.pool)) || browser.reclaimIdle(),
       warmBrain: supervisor
         ? async (spare) => accountBrains?.warm(spare) || supervisor.warmBrain(spare)
         : async (spare) => brains.warm(spare),

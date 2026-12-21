@@ -126,7 +126,8 @@ export async function consult(
       return sources.every((r) => current.some((a) => a.stamp === r.stamp));
     };
     const requests = await selectReads(deps, claim, o, choices, turn, valid, review);
-    if (!requests?.length) return finish("waiting");
+    if (!requests) return finish((o.previous.retry ?? 0) > +now ? "waiting" : "error");
+    if (!requests.length) return finish("waiting");
     let ok = 0;
     for (const request of requests) {
       if (end.aborted) break;

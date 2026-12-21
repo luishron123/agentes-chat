@@ -234,7 +234,7 @@ export async function analyze(
     inputs.map((s) => [indexOf(s), s.version]).sort(),
     review ? o.now.toISOString().slice(0, 10) : "",
   );
-  if (previous.analysis === hash || (previous.retry ?? 0) > +o.now) return none;
+  if (previous.analysis === hash || Math.max(previous.retry ?? 0, previous.assessmentRetry ?? 0) > +o.now) return none;
   const user = JSON.stringify({
     locale: o.locale,
     now: o.now.toISOString(),
@@ -255,8 +255,13 @@ export async function analyze(
       prepare: p.sources[s.source].prepare,
     })),
   });
-  const candidates = await paidAnswer(deps, claim, o, guard, { hash, instructions, user, maxTokens }, (text) =>
-    parseResponse(text, inputs, o),
+  const candidates = await paidAnswer(
+    deps,
+    claim,
+    o,
+    guard,
+    { kind: "assessment", hash, instructions, user, maxTokens },
+    (text) => parseResponse(text, inputs, o),
   );
   if (!candidates) return none;
   const entries = Object.entries(previous.evaluated ?? {});
@@ -265,16 +270,59 @@ export async function analyze(
   return candidates;
 }
 
-/** Both the read plan and final reasoning use the chosen model, same spending limit and usage log.
- * No tools are ever attached to a model call. */
+type AnalysisRequest = {
+  kind: "plan" | "assessment";
+  hash: string;
+  instructions: string;
+  user: string;
+  maxTokens: number;
+};
+const clipped = Symbol("truncated");
+
+/** A provider-confirmed length stop is never a complete answer, even if it parses.
+ * Try fresh once, without the partial output. Recheck consent, the original evidence
+ * and both budgets after the first receipt has been settled. Never replay a tool. */
 export async function paidAnswer<T>(
   deps: InitiativeDeps,
   claim: Claim,
   o: Observation,
   guard: () => Promise<boolean>,
-  { hash, instructions, user, maxTokens }: { hash: string; instructions: string; user: string; maxTokens: number },
+  request: AnalysisRequest,
   parse: (text: string) => T | null,
 ): Promise<T | null> {
+  const first = await attempt(deps, claim, o, guard, request, parse, false);
+  if (first !== clipped) return first;
+  const compact =
+    request.kind === "plan"
+      ? "Choose at most two menu entries. Return only one short JSON object."
+      : "Return at most one result. Use short fields and an empty preparation. Return only the JSON object.";
+  const second = await attempt(
+    deps,
+    claim,
+    o,
+    guard,
+    {
+      ...request,
+      hash: key("compact", request.hash),
+      maxTokens: request.maxTokens * 2,
+      instructions: `${request.instructions}\n${compact}`,
+    },
+    parse,
+    true,
+  );
+  return second === clipped ? null : second;
+}
+
+/** Both phases use the chosen model, the same spending limits and usage log. */
+async function attempt<T>(
+  deps: InitiativeDeps,
+  claim: Claim,
+  o: Observation,
+  guard: () => Promise<boolean>,
+  { kind, hash, instructions, user, maxTokens }: AnalysisRequest,
+  parse: (text: string) => T | null,
+  compact: boolean,
+): Promise<T | typeof clipped | null> {
   const { db, gateway } = deps;
   const { previous, p } = o;
   const none = null;
@@ -312,14 +360,22 @@ export async function paidAnswer<T>(
       system: instructions,
       messages: [{ role: "user", content: user }],
       maxTokens,
+      effort: kind === "plan" || compact ? "none" : "low",
       onDelta: () => {},
       signal: AbortSignal.timeout(25000),
     });
     if (Number.isSafeInteger(result.costNanoUsd) && result.costNanoUsd >= 0) cost = result.costNanoUsd;
     reason = "invalid";
+    if (result.stopReason === "max_tokens") {
+      // A smaller cap supplied by the gateway can reflect the user's remaining allowance.
+      if (!compact && result.maxTokens >= maxTokens) return clipped;
+      throw Error("truncated");
+    }
+    if (result.stopReason === "refusal" || result.stopReason === "tool_use") throw Error("unexpected");
     const answer = parse(result.text);
     if (answer === null) throw Error("invalid");
     delete previous.retry;
+    if (kind === "assessment") delete previous.assessmentRetry;
     reason = "analysis";
     if (!(await guard())) {
       reason = "restricted";
@@ -327,8 +383,14 @@ export async function paidAnswer<T>(
     }
     return answer;
   } catch {
-    if (reason !== "invalid") reason = "error";
-    previous.retry = +clock(deps) + hour;
+    // A malformed plan is retried on its own connector schedule. A malformed
+    // assessment must not suppress the next lookup. Service failures are shared.
+    if (reason === "invalid") {
+      if (kind === "assessment") previous.assessmentRetry = +clock(deps) + hour;
+    } else {
+      reason = "error";
+      previous.retry = +clock(deps) + hour;
+    }
     return none;
   } finally {
     await db

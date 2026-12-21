@@ -264,6 +264,7 @@ export async function runInitiatives(deps: InitiativeDeps, job: Pick<OutboxJob, 
     candidates.push(...(await analyze(deps, claim, o, daily || weekly, guard)));
     next.analysis = previous.analysis;
     next.retry = previous.retry;
+    next.assessmentRetry = previous.assessmentRetry;
     next.evaluated = previous.evaluated;
     const result = await commitObservation(deps, claim, o, candidates, data, next);
     if (!result) return;

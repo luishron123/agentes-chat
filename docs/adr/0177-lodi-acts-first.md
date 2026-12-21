@@ -523,7 +523,13 @@ wrapped. Unknown schemas, interactive credentials, unrestricted requests and app
 A failed account does not prevent other lookups. The panel distinguishes discovery, successful calls and errors.
 Account references are opaque with optional masked hints. A successful lookup can have no eligible results.
 
-Both selection and assessment use the approved analysis model and budget. Selection receives bounded context
+Both selection and assessment use the approved analysis model and budget. A length stop never authorizes
+a read or a suggestion, even for a prefix that parses. When the requested output allowance was available,
+one fresh, compact attempt can follow after settling the first charge. It rechecks access and reserves
+the full new cost. It repeats no tool and carries no partial output. A malformed assessment backs off
+independently of tool selection. A provider outage or exhausted budget still affects both phases.
+
+Selection receives bounded context
 and can choose menu indexes and predefined purposes. The server builds and validates all arguments locally.
 Neither conversation text nor model-supplied queries go to a connector. Results are untrusted and sampled.
 Cursors keep fingerprints and coverage status, not returned documents. Stopping, pausing and revocation apply

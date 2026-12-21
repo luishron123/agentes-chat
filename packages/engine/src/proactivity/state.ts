@@ -57,6 +57,7 @@ const stateSchema = z.object({
   analysis: z.string().optional(),
   evaluated: z.record(z.string(), z.string()).optional(),
   retry: z.number().optional(),
+  assessmentRetry: z.number().optional(),
   lease: z.string().optional(),
   leasedUntil: z.number().optional(),
 });

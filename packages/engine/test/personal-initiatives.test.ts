@@ -1609,6 +1609,157 @@ async function enableAnalysis(x: Awaited<ReturnType<typeof personal>>) {
   x.p.sources.calendar.mode = "off";
 }
 
+test("truncated analysis is discarded and retried once with a fresh reservation, even if the prefix looks valid", async () => {
+  let calls = 0;
+  const x = await personal({
+    reply: () => ({
+      chunks: ['{"results":[]}'],
+      stopReason: ++calls === 1 ? "max_tokens" : "end_turn",
+    }),
+  });
+  await enableAnalysis(x);
+  x.p.sources.calendar.mode = "auto";
+  await x.save(x.p);
+  await x.add("Train", 6);
+  await x.tick();
+  expect(calls).toBe(2);
+  const [first, second] = x.fx.provider.calls.map((c) => c.request);
+  expect(first?.maxTokens).toBe(1800);
+  expect(second?.maxTokens).toBe(3600);
+  expect(second?.effort).toBe("none");
+  expect(second?.tools).toBeUndefined();
+  const billed = (await x.db.select().from(schema.initiativeDecisions)).filter((r) => r.costNanoUsd > 0);
+  expect(billed.map((d) => d.reason).sort()).toEqual(["analysis", "invalid"]);
+  expect((await x.current()).costNanoUsd).toBe(billed.reduce((sum, r) => sum + r.costNanoUsd, 0));
+  await x.tick(cycle);
+  expect(calls).toBe(2);
+  expect(await x.sent()).toHaveLength(0);
+});
+
+test("truncated analysis cannot retry after stop, a budget cut or an ordinary invalid response", async () => {
+  for (const why of ["stop", "pause", "revoked", "budget", "invalid", "refusal"]) {
+    const x = await personal({ reply: () => ({ chunks: ["partial reply from the model"] }) });
+    await enableAnalysis(x);
+    x.p.sources.calendar.mode = "auto";
+    await x.save(x.p);
+    const saved = required(x.deps.gateway);
+    x.deps.gateway = {
+      stream: async (req) => {
+        const result = await saved.stream(req);
+        if (why === "stop") await actInitiative(x.deps, x.orgId, x.userId, { op: "stop" });
+        if (why === "pause") await x.save({ ...x.p, pauseUntil: "2026-12-21T17:00:00.000Z" });
+        if (why === "revoked")
+          await x.db
+            .update(schema.providerCredentials)
+            .set({ revokedAt: new Date() })
+            .where(eq(schema.providerCredentials.id, x.fx.credential.id));
+        return {
+          ...result,
+          stopReason: why === "refusal" ? "refusal" : why === "invalid" ? "end_turn" : "max_tokens",
+          maxTokens: why === "budget" ? req.maxTokens - 1 : req.maxTokens,
+        };
+      },
+    };
+    await x.add("Guitar", 3);
+    await x.tick();
+    expect(x.fx.provider.calls).toHaveLength(1);
+    expect(await x.sent()).toHaveLength(0);
+    expect(JSON.stringify(await x.db.select().from(schema.initiativeDecisions))).not.toContain("partial reply");
+    await x.fx.close();
+    f = undefined;
+  }
+});
+
+test("truncated responses cannot spend the first receipt twice or bypass a daily limit", async () => {
+  const x = await personal({ reply: () => ({ chunks: ["cut"], stopReason: "max_tokens" }) });
+  await enableAnalysis(x);
+  x.p.sources.calendar.mode = "auto";
+  x.p.aiUnlimited = false;
+  x.p.dailyCents = 100;
+  await x.save(x.p);
+  const gateway = required(x.deps.gateway);
+  const charged = x.p.dailyCents * 10_000_000 - 1;
+  x.deps.gateway = {
+    stream: async (req) => ({ ...(await gateway.stream(req)), costNanoUsd: charged }),
+  };
+  await x.add("Theatre", 4);
+  await x.tick();
+  expect(x.fx.provider.calls).toHaveLength(1);
+  const panel = await x.current();
+  expect(panel.costNanoUsd).toBe(charged);
+  expect(panel.decisions.some((d) => d.reason === "budget")).toBe(true);
+  expect(await x.sent()).toHaveLength(0);
+});
+
+test("truncated tool plans never initiate a read from an incomplete answer or silence local analysis", async () => {
+  let plans = 0;
+  const x = await personal({
+    reply: (r) => {
+      if (!JSON.parse(textOf(r.messages.at(-1)?.content ?? "")).menu) return { chunks: ['{"results":[]}'] };
+      plans++;
+      return { chunks: ['{"reads":[{"i":0,"purpose":"recent"}]}'], stopReason: "max_tokens" };
+    },
+  });
+  await enableAnalysis(x);
+  x.p.sources.tools.mode = x.p.sources.calendar.mode = "auto";
+  const tools = [readTool("list_messages", { limit: { type: "number" } })];
+  let reads = 0;
+  await addServer(x, tools, async () => ({
+    listTools: async () => tools,
+    close: async () => {},
+    callTool: async () => {
+      reads++;
+      return { content: "[]", isError: false };
+    },
+  }));
+  await x.save(x.p);
+  await x.add("Swim", 2);
+  await x.tick();
+  expect(plans).toBe(2);
+  expect(reads).toBe(0);
+  expect(x.fx.provider.calls.map((c) => c.request.maxTokens)).toEqual([500, 1000, 1800]);
+  expect(x.fx.provider.calls[0]?.request.effort).toBe("none");
+  expect(await x.sent()).toHaveLength(0);
+  await x.tick(cycle);
+  expect(plans).toBe(2);
+});
+
+test("a failed assessment leaves authorized connector plans available without another billing loop", async () => {
+  let plans = 0;
+  const x = await personal({
+    reply: (r) => {
+      if (JSON.parse(textOf(r.messages.at(-1)?.content ?? "")).menu) {
+        plans++;
+        return { chunks: ['{"reads":[]}'] };
+      }
+      return { chunks: ['{"results":['], stopReason: "max_tokens" };
+    },
+  });
+  await enableAnalysis(x);
+  x.p.sources.calendar.mode = "auto";
+  await x.save(x.p);
+  await x.add("Museum", 4);
+  await x.tick();
+  expect(x.fx.provider.calls).toHaveLength(2);
+  const tools = [readTool("list_messages", { limit: { type: "number" } })];
+  let reads = 0;
+  await addServer(x, tools, async () => ({
+    listTools: async () => tools,
+    close: async () => {},
+    callTool: async () => {
+      reads++;
+      return { content: "[]", isError: false };
+    },
+  }));
+  x.p.sources.tools.mode = "auto";
+  await x.save(x.p);
+  await x.tick(cycle);
+  expect(plans).toBe(1);
+  expect(reads).toBe(1);
+  expect(x.fx.provider.calls).toHaveLength(3);
+  expect(await x.sent()).toHaveLength(0);
+});
+
 test("automatic context distinguishes the person's words from another agent's reply and respects revoked access", async () => {
   const x = await personal({ reply: () => ({ chunks: ['{"results":[]}'] }) });
   const { p, db, who, orgId, userId, fx, save, tick, current, selection, deps, sent } = x;

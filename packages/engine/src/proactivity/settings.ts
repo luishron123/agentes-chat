@@ -118,10 +118,16 @@ async function save(tx: Database, who: Person, prior: Profile | undefined, edit:
   }
   if (!p.ai || p.ai !== previous.ai || p.analysisBinding !== previous.analysisBinding) {
     delete state.retry;
+    delete state.assessmentRetry;
     delete state.analysis;
     delete state.evaluated;
   } else if (p.aiUnlimited !== previous.aiUnlimited || p.dailyCents !== previous.dailyCents) {
     // A larger allowance unblocks pending work without charging again for material already processed.
+    delete state.retry;
+    delete state.assessmentRetry;
+  } else if (previous.sources.tools.mode === "off" && p.sources.tools.mode !== "off") {
+    // Earlier versions also placed a malformed assessment on the shared timer.
+    // Start the newly authorized planner with a fresh budget and permission check.
     delete state.retry;
   }
   if (

@@ -114,6 +114,7 @@ export async function selectReads(
     {
       user,
       instructions,
+      kind: "plan",
       hash: key("read-plan", user),
       maxTokens: 500,
     },

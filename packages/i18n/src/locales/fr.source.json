@@ -104,45 +104,6 @@
   "callAudio.standardInfo": {
     "value": "The workspace model writes the answer. The server reads it aloud."
   },
-  "callAudio.responseTiming": {
-    "value": "When to respond"
-  },
-  "callAudio.patient": {
-    "value": "Wait through pauses"
-  },
-  "callAudio.balanced": {
-    "value": "Balanced"
-  },
-  "callAudio.quick": {
-    "value": "Respond sooner"
-  },
-  "callAudio.liveLimit": {
-    "value": "Limit per agent per call"
-  },
-  "callAudio.captionCheck": {
-    "value": "Check Portuguese captions"
-  },
-  "callAudio.localCheck": {
-    "value": "Server only"
-  },
-  "callAudio.captionCost": {
-    "value": "When enabled, GPT-Transcribe receives uncertain clips of up to 5 seconds from speech sent to GPT-Realtime. OpenAI charges US$0.0045 per minute checked."
-  },
-  "callAudio.liveCost": {
-    "value": "US$0.05 per active minute, plus US$0.02 for video. Minimum 15 seconds per connection."
-  },
-  "callAudio.livePolicy": {
-    "value": "Uses the OpenAI key. OpenAI receives speech, context and video you allow. In groups, only the selected agent replies."
-  },
-  "callAudio.liveDisclosure": {
-    "value": "GPT-Live receives speech and context. Live video costs extra."
-  },
-  "callAudio.liveScreen": {
-    "value": "Send live screen to GPT-Live"
-  },
-  "callAudio.liveCamera": {
-    "value": "Send live camera to GPT-Live"
-  },
   "callAudio.liveInfo": {
     "value": "{{name}} receives audio, context and any screen images you authorize. It replies by voice and charges for usage."
   },
@@ -161,29 +122,8 @@
   "callAudio.saveKey": {
     "value": "Save key"
   },
-  "callAudio.audition": {
-    "value": "Voice preview"
-  },
   "callAudio.sample": {
     "value": "Play sample"
-  },
-  "callAudio.replay": {
-    "value": "Play again"
-  },
-  "callAudio.charge": {
-    "value": "A new sample uses provider credits. Your saved voice stays the same."
-  },
-  "callAudio.noCharge": {
-    "value": "Replay this sample at no extra charge."
-  },
-  "callAudio.preparing": {
-    "value": "Preparing audio…"
-  },
-  "callAudio.sampleFailed": {
-    "value": "Could not generate a sample. Check your key and voice."
-  },
-  "callAudio.playFailed": {
-    "value": "Select Play again to hear the existing sample."
   },
   "callAudio.keyInfo": {
     "value": "The key is encrypted. Saving it does not enable paid calls."

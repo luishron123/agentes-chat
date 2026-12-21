@@ -70,7 +70,6 @@ const KNOWN = {
   call_audio_incomplete: "callAudio.incomplete",
   call_audio_busy: "callAudio.busy",
   call_audio_stale: "errors.said.changed",
-  call_audio_sample: "callAudio.sampleFailed",
   call_audio_library: "callAudio.libraryError",
   // A phone app too old to join calls (its version, `joinsCalls` on the server).
   "app.update_required": "errors.call.updateApp",

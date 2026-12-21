@@ -189,7 +189,6 @@ function RecorderCalls({
       toggleCamera: () => {},
       toggleScreen: () => {},
       setScreenFollow: async () => {},
-      setLiveVideo: async () => {},
       toggleCaptions: () => {},
       toggleHand: () => {},
       silence: () => {},

@@ -1910,31 +1910,6 @@ test("a group speed menu targets only the selected agent and excludes people", a
   expect(within(changed).getByRole("menuitem", { name: /Atlas.*1×/ })).toBeTruthy();
 });
 
-test("live video stays opt-in, limited to one of my sources and independent of the old still-frame switch", async () => {
-  const state = withCall(seedState());
-  const me = state.me?.user.id ?? "";
-  if (!state.voiceCalls) throw new Error("no call");
-  state.voiceCalls.support = { providers: ["live"], liveSessions: true };
-  state.voiceCalls.agentVoice = "live";
-  state.voiceCalls.room = { screens: [`u:${me}`], camera: [`u:${me}`] };
-  await open(state);
-  await click(screen().getByRole("button", { name: "Entrar" }));
-  const get = (name: RegExp) => within(stage()).getByRole("switch", { name });
-  const share = () => get(/Enviar tela ao vivo/);
-  const camera = () => get(/Enviar câmera ao vivo/);
-  expect(stage().textContent).toContain("Vídeo ao vivo tem custo extra");
-  expect(within(stage()).queryByRole("switch", { name: "Acompanhar tela" })).toBeNull();
-  expect(share().getAttribute("aria-checked")).toBe("false");
-  expect(camera().getAttribute("aria-checked")).toBe("false");
-  await click(share());
-  expect(share().getAttribute("aria-checked")).toBe("true");
-  await click(camera());
-  expect(share().getAttribute("aria-checked")).toBe("false");
-  expect(camera().getAttribute("aria-checked")).toBe("true");
-  await click(camera());
-  expect(camera().getAttribute("aria-checked")).toBe("false");
-});
-
 test("only the speaker can opt in from an active screen, disclosure identifies each external voice role", async () => {
   const state = withCall(seedState());
   const me = state.me?.user.id ?? "";

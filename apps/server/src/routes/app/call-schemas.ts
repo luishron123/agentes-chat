@@ -242,9 +242,7 @@ export const CallsAvailable = z
     recording: z.boolean().openapi({ description: "Calls here can be recorded. False: hide Record." }),
     audio: z
       .object({
-        providers: z.array(z.enum(["gemini", "openai", "live", "elevenlabs"])).max(4),
-        liveSessions: z.boolean().optional(),
-        captionCheck: z.boolean().optional(),
+        providers: z.array(z.enum(["gemini", "openai", "elevenlabs"])).max(3),
         transcriptionModel: z.string().max(100).optional(),
         speechModel: z.string().max(100).optional(),
         speechSpeed: z.boolean().optional(),

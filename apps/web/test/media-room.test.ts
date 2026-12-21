@@ -54,14 +54,10 @@ class FakeRoom {
   static last: FakeRoom | null = null;
   readonly listeners = new Map<string, ((...args: unknown[]) => void)[]>();
   /** My camera: published once turned on, its track stopped (muted) while it is off. */
-  camera: { trackSid: string; track: { isMuted: boolean; getProcessor(): unknown } } | undefined;
+  camera: { track: { isMuted: boolean; getProcessor(): unknown } } | undefined;
   readonly localParticipant = {
     identity: "u:u-me",
-    attributes: { callLiveVideo: "", callScreen: "" },
-    setAttributes: async (value: Record<string, string>) => {
-      Object.assign(this.localParticipant.attributes, value);
-    },
-    isCameraEnabled: false,
+    attributes: {},
     isSpeaking: false,
     getTrackPublication: (source: string) =>
       source === mediaLib.Track.Source.Camera
@@ -74,8 +70,7 @@ class FakeRoom {
       this.microphone.isMuted = !on;
     },
     setCameraEnabled: async (on: boolean) => {
-      this.localParticipant.isCameraEnabled = on;
-      this.camera ??= { trackSid: "camera-a", track: { isMuted: false, getProcessor: () => undefined } };
+      this.camera ??= { track: { isMuted: false, getProcessor: () => undefined } };
       this.camera.track.isMuted = !on;
     },
   };
@@ -260,34 +255,6 @@ describe("the call's room", () => {
     await pending;
     expect(filters.map((f) => f.stops)).toEqual([1]);
   });
-  test("Live requires the local publication, clears the grant on mute and refuses a stale camera grant on restart", async () => {
-    const media = await connectRoom(join, { on });
-    const room = FakeRoom.last as FakeRoom;
-    const me = room.localParticipant;
-    try {
-      await expect(media.setLiveVideo?.("camera")).rejects.toThrow("No active video");
-      await media.setCamera(true);
-      expect(me.attributes.callLiveVideo).toBe("");
-      await media.setLiveVideo?.("camera");
-      expect(me.attributes.callLiveVideo).toBe("camera-a");
-      const pub = { source: mediaLib.Track.Source.Camera, trackSid: "camera-a" };
-      room.emit(mediaLib.RoomEvent.TrackMuted, pub, { identity: "u:other" });
-      expect(me.attributes.callLiveVideo).toBe("camera-a");
-      await media.setCamera(false);
-      room.emit(mediaLib.RoomEvent.TrackMuted, pub, me);
-      expect(me.attributes.callLiveVideo).toBe("");
-      me.attributes.callLiveVideo = "camera-a";
-      await media.setCamera(true);
-      expect(me.attributes.callLiveVideo).toBe("");
-      await media.setLiveVideo?.("camera");
-      await media.setLiveVideo?.(null);
-      expect(me.attributes.callLiveVideo).toBe("");
-      await expect(media.setLiveVideo?.("screen")).rejects.toThrow("No active video");
-    } finally {
-      media.disconnect();
-    }
-  });
-
   test("a kept microphone keeps voice isolation and echo control, with the chosen speaker", async () => {
     localStorage.setItem(CALL_AUDIO_KEY, JSON.stringify({ input: "desk", output: "headset" }));
     const media = await connectRoom(join, { on });

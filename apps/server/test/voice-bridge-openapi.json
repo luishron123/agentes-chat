@@ -720,7 +720,7 @@
             "properties": {
               "provider": {
                 "type": "string",
-                "enum": ["gemini", "openai", "live", "elevenlabs"]
+                "enum": ["gemini", "openai", "elevenlabs"]
               },
               "revision": {
                 "type": "string",
@@ -729,10 +729,6 @@
             },
             "required": ["provider", "revision"],
             "additionalProperties": false
-          },
-          "captionCheck": {
-            "type": "boolean",
-            "enum": [true]
           },
           "speechSpeed": {
             "type": "number",
@@ -1000,74 +996,6 @@
         "required": ["speaker", "mediaType", "data"],
         "description": "The latest picture of the screen a person (`speaker`) shares in the call, base64. A spoken answer sees it and keeps nothing; handed-over work keeps it as a file only when it is the speaker's own."
       },
-      "VoiceLive": {
-        "type": "object",
-        "properties": {
-          "callId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "agentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "system": {
-            "type": "string",
-            "maxLength": 40000
-          },
-          "notes": {
-            "type": "string",
-            "maxLength": 8000
-          },
-          "profile": {
-            "type": "object",
-            "properties": {
-              "provider": {
-                "type": "string",
-                "enum": ["live"]
-              },
-              "revision": {
-                "type": "string",
-                "format": "uuid"
-              }
-            },
-            "required": ["provider", "revision"],
-            "additionalProperties": false
-          },
-          "speaker": {
-            "type": "string",
-            "pattern": "^u:[A-Za-z0-9_-]{1,64}$"
-          },
-          "group": {
-            "type": "boolean"
-          },
-          "messages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "role": {
-                  "type": "string",
-                  "enum": ["user", "assistant"]
-                },
-                "content": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 4000
-                }
-              },
-              "required": ["role", "content"]
-            },
-            "maxItems": 16
-          },
-          "sdp": {
-            "type": "string",
-            "maxLength": 48000
-          }
-        },
-        "required": ["callId", "agentId", "system", "profile", "speaker", "group", "messages", "sdp"],
-        "additionalProperties": false
-      },
       "VoicePrepare": {
         "type": "object",
         "properties": {
@@ -1169,10 +1097,6 @@
                 "type": "string",
                 "minLength": 4268,
                 "maxLength": 1280000
-              },
-              "checkCaption": {
-                "type": "boolean",
-                "enum": [true]
               }
             },
             "required": ["callId", "agentId", "system", "messages", "profile", "speaker", "audio"],
@@ -1714,85 +1638,6 @@
         "responses": {
           "200": {
             "description": "NDJSON lines",
-            "content": {
-              "application/x-ndjson": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or wrong bridge token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not allowed (`call.agent_not_in`, `call.speaker`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such call (`call.not_found`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The call ended (`call.ended`); no answer on who answers (`call.who_failed`, `call.who_off`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/audio/live": {
-      "post": {
-        "tags": ["Voice"],
-        "summary": "Authorize a single WebRTC speaker for this call",
-        "description": "Private NDJSON. First line includes the SDP answer and the agent's time limit in seconds. Each line grants a short lease and indicates the speaker's published video sources. The operator also needs explicit per-track consent. Close all media on timeout, revocation or disconnect.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoiceLive"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "NDJSON lease",
             "content": {
               "application/x-ndjson": {
                 "schema": {

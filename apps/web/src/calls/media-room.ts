@@ -41,13 +41,6 @@ import { roomNoise } from "./room-noise";
 /** How often voices' levels are measured (ms). */
 const LEVEL_EVERY_MS = 20;
 
-function consentedVideo(p: Participant): CallMember["liveVideo"] {
-  const sid = p.attributes.callLiveVideo;
-  if (!sid) return;
-  if (p.isScreenShareEnabled && p.getTrackPublication(Track.Source.ScreenShare)?.trackSid === sid) return "screen";
-  if (p.isCameraEnabled && p.getTrackPublication(Track.Source.Camera)?.trackSid === sid) return "camera";
-}
-
 export function memberOf(p: Participant): CallMember | null {
   const who = parseCallIdentity(p.identity);
   if (!who) return null;
@@ -76,7 +69,6 @@ export function memberOf(p: Participant): CallMember | null {
     p.getTrackPublication(Track.Source.ScreenShare)?.trackSid === p.attributes.callScreen
       ? { followingScreen: true }
       : {}),
-    ...(!agent && p.attributes.callLiveVideo ? { liveVideo: consentedVideo(p) } : {}),
     scene: agent ? marks.scene : null,
     activity: agent ? activityOf(p.attributes.state) : null,
     voice: agent ? (p.attributes.voice === "capped" ? "capped" : "on") : null,
@@ -153,12 +145,6 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       // No level meter in this browser: the face still shows Speaking from the agent's state.
     }
   };
-  // A camera may be muted and restarted with the very same publication id. Clear the permission on
-  // mute and check again before unmuting. Switching sources can only authorize one track at a time.
-  const clearConsent = (sid: string) => {
-    const me = room.localParticipant;
-    if (sid && me.attributes.callLiveVideo === sid) void me.setAttributes({ callLiveVideo: "" }).catch(() => {});
-  };
   let signalLost: ReturnType<typeof setTimeout> | undefined;
   const signalBack = () => {
     clearTimeout(signalLost);
@@ -180,7 +166,6 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
         microphone.mute();
         on.micOff();
       }
-      if (p === room.localParticipant) clearConsent(pub.trackSid);
       publish();
     })
     .on(RoomEvent.TrackUnmuted, publish)
@@ -189,7 +174,6 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       publish();
     })
     .on(RoomEvent.LocalTrackUnpublished, (pub) => {
-      clearConsent(pub.trackSid);
       if (pub.source === Track.Source.ScreenShare && !room.localParticipant.isScreenShareEnabled) on.screenOff?.();
       publish();
     })
@@ -292,12 +276,7 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       }
     },
     async setCamera(next) {
-      const me = room.localParticipant;
-      const camera = me.getTrackPublication(Track.Source.Camera);
-      const published = !!camera;
-      if (next && camera && !me.isCameraEnabled && camera.trackSid === me.attributes.callLiveVideo) {
-        await me.setAttributes({ callLiveVideo: "" });
-      }
+      const published = room.localParticipant.getTrackPublication(Track.Source.Camera) !== undefined;
       await turnCamera(
         room.localParticipant,
         next,
@@ -335,19 +314,6 @@ export async function connectRoom(join: CallJoinRoom, options: { on: CallMediaHa
       if (next && (!sid || !me.isScreenShareEnabled)) throw new Error("No shared screen");
       // A fresh share always has a new publication id. A late acknowledgement cannot grant it access.
       await me.setAttributes({ callScreen: next && sid ? sid : "" }).finally(publish);
-    },
-    async setLiveVideo(source) {
-      const me = room.localParticipant;
-      const track = source === "camera" ? Track.Source.Camera : Track.Source.ScreenShare;
-      const sid = source && me.getTrackPublication(track)?.trackSid;
-      if (source && (!sid || !(source === "camera" ? me.isCameraEnabled : me.isScreenShareEnabled))) {
-        throw new Error("No active video");
-      }
-      await me.setAttributes({ callLiveVideo: sid ?? "" }).finally(publish);
-      if (source && consentedVideo(me) !== source) {
-        if (sid) clearConsent(sid);
-        throw new Error("Video changed");
-      }
     },
     attachVideo(identity, source, el) {
       // The tile shows as soon as the camera is on, often before its track arrives here: attach it when it does.

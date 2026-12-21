@@ -14,8 +14,8 @@ import {
   startOrJoinCall,
   voiceAudio,
   voiceContext,
-  voiceLive,
 } from "../src";
+import { sealSecret } from "../src/crypto";
 import { addMember, type Fixture, setup } from "./fixtures";
 
 let f: Fixture;
@@ -25,6 +25,61 @@ beforeAll(async () => {
 afterAll(async () => {
   forgetVoiceConfig();
   await f.close();
+});
+
+test("retired voice modes fall back locally without converting a saved key into paid calls", async () => {
+  const fx = await setup();
+  try {
+    const audio = createCallAudioSettings(fx.db, [fx.keyWrapper]);
+    const org = fx.org.id,
+      admin = fx.owner.id,
+      id = fx.agent.id;
+    const legacy = {
+      live: { minutes: 15, eagerness: "low" },
+      captionCheck: true,
+      voices: { openai: "marin", live: "bossa" },
+    };
+    for (const retiredDefault of [true, false]) {
+      const revision = crypto.randomUUID();
+      const prefs = {
+        ...legacy,
+        mode: retiredDefault ? "live" : "openai",
+        speed: 1.1,
+        keys: { openai: "old-fixture-no-network" },
+        agents: { [id]: { ...legacy, mode: retiredDefault ? "openai" : "live", speed: 1.5 } },
+      };
+      const sealed = await sealSecret(fx.keyWrapper, JSON.stringify(prefs), `call-audio|${org}|${revision}`);
+      await fx.db
+        .insert(schema.callAudioSettings)
+        .values({ orgId: org, revision, ...sealed })
+        .onConflictDoUpdate({
+          target: schema.callAudioSettings.orgId,
+          set: { revision, ...sealed },
+        });
+      const v = await audio.view(org, admin);
+      expect(v).toEqual({
+        revision,
+        mode: retiredDefault ? "standard" : "openai",
+        speed: 1.1,
+        voices: { openai: "marin" },
+        configured: ["openai"],
+        agents: [
+          { agentId: id, mode: retiredDefault ? "openai" : "standard", speed: 1.5, voices: { openai: "marin" } },
+        ],
+      });
+      const active = retiredDefault ? id : "default";
+      const inactive = retiredDefault ? "default" : id;
+      expect((await audio.playback(org, inactive)).audio).toBeUndefined();
+      expect(await audio.profile(org, active)).toEqual({ provider: "openai", revision });
+      expect(await audio.enabled(org)).toEqual(["openai"]);
+      expect((await fx.db.select().from(schema.callAudioSettings))[0]?.ciphertext).toBe(sealed.ciphertext);
+      const saved = await audio.change(org, admin, { action: "default", mode: v.mode, revision, speed: 1.2 });
+      expect(saved.configured).toEqual(["openai"]);
+      expect(await audio.profile(org, inactive)).toBeUndefined();
+    }
+  } finally {
+    await fx.close();
+  }
 });
 
 test("speed follows the workspace or an agent independently, including legacy edits and an explicit reset", async () => {
@@ -86,43 +141,6 @@ test("workspace settings are sealed, admin only, never activated by saving a key
   const v = await audio.change(org, admin, key);
   expect(v).toMatchObject({ mode: "standard", configured: ["gemini"] });
   expect(await audio.enabled(org)).toEqual([]);
-  const previews: string[] = [];
-  const sampler = createModelGateway({
-    db: f.db,
-    platformCredentials: noPlatformCredentials,
-    providers: {},
-    keyWrappers: [f.keyWrapper],
-    voiceSample: async (request, usage) => {
-      expect(request.apiKey).toBe(secret);
-      previews.push(request.voice);
-      usage({ costNanoUsd: 1200, inputTokens: 4, outputTokens: 10 });
-      return "test";
-    },
-  });
-  if (!v.revision) throw new Error("missing");
-  const preview = {
-    orgId: org,
-    userId: admin,
-    profile: { provider: "gemini" as const, revision: v.revision },
-    voice: "Kore",
-    lang: "pt" as const,
-  };
-  await expect(sampler.previewVoice(audio, { ...preview, userId: guest.id })).rejects.toMatchObject({
-    name: "ForbiddenError",
-  });
-  await expect(
-    sampler.previewVoice(audio, { ...preview, profile: { ...preview.profile, revision: crypto.randomUUID() } }),
-  ).rejects.toMatchObject({ code: "call_audio_stale" });
-  await expect(sampler.previewVoice(audio, { ...preview, voice: "invalid" })).rejects.toMatchObject({
-    code: "call_audio_incomplete",
-  });
-  expect(previews).toEqual([]);
-  expect(await sampler.previewVoice(audio, preview)).toBe("test");
-  expect(previews).toEqual(["Kore"]);
-  expect(await audio.view(org, admin)).toEqual(v);
-  expect(
-    await f.db.select().from(schema.usageRecords).where(eq(schema.usageRecords.model, "gemini-live-1")),
-  ).toMatchObject([{ agentId: null, kind: "voice", provider: "gemini", costNanoUsd: 1200, billedTo: "org" }]);
   expect(JSON.stringify(v)).not.toContain(secret);
   expect(JSON.stringify(await f.db.select().from(schema.callAudioSettings))).not.toContain(secret);
   await expect(audio.change(org, admin, key)).rejects.toMatchObject({ code: "call_audio_stale" });
@@ -449,208 +467,4 @@ test("two people in one channel can address different live models without sharin
   } finally {
     await endCall(calls, callId, "empty");
   }
-});
-
-test("Live keeps the key at the gateway, forbids a channel hot mic and holds the floor until cancellation or key removal", async () => {
-  const org = f.org.id,
-    admin = f.owner.id,
-    agentId = f.agent.id;
-  const audio = createCallAudioSettings(f.db, [f.keyWrapper]);
-  let v = await audio.view(org, admin);
-  const change = async (update: Parameters<typeof audio.change>[2]) => {
-    v = await audio.change(org, admin, update);
-  };
-  await change({ action: "key", provider: "openai", apiKey: "local-call-test-key", revision: v.revision });
-  const prefs = { eagerness: "low", minutes: 5 } as const;
-  await change({ action: "default", mode: "live", voice: "bossa", live: prefs, revision: v.revision });
-  await change({
-    action: "agent",
-    mode: "live",
-    voice: "tempo",
-    agentId,
-    live: { ...prefs, eagerness: "high" },
-    revision: v.revision,
-  });
-  expect([...v.configured].map(String)).not.toContain("live");
-  expect(v.configured).toContain("openai");
-  expect(JSON.stringify(v)).not.toContain("local-call-test-key");
-  expect(await audio.enabled(org)).toContain("live");
-  expect(await audio.previewKey(org, admin, { provider: "live", revision: v.revision as string }, "bossa")).toBe(
-    "local-call-test-key",
-  );
-  const voice = createFakeVoiceService({ audioProfiles: 1, liveSessions: 1 });
-  voice.setAgentAnswer({ state: "joined" });
-  let instruction = "";
-  let sessions = 0,
-    closed = 0;
-  const gateway = createModelGateway({
-    db: f.db,
-    platformCredentials: noPlatformCredentials,
-    providers: {},
-    keyWrappers: [f.keyWrapper],
-    openLive: async (req) => {
-      expect(req).toMatchObject({ voice: "tempo", eagerness: "high", apiKey: "local-call-test-key", group: true });
-      instruction = req.instructions;
-      sessions++;
-      return {
-        sdp: "answer",
-        close: async () => {
-          closed++;
-        },
-      };
-    },
-  });
-  const calls: CallsEngine = {
-    db: f.db,
-    pubsub: f.pubsub,
-    voice,
-    gateway,
-    audio,
-    replyModel: async () => null,
-    recapModel: async () => null,
-  };
-  const { call } = await startOrJoinCall(calls, admin, org, f.general.id);
-  const callId = call.id;
-  try {
-    await inviteAgent(calls, admin, org, callId, agentId);
-    const { audio: profile } = await voiceContext(calls, callId, agentId);
-    if (!profile) throw new Error("No voice");
-    expect(profile.provider).toBe("live");
-    const speaker = `u:${admin}`;
-    const c = new AbortController();
-    const offer = {
-      callId,
-      agentId,
-      speaker,
-      profile,
-      signal: c.signal,
-      system: "Brief",
-      messages: [],
-      group: true,
-      sdp: "offer",
-    };
-    const ignore = () => {};
-    await expect(voiceLive(calls, offer, ignore)).rejects.toMatchObject({ code: "call.speaker" });
-    await applyVoiceEvents(calls, [
-      {
-        id: crypto.randomUUID(),
-        type: "participant",
-        identity: speaker,
-        callId,
-        joined: true,
-        at: new Date().toISOString(),
-      },
-    ]);
-    await callMedia(calls, admin, org, callId, { micOn: true, cameraOn: true, screenOn: false });
-    await expect(voiceLive(calls, { ...offer, group: false }, ignore)).rejects.toMatchObject({ code: "call.speaker" });
-    await expect(voiceLive(calls, { ...offer, speaker: `a:${agentId}` }, ignore)).rejects.toMatchObject({
-      code: "call.speaker",
-    });
-    await expect(
-      voiceLive(calls, { ...offer, profile: { ...profile, revision: crypto.randomUUID() } }, ignore),
-    ).rejects.toMatchObject({ code: "call_audio_stale" });
-    expect(sessions).toBe(0);
-    const ready = Promise.withResolvers<object>();
-    const stream = voiceLive(calls, offer, ready.resolve);
-    expect(await ready.promise).toEqual({ sdp: "answer", camera: true, screen: false, seconds: 300 });
-    await expect(voiceLive(calls, offer, ignore)).rejects.toMatchObject({ code: "call.busy" });
-    await expect(
-      voiceAudio(calls, { ...offer, audio: Buffer.alloc(4800).toString("base64") }, ignore),
-    ).rejects.toMatchObject({ code: "call.busy" });
-    c.abort();
-    await stream;
-    expect(closed).toBe(1);
-    const second = Promise.withResolvers<object>();
-    const another = voiceLive(calls, { ...offer, signal: new AbortController().signal }, second.resolve);
-    await second.promise;
-    await change({ action: "remove", provider: "openai", revision: v.revision });
-    await another;
-    expect(closed).toBe(2);
-    expect(instruction).not.toContain("crie uma tarefa");
-    expect(instruction).toContain("Never announce a handoff");
-    expect(v.mode).toBe("standard");
-    expect(await audio.profile(org, agentId)).toBeUndefined();
-    await expect(voiceLive(calls, { ...offer, signal: new AbortController().signal }, ignore)).rejects.toMatchObject({
-      code: "call_audio_stale",
-    });
-    expect(sessions).toBe(2);
-  } finally {
-    await endCall(calls, callId, "empty");
-  }
-});
-
-test("only an opted-in Realtime profile checks one short human caption while speaking, and a replaced key resets consent", async () => {
-  const org = f.org.id,
-    admin = f.owner.id,
-    agentId = f.agent.id;
-  const audio = createCallAudioSettings(f.db, [f.keyWrapper]);
-  let v = await audio.view(org, admin);
-  const change = async (input: Parameters<typeof audio.change>[2]) => {
-    v = await audio.change(org, admin, input);
-  };
-  await change({ action: "key", provider: "openai", apiKey: "demo-caption-check", revision: v.revision });
-  await change({ action: "default", mode: "openai", voice: "marin", revision: v.revision });
-  await change({ action: "agent", agentId, mode: null, voice: null, revision: v.revision });
-  expect((await audio.playback(org, agentId)).captionCheck).toBeUndefined();
-  const heard: string[] = [];
-  let checks = 0,
-    spoken = 0;
-  const gateway = createModelGateway({
-    db: f.db,
-    platformCredentials: noPlatformCredentials,
-    providers: {},
-    keyWrappers: [f.keyWrapper],
-    callAudio: async (_req, sink) => {
-      spoken++;
-      sink.chunk({ pcm: "AAA=" });
-    },
-    transcribeCaption: async (key, data) => {
-      expect(key).toBe("demo-caption-check");
-      expect(data.byteLength).toBe(32_000);
-      checks++;
-      if (checks === 2) throw new Error("timeout");
-      return { text: "Me diz.", costNanoUsd: 75000 };
-    },
-  });
-  const turn = async (bytes = 32000, request = true) => {
-    const profile = await audio.profile(org, agentId);
-    if (!profile) throw new Error("unexpected standard mode");
-    return gateway.streamVoice(
-      audio,
-      {
-        orgId: org,
-        agentId,
-        callId: crypto.randomUUID(),
-        profile,
-        speaker: `u:${admin}`,
-        ...(request ? { heard: (text: string) => heard.push(text) } : {}),
-      },
-      { instructions: "demo", history: [], pcm16: Buffer.alloc(bytes) },
-      () => {},
-    );
-  };
-  await turn();
-  await change({ action: "default", mode: "openai", captionCheck: true, revision: v.revision });
-  expect((await audio.playback(org, agentId)).captionCheck).toBe(true);
-  await turn(160002);
-  await turn(32000, false);
-  expect(checks).toBe(0);
-  expect(await turn()).toEqual({ costNanoUsd: 75000 });
-  expect(await turn()).toEqual({ costNanoUsd: 0 });
-  expect(heard).toEqual(["Me diz."]);
-  await change({ action: "agent", agentId, mode: "openai", captionCheck: false, revision: v.revision });
-  await turn();
-  expect(checks).toBe(2);
-  expect(spoken).toBe(6);
-  expect(
-    await f.db.select().from(schema.usageRecords).where(eq(schema.usageRecords.model, "gpt-transcribe")),
-  ).toMatchObject([{ agentId, kind: "voice", provider: "openai", costNanoUsd: 75000 }]);
-  await change({ action: "agent", agentId, mode: null, voice: null, revision: v.revision });
-  expect((await audio.playback(org, agentId)).captionCheck).toBe(true);
-  await expect(
-    change({ action: "default", mode: "standard", captionCheck: true, revision: v.revision }),
-  ).rejects.toBeDefined();
-  await change({ action: "key", provider: "openai", apiKey: "new-demo-caption", revision: v.revision });
-  await change({ action: "default", mode: "openai", revision: v.revision });
-  expect((await audio.playback(org, agentId)).captionCheck).toBeUndefined();
 });

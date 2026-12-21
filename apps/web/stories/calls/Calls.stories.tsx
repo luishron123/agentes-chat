@@ -15,7 +15,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, waitFor, within } from "storybook/test";
 import { type FakeState, fakeLiveOf, seedDm } from "../../test/fake-api";
 import { type FakeRoom, fakeMediaRooms, fakeVoiceCalls } from "../../test/fakes/calls";
-import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, goTo, NOW, ORG_ID, screen, serverSays, storyI18n } from "../app";
+import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, goTo, NOW, ORG_ID, screen, serverSays } from "../app";
 import { dialogOpen, onPage, openMenu, press, showConversationTools } from "../plays";
 import { openNav } from "../shell/shell";
 import "./mini-arrangement-b.css";
@@ -149,23 +149,6 @@ export const SharedScreenControls: StoryObj = {
   tags: ["phone-widths"],
 };
 
-export const LiveVideoControls: StoryObj = {
-  ...screen(ENG, {
-    state: (s: FakeState) => {
-      const person = `u:${s.me?.user.id}`;
-      const state = standup({ screens: [person], camera: [person] })(s);
-      if (state.voiceCalls) {
-        state.voiceCalls.agentVoice = "live";
-        state.voiceCalls.support = { providers: ["live"], speechSpeed: true, liveSessions: true };
-      }
-      return state;
-    },
-    play: async (context) => press(storyI18n(context).t("call.join")),
-  }),
-  tags: ["phone-widths", "long-text"],
-};
-
-/** Left while the call goes on: the conversation offers to join it again, with who is in it. */
 export const LeftWhileLive: StoryObj = screen(ENG, {
   state: standup(),
   play: async () => {
@@ -1086,8 +1069,8 @@ export const RecapTranscript: StoryObj = screen(ENG, {
   },
 });
 
-/** Voice settings with a saved workspace voice. Opening these settings never creates a paid sample. */
-export const CallVoicePreview: StoryObj = screen(`/org/${ORG_ID}/settings/voice`, {
+/** Voice settings with a saved workspace voice and playback speed. */
+export const CallVoiceSettings: StoryObj = screen(`/org/${ORG_ID}/settings/voice`, {
   state: (s) => {
     s.voiceCalls = fakeVoiceCalls({
       support: { providers: ["openai"], speechSpeed: true, transcriptionModel: "Parakeet TDT", speechModel: "Kokoro" },
@@ -1103,7 +1086,7 @@ export const CallVoicePreview: StoryObj = screen(`/org/${ORG_ID}/settings/voice`
     return s;
   },
   play: async () => {
-    await within(document.body).findByRole("button", { name: "Play sample" });
+    await within(document.body).findByRole("combobox", { name: "Speech speed" });
   },
 });
 

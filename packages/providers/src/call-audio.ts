@@ -1,6 +1,5 @@
 import { type CallAudioUsage, elevenUsage, geminiLiveUsage, realtimeUsage } from "./call-audio-usage";
-import { sampleCallLive } from "./call-live";
-import { CALL_AUDIO_MODELS, type CallAudioProvider, isCallVoice } from "./call-voices";
+import { CALL_AUDIO_MODELS, isCallVoice } from "./call-voices";
 
 export type CallAudioRequest = {
   apiKey: string;
@@ -29,12 +28,7 @@ const transport: AudioTransport = {
   socket: (url, headers) => new WebSocket(url, { headers, perMessageDeflate: false }),
   fetch: (url, init) => fetch(url, init),
 };
-type LiveTurn = Extract<CallAudioRequest, { pcm16: Uint8Array }> & { sample?: string };
-const samples = {
-  pt: "Olá! Esta é a minha voz. Como posso ajudar hoje?",
-  en: "Hi! This is my voice. How can I help today?",
-  es: "¡Hola! Esta es mi voz. ¿En qué puedo ayudarte hoy?",
-};
+type LiveTurn = Extract<CallAudioRequest, { pcm16: Uint8Array }>;
 const GEMINI =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const REALTIME = `wss://api.openai.com/v1/realtime?model=${CALL_AUDIO_MODELS.openai}`;
@@ -206,7 +200,7 @@ function setup(turn: LiveTurn) {
           responseModalities: ["AUDIO"],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: turn.voice } } },
         },
-        ...(turn.sample ? {} : { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }),
+        realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
         outputAudioTranscription: {},
       },
     };
@@ -223,24 +217,13 @@ function setup(turn: LiveTurn) {
         input: { format, turn_detection: null, noise_reduction: { type: "far_field", strength: 0.5 } },
         output: { format, voice: turn.voice },
       },
-      max_output_tokens: turn.sample ? 256 : 1024,
+      max_output_tokens: 1024,
     },
   };
 }
 
 function sendInput(turn: LiveTurn, send: (event: object) => void) {
   const google = turn.provider === "gemini";
-  if (turn.sample) {
-    if (google) send({ realtimeInput: { text: turn.sample } });
-    else {
-      send({
-        type: "conversation.item.create",
-        item: { type: "message", role: "user", content: [{ type: "input_text", text: turn.sample }] },
-      });
-      send({ type: "response.create" });
-    }
-    return;
-  }
   if (google) send({ realtimeInput: { activityStart: {} } });
   else {
     // Seed text messages as previous conversation items, not as new instructions.
@@ -302,7 +285,7 @@ interface LiveEvent {
 }
 
 async function speak(turn: LiveTurn, sink: CallAudioSink, signal: AbortSignal, net: AudioTransport) {
-  if (!turn.sample && (turn.pcm16.length < 3200 || turn.pcm16.length > 960_000 || turn.pcm16.length % 2)) throw fail();
+  if (turn.pcm16.length < 3200 || turn.pcm16.length > 960_000 || turn.pcm16.length % 2) throw fail();
   const google = turn.provider === "gemini";
   const out = bounded(sink);
   await new Promise<void>((resolve, reject) => {
@@ -392,73 +375,6 @@ export async function streamCallAudio(request: CallAudioRequest, sink: CallAudio
     signal.throwIfAborted();
     if (request.provider === "elevenlabs") await synthesize(request, sink, signal, net);
     else await speak(request, sink, signal, net);
-  } catch {
-    throw fail();
-  }
-}
-
-/** An explicit, billable audition. Only the server's fixed line can reach the selected voice. */
-export async function callVoiceSample(
-  request: {
-    provider: CallAudioProvider;
-    apiKey: string;
-    voice: string;
-    lang: keyof typeof samples;
-    signal: AbortSignal;
-  },
-  usage: CallAudioSink["usage"],
-  net = transport,
-) {
-  const { apiKey, provider, voice, lang } = request;
-  if (!apiKey || !isCallVoice(provider, voice) || !Object.hasOwn(samples, lang)) throw fail();
-  const text = samples[lang];
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(16_000)]);
-  const parts: Buffer[] = [];
-  let size = 0;
-  const sink: CallAudioSink = {
-    usage,
-    chunk(value) {
-      if (!("pcm" in value)) return;
-      const bytes = Buffer.from(value.pcm, "base64");
-      size += bytes.length;
-      if (size > 12 * 48_000) throw fail();
-      parts.push(bytes);
-    },
-  };
-  try {
-    signal.throwIfAborted();
-    if (provider === "live") await sampleCallLive(apiKey, voice, text, signal, sink, net);
-    else if (provider === "elevenlabs") await synthesize({ provider, apiKey, voice, text }, sink, signal, net);
-    else
-      await speak(
-        {
-          apiKey,
-          voice,
-          provider,
-          sample: text,
-          instructions: "Read the user's line aloud exactly once in its original language. Say nothing else.",
-          pcm16: new Uint8Array(0),
-        },
-        sink,
-        signal,
-        net,
-      );
-    signal.throwIfAborted();
-    // Uncompressed single-channel 24 kHz PCM, playable without provider URLs or a second request.
-    const wav = Buffer.alloc(44);
-    wav.write("RIFF");
-    wav.writeUInt32LE(size + 36, 4);
-    wav.write("WAVEfmt ", 8);
-    wav.writeUInt32LE(16, 16);
-    wav.writeUInt16LE(1, 20);
-    wav.writeUInt16LE(1, 22);
-    wav.writeUInt32LE(24_000, 24);
-    wav.writeUInt32LE(48_000, 28);
-    wav.writeUInt16LE(2, 32);
-    wav.writeUInt16LE(16, 34);
-    wav.write("data", 36);
-    wav.writeUInt32LE(size, 40);
-    return Buffer.concat([wav, ...parts]).toString("base64");
   } catch {
     throw fail();
   }

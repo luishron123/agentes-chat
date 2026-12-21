@@ -1,5 +1,4 @@
 import {
-  CALL_AUDIO_KEYS,
   CALL_AUDIO_MODES,
   CALL_AUDIO_PROVIDERS,
   CALL_SAVE_STATES,
@@ -21,8 +20,6 @@ import {
   getMembership,
   inviteAgent,
   invitePerson,
-  LIVE_MINUTES,
-  LIVE_TIMINGS,
   leaveCall,
   liveCalls,
   makeRecapTasks,
@@ -78,15 +75,8 @@ const tags = ["Calls"];
 const Mode = z.enum(CALL_AUDIO_MODES);
 const Speed = z.literal(CALL_SPEECH_SPEEDS);
 const Provider = z.enum(CALL_AUDIO_PROVIDERS);
-const VoiceKey = z.enum(CALL_AUDIO_KEYS);
-const Live = z.object({ eagerness: z.enum(LIVE_TIMINGS), minutes: z.literal(LIVE_MINUTES) }).strict();
 const Voice = z.string().min(1).max(64);
-const Voices = z.object({
-  live: Voice.optional(),
-  gemini: Voice.optional(),
-  openai: Voice.optional(),
-  elevenlabs: Voice.optional(),
-});
+const Voices = z.object({ gemini: Voice.optional(), openai: Voice.optional(), elevenlabs: Voice.optional() });
 const Revision = z.uuid().nullable();
 const AudioView = z
   .object({
@@ -94,19 +84,8 @@ const AudioView = z
     mode: Mode,
     speed: Speed.optional(),
     voices: Voices,
-    live: Live.optional(),
-    captionCheck: z.boolean().optional(),
-    configured: z.array(VoiceKey).max(3),
-    agents: z.array(
-      z.object({
-        agentId: z.uuid(),
-        mode: Mode.nullable(),
-        voices: Voices,
-        speed: Speed.optional(),
-        live: Live.optional(),
-        captionCheck: z.boolean().optional(),
-      }),
-    ),
+    configured: z.array(Provider).max(3),
+    agents: z.array(z.object({ agentId: z.uuid(), mode: Mode.nullable(), voices: Voices, speed: Speed.optional() })),
   })
   .openapi("CallAudioSettings");
 const AudioChange = z
@@ -115,11 +94,11 @@ const AudioChange = z
       .object({
         action: z.literal("key"),
         revision: Revision,
-        provider: VoiceKey,
+        provider: Provider,
         apiKey: z.string().min(10).max(512).openapi({ writeOnly: true }),
       })
       .strict(),
-    z.object({ action: z.literal("remove"), revision: Revision, provider: VoiceKey }).strict(),
+    z.object({ action: z.literal("remove"), revision: Revision, provider: Provider }).strict(),
     z
       .object({
         action: z.literal("default"),
@@ -127,8 +106,6 @@ const AudioChange = z
         mode: Mode,
         voice: Voice.optional(),
         speed: Speed.optional(),
-        live: Live.optional(),
-        captionCheck: z.boolean().optional(),
       })
       .strict(),
     z
@@ -139,8 +116,6 @@ const AudioChange = z
         mode: Mode.nullable(),
         voice: Voice.nullable().optional(),
         speed: Speed.nullable().optional(),
-        live: Live.nullable().optional(),
-        captionCheck: z.boolean().nullable().optional(),
       })
       .strict(),
   ])
@@ -215,8 +190,6 @@ export function callRoutes(deps: AppDeps) {
               providers: await calls.audio.enabled(orgId).catch(() => []),
               transcriptionModel: service.transcriptionModel?.slice(0, 100),
               speechModel: service.speechModel?.slice(0, 100),
-              ...(service.captionCheck === 1 ? { captionCheck: true } : {}),
-              ...(service.liveSessions === 1 && calls.gateway.liveVoice ? { liveSessions: true } : {}),
               ...(service.speechSpeed === 1 ? { speechSpeed: true } : {}),
             }
           : undefined;
@@ -270,61 +243,8 @@ export function callRoutes(deps: AppDeps) {
       const settings = await audioSettings(userId, orgId);
       c.header("Cache-Control", "no-store");
       const input = c.req.valid("json");
-      if ("mode" in input && input.captionCheck && (await voiceConfig(engine())).captionCheck !== 1)
-        throw new NotFoundError();
-      if (
-        "mode" in input &&
-        (input.mode === "live" || input.live) &&
-        (!engine().gateway.liveVoice || (await voiceConfig(engine())).liveSessions !== 1)
-      )
-        throw new NotFoundError();
       if ("speed" in input && (await voiceConfig(engine())).speechSpeed !== 1) throw new NotFoundError();
       return c.json(await settings.change(orgId, userId, input), 200);
-    },
-  );
-  app.openapi(
-    createRoute({
-      method: "post",
-      path: "/organizations/{orgId}/call-audio/preview",
-      tags,
-      security,
-      summary: "Generate a short, billable sample of a preset line using the workspace's saved voice key",
-      request: {
-        params: OrgParams,
-        body: body(
-          z
-            .object({
-              revision: z.uuid(),
-              provider: Provider,
-              voice: Voice,
-              lang: z.enum(["pt", "en", "es"]),
-              confirm: z.literal(true),
-            })
-            .strict(),
-        ),
-      },
-      responses: { 200: json(z.object({ wav: z.string().max(768060) })), ...errors, ...tooMany },
-    }),
-    async (c) => {
-      const { orgId } = c.req.valid("param");
-      const userId = c.get("user").id;
-      if (!(await allowed("audioSample", userId, { limit: 12, windowMs: 60000 }))) return slow(c);
-      const settings = await audioSettings(userId, orgId);
-      const { gateway } = engine();
-      if (!gateway.previewVoice) throw new NotFoundError();
-      const { provider, voice, revision, lang } = c.req.valid("json");
-      if (provider === "live" && (!gateway.liveVoice || (await voiceConfig(engine())).liveSessions !== 1))
-        throw new NotFoundError();
-      c.header("Cache-Control", "private, no-store");
-      const wav = await gateway.previewVoice(settings, {
-        orgId,
-        userId,
-        profile: { provider, revision },
-        voice,
-        lang,
-        signal: c.req.raw.signal,
-      });
-      return c.json({ wav }, 200);
     },
   );
   app.openapi(

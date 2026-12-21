@@ -154,8 +154,10 @@ export interface CliCopiesOptions {
 
 export class CliCopies {
   private pins: CliPins;
-  private changing = Promise.resolve();
-  private readonly leases = new Set<Promise<void>>();
+  private requested: CliPins;
+  private saving = Promise.resolve();
+  private readonly changing = new Map<PinCli, Promise<void>>();
+  private readonly leases = new Map<PinCli, Set<Promise<void>>>();
   private readonly used = new Set<string>();
 
   /** Workers get only paths chosen by the supervisor, never a path from the server. */
@@ -167,13 +169,16 @@ export class CliCopies {
     );
   }
 
-  private withPins(work: () => Promise<void>) {
-    return this.changing.then(() => {
-      const task = work().finally(() => this.leases.delete(task));
-      this.leases.add(task);
-      return task;
-    });
+  // Register before yielding so a subsequent version change waits for this exact operation.
+  // Concurrent turns at the same pin still share fetchOnce.
+  private withPins(cli: PinCli, work: () => Promise<void>) {
+    const leases = this.leases.get(cli) ?? new Set<Promise<void>>();
+    this.leases.set(cli, leases);
+    const task = (this.changing.get(cli) ?? Promise.resolve()).then(work).finally(() => leases.delete(task));
+    leases.add(task);
+    return task;
   }
+
   private readonly platform: PinPlatform | null;
   private running: Promise<void> | null = null;
   private readonly fetching = new Map<PinCli, Promise<string>>();
@@ -187,7 +192,8 @@ export class CliCopies {
   constructor(private readonly opts: CliCopiesOptions) {
     this.forAgents = Boolean(opts.shared);
     this.platform = opts.platform === undefined ? thisPlatform() : opts.platform;
-    this.pins = opts.pins ?? (opts.preparedHome ? CLI_PINS : withKept(CLI_PINS, path.join(opts.home, "cli-pins.json")));
+    this.requested = this.pins =
+      opts.pins ?? (opts.preparedHome ? CLI_PINS : withKept(CLI_PINS, path.join(opts.home, "cli-pins.json")));
   }
 
   /** The CLIs fetched here on this system, and where each fetch stands (`hello.clis`). */
@@ -202,12 +208,24 @@ export class CliCopies {
     if (this.opts.preparedHome) return;
     const given = parseCliPins(raw);
     if (!given) return;
-    // Never combine a download at one version with another version's directory or launch arguments.
-    let changed = false;
-    this.changing = this.changing.then(async () => {
-      await Promise.allSettled([...this.leases]);
-      const next = { ...CLI_PINS, ...given };
-      if (JSON.stringify(next) === JSON.stringify(this.pins)) return;
+    // A transfer can take minutes. Serialize version changes only with users of that CLI.
+    // Compare with the last request, even if an earlier change is still waiting for a download.
+    const next = { ...CLI_PINS, ...given };
+    const changes: Promise<void>[] = [];
+    for (const cli of PIN_CLIS) {
+      if (JSON.stringify(next[cli]) === JSON.stringify(this.requested[cli])) continue;
+      const wait = [this.changing.get(cli), ...(this.leases.get(cli) ?? [])];
+      const change = Promise.allSettled(wait).then(() => {
+        this.failedAt.delete(cli);
+        this.pins = { ...this.pins, [cli]: next[cli] };
+      });
+      this.changing.set(cli, change);
+      changes.push(change);
+    }
+    if (!changes.length) return;
+    this.requested = next;
+    // Keep file writes ordered, independently of downloads and turns.
+    this.saving = this.saving.then(async () => {
       const file = path.join(this.opts.home, "cli-pins.json"),
         tmp = `${file}.${process.pid}.tmp`;
       try {
@@ -218,12 +236,8 @@ export class CliCopies {
       } finally {
         await rm(tmp, { force: true }).catch(() => {});
       }
-      for (const cli of PIN_CLIS) if (next[cli].version !== this.pins[cli].version) this.failedAt.delete(cli);
-      this.pins = next;
-      changed = true;
     });
-    await this.changing;
-    if (!changed) return;
+    await Promise.all([this.saving, ...changes]);
     // Even a check already past this CLI must look at its new pin.
     const was = this.running;
     if (was) void was.then(() => this.check());
@@ -267,7 +281,7 @@ export class CliCopies {
   check(): Promise<void> {
     this.running ??= (async () => {
       for (const cli of PIN_CLIS) {
-        await this.withPins(() => this.look(cli)).catch((err: unknown) =>
+        await this.withPins(cli, () => this.look(cli)).catch((err: unknown) =>
           this.opts.log(`${cli}: ${err instanceof Error ? err.message : String(err)}`),
         );
       }
@@ -295,7 +309,7 @@ export class CliCopies {
    * at once if it isn't here (no waiting out an earlier failure). Throws, in words for the person, when it can't be.
    */
   ensure(cli: PinCli, repair = false) {
-    return this.withPins(() => this.prepare(cli, repair));
+    return this.withPins(cli, () => this.prepare(cli, repair));
   }
 
   private async prepare(cli: PinCli, repair: boolean): Promise<void> {

@@ -38,7 +38,7 @@
     "title": "Proaktiver Modus",
     "summary": "Meine Beobachtungen ansehen",
     "section": "Bereich",
-    "intro": "Ich kann deine ausgewählten Quellen bei geschlossenem Chat verfolgen, nächste Schritte vorbereiten und dich benachrichtigen, wenn eine Entscheidung ansteht.",
+    "intro": "Ich verfolge Änderungen auch bei geschlossenem Chat und melde mich, wenn eine Entscheidung ansteht.",
     "overview": "Übersicht",
     "coverage": "Quellen",
     "timing": "Ruhezeiten",
@@ -156,7 +156,7 @@
     "lastRead": "Einträge · {{qty}} · {{at}}",
     "notRead": "Noch nicht gelesen",
     "sourceNext": "Nächste Prüfung · {{at}}. Gültig bis {{until}}.",
-    "scopeHelp": "Ich nutze nur aktivierte Quellen, auf die du noch Zugriff hast.",
+    "scopeHelp": "Ich nutze alle aktiven Quellen zusammen. Schalte aus, was du ausschließen möchtest.",
     "research": "Öffentliche Seiten prüfen",
     "researchHelp": "Ich prüfe nur die folgenden Seiten. Persönliche Fragen sende ich nicht an Websites.",
     "urls": "Öffentliche HTTPS-Seiten",
@@ -260,11 +260,13 @@
       "tasks": "Aufgaben",
       "routines": "Zeitpläne",
       "work": "Hintergrundarbeit",
-      "mail": "E-Mail",
+      "mail": "Integrierte E-Mail",
       "documents": "Dokumente",
       "connected": "Verbundene Kalender",
       "web": "Öffentliche Seiten",
-      "notion": "Notion-Seiten und Aufgaben"
+      "notion": "Notion-Seiten und Aufgaben",
+      "agents": "Chats mit anderen Agenten",
+      "tools": "Konnektoren und MCP-Server"
     },
     "about": {
       "conversation": "Nur deine Nachrichten im privaten Hauptchat. Die Kontextanalyse braucht KI.",
@@ -277,7 +279,9 @@
       "documents": "Titel und Versionsänderungen zugänglicher Dateien.",
       "connected": "Erfordert eine genehmigte Kalenderverbindung mit reinem Lesezugriff.",
       "web": "Änderungen an den eingetragenen öffentlichen Adressen.",
-      "notion": "Ich prüfe nur die angegebenen Seiten. Ich speichere Titel und Versionen ohne Seitentext oder Anhänge."
+      "notion": "Ich prüfe nur die angegebenen Seiten. Ich speichere Titel und Versionen ohne Seitentext oder Anhänge.",
+      "agents": "Enthält deine Nachrichten und die Antworten der Agenten in Hauptchats. Isolierte und vertrauliche Gespräche bleiben außen vor.",
+      "tools": "Ich erkenne verfügbare Werkzeuge und nutze nur erlaubte Lesezugriffe, die für einen Hinweis nützlich sind."
     },
     "reasons": {
       "new": "Neuer Sachverhalt",
@@ -355,7 +359,7 @@
     "reviewDraft": "Im Hauptchat prüfen",
     "how": "So kann ich helfen",
     "dailyRange": "Täglich · {{range}} · {{zone}}",
-    "chooseSources": "Quellen auswählen",
+    "chooseSources": "Quellen und Ausnahmen",
     "adjustTime": "Tage und Zeiten ändern",
     "notionPages": "Links oder IDs der Seiten",
     "notionHelp": "Wähle ein Konto und gib bis zu 8 Seiten ein, eine pro Zeile. Nur die Seiten-IDs werden gespeichert.",
@@ -373,7 +377,16 @@
     "meanLead": "Verbleibende Zeit im Schnitt · {{minutes}} Min.",
     "ratings": "Deine Bewertungen",
     "ratedCount": "Hilfreich · {{helpful}}\nUnnötig · {{unneeded}}\nZu spät · {{missed}}",
-    "resolvedCount": "Von dir als erledigt markiert"
+    "resolvedCount": "Von dir als erledigt markiert",
+    "useAll": "Alle Quellen gemeinsam verfolgen",
+    "allHelp": "Ich verknüpfe Chats mit deinen Agenten, bestätigte Erinnerungen, Kalender, Aufgaben und autorisierte Verbindungen. Die KI kann Auszüge erhalten und Kosten verursachen.",
+    "internal": "In der App",
+    "advanced": "Erweitert",
+    "adjustSource": "Eine Quelle im Detail anpassen",
+    "accounts": "Konten anzeigen ({{qty}})",
+    "lookups": "Abfragen · {{qty}}",
+    "currentMemory": "Bestätigte Erinnerungen aus der Zeit vor der Aktivierung einbeziehen",
+    "needsAnalysis": "Aktiviere für Werkzeuge die KI und prüfe das Budget in den Einstellungen für Limits."
   },
   "callFinish": {
     "save": "Anruf speichern",

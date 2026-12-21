@@ -3263,6 +3263,8 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
           ],
           digestEnabled: true,
           learningEnabled: true,
+          connections: [],
+          nativeMail: false,
           overview: sources.map((source) => ({
             source,
             status: "off" as const,

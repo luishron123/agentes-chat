@@ -38,7 +38,7 @@
     "title": "Proaktif mod",
     "summary": "Takiplerimi gözden geçir",
     "section": "Bölüm",
-    "intro": "Sohbet kapalıyken seçtiğiniz kaynakları takip edebilir, sonraki adımları hazırlayabilir ve karar vermeniz gerektiğinde size haber verebilirim.",
+    "intro": "Sohbet kapalıyken bile değişiklikleri takip eder, karar vermeniz gerektiğinde size haber veririm.",
     "overview": "Genel bakış",
     "coverage": "Kaynaklar",
     "timing": "Sessiz saatler",
@@ -156,7 +156,7 @@
     "lastRead": "{{qty}} öğe · {{at}}",
     "notRead": "Henüz okunmadı",
     "sourceNext": "Sonraki kontrol · {{at}}. Geçerlilik sonu · {{until}}.",
-    "scopeHelp": "Yalnızca etkinleştirdiğiniz ve hâlâ erişebildiğiniz kaynakları kullanırım.",
+    "scopeHelp": "Tüm etkin kaynakları birlikte kullanırım. Hariç tutmak istediklerinizi kapatın.",
     "research": "Herkese açık sayfaları kontrol et",
     "researchHelp": "Yalnızca aşağıdaki sayfaları kontrol ederim. Sitelere kişisel soru göndermem.",
     "urls": "Herkese açık HTTPS sayfaları",
@@ -260,11 +260,13 @@
       "tasks": "Görevler",
       "routines": "Zamanlamalar",
       "work": "Arka plan işleri",
-      "mail": "E-posta",
+      "mail": "Yerleşik e-posta",
       "documents": "Belgeler",
       "connected": "Bağlı takvimler",
       "web": "Herkese açık sayfalar",
-      "notion": "Notion sayfaları ve görevleri"
+      "notion": "Notion sayfaları ve görevleri",
+      "agents": "Diğer ajanlarla sohbetler",
+      "tools": "Bağlayıcılar ve MCP sunucuları"
     },
     "about": {
       "conversation": "Yalnızca ana özel sohbette kendi mesajlarınız. Bağlam analizi için yapay zekâ gerekir.",
@@ -277,7 +279,9 @@
       "documents": "Erişebildiğiniz dosyaların başlıkları ve sürüm değişiklikleri.",
       "connected": "Onaylı, salt okunur bir takvim bağlantısı gerekir.",
       "web": "Girdiğiniz herkese açık adreslerdeki değişiklikler.",
-      "notion": "Yalnızca belirttiğiniz sayfaları kontrol ederim. Metin ve ekler olmadan başlık ve sürümleri saklarım."
+      "notion": "Yalnızca belirttiğiniz sayfaları kontrol ederim. Metin ve ekler olmadan başlık ve sürümleri saklarım.",
+      "agents": "Ana sohbetlerdeki mesajlarınızı ve ajanların yanıtlarını içerir. Ayrı ve gizli konuşmalar hariç tutulur.",
+      "tools": "Kullanılabilir araçları bulur ve yalnızca bildirim için yararlı olabilecek izinli okuma işlemlerini kullanırım."
     },
     "reasons": {
       "new": "Yeni bilgi",
@@ -355,7 +359,7 @@
     "reviewDraft": "Ana sohbetimde incele",
     "how": "Nasıl yardımcı olabilirim?",
     "dailyRange": "Her gün · {{range}} · {{zone}}",
-    "chooseSources": "Kaynakları seç",
+    "chooseSources": "Kaynaklar ve istisnalar",
     "adjustTime": "Gün ve saatleri düzenle",
     "notionPages": "Sayfa bağlantıları veya kimlikleri",
     "notionHelp": "Bir hesap seçin ve her satıra bir tane olacak şekilde en fazla 8 sayfa girin. Yalnızca sayfa kimlikleri kaydedilir.",
@@ -373,7 +377,16 @@
     "meanLead": "Harekete geçmek için ortalama süre · {{minutes}} dk",
     "ratings": "Değerlendirmeleriniz",
     "ratedCount": "Faydalı · {{helpful}}\nGereksiz · {{unneeded}}\nGeç kaldı · {{missed}}",
-    "resolvedCount": "Çözüldü olarak işaretledikleriniz"
+    "resolvedCount": "Çözüldü olarak işaretledikleriniz",
+    "useAll": "Tüm kaynakları birlikte takip et",
+    "allHelp": "Ajanlarla sohbetlerinizi, doğrulanmış anıları, takvimleri, görevleri ve izinli bağlantıları bir arada değerlendiririm. Yapay zekâ alıntılar alabilir ve ücrete yol açabilir.",
+    "internal": "Uygulamada",
+    "advanced": "Gelişmiş",
+    "adjustSource": "Bir kaynağın ayrıntılarını ayarla",
+    "accounts": "Hesapları göster ({{qty}})",
+    "lookups": "Sorgular · {{qty}}",
+    "currentMemory": "Etkinleştirmeden önce doğrulanmış anıları dahil et",
+    "needsAnalysis": "Araçları kullanmak için yapay zekâyı açın ve limit ayarlarından bütçeyi kontrol edin."
   },
   "callFinish": {
     "save": "Görüşmeyi kaydet",

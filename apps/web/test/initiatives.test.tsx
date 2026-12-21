@@ -49,6 +49,53 @@ test("edit the daily limit and quiet hours, save once, then stop immediately wit
   expect(state.initiativePanel?.preferences.mode).toBe("off");
   expect(state.calls.some((c) => c.method === "orgs.setTeamWeek")).toBe(false);
 });
+test("one opt-in uses sources together, without selecting an app, and keeps per-account exceptions", async () => {
+  const state = await open(true);
+  await createFakeApi(state).orgs.initiativePanel(ORG_ID);
+  const panel = state.initiativePanel;
+  if (!panel) throw Error("missing panel");
+  panel.connections = [
+    {
+      id: "inbox",
+      label: "Mailbox bridge",
+      state: "ready",
+      checkedAt: null,
+      reads: 2,
+      accounts: [
+        { id: "first", label: "Inbox 1", included: true, service: "Gmail", read: true },
+        { id: "second", label: "Inbox 2", included: true, service: "Gmail", read: true },
+      ],
+    },
+    { id: "notes", label: "Notes", state: "ready", checkedAt: null, reads: 1, accounts: [] },
+  ];
+  await click(screen().getByText("Modo proativo"));
+  await selectMode("Ativo");
+  await click(dialog().getByRole("button", { name: "Acompanhar tudo ao mesmo tempo" }));
+  await click(dialog().getByText("Fontes e exceções"));
+  const row = (name: string) => dialog().getByRole("switch", { name });
+  expect(row("Conectores e MCPs").getAttribute("aria-checked")).toBe("true");
+  expect(row("Conversas com outros agentes").getAttribute("aria-checked")).toBe("true");
+  expect(row("Agenda").getAttribute("aria-checked")).toBe("true");
+  expect(row("Mailbox bridge").getAttribute("aria-checked")).toBe("true");
+  expect(dialog().queryByText("Inbox 1")).toBeNull();
+  expect(dialog().getByText(/Gmail \(2\/2\)/)).toBeTruthy();
+  await click(dialog().getByRole("button", { name: "Ver contas (2)" }));
+  await click(row("Inbox 2"));
+  await click(row("Notes"));
+  await click(dialog().getByRole("button", { name: "Salvar" }));
+  expect(panel.preferences).toMatchObject({
+    mode: "active",
+    ai: false,
+    currentMemory: true,
+    sources: {
+      memory: { mode: "auto" },
+      agents: { mode: "auto" },
+      tools: { mode: "auto", include: [], exclude: ["second", "notes"] },
+      web: { mode: "off" },
+    },
+  });
+});
+
 test("a stale edit cannot overwrite changes saved by another device", async () => {
   const state = await open(true);
   await click(screen().getByText("Modo proativo"));
@@ -78,7 +125,9 @@ test("a real edit from two to six, overnight weekend, and optional source prepar
   await fill("Fim", "09:15");
   await click(dialog().getByRole("button", { name: "Fim de semana" }));
   await click(dialog().getByText("Visão geral"));
-  await click(dialog().getByText("Escolher fontes"));
+  await click(dialog().getByText("Fontes e exceções"));
+  expect(dialog().queryByRole("combobox", { name: "Fonte" })).toBeNull();
+  await click(dialog().getByText("Ajustar uma fonte em detalhe"));
   await click(dialog().getByRole("combobox", { name: "Acompanhamento" }));
   await click(screen().getByRole("option", { name: "Automático" }));
   await click(dialog().getByRole("switch", { name: "Preparar materiais" }));

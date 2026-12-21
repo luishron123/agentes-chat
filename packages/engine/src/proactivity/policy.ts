@@ -106,6 +106,12 @@ export function detailOf(item: Pick<Item, "detail">): Detail | null {
 export function allowed(policy: Policy, source: Source, ref: string, scope = ref) {
   const rule = policy.sources[source];
   if (rule.mode === "off" || rule.exclude.includes(ref) || rule.exclude.includes(scope)) return false;
+  if (source === "tools") {
+    // A stable connection id is followed by the current permission fingerprint and optional subaccount.
+    const [connection, , account] = scope.split(".");
+    if (!connection || rule.exclude.includes(connection) || (account && rule.exclude.includes(account))) return false;
+    if (rule.include.length) return rule.include.includes(connection) || !!(account && rule.include.includes(account));
+  }
   if (source === "notion" && ref !== scope && !policy.notionPages.some((page) => key(scope, page) === ref))
     return false;
   if (source === "web") {
@@ -249,7 +255,7 @@ export function cleanText(text: string, n = 240) {
     .trim()
     .slice(0, n);
 }
-export const needsLearning = (s: Source) => s === "memory" || s === "conversation";
+export const needsLearning = (s: Source) => s === "memory" || s === "conversation" || s === "agents";
 export function proposal(input: {
   signals: Signal[];
   category: Category;

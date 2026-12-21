@@ -1044,9 +1044,15 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       refuseMoreUsage: (orgId, userId) =>
         request<void>(`${org(orgId)}/usage/people/${enc(userId)}/refuse`, { json: {} }),
       initiativePanel: (orgId, query = {}) =>
-        request<unknown>(`${org(orgId)}/right-hand/proactivity`, { query }).then((data) => panelSchema.parse(data)),
+        request<unknown>(`${org(orgId)}/right-hand/proactivity`, { query: { ...query, v: "2" } }).then((data) =>
+          panelSchema.parse(data),
+        ),
       saveInitiatives: (orgId, edit) =>
-        request<{ revision: number }>(`${org(orgId)}/right-hand/proactivity`, { method: "PUT", json: edit }),
+        request<{ revision: number }>(`${org(orgId)}/right-hand/proactivity`, {
+          method: "PUT",
+          query: { v: "2" },
+          json: edit,
+        }),
       actInitiative: (orgId, action) =>
         request<unknown>(`${org(orgId)}/right-hand/proactivity/actions`, { json: action }).then((data) =>
           initiativeReplySchema.parse(data),

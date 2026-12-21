@@ -38,7 +38,7 @@
     "title": "Modalità proattiva",
     "summary": "Rivedi ciò che seguo",
     "section": "Sezione",
-    "intro": "Posso seguire le fonti che scegli anche con la chat chiusa, preparare i prossimi passi e avvisarti quando c’è da decidere.",
+    "intro": "Seguo le modifiche anche a chat chiusa e ti avviso quando c’è qualcosa di utile da decidere.",
     "overview": "Panoramica",
     "coverage": "Fonti",
     "timing": "Ore di silenzio",
@@ -156,7 +156,7 @@
     "lastRead": "Elementi · {{qty}} · {{at}}",
     "notRead": "Ancora nessuna lettura",
     "sourceNext": "Prossimo controllo · {{at}}. Valido fino a {{until}}.",
-    "scopeHelp": "Uso solo fonti attivate a cui puoi ancora accedere.",
+    "scopeHelp": "Uso insieme tutte le fonti attive. Disattiva quelle che vuoi escludere.",
     "research": "Controlla pagine pubbliche",
     "researchHelp": "Consulto solo le pagine indicate. Non invio domande personali ai siti.",
     "urls": "Pagine HTTPS pubbliche",
@@ -260,11 +260,13 @@
       "tasks": "Attività",
       "routines": "Pianificazioni",
       "work": "Lavoro in background",
-      "mail": "Posta",
+      "mail": "E-mail integrata",
       "documents": "Documenti",
       "connected": "Calendari collegati",
       "web": "Pagine pubbliche",
-      "notion": "Pagine e attività di Notion"
+      "notion": "Pagine e attività di Notion",
+      "agents": "Chat con altri agenti",
+      "tools": "Connettori e server MCP"
     },
     "about": {
       "conversation": "Solo i tuoi messaggi nella chat privata principale. L’analisi del contesto richiede l’IA.",
@@ -277,7 +279,9 @@
       "documents": "Titoli e cambi di versione dei file accessibili.",
       "connected": "Richiede un collegamento approvato al calendario in sola lettura.",
       "web": "Modifiche agli indirizzi pubblici inseriti.",
-      "notion": "Controllo solo le pagine indicate. Conservo titoli e versioni senza testo né allegati."
+      "notion": "Controllo solo le pagine indicate. Conservo titoli e versioni senza testo né allegati.",
+      "agents": "Include i tuoi messaggi e le risposte degli agenti nelle chat principali. Le conversazioni isolate e riservate sono escluse.",
+      "tools": "Rilevo gli strumenti disponibili e uso solo le letture autorizzate utili per un avviso."
     },
     "reasons": {
       "new": "Nuovo fatto",
@@ -355,7 +359,7 @@
     "reviewDraft": "Rivedi nella chat principale",
     "how": "Come posso aiutarti",
     "dailyRange": "Ogni giorno · {{range}} · {{zone}}",
-    "chooseSources": "Scegli fonti",
+    "chooseSources": "Fonti ed eccezioni",
     "adjustTime": "Modifica giorni e orari",
     "notionPages": "Link o ID delle pagine",
     "notionHelp": "Scegli un account e indica fino a 8 pagine, una per riga. Salvo solo gli ID delle pagine.",
@@ -373,7 +377,16 @@
     "meanLead": "Tempo medio per agire · {{minutes}} min",
     "ratings": "Le tue valutazioni",
     "ratedCount": "Utile · {{helpful}}\nSuperfluo · {{unneeded}}\nTroppo tardi · {{missed}}",
-    "resolvedCount": "Contrassegnati da te come risolti"
+    "resolvedCount": "Contrassegnati da te come risolti",
+    "useAll": "Segui tutte le fonti insieme",
+    "allHelp": "Collego chat con i tuoi agenti, ricordi verificati, calendari, attività e connessioni autorizzate. L’IA può ricevere estratti e comportare costi.",
+    "internal": "Nell’app",
+    "advanced": "Avanzate",
+    "adjustSource": "Regola una fonte in dettaglio",
+    "accounts": "Vedi account ({{qty}})",
+    "lookups": "Consultazioni · {{qty}}",
+    "currentMemory": "Includi i ricordi verificati precedenti all’attivazione",
+    "needsAnalysis": "Per usare gli strumenti, attiva l’IA e controlla il budget nelle impostazioni dei limiti."
   },
   "callFinish": {
     "save": "Salva chiamata",

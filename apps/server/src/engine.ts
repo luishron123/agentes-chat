@@ -387,6 +387,7 @@ export function buildEngine(o: EngineOptions) {
     publicUrl: config.PUBLIC_URL,
     http: o.http,
     connect: withComposio(o.mcpConnect ?? connectOverHttp, composio),
+    interactiveHosts: new Set(mcpCallerIdentity(config).keys()),
     composio,
     onConnected: (connection: Parameters<typeof settleConnectCards>[1]) =>
       void settleConnectCards({ db, pubsub: adapters.pubsub }, connection),

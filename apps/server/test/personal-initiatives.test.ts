@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
-import { panelSchema } from "@agenteschat/extensions/proactivity";
+import { automaticCoverage, panelSchema } from "@agenteschat/extensions/proactivity";
 import { browser, createTestServer, joinByInvitation, seedOrg, signUp } from "./harness";
 
 test("private follow-ups need the configured person, a personal workspace, the app session and a fresh revision", async () => {
@@ -40,6 +40,24 @@ test("private follow-ups need the configured person, a personal workspace, the a
     expect((await put(edit)).status).toBe(200);
     expect((await put(edit)).status).toBe(409);
     expect((await panel()).preferences).toMatchObject({ mode: "observe", daily: 6 });
+    const latest = async () => panelSchema.parse(await (await owner(`${base}?v=2`)).json());
+    expect((await guest(`${base}?v=2`)).status).toBe(404);
+    const initial = await latest();
+    expect(initial.preferences.sources.tools.mode).toBe("off");
+    const prefs = automaticCoverage(initial.preferences, true);
+    expect(
+      (await owner(`${base}?v=2`, { method: "PUT", json: { preferences: prefs, revision: initial.revision } })).status,
+    ).toBe(200);
+    const old = (await (await owner(base)).json()) as typeof edit;
+    expect(old.preferences).not.toHaveProperty("currentMemory");
+    expect(old.preferences.sources).not.toHaveProperty("tools");
+    expect(old.preferences.sources).not.toHaveProperty("agents");
+    expect((await put({ revision: old.revision, preferences: { ...old.preferences, daily: 7 } })).status).toBe(200);
+    expect((await latest()).preferences).toMatchObject({
+      currentMemory: true,
+      daily: 7,
+      sources: { tools: { mode: "auto" }, agents: { mode: "auto" } },
+    });
     expect((await owner(`${base}/actions`, { json: { op: "send" } })).status).toBe(400);
     expect((await guest(`${base}/actions`, { json: { op: "stop" } })).status).toBe(404);
     await owner(cards, { method: "PUT", json: { dayHour: 8 } });

@@ -38,7 +38,7 @@
     "title": "主动模式",
     "summary": "查看我的跟进事项",
     "section": "分区",
-    "intro": "即使关闭聊天，我也能跟进你选择的信息源，准备下一步，在需要你做决定时提醒你。",
+    "intro": "即使关闭聊天，我也会关注变化，在需要你做决定时提醒你。",
     "overview": "概览",
     "coverage": "信息源",
     "timing": "免打扰时段",
@@ -156,7 +156,7 @@
     "lastRead": "{{qty}} 项 · {{at}}",
     "notRead": "尚未读取",
     "sourceNext": "下次检查 · {{at}}。有效期至 {{until}}。",
-    "scopeHelp": "我只使用你已启用且仍能访问的信息源。",
+    "scopeHelp": "我会综合使用所有已启用的来源。请关闭你想排除的来源。",
     "research": "检查公开网页",
     "researchHelp": "我只检查下面指定的网页。不会向网站发送私人问题。",
     "urls": "公开 HTTPS 网页",
@@ -260,11 +260,13 @@
       "tasks": "任务",
       "routines": "定时计划",
       "work": "后台工作",
-      "mail": "电子邮件",
+      "mail": "应用内置邮件",
       "documents": "文档",
       "connected": "已连接的日历",
       "web": "公开网页",
-      "notion": "Notion 页面和任务"
+      "notion": "Notion 页面和任务",
+      "agents": "与其他智能体的聊天",
+      "tools": "连接器和 MCP 服务器"
     },
     "about": {
       "conversation": "仅限你在主要私聊中发送的消息。分析上下文需要 AI。",
@@ -277,7 +279,9 @@
       "documents": "可访问文件的标题和版本变动。",
       "connected": "需要已批准的只读日历连接。",
       "web": "你输入的公开网址上的变动。",
-      "notion": "只检查你指定的页面。保留标题和版本，不保留页面正文或附件。"
+      "notion": "只检查你指定的页面。保留标题和版本，不保留页面正文或附件。",
+      "agents": "包括你在主聊天中的消息和智能体的回复，不包括隔离对话和机密对话。",
+      "tools": "我会查找可用工具，仅执行已获许可且有助于提醒你的读取操作。"
     },
     "reasons": {
       "new": "新信息",
@@ -355,7 +359,7 @@
     "reviewDraft": "在主要聊天中检查",
     "how": "我能提供的帮助",
     "dailyRange": "每天 · {{range}} · {{zone}}",
-    "chooseSources": "选择信息源",
+    "chooseSources": "来源和例外",
     "adjustTime": "编辑日期和时间",
     "notionPages": "页面链接或 ID",
     "notionHelp": "选择一个账号，最多输入 8 个页面，每行一个。只保存页面 ID。",
@@ -373,7 +377,16 @@
     "meanLead": "平均可用处理时间 · {{minutes}} 分钟",
     "ratings": "你的评价",
     "ratedCount": "有帮助 · {{helpful}}\n不需要 · {{unneeded}}\n太晚了 · {{missed}}",
-    "resolvedCount": "你标记为已解决的事项"
+    "resolvedCount": "你标记为已解决的事项",
+    "useAll": "同时关注所有来源",
+    "allHelp": "我会综合你与智能体的聊天、已确认的记忆、日历、任务和已授权的连接。AI 可能会收到内容片段并产生费用。",
+    "internal": "应用内",
+    "advanced": "高级",
+    "adjustSource": "单独调整来源设置",
+    "accounts": "查看账号（{{qty}}）",
+    "lookups": "查询次数 · {{qty}}",
+    "currentMemory": "包含启用前已确认的记忆",
+    "needsAnalysis": "要使用工具，请启用 AI，并在限额设置中检查预算。"
   },
   "callFinish": {
     "save": "保存通话内容",

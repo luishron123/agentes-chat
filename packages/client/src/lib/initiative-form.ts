@@ -3,6 +3,8 @@ import type { TFunction } from "i18next";
 import { useState } from "react";
 import { newClientId } from "../api/queries";
 import {
+  automaticCoverage,
+  automaticSources,
   type Browsing,
   byKey,
   type Category,
@@ -155,9 +157,20 @@ const futureField = (e: Environment, key: "pauseUntil" | "silentUntil"): Field[]
     );
   return rows;
 };
+const learns = (s: Source) => s === "memory" || s === "conversation" || s === "agents";
+function coverageShortcut(e: Environment): Field[] {
+  const { data, p, w, patch } = e;
+  if (!data.connections) return [];
+  const all = automaticSources.every((s) => p.sources[s].mode !== "off" || (!data.learningEnabled && learns(s)));
+  if (all && (!data.learningEnabled || p.currentMemory)) return [];
+  return [
+    actions("useAll", [action(w("useAll"), () => patch(automaticCoverage(p, data.learningEnabled)))], w("allHelp")),
+  ];
+}
+
 function overview(e: Environment, go: (tab: Panel) => void) {
   const { p, c, data, patch, w, time } = e;
-  const enabled = sources.filter((s) => p.sources[s].mode !== "off");
+  const enabled = sources.filter((s) => p.sources[s].mode !== "off" && (s !== "mail" || data.nativeMail !== false));
   const uniform = days.every((d) => JSON.stringify(p.windows[d]) === JSON.stringify(p.windows.sun));
   const band = p.windows.sun;
   const quietSummary =
@@ -189,8 +202,13 @@ function overview(e: Environment, go: (tab: Panel) => void) {
     actions(
       "sources",
       [action(w("chooseSources"), () => go("coverage"))],
-      enabled.length ? enabled.map((s) => w(`sources.${s}`)).join(" · ") : w("noSource"),
+      p.sources.tools.mode !== "off" && p.ai
+        ? w("allHelp")
+        : enabled.length
+          ? enabled.map((s) => w(`sources.${s}`)).join(" · ")
+          : w("noSource"),
     ),
+    ...coverageShortcut(e),
     pick(
       "delivery",
       w("delivery"),
@@ -416,7 +434,120 @@ function pages(w: Translate, offset: number, more: boolean, move: (offset: numbe
       ]
     : [];
 }
-function coverage(e: Environment, source: Source, browse: Browsing, move: (v: Browsing) => void) {
+/** The default page shows everything together. Browsing one source is only for advanced exceptions. */
+function coverage(
+  e: Environment,
+  browse: Browsing,
+  move: (v: Browsing) => void,
+  accounts: string | undefined,
+  expand: (id?: string) => void,
+) {
+  const { p, w, data, patch, time } = e;
+  if (browse.source)
+    return [
+      sections(w("coverage"), [actions("all", [action(w("showAll"), () => move({}))])]),
+      ...advancedCoverage(e, browse.source, browse, move),
+    ];
+  const sourceSwitch = (s: Source) => {
+    const rule = p.sources[s];
+    const blocked = learns(s) && !data.learningEnabled;
+    const status = data.overview.find((v) => v.source === s);
+    const note = blocked
+      ? w("learnOff")
+      : s === "tools"
+        ? w("about.tools")
+        : s === "agents"
+          ? w("about.agents")
+          : status && status.status !== "off"
+            ? w(`health.${status.status}`)
+            : undefined;
+    return toggle(
+      `source-${s}`,
+      w(`sources.${s}`),
+      rule.mode !== "off",
+      (on) => {
+        const old = data.preferences.sources[s].mode;
+        const mode = on ? (old === "off" ? "auto" : old) : "off";
+        patch({ sources: { ...p.sources, [s]: { ...rule, mode } } });
+      },
+      note,
+      blocked && rule.mode === "off",
+    );
+  };
+  const tools = p.sources.tools;
+  const active = tools.mode !== "off";
+  const change = (id: string, on: boolean, account = false) => {
+    const include = account
+      ? tools.include
+      : selected(tools.include, id, on && (tools.mode === "selected" || tools.include.length > 0));
+    // Removing the last entry from an allowlist must not turn it into "all other connections".
+    const mode = tools.include.length && !include.length ? "selected" : tools.mode;
+    patch({ sources: { ...p.sources, tools: { ...tools, mode, include, exclude: selected(tools.exclude, id, !on) } } });
+  };
+  const connections: Field[] = [sourceSwitch("tools")];
+  if (active) {
+    if (!p.ai || (!p.aiUnlimited && !p.dailyCents)) connections.push(read("requiresAi", w("needsAnalysis")));
+    for (const item of data.connections ?? []) {
+      const enabled =
+        !tools.exclude.includes(item.id) &&
+        (tools.include.length ? tools.include.includes(item.id) : tools.mode !== "selected");
+      const status = item.state === "off" && enabled ? "waiting" : item.state;
+      const services = [
+        ...new Set(item.accounts.flatMap((a) => (a.service && !tools.exclude.includes(a.id) ? [a.service] : []))),
+      ].map((name) => {
+        const group = item.accounts.filter((a) => a.service === name && !tools.exclude.includes(a.id));
+        return `${name} (${group.filter((a) => a.read).length}/${group.length})`;
+      });
+      const note =
+        enabled && p.mode !== "off"
+          ? [
+              w(`health.${status}`),
+              ...services,
+              item.reads ? w("lookups", { qty: item.reads }) : "",
+              time(item.checkedAt),
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : undefined;
+      connections.push(toggle(`connector-${item.id}`, item.label, enabled, (on) => change(item.id, on), note));
+      if (enabled && item.accounts.length) {
+        const open = accounts === item.id;
+        connections.push(
+          actions(`accounts-${item.id}`, [
+            action(open ? w("hide") : w("accounts", { qty: item.accounts.length }), () =>
+              expand(open ? undefined : item.id),
+            ),
+          ]),
+        );
+        if (open)
+          for (const a of item.accounts) {
+            connections.push(
+              toggle(
+                `account-${a.id}`,
+                a.label,
+                !tools.exclude.includes(a.id),
+                (on) => change(a.id, on, true),
+                tools.exclude.includes(a.id)
+                  ? w("health.off")
+                  : a.error
+                    ? w(a.read ? "health.limited" : "health.error")
+                    : w(a.read ? "health.ready" : "health.waiting"),
+              ),
+            );
+          }
+      }
+    }
+  }
+  const local = automaticSources
+    .filter((s) => s !== "tools" && (s !== "mail" || data.nativeMail !== false))
+    .map(sourceSwitch);
+  return [
+    sections(w("coverage"), [...coverageShortcut(e), ...connections], w("scopeHelp")),
+    sections(w("internal"), local),
+    sections(w("advanced"), [actions("advanced", [action(w("adjustSource"), () => move({ source: "calendar" }))])]),
+  ];
+}
+function advancedCoverage(e: Environment, source: Source, browse: Browsing, move: (v: Browsing) => void) {
   const { p, data, w, patch, time } = e;
   const r = p.sources[source],
     stats = data.overview.find((o) => o.source === source);
@@ -424,11 +555,14 @@ function coverage(e: Environment, source: Source, browse: Browsing, move: (v: Br
   const choose = (value: Source) => move({ source: value, scopeOffset: 0 });
   const change = (v: Partial<typeof r>) => patch({ sources: { ...p.sources, [source]: { ...r, ...v } } });
   const name = (s: Source) => w(`sources.${s}`);
-  const learnBlocked = (source === "conversation" || source === "memory") && !data.learningEnabled;
-  const account = source === "mail" || source === "connected" || source === "notion";
+  const learnBlocked = learns(source) && !data.learningEnabled;
+  const account =
+    (source === "mail" && !(r.mode === "auto" && p.sources.tools.mode === "auto" && !r.include.length)) ||
+    source === "connected" ||
+    source === "notion";
   const modeChoices = learnBlocked ? ["off" as const] : sourceModes;
   const choices = options(
-    sources,
+    sources.filter((s) => data.overview.some((o) => o.source === s)),
     (s) => `${name(s)} · ${w(`health.${data.overview.find((o) => o.source === s)?.status ?? "waiting"}`)}`,
   );
   const metrics = stats.checkedAt ? w("lastRead", { at: time(stats.checkedAt), qty: stats.count }) : w("notRead");
@@ -490,7 +624,9 @@ function coverage(e: Environment, source: Source, browse: Browsing, move: (v: Br
     selectedRows.push(
       pick(
         `scope${opt.id}`,
-        opt.group ? w(source === "tasks" ? "project" : "folder", { name: opt.label }) : opt.label,
+        opt.group && source !== "agents"
+          ? w(source === "tasks" ? "project" : "folder", { name: opt.label })
+          : opt.label,
         v,
         options(["default", "include", "exclude"], (k) =>
           w(k === "default" && (account || r.mode === "selected") ? "unselected" : k),
@@ -521,7 +657,14 @@ function coverage(e: Environment, source: Source, browse: Browsing, move: (v: Br
     toggle("prepare", w("prepare"), r.prepare, (prepare) => change({ prepare }), w("prepareHelp")),
     toggle("consult", w("consult"), r.consult, (consult) => change({ consult }), w("consultHelp")),
   ];
-  if (!["calendar", "connected", "web", "notion", "documents"].includes(source))
+  if (source === "memory")
+    policy.push(
+      toggle("currentMemory", w("currentMemory"), p.currentMemory, (currentMemory) => patch({ currentMemory })),
+    );
+  if (
+    !["calendar", "connected", "web", "notion", "documents"].includes(source) &&
+    !(source === "memory" && p.currentMemory)
+  )
     policy.push(
       numeric("history", w("lookback"), r.lookbackDays, (lookbackDays) => change({ lookbackDays }), w("lookbackHelp")),
     );
@@ -566,7 +709,7 @@ function addForm(
   const { c, data, p, w } = e;
   const source = browse.source;
   const choices = sources.filter(
-    (s) => p.sources[s].mode !== "off" && !["mail", "web", "connected", "notion"].includes(s),
+    (s) => p.sources[s].mode !== "off" && !["tools", "mail", "web", "connected", "notion"].includes(s),
   );
   const setForm = (v: Partial<Entry>) => set({ ...form, ...v });
   const when = wallInstant(form.until, p.zone),
@@ -989,6 +1132,7 @@ export function useInitiativeForm(
   const [day, setDay] = useState<Day>("mon");
   const [category, setCategory] = useState<Category>("conflict");
   const [adding, setAdding] = useState(false);
+  const [accounts, expand] = useState<string>();
   const [entry, setEntry] = useState(emptyEntry);
   const [open, show] = useState<OpenItem | undefined>(itemId ? { id: itemId } : undefined);
   const [browse, move] = useState<Browsing>(itemId ? { item: itemId } : digest ? { digest } : {});
@@ -998,7 +1142,8 @@ export function useInitiativeForm(
   const w = details(t);
   const switchTab = (value: Panel) => {
     setTab(value);
-    move(value === "coverage" ? { source: "calendar" } : {});
+    move({});
+    expand(undefined);
     show(undefined);
     setAdding(false);
   };
@@ -1008,7 +1153,7 @@ export function useInitiativeForm(
     const time = (iso: string | null) => stampFor({ ...data, preferences: p }, locale, iso);
     const e = { c, p, data, w, locale, time, store, patch: (patch: Partial<Policy>) => c.update({ ...p, ...patch }) };
     if (tab === "overview") groups = overview(e, switchTab);
-    if (tab === "coverage") groups = coverage(e, browse.source ?? "calendar", browse, move);
+    if (tab === "coverage") groups = coverage(e, browse, move, accounts, expand);
     if (tab === "timing") groups = timing(e, day, setDay);
     if (tab === "limits") groups = limits(e, category, setCategory);
     if (tab === "watch") {

@@ -15,9 +15,11 @@ import {
   sql,
 } from "@agenteschat/db";
 import type { Source } from "@agenteschat/extensions/proactivity";
+import { audienceSql } from "../audience";
 import { expandCalendarSeries } from "../calendar";
 import { CONFIDENTIAL_META_KEY, confidentialThreadSql } from "../confidential";
 import { rightHandLearnsFrom } from "../context/learn";
+import { can, getMembership } from "../organizations";
 import { routineSeer } from "../routines";
 import { fileSeenSql, taskSeenSql } from "../task-access";
 import { freshGrantedKeys, isAllowed, toolAccess } from "../tools/scopes";
@@ -153,17 +155,148 @@ async function agenda(ctx: ReadContext) {
   return { ...result, partial: result.partial || rows.length > bound };
 }
 
+function ordinaryMessage() {
+  return and(
+    isNull(messages.threadId),
+    isNull(messages.deletedAt),
+    sql`not (${messages.meta} ?| array[${CONFIDENTIAL_META_KEY},'readOutside','confidential','sealedBody','routine','forwarded','surface','integration','replyTo','quotes','imported','forward','bot','webhook','automation','initiative','approvalId','handOffResult'])`,
+    sql`not ${confidentialThreadSql(sql`${messages.orgId}`, sql`${messages.id}`)}`,
+  );
+}
+
 /** Use the same filters before a turn requests an early scan and when reading private text. */
 export function ownConversationMessage(userId: string) {
   return and(
     eq(messages.authorType, "person"),
     eq(messages.authorUserId, userId),
     eq(messages.origin, "app"),
-    isNull(messages.threadId),
-    isNull(messages.deletedAt),
-    sql`not (${messages.meta} ?| array[${CONFIDENTIAL_META_KEY},'readOutside','confidential','sealedBody','routine','forwarded','surface','integration','replyTo','quotes','imported','forward','bot','webhook','automation'])`,
-    sql`not ${confidentialThreadSql(sql`${messages.orgId}`, sql`${messages.id}`)}`,
+    ordinaryMessage(),
   );
+}
+
+/** Exactly the member and one currently accessible agent. No named/isolated rooms, group or delegated chats. */
+export async function otherRooms(ctx: ReadContext) {
+  const { db, userId, orgId, agentId } = ctx;
+  const { agents, channelMembers } = schema;
+  const member = await getMembership(db, userId, orgId, { fresh: true });
+  if (
+    !member ||
+    !can(member, "dm_agents") ||
+    !(await rightHandLearnsFrom(db, orgId, userId)) ||
+    !isAllowed(
+      toolAccess(await freshGrantedKeys(db, orgId, agentId), { name: "search_context", scope: "context:read" }),
+    )
+  )
+    return null;
+  return db
+    .select({ room: channels.id, id: agents.id, name: agents.name })
+    .from(channels)
+    .innerJoin(channelMembers, and(eq(channelMembers.orgId, orgId), eq(channelMembers.channelId, channels.id)))
+    .innerJoin(agents, and(eq(agents.orgId, orgId), eq(agents.id, channelMembers.agentId)))
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.kind, "dm"),
+        eq(channels.visibility, "private"),
+        isNull(channels.conversationId),
+        isNull(channels.conversationTrashedAt),
+        isNull(channels.archivedAt),
+        isNull(channels.deletedAt),
+        ne(agents.id, agentId),
+        isNull(agents.deletedAt),
+        isNull(agents.archivedAt),
+        isNull(agents.operatorHoldAt),
+        audienceSql("agents", sql`${userId}::text`, { channelId: sql`${channels.id}`, plan: false }),
+        sql`${channels.dmKey} = 'a:' || ${agents.id}::text || '|u:' || ${userId}::text`,
+        sql`exists (select 1 from channel_members cm where cm.org_id = ${orgId} and cm.channel_id = ${channels.id} and cm.user_id = ${userId})`,
+        sql`(select count(*) from channel_members cm where cm.org_id = ${orgId} and cm.channel_id = ${channels.id}) = 2`,
+      ),
+    )
+    .orderBy(agents.name, agents.id);
+}
+
+const ordinaryText = (body: string) => !!body.trim() && !/(?:^|\n)\s*(?:>|\x60\x60\x60)/.test(body);
+
+async function otherConversations(ctx: ReadContext): Promise<Reading> {
+  const { db, orgId, userId } = ctx;
+  const rooms = await otherRooms(ctx);
+  if (!rooms) return { ...EMPTY, unavailable: true };
+  const byRoom = new Map(rooms.filter((r) => ctx.listing || allowed(ctx.p, "agents", r.id)).map((r) => [r.room, r]));
+  if (!byRoom.size) return EMPTY;
+  const fields = {
+    id: messages.id,
+    room: messages.channelId,
+    body: messages.body,
+    at: messages.createdAt,
+    edited: messages.editedAt,
+  };
+  const own = await db
+    .select(fields)
+    .from(messages)
+    .where(
+      and(
+        eq(messages.orgId, orgId),
+        inArray(messages.channelId, [...byRoom.keys()]),
+        ownConversationMessage(userId),
+        gte(messages.createdAt, since(ctx, "agents")),
+      ),
+    )
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(bound + 1);
+  const rows = own.filter((m) => ordinaryText(m.body));
+  if (!rows.length) return EMPTY;
+  const { agentRuns: runs } = schema;
+  // A reply is context, never an instruction or the member's stated intent. Tie it to a visible, eligible turn.
+  const replies = await db
+    .select({ ...fields, agent: runs.agentId, trigger: runs.triggerMessageId })
+    .from(messages)
+    .innerJoin(
+      runs,
+      and(
+        eq(runs.orgId, orgId),
+        eq(runs.id, messages.agentRunId),
+        eq(runs.replyMessageId, messages.id),
+        eq(runs.channelId, messages.channelId),
+        eq(runs.agentId, messages.authorAgentId),
+        eq(runs.background, false),
+        eq(runs.status, "done"),
+        eq(runs.threadRootId, runs.triggerMessageId),
+      ),
+    )
+    .where(
+      and(
+        eq(messages.orgId, orgId),
+        eq(messages.authorType, "agent"),
+        eq(messages.origin, "agent"),
+        ordinaryMessage(),
+        inArray(
+          runs.triggerMessageId,
+          rows.map((m) => m.id),
+        ),
+        gte(messages.createdAt, since(ctx, "agents")),
+      ),
+    )
+    .orderBy(desc(messages.createdAt))
+    .limit(bound + 1);
+  const signals: Signal[] = [];
+  for (const row of rows) {
+    const room = byRoom.get(row.room);
+    if (!room) continue;
+    const add = (m: typeof row, author: "person" | "agent") =>
+      signals.push(
+        signal("agents", m.id, room.name, m.edited ?? m.at, +m.at + 30 * day, {
+          scope: room.id,
+          origin: row.id,
+          state: author,
+          snippet: cleanText(m.body, author === "person" ? 800 : 450),
+          version: key(room.id, room.room, author, m.body, m.edited, row.edited),
+        }),
+      );
+    add(row, "person");
+    const answer = replies.find((r) => r.trigger === row.id && r.room === room.room && r.agent === room.id);
+    if (answer && ordinaryText(answer.body)) add(answer, "agent");
+  }
+  return limited(signals);
 }
 
 async function conversation(ctx: ReadContext, room: string) {
@@ -184,7 +317,7 @@ async function conversation(ctx: ReadContext, room: string) {
     .limit(bound + 1);
   return limited(
     data
-      .filter((m) => m.body.trim() && !/(?:^|\n)\s*(?:>|\x60\x60\x60)/.test(m.body))
+      .filter((m) => ordinaryText(m.body))
       .map((m) =>
         signal("conversation", m.id, "", m.edited ?? m.at, +m.at + 30 * day, {
           scope: room,
@@ -220,14 +353,14 @@ async function memories(ctx: ReadContext, room: string) {
         isNull(contextItems.supersededBy),
         sql`${contextItems.channelIds} <@ array[${room}::uuid]`,
         ne(contextItems.trust, "low"),
-        gte(contextItems.updatedAt, since(ctx, "memory")),
+        ctx.p.currentMemory ? undefined : gte(contextItems.updatedAt, since(ctx, "memory")),
       ),
     )
     .orderBy(desc(contextItems.updatedAt))
     .limit(bound + 1);
   return limited(
     data.map((m) =>
-      signal("memory", m.id, m.title, m.at, +m.at + 30 * day, {
+      signal("memory", m.id, m.title, m.at, ctx.p.currentMemory ? +ctx.now + day : +m.at + 30 * day, {
         snippet: cleanText(m.content, 450),
         version: key(m.id, m.version, m.at),
         scope: room,
@@ -494,7 +627,16 @@ const grants: Partial<Record<Source, [string, string]>> = {
   routines: ["list_routines", "schedule:write"],
   work: ["team_status", ""],
 };
-export const nativeSources: Source[] = ["conversation", "calendar", "tasks", "routines", "memory", "documents", "work"];
+export const nativeSources: Source[] = [
+  "conversation",
+  "agents",
+  "calendar",
+  "tasks",
+  "routines",
+  "memory",
+  "documents",
+  "work",
+];
 
 export async function readNative(ctx: ReadContext, source: Source, selecting = false): Promise<Reading> {
   const { db, orgId, agentId, userId } = ctx;
@@ -505,6 +647,9 @@ export async function readNative(ctx: ReadContext, source: Source, selecting = f
   const room = await privateRoom(db, ctx);
   let reading: Reading;
   switch (source) {
+    case "agents":
+      reading = room ? await otherConversations(ctx) : { ...EMPTY, unavailable: true };
+      break;
     case "conversation":
     case "memory":
       if (!room || !(await rightHandLearnsFrom(db, orgId, userId))) return { ...EMPTY, unavailable: true };

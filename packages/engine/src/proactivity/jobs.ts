@@ -16,15 +16,16 @@ import {
   selected,
 } from "./access";
 import { analyze } from "./analysis";
+import { consult } from "./consult";
 import { commitObservation, prune } from "./deliver";
-import { ownConversationMessage } from "./native";
+import { otherRooms, ownConversationMessage } from "./native";
 import { checkJob } from "./queue";
 
 export { INITIATIVE_JOB, INITIATIVE_PUBLICATION } from "./queue";
 
 import { detect, type Observation } from "./detect";
-import { cycle, eligible, key, minute, type Profile } from "./policy";
-import { collect, visibility } from "./scan";
+import { allowed, cycle, eligible, key, minute, type Profile } from "./policy";
+import { collect, exclusions, visibility } from "./scan";
 import { type Claim, clock, context, type InitiativeDeps, record, storeState, validClaim } from "./service";
 import { stateOf } from "./state";
 
@@ -93,13 +94,12 @@ export async function afterPersonalTurn(
   const who = split(selection);
   if (!who || who.orgId !== orgId) return;
   const [row] = await db
-    .select({ p: profiles, room: channels.id })
+    .select({ p: profiles, room: channels.id, speaker: agentRuns.agentId, message: messages.id })
     .from(profiles)
     .innerJoin(
       agentRuns,
       and(
         eq(agentRuns.orgId, orgId),
-        eq(agentRuns.agentId, profiles.agentId),
         eq(agentRuns.id, runId),
         eq(agentRuns.status, "done"),
         eq(agentRuns.background, false),
@@ -128,12 +128,18 @@ export async function afterPersonalTurn(
         eq(profiles.orgId, orgId),
         eq(profiles.userId, who.userId),
         ne(profiles.mode, "off"),
-        sql`${profiles.preferences}->'sources'->'conversation'->>'mode' <> 'off'`,
+        sql`(${profiles.preferences}->'sources'->'conversation'->>'mode' <> 'off'
+          or ${profiles.preferences}->'sources'->'agents'->>'mode' <> 'off')`,
       ),
     );
   if (!row || !eligible(policyOf(row.p), now)) return;
-  if ((await privateRoom(db, row.p))?.id === row.room)
-    await enqueue(db, checkJob(row.p, new Date(+now + 45_000), "turn"));
+  const ctx = context(db, row.p, now);
+  const relevant =
+    row.speaker === row.p.agentId
+      ? allowed(ctx.p, "conversation", row.message, row.room) && (await privateRoom(db, row.p))?.id === row.room
+      : allowed(ctx.p, "agents", row.speaker) &&
+        (await otherRooms(ctx))?.some((r) => r.id === row.speaker && r.room === row.room);
+  if (relevant) await enqueue(db, checkJob(row.p, new Date(+now + 45_000), "turn"));
 }
 async function claimWork(deps: InitiativeDeps, job: Pick<OutboxJob, "orgId" | "payload">): Promise<Claim | null> {
   const parsed = payloadSchema.safeParse(job.payload);
@@ -241,6 +247,20 @@ export async function runInitiatives(deps: InitiativeDeps, job: Pick<OutboxJob, 
         s.external ? auth.scopes.has(s.scope) : auth.entries.get(key(s.source, s.ref))?.version === s.version,
       );
     };
+    if (p.sources.tools.mode !== "off") {
+      const suppressed = await exclusions(context(deps.db, profile, now, next));
+      await consult(
+        deps,
+        claim,
+        o,
+        data,
+        next,
+        daily || weekly,
+        candidates.some((c) => c.detail.earliest <= +now),
+        guard,
+        suppressed,
+      );
+    }
     candidates.push(...(await analyze(deps, claim, o, daily || weekly, guard)));
     next.analysis = previous.analysis;
     next.retry = previous.retry;

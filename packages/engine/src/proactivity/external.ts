@@ -21,7 +21,7 @@ import { assertPublicHttpsUrl, fetchPublicDocument, isPublicHostName } from "../
 import { freshGrantedKeys, grantKey, isAllowed, toolAccess } from "../tools/scopes";
 import { EMPTY, type ReadContext, type Reading, signal, since } from "./native";
 import { pageReading } from "./notion";
-import { allowed, cleanText, day, hour, key, minute, type Signal } from "./policy";
+import { allowed, cleanText, day, hour, key, minute, type Policy, type Signal } from "./policy";
 
 export type ExternalDeps = {
   connectors?: ConnectorDeps;
@@ -333,6 +333,8 @@ function pages(ctx: ReadContext, deps: ExternalDeps, keys: Set<string>): Remote[
   });
 }
 
+export const autoMail = (p: Policy) =>
+  p.sources.tools.mode === "auto" && p.sources.mail.mode === "auto" && !p.sources.mail.include.length;
 export async function remotes(ctx: ReadContext, deps: ExternalDeps, source: Source, listing = false) {
   const { db, orgId, agentId } = ctx;
   const [agent] = await db
@@ -349,10 +351,12 @@ export async function remotes(ctx: ReadContext, deps: ExternalDeps, source: Sour
         : source === "web"
           ? pages(ctx, deps, keys)
           : [];
-  // Accounts are opted into one by one. "Automatic" only covers new records inside that selection.
+  // Existing selections remain restrictive. Automatic inbox coverage requires both explicit switches.
   if (source === "notion" && !listing && !ctx.p.notionPages.length) return [];
   return options.filter(
     (o) =>
-      listing || ((source === "web" || ctx.p.sources[source].include.includes(o.id)) && allowed(ctx.p, source, o.id)),
+      listing ||
+      ((source === "web" || (source === "mail" && autoMail(ctx.p)) || ctx.p.sources[source].include.includes(o.id)) &&
+        allowed(ctx.p, source, o.id)),
   );
 }

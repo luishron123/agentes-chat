@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  automaticCoverage,
   categories,
   days,
   initialPreferences,
@@ -10,6 +11,40 @@ import {
   wallTime,
 } from "../src/lib/proactivity";
 
+test("automatic coverage keeps earlier exceptions, learning choices and the separate spending opt-in", () => {
+  const p = initialPreferences();
+  p.sources.calendar.mode = "selected";
+  p.sources.calendar.include = ["calendar-event"];
+  p.sources.tools.exclude = ["excluded"];
+  p.sources.memory.exclude = ["private"];
+  p.daily = 6;
+  const auto = automaticCoverage(p, true);
+  expect(auto.sources.calendar).toEqual(p.sources.calendar);
+  expect(auto.sources.tools.exclude).toEqual(["excluded"]);
+  expect(auto.sources.memory.exclude).toEqual(["private"]);
+  expect(auto.sources.web.research).toBe(false);
+  expect(auto.sources.notion.mode).toBe("off");
+  expect(auto.sources.agents.mode).toBe("auto");
+  expect(auto.sources.agents.lookbackDays).toBe(0);
+  expect(auto.sources.mail.mode).toBe("auto");
+  expect(auto).toMatchObject({
+    mode: "off",
+    ai: false,
+    aiUnlimited: false,
+    daily: 6,
+    dailyCents: 0,
+    currentMemory: true,
+  });
+  expect(automaticCoverage(auto, true)).toEqual(auto);
+  const restricted = automaticCoverage(p, false);
+  expect(restricted.currentMemory).toBe(false);
+  expect(
+    [restricted.sources.agents, restricted.sources.memory, restricted.sources.conversation].every(
+      (v) => v.mode === "off",
+    ),
+  ).toBe(true);
+  expect(p.sources.tools.mode).toBe("off");
+});
 test("date fields round-trip the chosen zone, reject impossible times and use one instant in a fold", () => {
   expect(wallInstant("2026-12-21 09:15", "America/Sao_Paulo")).toBe("2026-12-21T12:15:00.000Z");
   expect(wallTime("2026-12-21T16:30:00.000Z", "Asia/Tokyo")).toBe("2026-12-22 01:30");

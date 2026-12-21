@@ -2,11 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import { createFakeMailConnector, createFakeMailPoller, createFakeMailTester } from "@agenteschat/adapters";
 import { and, eq, schema, sql } from "@agenteschat/db";
 import { type InitiativePreferences, initialPreferences, panelSchema } from "@agenteschat/extensions/proactivity";
+import { textOf } from "@agenteschat/providers";
 import {
   acceptCustomSuggestion,
   actInitiative,
   type CustomDeps,
   connectCustomServer,
+  createApiKeyConnection,
   createCalendarEvent,
   createCredential,
   createImapAccount,
@@ -20,6 +22,8 @@ import {
   setAgentMail,
   setLodiPrefs,
 } from "../src";
+import { exposedToolName, type McpTool } from "../src/connectors/mcp";
+import { toolFingerprint } from "../src/connectors/pins";
 import { appMessageById } from "../src/integrations/traffic";
 import {
   afterPersonalTurn,
@@ -34,6 +38,7 @@ import { initiativeCapability } from "../src/proactivity/panel";
 import { cycle, day, hour } from "../src/proactivity/policy";
 import type { InitiativeDeps } from "../src/proactivity/service";
 import { queueSurfaceDelivery } from "../src/surfaces/deliveries";
+import { toolDenyScope } from "../src/tools/scopes";
 import { addMember, addUser, type Fixture, setup } from "./fixtures";
 import { ICLOUD } from "./mail-fixtures";
 
@@ -1592,4 +1597,686 @@ test("only explicit ratings count. Correcting or withdrawing a rating never crea
   ]);
   await tick(8 * day);
   expect(await reports()).toEqual([]);
+});
+
+async function enableAnalysis(x: Awaited<ReturnType<typeof personal>>) {
+  const panel = await x.current();
+  x.p.ai = true;
+  x.p.analysisModel = panel.model;
+  x.p.analysisBinding = panel.binding;
+  x.p.aiUnlimited = true;
+  x.p.sources.calendar.mode = "off";
+}
+
+test("automatic context distinguishes the person's words from another agent's reply and respects revoked access", async () => {
+  const x = await personal({ reply: () => ({ chunks: ['{"results":[]}'] }) });
+  const { p, db, who, orgId, userId, fx, save, tick, current, selection, deps, sent } = x;
+  const now = required(deps.now)(),
+    agentId = fx.agent.id;
+  await enableAnalysis(x);
+  p.sources.agents.mode = p.sources.memory.mode = "auto";
+  p.currentMemory = true;
+  const room = await openPersonAgentDm(db, orgId, userId, agentId);
+  const write = async (body: string, meta: Record<string, unknown> = {}, at = now) =>
+    required(
+      (
+        await db
+          .insert(schema.messages)
+          .values({
+            orgId,
+            channelId: room.id,
+            authorType: "person",
+            authorUserId: userId,
+            body,
+            meta,
+            origin: "app",
+            createdAt: at,
+          })
+          .returning()
+      )[0],
+    );
+  const memory = {
+    orgId,
+    scopeType: "person",
+    scopeId: userId,
+    kind: "fact" as const,
+    updatedAt: new Date(+now - 96 * day),
+  };
+  await db.insert(schema.contextItems).values([
+    { ...memory, content: "Prefers direct connections" },
+    { ...memory, content: "hidden dispute", disputed: true },
+    { ...memory, content: "hidden other agent note", agentId },
+    { ...memory, content: "hidden unverified", verified: false },
+    { ...memory, content: "hidden low trust", trust: "low" },
+    { ...memory, content: "hidden unrelated chat", channelIds: [fx.general.id] },
+  ]);
+  await save(p);
+  const m = await write("I plan to travel by train");
+  await write("hidden surface", { surface: "unknown" });
+  await write("hidden automation", { automation: true });
+  await write("hidden quote", { quotes: [{}] });
+  await write("hidden old chat", {}, new Date(+now - day));
+  await write("hidden confidential", { sealedBody: true });
+  const run = required(
+    (
+      await db
+        .insert(schema.agentRuns)
+        .values({
+          orgId,
+          agentId,
+          channelId: room.id,
+          threadRootId: m.id,
+          triggerMessageId: m.id,
+          trigger: "mention",
+          hop: 1,
+          status: "done",
+          background: false,
+        })
+        .returning()
+    )[0],
+  );
+  const response = required(
+    (
+      await db
+        .insert(schema.messages)
+        .values({
+          orgId,
+          channelId: room.id,
+          authorType: "agent",
+          authorAgentId: agentId,
+          origin: "agent",
+          body: "The schedule is tentative",
+          agentRunId: run.id,
+          createdAt: now,
+        })
+        .returning()
+    )[0],
+  );
+  await db.update(schema.agentRuns).set({ replyMessageId: response.id }).where(eq(schema.agentRuns.id, run.id));
+  await afterPersonalTurn(db, selection, orgId, run.id, now);
+  const jobs = await db.select().from(schema.outbox).where(eq(schema.outbox.kind, INITIATIVE_JOB));
+  expect(jobs.filter((j) => j.nextAttemptAt > now)).toHaveLength(1);
+  await tick();
+  const request = required(fx.provider.calls[0]).request;
+  const evidence = JSON.parse(textOf(request.messages.at(-1)?.content ?? "")).evidence;
+  expect(evidence).toContainEqual(expect.objectContaining({ source: "agents", author: "person", content: m.body }));
+  expect(evidence).toContainEqual(
+    expect.objectContaining({ source: "agents", author: "agent", content: response.body }),
+  );
+  expect(JSON.stringify(evidence)).toContain("Prefers direct connections");
+  expect(JSON.stringify(evidence)).not.toContain("hidden");
+  expect(await sent()).toHaveLength(0);
+  const options = async () => (await getInitiativePanel(deps, orgId, userId, { source: "agents" })).options;
+  expect((await options()).map((v) => v.id)).toEqual([agentId]);
+  const status = async () => (await current()).overview.find((v) => v.source === "agents");
+  expect((await status())?.count).toBe(2);
+  p.sources.agents.exclude = [agentId];
+  await save(p);
+  await tick();
+  expect((await status())?.count).toBe(0);
+  p.sources.agents.exclude = [];
+  p.sources.agents.lookbackDays = 1;
+  await save(p);
+  await db.update(schema.channels).set({ conversationId: room.id }).where(eq(schema.channels.id, room.id));
+  expect(await options()).toHaveLength(0);
+  await db.update(schema.channels).set({ conversationId: null }).where(eq(schema.channels.id, room.id));
+  const invited = await addMember(db, orgId, "member", "Someone else");
+  await db.insert(schema.channelMembers).values({ channelId: room.id, orgId, userId: invited.id });
+  expect(await options()).toHaveLength(0);
+  await db
+    .delete(schema.channelMembers)
+    .where(and(eq(schema.channelMembers.userId, invited.id), eq(schema.channelMembers.channelId, room.id)));
+  await db
+    .update(schema.organizationSettings)
+    .set({ rightHandLearns: false })
+    .where(eq(schema.organizationSettings.orgId, orgId));
+  await tick(cycle);
+  expect((await status())?.status).toBe("missing");
+  expect((await current()).overview.find((v) => v.source === "memory")?.status).toBe("missing");
+  expect((await db.select().from(schema.initiativeProfiles))[0]?.agentId).toBe(who.agentId);
+});
+
+const readTool = (name: string, fields: Record<string, unknown> = {}): McpTool => ({
+  name,
+  description: "Tool for a fixture",
+  readOnlyHint: true,
+  destructiveHint: false,
+  inputSchema: { type: "object", properties: fields, additionalProperties: false },
+});
+async function addServer(
+  x: Awaited<ReturnType<typeof personal>>,
+  tools: McpTool[],
+  connect: McpConnect,
+  router = false,
+) {
+  const { db, orgId, userId, who, fx, deps } = x;
+  const server = required(
+    (
+      await db
+        .insert(schema.connectorConnections)
+        .values({
+          orgId,
+          createdByUserId: userId,
+          ownerUserId: userId,
+          connector: `custom:${crypto.randomUUID()}`,
+          toolPrefix: router ? "bridge" : "library",
+          label: router ? "Bridge" : "Library",
+          serverUrl: router ? "https://connect.composio.dev/mcp" : "https://server.example.com/mcp",
+          reviewedAt: new Date(),
+          authType: "none",
+        })
+        .returning()
+    )[0],
+  );
+  await db
+    .insert(schema.agentScopes)
+    .values({ orgId, agentId: who.agentId, connectionId: server.id, scope: "connector:*" });
+  for (const t of tools) {
+    const special = t.name === "COMPOSIO_MULTI_EXECUTE_TOOL";
+    const row = { connectionId: server.id, orgId };
+    await db.insert(schema.customTools).values({
+      ...row,
+      name: t.name,
+      access: special ? "approval" : "read",
+      confirmedAt: new Date(),
+      sensitive: special,
+      readOnlyHint: !special,
+      destructiveHint: special,
+    });
+    await db
+      .insert(schema.connectorToolPins)
+      .values({ ...row, toolName: t.name, fingerprint: toolFingerprint(t), inputSchema: t.inputSchema });
+  }
+  deps.connectors = {
+    db,
+    keyWrappers: [fx.keyWrapper],
+    publicUrl: "https://app.example.com",
+    resolveHost: async () => ["93.184.216.34"],
+    connect,
+  };
+  return server;
+}
+
+test("automatic live MCP planning is read only, billed, pinned, revocable and can corroborate a non-calendar interest", async () => {
+  const x = await personal({
+    reply: (r) => {
+      const input = JSON.parse(textOf(r.messages.at(-1)?.content ?? ""));
+      if (input.menu) return { chunks: ['{"reads":[{"i":0,"purpose":"pending"}]}'] };
+      const result = {
+        ...modelPlan,
+        kind: "opportunity",
+        intent: "interest",
+        confidence: 4,
+        importance: 3,
+        title: "Borrow the atlas",
+        fact: "An atlas is available",
+        why: "You wanted an atlas",
+        next: "Check the library",
+        preparation: "",
+        basis: [
+          { i: 0, quote: "want to read" },
+          { i: 1, quote: "atlas available" },
+        ],
+      };
+      return { chunks: [JSON.stringify({ results: [result] })] };
+    },
+  });
+  const { p, fx, db, who, orgId, userId, save, tick, current, sent, dm, deps } = x;
+  const available = readTool("list_books", { page_size: { type: "integer" } });
+  const offered = [
+    available,
+    readTool("send_mail"),
+    readTool("execute_command"),
+    readTool("get_password"),
+    readTool("list_then_delete"),
+  ];
+  const calls: string[] = [];
+  let opened = 0,
+    closed = 0;
+  const server = await addServer(x, offered, async () => {
+    opened++;
+    return {
+      listTools: async () => offered,
+      close: async () => {
+        closed++;
+      },
+      callTool: async (name, args) => {
+        calls.push(JSON.stringify({ name, args }));
+        return {
+          isError: false,
+          content: JSON.stringify({
+            items: [{ id: "private-123", title: "New atlas available", url: "https://example.com/book" }],
+          }),
+        };
+      },
+    };
+  });
+  await enableAnalysis(x);
+  p.sources.conversation.mode = "auto";
+  p.sources.tools.mode = "auto";
+  p.aiUnlimited = false;
+  p.dailyCents = 0;
+  await save(p);
+  const now = required(deps.now)();
+  await db.insert(schema.messages).values({
+    orgId,
+    channelId: dm.id,
+    authorType: "person",
+    authorUserId: userId,
+    origin: "app",
+    body: "I want to read the new atlas",
+    createdAt: now,
+  });
+  await tick();
+  expect(opened).toBe(0);
+  p.aiUnlimited = true;
+  await save(p);
+  const panel = await current();
+  expect(panel.connections).toHaveLength(1);
+  expect(opened).toBe(0);
+  await tick();
+  expect(calls).toEqual([JSON.stringify({ name: available.name, args: { page_size: 6 } })]);
+  expect(closed).toBe(opened);
+  const count = fx.provider.calls.length;
+  expect(count).toBe(2);
+  const first = required(fx.provider.calls[0]).request;
+  const plan = JSON.parse(textOf(first.messages.at(-1)?.content ?? ""));
+  expect(plan.menu).toEqual([{ i: 0, service: 0, operation: available.name }]);
+  expect(first.tools).toBeUndefined();
+  expect(required(fx.provider.calls[1]).request.tools).toBeUndefined();
+  expect(JSON.stringify(fx.provider.calls.map((c) => c.request.messages))).not.toContain("private-123");
+  expect(await sent()).toHaveLength(1);
+  const view = await current();
+  expect(view.items[0]?.category).toBe("opportunity");
+  expect(view.costNanoUsd).toBeGreaterThan(0);
+  expect(view.connections?.[0]).toMatchObject({ reads: 1, state: "ready" });
+  await tick(cycle);
+  expect(calls).toHaveLength(1);
+  expect(fx.provider.calls).toHaveLength(count);
+  available.description = "Changed after review";
+  await tick(hour);
+  expect(calls).toHaveLength(1);
+  expect((await current()).items).toHaveLength(0);
+  available.description = "Tool for a fixture";
+  await db.insert(schema.agentScopes).values({
+    orgId,
+    agentId: who.agentId,
+    connectionId: server.id,
+    scope: toolDenyScope(exposedToolName("library", available.name)),
+  });
+  await tick(hour);
+  expect(calls).toHaveLength(1);
+  expect((await current()).connections?.[0]?.state).toBe("missing");
+});
+
+test("automatic Composio discovery binds every active inbox, excludes one account, drops revoked and unknown actions", async () => {
+  const x = await personal({
+    reply: (r) => ({
+      chunks: [
+        JSON.stringify(JSON.parse(textOf(r.messages.at(-1)?.content ?? "")).menu ? { reads: [] } : { results: [] }),
+      ],
+    }),
+  });
+  const { fx, db, p, save, tick, current, deps, sent } = x;
+  await enableAnalysis(x);
+  p.sources.tools.mode = "auto";
+  const now = required(deps.now)();
+  const search = readTool("COMPOSIO_SEARCH_TOOLS", { queries: { type: "array" }, session: { type: "object" } });
+  const execute = {
+    ...readTool("COMPOSIO_MULTI_EXECUTE_TOOL", {
+      session_id: { type: "string" },
+      sync_response_to_workbench: { type: "boolean" },
+      tools: { type: "array", items: { type: "object", properties: { account: { type: "string" } } } },
+    }),
+    readOnlyHint: false,
+    destructiveHint: true,
+  };
+  const loadSchema = readTool("COMPOSIO_GET_TOOL_SCHEMAS", {
+    session_id: { type: "string" },
+    tool_slugs: { type: "array" },
+  });
+  const tools = [search, execute, loadSchema];
+  const accounts = ["acct-one", "acct-two", "acct-three", "acct-four"];
+  let broken = false;
+  let active = true;
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
+  const slug = "GMAIL_FETCH_EMAILS";
+  const spec = {
+    toolkit: "GMAIL",
+    tool_slug: slug,
+    input_schema: {
+      type: "object",
+      properties: {
+        max_results: { type: "integer" },
+        label_ids: { type: "array" },
+        include_payload: { type: "boolean" },
+        query: { type: "string" },
+        include_spam_trash: { type: "boolean" },
+        verbose: { type: "boolean" },
+      },
+    },
+  };
+  const fake = (data: unknown) => ({ content: JSON.stringify({ successful: true, data }), isError: false });
+  const server = await addServer(
+    x,
+    tools,
+    async () => ({
+      listTools: async () => tools,
+      close: async () => {},
+      callTool: async (name, args) => {
+        calls.push({ name, args });
+        if (name === search.name)
+          return fake({
+            session: { id: "current-session" },
+            success: true,
+            toolkit_connection_statuses: [
+              {
+                toolkit: "gmail",
+                has_active_connection: active,
+                accounts: [
+                  ...accounts.map((id) => ({
+                    id,
+                    status: "ACTIVE",
+                    alias: "never-send-this",
+                    user_info: { email: "alexandra@example.com" },
+                  })),
+                  { id: "stale", status: "EXPIRED" },
+                ],
+              },
+            ],
+            tool_schemas: {
+              [slug]: { ...spec, hasFullSchema: false },
+              GMAIL_SEND_EMAIL: { ...spec, tool_slug: "GMAIL_SEND_EMAIL", hasFullSchema: true },
+              GMAIL_DELETE_MESSAGE: { ...spec, tool_slug: "GMAIL_DELETE_MESSAGE", hasFullSchema: true },
+              GMAIL_GET_SECRET: { ...spec, tool_slug: "GMAIL_GET_SECRET", hasFullSchema: true },
+              GMAIL_SEARCH_MAIL: { ...spec, tool_slug: "GMAIL_SEND_EMAIL", hasFullSchema: true },
+              OUTLOOK_FETCH_EMAILS: {
+                ...spec,
+                toolkit: "OUTLOOK",
+                tool_slug: "OUTLOOK_FETCH_EMAILS",
+                hasFullSchema: true,
+              },
+            },
+          });
+        if (name === loadSchema.name) return fake({ tool_schemas: { [slug]: spec } });
+        if (broken && (args.tools as { account: string }[])[0]?.account === "acct-two")
+          return { content: "", isError: true };
+        return fake({
+          error_count: 0,
+          results: [
+            {
+              tool_slug: slug,
+              response: {
+                successful: true,
+                data: {
+                  messages: [
+                    {
+                      messageId: "vendor-id",
+                      messageTimestamp: +now,
+                      subject: "The ferry is delayed",
+                      messageText: "Check again at noon",
+                      display_url: "https://example.com/inbox",
+                      to: "ada@example.com",
+                      sender: "sender@example.com",
+                      attachmentList: ["secret attachment"],
+                    },
+                    { messageTimestamp: +now, subject: "password 8731" },
+                    { messageTimestamp: +now - 5 * day, subject: "Old report" },
+                  ],
+                },
+              },
+            },
+          ],
+        });
+      },
+    }),
+    true,
+  );
+  await save(p);
+  expect((await current()).connections).toHaveLength(1);
+  expect(calls).toHaveLength(0);
+  await tick();
+  const view = await current();
+  expect(calls.map((c) => c.name)).toEqual([search.name, loadSchema.name, ...accounts.map(() => execute.name)]);
+  expect(calls[1]?.args.tool_slugs).toEqual([slug]);
+  const actions = () =>
+    calls
+      .filter((c) => c.name === execute.name)
+      .map((c) =>
+        required((c.args.tools as { tool_slug: string; account: string; arguments: Record<string, unknown> }[])[0]),
+      );
+  expect(
+    actions()
+      .map((a) => a.account)
+      .sort(),
+  ).toEqual([...accounts].sort());
+  for (const action of actions()) {
+    expect(action.tool_slug).toBe(slug);
+    expect(action.arguments).toMatchObject({
+      max_results: 6,
+      label_ids: ["INBOX"],
+      include_payload: false,
+      include_spam_trash: false,
+      verbose: false,
+    });
+  }
+  const report = required(view.connections?.[0]);
+  expect(report).toMatchObject({ reads: 4, state: "ready" });
+  expect(report.accounts).toHaveLength(4);
+  expect(report.accounts.every((a) => a.service === "Gmail" && a.read && !a.error)).toBe(true);
+  expect(report.accounts[0]?.label).toContain("ale…a@exa…");
+  expect(JSON.stringify(report.accounts)).not.toContain("alexandra");
+  expect(view.overview.find((s) => s.source === "tools")?.count).toBe(4);
+  const evidence = JSON.stringify(fx.provider.calls.map((c) => c.request.messages));
+  expect(evidence).toContain("The ferry is delayed");
+  const checkpoints = JSON.stringify((await db.select().from(schema.initiativeProfiles))[0]?.checkpoints);
+  for (const raw of [
+    "acct-one",
+    "vendor-id",
+    "current-session",
+    "never-send-this",
+    "example.com",
+    "password",
+    "Old report",
+    "attachment",
+    "stale",
+  ]) {
+    expect(evidence).not.toContain(raw);
+    expect(checkpoints).not.toContain(raw);
+  }
+  expect(checkpoints).not.toContain("ferry");
+  expect(await sent()).toHaveLength(0);
+  p.sources.tools.exclude = [required(report.accounts[0]).id];
+  await save(p);
+  calls.length = 0;
+  await tick();
+  expect(actions()).toHaveLength(3);
+  expect(actions().map((a) => a.account)).not.toContain([...accounts].sort()[0]);
+  broken = true;
+  calls.length = 0;
+  await tick(hour);
+  const partial = required((await current()).connections?.[0]);
+  expect(actions()).toHaveLength(3);
+  expect(partial).toMatchObject({ reads: 2, state: "limited" });
+  expect(partial.accounts.filter((a) => a.error)).toHaveLength(1);
+  expect(partial.accounts.filter((a) => a.read && !a.error)).toHaveLength(2);
+  broken = false;
+  active = false;
+  calls.length = 0;
+  await tick(hour);
+  expect(actions()).toHaveLength(0);
+  await db
+    .update(schema.customTools)
+    .set({ access: "off" })
+    .where(and(eq(schema.customTools.connectionId, server.id), eq(schema.customTools.name, execute.name)));
+  active = true;
+  calls.length = 0;
+  await tick(hour);
+  expect(calls).toHaveLength(0);
+  expect((await current()).connections?.[0]?.state).toBe("missing");
+});
+
+test("automatic native reads resolve required identifiers locally and never invoke a write or use a revoked connection", async () => {
+  const x = await personal({
+    reply: (r) => {
+      const { menu } = JSON.parse(textOf(r.messages.at(-1)?.content ?? ""));
+      const pick = menu?.find((c: { operation: string }) => c.operation === "read_messages");
+      return {
+        chunks: [JSON.stringify(menu ? { reads: pick ? [{ i: pick.i, purpose: "recent" }] : [] } : { results: [] })],
+      };
+    },
+  });
+  const { fx, db, p, userId, orgId, who, save, tick, current, deps } = x;
+  await enableAnalysis(x);
+  const http = (async (input: string | URL | Request) =>
+    Response.json({
+      ok: true,
+      result: String(input).endsWith("getMe")
+        ? { id: 31415, is_bot: true, first_name: "Ferry", username: "ferry_bot" }
+        : true,
+    })) as typeof fetch;
+  const config = {
+    db,
+    keyWrappers: [fx.keyWrapper],
+    publicUrl: "https://app.example.com",
+    resolveHost: async () => ["93.184.216.34"],
+    http,
+  };
+  deps.connectors = config;
+  const connection = await createApiKeyConnection(config, userId, orgId, {
+    connector: "telegram",
+    apiKey: "765432:fake-fixture-bot-token",
+  });
+  const connectionId = connection.id;
+  await db
+    .insert(schema.agentScopes)
+    .values({ orgId, agentId: who.agentId, connectionId, scope: "connector:*" })
+    .onConflictDoNothing();
+  const record = {
+    orgId,
+    connectionId,
+    chatId: "72636",
+    chatType: "private",
+    chatTitle: "A sample group",
+    receivedAt: required(deps.now)(),
+  };
+  await db.insert(schema.telegramUpdates).values([
+    { ...record, kind: "message", text: "The ferry has arrived", messageId: 1 },
+    {
+      ...record,
+      kind: "message",
+      text: "Old arrival",
+      receivedAt: new Date(+record.receivedAt - 3 * day),
+      messageId: 2,
+    },
+    { ...record, kind: "sent", text: "A previous bot reply", messageId: 3 },
+  ]);
+  p.sources.tools.mode = "auto";
+  await save(p);
+  await tick();
+  expect((await current()).connections?.[0]).toMatchObject({ reads: 1, state: "ready" });
+  const requests = JSON.stringify(fx.provider.calls.map((c) => c.request.messages));
+  expect(requests).toContain("The ferry has arrived");
+  expect(requests).not.toContain("Old arrival");
+  expect(requests).not.toContain("A previous bot reply");
+  expect(requests).not.toContain("send_message");
+  expect(requests).not.toContain(record.chatId);
+  expect(await db.select().from(schema.telegramUpdates)).toHaveLength(3);
+  await db
+    .update(schema.connectorConnections)
+    .set({ revokedAt: new Date() })
+    .where(eq(schema.connectorConnections.id, connectionId));
+  expect((await current()).connections).toHaveLength(0);
+  await tick(hour);
+  expect(fx.provider.calls).toHaveLength(2);
+});
+
+test("automatic permission checks run again between the plan, the actual read and the analysis", async () => {
+  for (const revoke of ["during-plan", "during-read", "on-stop"]) {
+    const x = await personal({ reply: () => ({ chunks: ['{"reads":[]}'] }) });
+    const { fx, db, p, save, tick, current, deps, userId, orgId, sent } = x;
+    await enableAnalysis(x);
+    p.sources.tools.mode = "auto";
+    const tools = [readTool("list_messages", { limit: { type: "number" } })];
+    let sentToTool = 0;
+    const invalidate = async () => {
+      await db.update(schema.customTools).set({ access: "off" }).where(eq(schema.customTools.orgId, orgId));
+    };
+    await addServer(x, tools, async () => ({
+      listTools: async () => tools,
+      close: async () => {},
+      callTool: async () => {
+        sentToTool++;
+        if (revoke === "during-read") await invalidate();
+        else if (revoke === "on-stop") await actInitiative(deps, orgId, userId, { op: "stop" });
+        return { content: '[{"text":"Restricted reply"}]', isError: false };
+      },
+    }));
+    const gateway = required(deps.gateway);
+    deps.gateway = {
+      stream: async (request) => {
+        if (revoke === "during-plan") await invalidate();
+        return gateway.stream(request);
+      },
+    };
+    await save(p);
+    await tick();
+    expect(sentToTool).toBe(revoke === "during-plan" ? 0 : 1);
+    expect(fx.provider.calls).toHaveLength(1);
+    expect((await current()).items).toHaveLength(0);
+    expect(JSON.stringify(await db.select().from(schema.initiativeProfiles))).not.toContain("Restricted reply");
+    expect(await sent()).toHaveLength(0);
+    await fx.close();
+    f = undefined;
+  }
+});
+
+test("automatic checks isolate an unavailable service and refresh the tool list when a connection changes", async () => {
+  const x = await personal({
+    reply: (r) => ({
+      chunks: [
+        JSON.stringify(JSON.parse(textOf(r.messages.at(-1)?.content ?? "")).menu ? { reads: [] } : { results: [] }),
+      ],
+    }),
+  });
+  const { db, fx, p, save, tick, current, deps } = x;
+  await enableAnalysis(x);
+  p.sources.tools.mode = "auto";
+  await save(p);
+  await tick();
+  expect(fx.provider.calls).toHaveLength(0);
+  const tools = [readTool("list_messages")];
+  const calls: string[] = [];
+  const connect: McpConnect = async (c) => ({
+    listTools: async () => tools,
+    close: async () => {},
+    callTool: async (name) => {
+      calls.push(name);
+      if (c.serverUrl.includes("/unavailable")) throw Error("private vendor error");
+      return { content: '[{"text":"Ferry ticket"}]', isError: false };
+    },
+  });
+  const first = await addServer(x, tools, connect);
+  await db
+    .update(schema.connectorConnections)
+    .set({ serverUrl: "https://server.example.com/unavailable", toolPrefix: "quiet" })
+    .where(eq(schema.connectorConnections.id, first.id));
+  await addServer(x, tools, connect);
+  await tick(cycle);
+  const info = await current();
+  expect(calls).toHaveLength(2);
+  expect(info.connections?.map((v) => v.state).sort()).toEqual(["error", "ready"]);
+  expect(info.overview.find((s) => s.source === "tools")?.status).toBe("limited");
+  expect(fx.provider.calls).toHaveLength(2);
+  expect(JSON.stringify(fx.provider.calls[1]?.request.messages)).toContain("Ferry ticket");
+  expect(JSON.stringify(info)).not.toContain("private vendor error");
+  const failed = required(info.connections?.find((s) => s.state === "error"));
+  p.sources.tools.exclude = [failed.id];
+  await save(p);
+  await tick();
+  expect(calls).toHaveLength(3);
+  expect((await current()).connections?.some((s) => s.state === "off")).toBe(true);
+  required(deps.connectors).interactiveHosts = new Set(["server.example.com"]);
+  await tick(hour);
+  expect(calls).toHaveLength(3);
 });

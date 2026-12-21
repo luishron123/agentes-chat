@@ -38,7 +38,7 @@
     "title": "Mode proactif",
     "summary": "Voir mes suivis",
     "section": "Rubrique",
-    "intro": "Même quand le chat est fermé, je peux suivre les sources choisies, préparer la suite et vous prévenir en cas de décision à prendre.",
+    "intro": "Je suis les changements même lorsque le chat est fermé et je vous signale les décisions utiles à prendre.",
     "overview": "Vue d’ensemble",
     "coverage": "Sources suivies",
     "timing": "Heures de silence",
@@ -156,7 +156,7 @@
     "lastRead": "Éléments · {{qty}} · {{at}}",
     "notRead": "Aucune lecture",
     "sourceNext": "Prochaine vérification · {{at}}. Valable jusqu’au {{until}}.",
-    "scopeHelp": "J’utilise uniquement les sources activées auxquelles vous avez encore accès.",
+    "scopeHelp": "J’utilise toutes les sources actives ensemble. Désactivez celles à exclure.",
     "research": "Consulter des pages publiques",
     "researchHelp": "Je consulte les pages indiquées sans poser de questions personnelles aux sites.",
     "urls": "Pages HTTPS publiques",
@@ -260,11 +260,13 @@
       "tasks": "Tâches",
       "routines": "Planifications",
       "work": "Travail en arrière-plan",
-      "mail": "E-mail",
+      "mail": "Messagerie intégrée",
       "documents": "Fichiers",
       "connected": "Agendas connectés",
       "web": "Pages publiques",
-      "notion": "Pages et tâches Notion"
+      "notion": "Pages et tâches Notion",
+      "agents": "Conversations avec d’autres agents",
+      "tools": "Connecteurs et serveurs MCP"
     },
     "about": {
       "conversation": "Seulement vos messages du chat privé principal. L’analyse du contexte nécessite l’IA.",
@@ -277,7 +279,9 @@
       "documents": "Titres et changements de version des fichiers accessibles.",
       "connected": "Nécessite une connexion approuvée à un agenda en lecture seule.",
       "web": "Changements aux adresses publiques saisies.",
-      "notion": "Je consulte uniquement les pages indiquées. Je conserve les titres et les versions, sans le texte ni les pièces jointes."
+      "notion": "Je consulte uniquement les pages indiquées. Je conserve les titres et les versions, sans le texte ni les pièces jointes.",
+      "agents": "Inclut vos messages et les réponses des agents dans les conversations principales. Les conversations isolées et confidentielles sont exclues.",
+      "tools": "Je détecte les outils disponibles et utilise uniquement les lectures autorisées utiles à la notification."
     },
     "reasons": {
       "new": "Nouveau fait",
@@ -355,7 +359,7 @@
     "reviewDraft": "Relire dans mon chat principal",
     "how": "Comment je peux aider",
     "dailyRange": "Tous les jours · {{range}} · {{zone}}",
-    "chooseSources": "Choisir les sources",
+    "chooseSources": "Sources et exceptions",
     "adjustTime": "Modifier les jours et heures",
     "notionPages": "Liens ou identifiants de pages",
     "notionHelp": "Choisissez un compte et indiquez jusqu’à 8 pages, une par ligne. Seuls les identifiants sont enregistrés.",
@@ -373,7 +377,16 @@
     "meanLead": "Délai moyen pour agir · {{minutes}} min",
     "ratings": "Vos avis",
     "ratedCount": "Utile · {{helpful}}\nInutile · {{unneeded}}\nTrop tard · {{missed}}",
-    "resolvedCount": "Éléments que vous avez marqués comme résolus"
+    "resolvedCount": "Éléments que vous avez marqués comme résolus",
+    "useAll": "Suivre toutes les sources ensemble",
+    "allHelp": "Je croise les échanges avec vos agents, les souvenirs vérifiés, les calendriers, les tâches et les connexions autorisées. L’IA peut recevoir des extraits et entraîner des frais.",
+    "internal": "Dans l’application",
+    "advanced": "Avancé",
+    "adjustSource": "Ajuster une source en détail",
+    "accounts": "Voir les comptes ({{qty}})",
+    "lookups": "Consultations · {{qty}}",
+    "currentMemory": "Inclure les souvenirs vérifiés antérieurs à l’activation",
+    "needsAnalysis": "Pour utiliser les outils, activez l’IA et vérifiez le budget dans les réglages des limites."
   },
   "callFinish": {
     "save": "Enregistrer les notes",

@@ -38,7 +38,7 @@
     "title": "Mode proaktif",
     "summary": "Tinjau pantauan saya",
     "section": "Bagian",
-    "intro": "Saat chat ditutup, saya bisa memantau sumber pilihanmu, menyiapkan langkah berikutnya, dan memberi tahu saat kamu perlu memutuskan.",
+    "intro": "Saya memantau perubahan meski obrolan ditutup dan memberi tahu Anda saat ada keputusan penting.",
     "overview": "Ringkasan",
     "coverage": "Sumber",
     "timing": "Jam tenang",
@@ -156,7 +156,7 @@
     "lastRead": "Jumlah item · {{qty}} · {{at}}",
     "notRead": "Belum dibaca",
     "sourceNext": "Pemeriksaan berikutnya · {{at}}. Berlaku hingga {{until}}.",
-    "scopeHelp": "Saya hanya memakai sumber yang kamu aktifkan dan masih bisa kamu akses.",
+    "scopeHelp": "Saya menggunakan semua sumber aktif bersama-sama. Matikan yang ingin Anda kecualikan.",
     "research": "Periksa halaman publik",
     "researchHelp": "Saya hanya membuka halaman berikut. Saya tidak mengirim pertanyaan pribadi ke situs web.",
     "urls": "Halaman HTTPS publik",
@@ -260,11 +260,13 @@
       "tasks": "Tugas",
       "routines": "Jadwal",
       "work": "Pekerjaan latar belakang",
-      "mail": "Surel",
+      "mail": "Email bawaan",
       "documents": "Dokumen",
       "connected": "Kalender terhubung",
       "web": "Halaman publik",
-      "notion": "Halaman dan tugas Notion"
+      "notion": "Halaman dan tugas Notion",
+      "agents": "Obrolan dengan agen lain",
+      "tools": "Konektor dan server MCP"
     },
     "about": {
       "conversation": "Hanya pesanmu di chat pribadi utama. Analisis konteks memerlukan AI.",
@@ -277,7 +279,9 @@
       "documents": "Judul dan perubahan versi file yang bisa diakses.",
       "connected": "Memerlukan koneksi kalender hanya baca yang disetujui.",
       "web": "Perubahan pada alamat publik yang kamu masukkan.",
-      "notion": "Saya hanya memeriksa halaman pilihanmu. Saya menyimpan judul dan versi tanpa isi halaman atau lampiran."
+      "notion": "Saya hanya memeriksa halaman pilihanmu. Saya menyimpan judul dan versi tanpa isi halaman atau lampiran.",
+      "agents": "Mencakup pesan Anda dan balasan agen di obrolan utama. Percakapan terpisah dan rahasia tidak disertakan.",
+      "tools": "Saya menemukan alat yang tersedia dan hanya menggunakan akses baca yang diizinkan dan berguna untuk pemberitahuan."
     },
     "reasons": {
       "new": "Fakta baru",
@@ -355,7 +359,7 @@
     "reviewDraft": "Tinjau di chat utama",
     "how": "Cara saya membantu",
     "dailyRange": "Setiap hari · {{range}} · {{zone}}",
-    "chooseSources": "Pilih sumber",
+    "chooseSources": "Sumber dan pengecualian",
     "adjustTime": "Ubah hari dan waktu",
     "notionPages": "Tautan atau ID halaman",
     "notionHelp": "Pilih satu akun dan masukkan hingga 8 halaman, satu per baris. Hanya ID halaman yang disimpan.",
@@ -373,7 +377,16 @@
     "meanLead": "Rata-rata waktu untuk bertindak · {{minutes}} mnt",
     "ratings": "Penilaian Anda",
     "ratedCount": "Berguna · {{helpful}}\nTidak diperlukan · {{unneeded}}\nTerlambat · {{missed}}",
-    "resolvedCount": "Anda tandai sebagai selesai"
+    "resolvedCount": "Anda tandai sebagai selesai",
+    "useAll": "Pantau semua sumber sekaligus",
+    "allHelp": "Saya menghubungkan obrolan dengan agen, ingatan terverifikasi, kalender, tugas, dan koneksi resmi. AI dapat menerima kutipan dan menimbulkan biaya.",
+    "internal": "Di aplikasi",
+    "advanced": "Lanjutan",
+    "adjustSource": "Sesuaikan detail satu sumber",
+    "accounts": "Lihat akun ({{qty}})",
+    "lookups": "Pencarian · {{qty}}",
+    "currentMemory": "Sertakan ingatan terverifikasi sebelum aktivasi",
+    "needsAnalysis": "Untuk menggunakan alat, aktifkan AI dan periksa anggaran di pengaturan batas."
   },
   "callFinish": {
     "save": "Simpan panggilan",

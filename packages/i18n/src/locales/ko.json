@@ -38,7 +38,7 @@
     "title": "선제 지원 모드",
     "summary": "내 추적 항목 검토",
     "section": "섹션",
-    "intro": "채팅을 닫아도 선택한 출처를 확인하고 다음 단계를 준비하다가 결정이 필요할 때 알려 드릴 수 있어요.",
+    "intro": "채팅을 닫아도 변경 사항을 살피고, 결정에 도움이 될 때 알려 드립니다.",
     "overview": "개요",
     "coverage": "출처",
     "timing": "알림 금지 시간",
@@ -156,7 +156,7 @@
     "lastRead": "{{qty}}개 · {{at}}",
     "notRead": "아직 읽지 않음",
     "sourceNext": "다음 확인 · {{at}}. {{until}}까지 유효해요.",
-    "scopeHelp": "직접 켰고 계속 접근할 수 있는 출처만 사용해요.",
+    "scopeHelp": "활성화된 출처를 함께 확인합니다. 제외하려는 항목은 끄세요.",
     "research": "공개 페이지 확인",
     "researchHelp": "아래에 지정한 페이지만 확인해요. 사이트에 개인적인 질문을 보내지 않아요.",
     "urls": "공개 HTTPS 페이지",
@@ -260,11 +260,13 @@
       "tasks": "작업",
       "routines": "일정",
       "work": "백그라운드 작업",
-      "mail": "이메일",
+      "mail": "앱 내 이메일",
       "documents": "문서",
       "connected": "연결된 캘린더",
       "web": "공개 페이지",
-      "notion": "Notion 페이지와 작업"
+      "notion": "Notion 페이지와 작업",
+      "agents": "다른 에이전트와의 채팅",
+      "tools": "커넥터 및 MCP 서버"
     },
     "about": {
       "conversation": "기본 비공개 채팅에서 직접 쓴 메시지만 사용해요. 맥락 분석에는 AI가 필요해요.",
@@ -277,7 +279,9 @@
       "documents": "접근할 수 있는 파일의 제목과 버전 변경 사항이에요.",
       "connected": "승인된 읽기 전용 캘린더 연결이 필요해요.",
       "web": "입력한 공개 주소의 변경 사항이에요.",
-      "notion": "지정한 페이지만 확인해요. 본문이나 첨부 파일 없이 제목과 버전만 저장해요."
+      "notion": "지정한 페이지만 확인해요. 본문이나 첨부 파일 없이 제목과 버전만 저장해요.",
+      "agents": "기본 채팅에서 보낸 메시지와 에이전트의 답변을 포함합니다. 별도 대화와 기밀 대화는 제외합니다.",
+      "tools": "사용 가능한 도구를 찾고 알림에 도움이 되는 허용된 읽기 작업만 수행합니다."
     },
     "reasons": {
       "new": "새로운 사실",
@@ -355,7 +359,7 @@
     "reviewDraft": "기본 채팅에서 검토",
     "how": "도와드릴 수 있는 일",
     "dailyRange": "매일 · {{range}} · {{zone}}",
-    "chooseSources": "출처 선택",
+    "chooseSources": "출처 및 예외",
     "adjustTime": "요일과 시간 편집",
     "notionPages": "페이지 링크 또는 ID",
     "notionHelp": "계정 하나를 선택하고 한 줄에 하나씩 최대 8페이지를 입력하세요. 페이지 ID만 저장해요.",
@@ -373,7 +377,16 @@
     "meanLead": "조치할 수 있는 평균 시간 · {{minutes}}분",
     "ratings": "내 평가",
     "ratedCount": "도움이 됨 · {{helpful}}\n필요 없었음 · {{unneeded}}\n너무 늦음 · {{missed}}",
-    "resolvedCount": "직접 해결로 표시한 항목"
+    "resolvedCount": "직접 해결로 표시한 항목",
+    "useAll": "모든 출처를 한 번에 확인",
+    "allHelp": "에이전트와의 채팅, 확인된 기억, 일정, 작업, 승인된 연결을 함께 살펴봅니다. AI에 일부 내용이 전송되고 요금이 발생할 수 있습니다.",
+    "internal": "앱 내",
+    "advanced": "고급",
+    "adjustSource": "출처별 세부 설정",
+    "accounts": "계정 보기({{qty}}개)",
+    "lookups": "조회 · {{qty}}",
+    "currentMemory": "활성화 전에 확인한 기억 포함",
+    "needsAnalysis": "도구를 사용하려면 AI를 켜고 한도 설정에서 예산을 확인하세요."
   },
   "callFinish": {
     "save": "통화 내용 저장",

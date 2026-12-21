@@ -38,7 +38,7 @@
     "title": "Tryb proaktywny",
     "summary": "Przejrzyj moje obserwacje",
     "section": "Sekcja",
-    "intro": "Gdy czat jest zamknięty, mogę śledzić wybrane źródła, przygotowywać kolejne kroki i dać znać, gdy potrzebna jest twoja decyzja.",
+    "intro": "Śledzę zmiany nawet przy zamkniętym czacie i daję znać, gdy warto coś zdecydować.",
     "overview": "Przegląd",
     "coverage": "Źródła",
     "timing": "Godziny ciszy",
@@ -156,7 +156,7 @@
     "lastRead": "Liczba elementów · {{qty}} · {{at}}",
     "notRead": "Jeszcze nic nie odczytano",
     "sourceNext": "Następna kontrola · {{at}}. Ważne do {{until}}.",
-    "scopeHelp": "Używam tylko włączonych źródeł, do których nadal masz dostęp.",
+    "scopeHelp": "Korzystam ze wszystkich aktywnych źródeł naraz. Wyłącz te, które chcesz pominąć.",
     "research": "Sprawdzaj publiczne strony",
     "researchHelp": "Sprawdzam wyłącznie poniższe strony. Nie wysyłam witrynom osobistych pytań.",
     "urls": "Publiczne strony HTTPS",
@@ -260,11 +260,13 @@
       "tasks": "Zadania",
       "routines": "Harmonogramy",
       "work": "Praca w tle",
-      "mail": "Poczta",
+      "mail": "Wbudowana poczta",
       "documents": "Dokumenty",
       "connected": "Połączone kalendarze",
       "web": "Publiczne strony",
-      "notion": "Strony i zadania w Notion"
+      "notion": "Strony i zadania w Notion",
+      "agents": "Czaty z innymi agentami",
+      "tools": "Łączniki i serwery MCP"
     },
     "about": {
       "conversation": "Tylko twoje wiadomości w głównym prywatnym czacie. Analiza kontekstu wymaga AI.",
@@ -277,7 +279,9 @@
       "documents": "Tytuły i zmiany wersji dostępnych plików.",
       "connected": "Wymaga zatwierdzonego połączenia z kalendarzem tylko do odczytu.",
       "web": "Zmiany pod podanymi przez ciebie adresami publicznymi.",
-      "notion": "Sprawdzam tylko wskazane strony. Zachowuję tytuły i wersje bez treści i załączników."
+      "notion": "Sprawdzam tylko wskazane strony. Zachowuję tytuły i wersje bez treści i załączników.",
+      "agents": "Obejmuje Twoje wiadomości i odpowiedzi agentów w głównych czatach. Oddzielne i poufne rozmowy są wykluczone.",
+      "tools": "Wykrywam dostępne narzędzia i korzystam tylko z dozwolonych odczytów przydatnych do powiadomienia."
     },
     "reasons": {
       "new": "Nowa informacja",
@@ -355,7 +359,7 @@
     "reviewDraft": "Sprawdź w moim głównym czacie",
     "how": "Jak mogę pomóc",
     "dailyRange": "Codziennie · {{range}} · {{zone}}",
-    "chooseSources": "Wybierz źródła",
+    "chooseSources": "Źródła i wyjątki",
     "adjustTime": "Zmień dni i godziny",
     "notionPages": "Łącza lub identyfikatory stron",
     "notionHelp": "Wybierz jedno konto i wpisz do 8 stron, po jednej w wierszu. Zapisywane są tylko identyfikatory stron.",
@@ -373,7 +377,16 @@
     "meanLead": "Średni czas na działanie · {{minutes}} min",
     "ratings": "Twoje oceny",
     "ratedCount": "Pomocna · {{helpful}}\nNiepotrzebna · {{unneeded}}\nZa późno · {{missed}}",
-    "resolvedCount": "Oznaczone przez Ciebie jako rozwiązane"
+    "resolvedCount": "Oznaczone przez Ciebie jako rozwiązane",
+    "useAll": "Śledź wszystkie źródła naraz",
+    "allHelp": "Łączę czaty z agentami, potwierdzone wspomnienia, kalendarze, zadania i autoryzowane połączenia. AI może otrzymywać fragmenty i generować koszty.",
+    "internal": "W aplikacji",
+    "advanced": "Zaawansowane",
+    "adjustSource": "Dostosuj szczegóły źródła",
+    "accounts": "Pokaż konta ({{qty}})",
+    "lookups": "Odczyty · {{qty}}",
+    "currentMemory": "Uwzględnij potwierdzone wspomnienia sprzed aktywacji",
+    "needsAnalysis": "Aby korzystać z narzędzi, włącz AI i sprawdź budżet w ustawieniach limitów."
   },
   "callFinish": {
     "save": "Zapisz połączenie",

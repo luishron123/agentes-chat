@@ -50,7 +50,8 @@ export interface NativeCall {
   connection: NativeConnection;
   http: typeof fetch;
   db: Database;
-  ctx: ToolContext;
+  /** Only present in an interactive agent run. A background read has no run or file access. */
+  ctx?: ToolContext;
   /** An uploaded Drive file by its id, read as the agent (refused when it may not read it). */
   file(id: string): Promise<NativeFile>;
   /** A link of ours to that file the vendor can fetch for an hour, or null when the internet can't reach this server. */

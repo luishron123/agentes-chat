@@ -2,7 +2,28 @@ import type { Source } from "@agenteschat/extensions/proactivity";
 import { z } from "zod";
 import { day, key, type Profile, type Signal } from "./policy";
 
+const report = z.object({
+  stamp: z.string(),
+  state: z.enum(["ready", "waiting", "limited", "missing", "error", "off"]),
+  reads: z.int().nonnegative(),
+  checkedAt: z.string().nullable(),
+  // Opaque handles and masked hints, never complete mailbox addresses, vendor ids or excerpts.
+  accounts: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      service: z.string().optional(),
+      read: z.boolean().optional(),
+      error: z.boolean().optional(),
+    }),
+  ),
+});
+export type ConnectionReport = z.infer<typeof report>;
 const cursor = z.object({
+  reports: z.record(z.string(), report).optional(),
+  inventory: z.string().optional(),
+  trigger: z.string().optional(),
+  turn: z.int().nonnegative().optional(),
   // Hashed indexes allow comparison without retaining source content.
   versions: z
     .record(

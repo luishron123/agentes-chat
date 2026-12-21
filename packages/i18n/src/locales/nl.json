@@ -38,7 +38,7 @@
     "title": "Proactieve modus",
     "summary": "Bekijk wat ik volg",
     "section": "Onderdeel",
-    "intro": "Als de chat gesloten is, kan ik de gekozen bronnen volgen, volgende stappen voorbereiden en je laten weten wanneer je iets moet beslissen.",
+    "intro": "Ik volg wijzigingen ook als de chat gesloten is en laat je weten wanneer je iets te beslissen hebt.",
     "overview": "Overzicht",
     "coverage": "Bronnen",
     "timing": "Stille uren",
@@ -156,7 +156,7 @@
     "lastRead": "Aantal · {{qty}} · {{at}}",
     "notRead": "Nog niet gelezen",
     "sourceNext": "Volgende controle · {{at}}. Geldig tot {{until}}.",
-    "scopeHelp": "Ik gebruik alleen ingeschakelde bronnen waar je nog bij kunt.",
+    "scopeHelp": "Ik gebruik alle actieve bronnen samen. Schakel uit wat je wilt overslaan.",
     "research": "Openbare pagina’s controleren",
     "researchHelp": "Ik bekijk alleen de aangegeven pagina’s. Ik stuur websites geen persoonlijke vragen.",
     "urls": "Openbare HTTPS-pagina’s",
@@ -260,11 +260,13 @@
       "tasks": "Taken",
       "routines": "Planningen",
       "work": "Achtergrondwerk",
-      "mail": "E-mail",
+      "mail": "Ingebouwde e-mail",
       "documents": "Documenten",
       "connected": "Gekoppelde agenda’s",
       "web": "Openbare pagina’s",
-      "notion": "Notion-pagina’s en taken"
+      "notion": "Notion-pagina’s en taken",
+      "agents": "Chats met andere agenten",
+      "tools": "Connectoren en MCP-servers"
     },
     "about": {
       "conversation": "Alleen je eigen berichten in de privéhoofdchat. Contextanalyse vereist AI.",
@@ -277,7 +279,9 @@
       "documents": "Titels en versiewijzigingen van toegankelijke bestanden.",
       "connected": "Vereist een goedgekeurde agendaverbinding met alleen leestoegang.",
       "web": "Wijzigingen op de opgegeven openbare adressen.",
-      "notion": "Ik controleer alleen de opgegeven pagina’s. Ik bewaar titels en versies zonder tekst of bijlagen."
+      "notion": "Ik controleer alleen de opgegeven pagina’s. Ik bewaar titels en versies zonder tekst of bijlagen.",
+      "agents": "Omvat je berichten en antwoorden van agenten in hoofdchats. Afzonderlijke en vertrouwelijke gesprekken blijven privé.",
+      "tools": "Ik zoek beschikbare hulpmiddelen en gebruik alleen toegestane leesacties die nuttig zijn voor een melding."
     },
     "reasons": {
       "new": "Nieuw feit",
@@ -355,7 +359,7 @@
     "reviewDraft": "Bekijken in mijn hoofdchat",
     "how": "Zo kan ik helpen",
     "dailyRange": "Elke dag · {{range}} · {{zone}}",
-    "chooseSources": "Bronnen kiezen",
+    "chooseSources": "Bronnen en uitzonderingen",
     "adjustTime": "Dagen en tijden bewerken",
     "notionPages": "Links of pagina-ID’s",
     "notionHelp": "Kies één account en voer maximaal 8 pagina’s in, één per regel. Alleen de pagina-ID’s worden opgeslagen.",
@@ -373,7 +377,16 @@
     "meanLead": "Gemiddelde tijd om te reageren · {{minutes}} min",
     "ratings": "Jouw beoordelingen",
     "ratedCount": "Nuttig · {{helpful}}\nOnnodig · {{unneeded}}\nTe laat · {{missed}}",
-    "resolvedCount": "Door jou als opgelost gemarkeerd"
+    "resolvedCount": "Door jou als opgelost gemarkeerd",
+    "useAll": "Alle bronnen tegelijk volgen",
+    "allHelp": "Ik combineer chats met je agenten, bevestigde herinneringen, agenda’s, taken en toegestane verbindingen. De AI kan fragmenten krijgen en kosten maken.",
+    "internal": "In de app",
+    "advanced": "Geavanceerd",
+    "adjustSource": "Eén bron in detail aanpassen",
+    "accounts": "Accounts bekijken ({{qty}})",
+    "lookups": "Raadplegingen · {{qty}}",
+    "currentMemory": "Bevestigde herinneringen van vóór activering meenemen",
+    "needsAnalysis": "Schakel AI in en controleer het budget bij de limieten om hulpmiddelen te gebruiken."
   },
   "callFinish": {
     "save": "Gesprek opslaan",

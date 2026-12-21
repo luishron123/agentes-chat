@@ -1,8 +1,9 @@
 import { and, eq, inArray, isNull, schema } from "@agenteschat/db";
 import { type InitiativePanel, type Source, sources } from "@agenteschat/extensions/proactivity";
 import { forPerson } from "./access";
-import { remoteSources, remotes } from "./external";
-import { EMPTY, nativeSources, type ReadContext, type Reading, readNative } from "./native";
+import { autoMail, remoteSources, remotes } from "./external";
+import { activeScopes, inventory } from "./inventory";
+import { EMPTY, nativeSources, otherRooms, type ReadContext, type Reading, readNative } from "./native";
 import { allowed, cleanText, cycle, type Detail, hour, inputAllowed, key, minute, type Signal } from "./policy";
 import { type Claim, context, type InitiativeDeps, validClaim } from "./service";
 import { indexOf, initialCursor, progress, type State, sourceCurrent } from "./state";
@@ -32,7 +33,7 @@ async function bounded<T>(fn: () => Promise<T>, ms: number) {
 }
 
 /** The same tombstones protect background work, manual linking, and projections before the next sweep. */
-async function exclusions(ctx: ReadContext) {
+export async function exclusions(ctx: ReadContext) {
   const w = schema.initiativeItems;
   const hidden = await ctx.db
     .select({ topic: w.topic })
@@ -97,6 +98,7 @@ export async function collect(deps: InitiativeDeps, claim: Claim, now: Date, nex
   const data: Collection = { signals: [], blocked: new Set(), partial: new Set(), skipped: new Set() };
   const suppressed = await exclusions(ctx);
   for (const source of activeSources(ctx)) {
+    if (source === "tools") continue; // Consulted after collecting context.
     if (!(await validClaim(deps.db, deps, claim))) return null;
     const cursor = next.readings[source] ?? initialCursor(ctx.enabledAt);
     const external = remoteSources.includes(source);
@@ -110,7 +112,12 @@ export async function collect(deps: InitiativeDeps, claim: Claim, now: Date, nex
       if (r.unavailable) data.blocked.add(source);
       else if (r.partial) data.partial.add(source);
       const status = r.unavailable ? "missing" : r.partial ? "limited" : "ready";
-      const signals = r.signals.filter((s) => !suppressed(s) && s.validUntil > +now);
+      const signals = r.signals.filter(
+        (s) =>
+          !suppressed(s) &&
+          s.validUntil > +now &&
+          (s.source !== "agents" || !s.origin || !suppressed({ source, ref: s.origin })),
+      );
       next.readings[source] = progress(cursor, now, nextAt, signals, status);
       data.signals.push(...signals);
     } catch {
@@ -139,7 +146,13 @@ export async function visibility(
   const denied = new Set<Source>();
   for (const source of new Set(needed)) {
     if (ctx.p.sources[source].mode === "off" && !opts.listing) continue;
-    if (remoteSources.includes(source)) {
+    if (source === "tools") {
+      const list = await inventory(ctx, deps);
+      if (opts.listing) for (const r of list) options.push({ source, id: r.id, label: cleanText(r.c.label) });
+      const ready = activeScopes(ctx, list, state);
+      if (!ready.size) denied.add(source);
+      for (const id of ready) scopes.add(id);
+    } else if (remoteSources.includes(source)) {
       const list = await remotes(ctx, deps, source, opts.listing);
       if (!list.length) denied.add(source);
       for (const remote of list) {
@@ -147,6 +160,12 @@ export async function visibility(
         options.push({ source, id: remote.id, label: remote.label });
       }
     } else if (nativeSources.includes(source) && ctx.p.sources[source].mode !== "off") {
+      if (source === "agents" && opts.listing && !opts.link) {
+        const rooms = await otherRooms(ctx);
+        if (!rooms) denied.add(source);
+        for (const r of rooms ?? []) options.push({ source, id: r.id, label: cleanText(r.name), group: true });
+        continue;
+      }
       const result = await readNative(ctx, source, opts.listing);
       if (result.unavailable) denied.add(source);
       if (opts.listing && !opts.link && !result.unavailable) {
@@ -199,7 +218,10 @@ export async function visibility(
       if (!e.external) return entries.get(indexOf(e))?.version === e.version;
       return (
         scopes.has(e.scope) &&
-        (e.source === "web" || ctx.p.sources[e.source].include.includes(e.scope)) &&
+        (e.source === "web" ||
+          e.source === "tools" ||
+          (e.source === "mail" && autoMail(ctx.p)) ||
+          ctx.p.sources[e.source].include.includes(e.scope)) &&
         sourceCurrent(state, e.source, ctx.now) &&
         state.readings[e.source]?.versions[indexOf(e)]?.version === e.version
       );

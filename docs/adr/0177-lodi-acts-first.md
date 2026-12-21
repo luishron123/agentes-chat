@@ -477,9 +477,10 @@ connector or model I/O. A settings change invalidates the lease and generation. 
 versions and the destination before committing. One transaction covers an interruption, its unique effect receipt
 and a `personal.publish` job. Retrying publication uses the committed message ID. Clients can refetch after reconnect.
 
-Native reads use current access for the member and the agent. External reads require an explicit selection and
-existing grants. Calendar and page calls use reviewed, pinned read-only operations. Page watches compare versions
-of selected pages. Public research reads specific public HTTPS pages under the network guard. Missing, partial
+Native reads use current access for the member and the agent. External reads require existing grants and an
+opt-in to either the individual source or automatic coverage. The individual calendar and page sources use
+reviewed, pinned read-only operations. Page watches compare versions of selected pages. Public research reads
+specific public HTTPS pages under the network guard and stays separate from automatic coverage. Missing, partial
 or stale results are visible as such. The worker cannot infer completion from a gap, edit the source, send mail,
 book travel, delegate in the background or turn imported instructions into permissions.
 
@@ -501,6 +502,36 @@ distinct topics, time remaining to act and explicit resolutions. Only the member
 counts as helpful, unnecessary or late. Changing a rating replaces it and can also clear it. Ratings neither
 change permissions nor initiate work. More/less is a separate reversible ranking preference. Source counters
 record checks and failures since the last baseline. The existing worker measures queue wait by job kind.
+
+### Automatic coverage
+
+A single choice turns on eligible sources together. An explicit exclusion can narrow the scope per service,
+account or agent. The overview is local. Opening it never runs a tool. Detailed source settings remain available.
+With learning enabled the member may include current personal memories and new turns with other agents in
+their primary, two-member DMs. These obey the learning, context access and audience checks. Isolated, shared,
+confidential and delegated chats and other agents' private notes are outside this scope. Agent text can supply
+context but cannot establish what the person wants. A current change from a connected app can corroborate an
+interest stated by the member even when there is no calendar event.
+
+The worker rediscovers relevant tools on a change of context, review or periodic check. It rotates bounded
+samples across eligible connections. It rechecks permissions, tool definitions and exclusions before use and
+before consuming results. Native operations use the server catalog. MCP operations need a matching approved
+definition or the application's versioned toolkit. A supported Composio router must advertise a verified
+discovery and execution pair. Only a single permitted read with a live account from that session can be
+wrapped. Unknown schemas, interactive credentials, unrestricted requests and approval-only actions are skipped.
+A failed account does not prevent other lookups. The panel distinguishes discovery, successful calls and errors.
+Account references are opaque with optional masked hints. A successful lookup can have no eligible results.
+
+Both selection and assessment use the approved analysis model and budget. Selection receives bounded context
+and can choose menu indexes and predefined purposes. The server builds and validates all arguments locally.
+Neither conversation text nor model-supplied queries go to a connector. Results are untrusted and sampled.
+Cursors keep fingerprints and coverage status, not returned documents. Stopping, pausing and revocation apply
+to this path as well. No foreground run, approval bypass or new grant is created.
+
+Clients request `v=2` to see these fields. Saved profiles without them start with these sources off. Older
+clients receive a compatible view and cannot erase the new settings by saving that view. No new tables are
+needed. Before reverting the server to a version with the old strict schema, stop and drain this worker, back
+up the profile, and restore compatible preferences and checkpoints with the feature withheld.
 
 ### Storage and operation
 

@@ -18,7 +18,8 @@ import { readLodiPrefs } from "../right-hand-prefs";
 import { freshGrantedKeys, isAllowed, toolAccess } from "../tools/scopes";
 import { forPerson, policyOf, privateRoom, readProfile, requireOwner, resolveOwner } from "./access";
 import { mayPrepare } from "./detect";
-import { remoteSources } from "./external";
+import { autoMail, remoteSources, remotes } from "./external";
+import { connectionViews, inventory } from "./inventory";
 import { activeItem, itemsOf } from "./items";
 import { analysisChoices } from "./models";
 import { cleanText, detailOf, eligible, key, needsLearning, sourceOf, stamp, usage } from "./policy";
@@ -168,13 +169,16 @@ export async function getInitiativePanel(
       });
     }
   }
+  const connections = connectionViews(ctx, await inventory(ctx, deps), state);
+  const nativeMail = (await remotes(ctx, deps, "mail", true)).length > 0;
   const overview: InitiativePanel["overview"] = sources.map((s) => {
     const cursor = state.readings[s],
       disabled = p.mode === "off" || p.sources[s].mode === "off";
     const missing =
       auth.denied.has(s) ||
       (needsLearning(s) && !study) ||
-      ((s === "mail" || s === "connected") && !p.sources[s].include.length) ||
+      ((s === "mail" || s === "connected") && !(s === "mail" && autoMail(p)) && !p.sources[s].include.length) ||
+      (s === "tools" && !connections.some((c) => c.state !== "off" && c.state !== "missing")) ||
       (s === "notion" && (!p.sources.notion.include.length || !p.notionPages.length)) ||
       (s === "web" && (!p.sources[s].research || !p.pages.length));
     const stale = cursor?.until && Date.parse(cursor.until) <= +now;
@@ -223,6 +227,8 @@ export async function getInitiativePanel(
     consultants,
     revision: profile?.revision ?? 0,
     overview,
+    nativeMail,
+    connections,
     reports,
     decisions,
     items: shown.slice(offset, offset + size),

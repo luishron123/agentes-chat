@@ -106,6 +106,7 @@ async function save(tx: Database, who: Person, prior: Profile | undefined, edit:
       reset ||
       a.mode === "off" ||
       key(a.include, a.exclude, a.lookbackDays) !== key(b.include, b.exclude, b.lookbackDays) ||
+      (source === "memory" && previous.currentMemory !== p.currentMemory) ||
       (source === "notion" && key(previous.notionPages) !== key(p.notionPages)) ||
       (source === "web" && key(previous.pages, a.research) !== key(p.pages, b.research))
     ) {
@@ -122,6 +123,15 @@ async function save(tx: Database, who: Person, prior: Profile | undefined, edit:
   } else if (p.aiUnlimited !== previous.aiUnlimited || p.dailyCents !== previous.dailyCents) {
     // A larger allowance unblocks pending work without charging again for material already processed.
     delete state.retry;
+  }
+  if (
+    state.readings.tools &&
+    (p.ai !== previous.ai ||
+      p.aiUnlimited !== previous.aiUnlimited ||
+      p.analysisBinding !== previous.analysisBinding ||
+      p.dailyCents !== previous.dailyCents)
+  ) {
+    delete state.readings.tools.next;
   }
   const fields = {
     mode: p.mode,
@@ -150,6 +160,7 @@ export async function saveInitiatives(
   orgId: string,
   userId: string,
   input: InitiativeEdit | "stop",
+  earlierClient = false,
 ) {
   const who = await requireOwner(deps.db, deps.selection, orgId, userId);
   const result = await deps.db.transaction(async (tx) => {
@@ -162,6 +173,12 @@ export async function saveInitiatives(
             preferences: { ...(prior ? policyOf(prior) : await defaults(tx, orgId, userId)), mode: "off" as const },
           }
         : initiativeEditSchema.parse(input);
+    if (earlierClient && input !== "stop") {
+      const p = prior ? policyOf(prior) : initialPreferences();
+      edit.preferences.sources.tools = p.sources.tools;
+      edit.preferences.sources.agents = p.sources.agents;
+      edit.preferences.currentMemory = p.currentMemory;
+    }
     return save(tx, who, prior, edit, clock(deps));
   });
   await changed(deps, who);

@@ -84,7 +84,7 @@
     "value": "Section"
   },
   "proactivity.intro": {
-    "value": "I can follow the sources you choose while the chat is closed, prepare next steps and let you know when you have a decision to make."
+    "value": "I follow changes even when chat is closed and let you know when you have a useful decision to make."
   },
   "proactivity.overview": {
     "value": "Overview"
@@ -414,7 +414,7 @@
     "value": "Next check · {{at}}. Valid through {{until}}."
   },
   "proactivity.scopeHelp": {
-    "value": "I only use sources you enable and can still access."
+    "value": "I use all active sources together. Turn off anything you want to leave out."
   },
   "proactivity.research": {
     "value": "Check public pages"
@@ -699,7 +699,7 @@
     "value": "Background work"
   },
   "proactivity.sources.mail": {
-    "value": "Email"
+    "value": "Built-in email"
   },
   "proactivity.sources.documents": {
     "value": "Documents"
@@ -963,7 +963,7 @@
     "value": "Every day · {{range}} · {{zone}}"
   },
   "proactivity.chooseSources": {
-    "value": "Choose sources"
+    "value": "Sources and exceptions"
   },
   "proactivity.adjustTime": {
     "value": "Edit days and times"
@@ -67352,5 +67352,44 @@
   },
   "callRecap.handDown": {
     "value": "(lowered their hand)"
+  },
+  "proactivity.sources.agents": {
+    "value": "Chats with other agents"
+  },
+  "proactivity.sources.tools": {
+    "value": "Connectors and MCP servers"
+  },
+  "proactivity.about.agents": {
+    "value": "Includes your messages and agent replies in main chats. Isolated and confidential conversations stay private."
+  },
+  "proactivity.about.tools": {
+    "value": "I discover available tools and use only permitted reads that may help with a notification."
+  },
+  "proactivity.useAll": {
+    "value": "Follow all sources together"
+  },
+  "proactivity.allHelp": {
+    "value": "I connect chats with your agents, verified memories, calendars, tasks and authorized connections. AI may receive excerpts and incur charges."
+  },
+  "proactivity.internal": {
+    "value": "In the app"
+  },
+  "proactivity.advanced": {
+    "value": "Advanced"
+  },
+  "proactivity.adjustSource": {
+    "value": "Adjust one source in detail"
+  },
+  "proactivity.accounts": {
+    "value": "View accounts ({{qty}})"
+  },
+  "proactivity.lookups": {
+    "value": "Lookups · {{qty}}"
+  },
+  "proactivity.currentMemory": {
+    "value": "Include verified memories from before activation"
+  },
+  "proactivity.needsAnalysis": {
+    "value": "To use tools, enable AI and check the budget under Adjust limits."
   }
 }

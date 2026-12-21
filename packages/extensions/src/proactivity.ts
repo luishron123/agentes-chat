@@ -3,7 +3,9 @@ import { z } from "zod";
 
 export const sources = [
   "conversation",
+  "agents",
   "memory",
+  "tools",
   "calendar",
   "tasks",
   "routines",
@@ -112,6 +114,21 @@ const sourcePolicy = z
     lookbackDays: z.int().min(0).max(30),
   })
   .refine((s) => new Set([...s.include, ...s.exclude]).size === s.include.length + s.exclude.length);
+const off = (): z.infer<typeof sourcePolicy> => ({
+  mode: "off",
+  delivery: null,
+  prepare: false,
+  research: false,
+  consult: false,
+  include: [],
+  exclude: [],
+  lookbackDays: 0,
+});
+// Earlier profiles granted neither chat sharing nor tool discovery. Never infer either from another source.
+const sourcePolicies = z.preprocess(
+  (raw) => (raw && typeof raw === "object" && !Array.isArray(raw) ? { agents: off(), tools: off(), ...raw } : raw),
+  z.record(z.enum(sources), sourcePolicy),
+);
 const categoryPolicy = z.strictObject({
   max: limit,
   muted: z.boolean(),
@@ -178,7 +195,8 @@ export const preferencesSchema = z
     delivery: z.enum(deliveryModes),
     pauseUntil: instant.nullable(),
     silentUntil: instant.nullable(),
-    sources: z.record(z.enum(sources), sourcePolicy),
+    sources: sourcePolicies,
+    currentMemory: z.boolean().default(false),
     categories: z.record(z.enum(categories), categoryPolicy),
     ai: z.boolean(),
     analysisModel: z.string().min(1).max(180).nullable(),
@@ -224,16 +242,8 @@ export function initialPreferences(timezone = "UTC"): InitiativePreferences {
     delivery: "now",
     pauseUntil: null,
     silentUntil: null,
-    sources: byKey(sources, () => ({
-      mode: "off",
-      delivery: null,
-      prepare: false,
-      research: false,
-      consult: false,
-      include: [],
-      exclude: [],
-      lookbackDays: 0,
-    })),
+    sources: byKey(sources, off),
+    currentMemory: false,
     categories: byKey(categories, () => ({ max: null, muted: false, allowQuiet: false, allowQuota: false })),
     ai: false,
     analysisModel: null,
@@ -246,6 +256,30 @@ export function initialPreferences(timezone = "UTC"): InitiativePreferences {
     leadMinutes: 90,
     toleranceMinutes: 20,
   };
+}
+
+// One explicit opt-in. Keep existing restrictions, delivery choices, pauses and spending limits.
+// Public URLs, hand-picked pages and preparation or write permissions are never added by this shortcut.
+export const automaticSources = [
+  "conversation",
+  "agents",
+  "memory",
+  "tools",
+  "calendar",
+  "tasks",
+  "documents",
+  "routines",
+  "work",
+  "mail",
+] as const;
+export function automaticCoverage(p: InitiativePreferences, learning: boolean): InitiativePreferences {
+  const rules = { ...p.sources };
+  for (const source of automaticSources) {
+    if (!learning && ["conversation", "agents", "memory"].includes(source)) continue;
+    const rule = rules[source];
+    if (rule.mode === "off") rules[source] = { ...rule, mode: "auto" };
+  }
+  return { ...p, sources: rules, currentMemory: learning || p.currentMemory };
 }
 
 export const initiativeEditSchema = z.strictObject({
@@ -369,6 +403,29 @@ export const panelSchema = z.object({
       }),
     )
     .optional(),
+  // A local projection. Opening settings never connects or performs a lookup.
+  nativeMail: z.boolean().optional(),
+  connections: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        state: z.enum(["ready", "waiting", "limited", "missing", "error", "off"]),
+        reads: z.number(),
+        checkedAt: z.string().nullable(),
+        accounts: z.array(
+          z.object({
+            id: z.string(),
+            label: z.string(),
+            included: z.boolean(),
+            service: z.string().optional(),
+            read: z.boolean().optional(),
+            error: z.boolean().optional(),
+          }),
+        ),
+      }),
+    )
+    .optional(),
   usedToday: z.number(),
   usedWeek: z.number(),
   overview: z.array(
@@ -424,6 +481,32 @@ export const panelSchema = z.object({
   hasMuted: z.boolean(),
   decisionMore: z.boolean(),
 });
+/** Unrefreshed clients have a strict preferences object and a closed source enum. Their
+ * projection must omit the new controls and items based on them. */
+const legacySources = z.enum(sources).exclude(["tools", "agents"]);
+const { currentMemory: _currentMemory, ...earlier } = preferencesSchema.shape;
+export const panelResponseSchema = z.union([
+  panelSchema,
+  panelSchema.extend({
+    preferences: z.strictObject({ ...earlier, sources: z.record(legacySources, sourcePolicy) }),
+  }),
+]);
+export function earlierPanel(panel: InitiativePanel) {
+  const { connections: _connections, nativeMail: _mail, preferences, ...rest } = panel;
+  const { currentMemory: _memory, sources: rules, ...p } = preferences;
+  const { tools: _tools, agents: _agents, ...sources } = rules;
+  const old = (s: Source) => s !== "tools" && s !== "agents";
+  const items = rest.items.filter((item) => old(item.source) && item.references.every((r) => old(r.source)));
+  return {
+    ...rest,
+    preferences: { ...p, sources },
+    items,
+    total: rest.total - (rest.items.length - items.length),
+    options: rest.options.filter((o) => old(o.source)),
+    overview: rest.overview.filter((o) => old(o.source)),
+    decisions: rest.decisions.filter((d) => d.category !== "tools" && d.category !== "agents"),
+  };
+}
 export const browsingSchema = z.object({
   offset: z.coerce.number().int().min(0).max(100000).optional(),
   scopeOffset: z.coerce.number().int().min(0).max(100000).optional(),

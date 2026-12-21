@@ -59,6 +59,7 @@ import { type AgentColorName, gradientOf, mentionTone, mixHex } from "@agentesch
 import { WALLPAPER_LIFT } from "@agenteschat/ui/sky/wallpaper";
 import type { TFunction } from "i18next";
 import type { AppColors, Scheme } from "@/ui/palette";
+import { type AppHref, chatHref } from "../links/logic";
 import { agentLook, previewOf } from "../shared/logic";
 import type { AskKind, AwayAsk } from "./ask-store";
 import { continuesReply } from "./media";
@@ -1806,6 +1807,15 @@ export function blocksOf(body: string): Block[] {
   return blocks;
 }
 
+/**
+ * Whether a message's words end in a line of words (a paragraph or a list item), where a bubble's time can stand on
+ * its last line (`MessageText`'s `stamp`). Code, a table, a quote or a closed block end it otherwise.
+ */
+export const endsInWords = (body: string) => {
+  const last = blocksOf(body).at(-1)?.kind;
+  return last === "paragraph" || last === "bullet";
+};
+
 function plainBlocks(body: string): Block[] {
   const out: Block[] = [];
   if (!body.includes("```")) {
@@ -1975,3 +1985,7 @@ export const lineOwnItem = (id: string) => lineOwn.get(id);
 export function keepLineItems(items: readonly ConsultPairItem[]) {
   for (const x of items) lineOwn.set(x.id, x);
 }
+
+/** Where a talk row's tap goes when it is an agent's @mention in a channel: the mention, where it was written. */
+export const talkMentionHref = (notice: TalkNotice): AppHref | null =>
+  notice.mention ? chatHref(notice.mention.channelId, notice.mention.threadId, notice.mention.messageId) : null;

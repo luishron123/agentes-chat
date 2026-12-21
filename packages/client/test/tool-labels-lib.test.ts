@@ -5,8 +5,8 @@ import { checkLocale } from "@agenteschat/i18n/testing";
 import i18next, { type TFunction } from "i18next";
 import identical from "../../i18n/test/identical.json";
 import type { Approval } from "../src/index";
-import { toolActivity } from "../src/lib/activity";
-import { approvalDetail } from "../src/lib/approval-review";
+import { activityVerb, toolActivity } from "../src/lib/activity";
+import { approvalDetail, approvalPlace } from "../src/lib/approval-review";
 import { actionName, approvalRuleWords, approvalTitle, approveAlwaysWords } from "../src/lib/approval-words";
 import { catalogLabel, labelIsName, toolKey } from "../src/lib/tool-labels";
 import { partsOf, toolName } from "../src/lib/tool-review";
@@ -150,6 +150,7 @@ describe("tool names where people see them", () => {
   test("coding activity and approvals keep their localized words across connections", () => {
     const operations = [
       "coding_projects",
+      "import_coding_project",
       "start_coding_task",
       "coding_task_status",
       "send_coding_message",
@@ -180,10 +181,38 @@ describe("tool names where people see them", () => {
     }
   });
 
+  test("an import approval distinguishes cloning from adding a folder and keeps the absolute path off the card", () => {
+    const tool = "import_coding_project__t3_0123456789abcdef";
+    const activity = toolActivity(tool);
+    expect(activityVerb(pt, activity)).toBe("adicionando um projeto");
+    expect(stepLabel(pt, { ...activity, tool }, "pt-BR")).toBe("Adicionou um projeto");
+    const path = "/home/example/projects/store";
+    const request = approval({
+      tool,
+      connector: "custom:c1",
+      scope: "custom:c1:write",
+      title: "T3 Code · Register project",
+      params: { path },
+      detail: "store",
+    });
+    expect(approvalTitle(pt, request)).toBe("Adicionar projeto");
+    expect(approvalPlace(request)).toBe("store");
+    const clone = {
+      ...request,
+      title: "T3 Code · Clone and register",
+      params: { path, repository: "https://github.com/example/store" },
+      detail: "github.com/example/store · store",
+    };
+    expect(approvalTitle(pt, clone)).toBe("Clonar e adicionar projeto");
+    expect(approvalTitle(en, clone)).toBe("Clone and add a project");
+    expect(approvalDetail(clone)).toBe(clone.detail);
+  });
+
   test("similar names and incomplete routes keep their own identity", () => {
     for (const tool of [
       "create_issue__t3_0123456789abcdef",
       "github_start_coding_task__t3_0123456789abcdef",
+      "import_coding_project__t3_0123456789abcdef_extra",
       "start_coding_task__other_0123456789abcdef",
       "start_coding_task__t3_0123456789abcde",
       "start_coding_task__t3_0123456789ABCDEF",

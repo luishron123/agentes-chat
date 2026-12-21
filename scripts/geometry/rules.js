@@ -1237,9 +1237,9 @@
         }
       }
     },
-    /** A bubble's status fits its body. Its hover clock fits the row even before it fades in. */
+    /** A bubble's status and the time in it fit their box. Its hover clock fits the row even before it fades in. */
     stampout(out) {
-      for (const stamp of document.querySelectorAll(".ac-msg__stamp, .ac-msg__bubble-time")) {
+      for (const stamp of document.querySelectorAll(".ac-msg__stamp, .ac-msg__bubble-time, .ac-msg__in-time")) {
         const s = stamp.getBoundingClientRect();
         if (!s.width || !s.height) continue;
         const b = stamp.parentElement.getBoundingClientRect();
@@ -1255,9 +1255,9 @@
           });
       }
     },
-    /** Even when revealed on hover, the clock in the opposite margin must clear the words. */
+    /** The time in a bubble, and the clock in the opposite margin even when revealed on hover, clear the words. */
     stampover(out) {
-      for (const stamp of document.querySelectorAll(".ac-msg__stamp, .ac-msg__bubble-time")) {
+      for (const stamp of document.querySelectorAll(".ac-msg__stamp, .ac-msg__bubble-time, .ac-msg__in-time")) {
         if (style(stamp).position !== "absolute") continue;
         const s = stamp.getBoundingClientRect();
         if (!s.width || !s.height) continue;
@@ -1852,8 +1852,9 @@
       }
     },
     /**
-     * A ring (an inset shadow, an outline, a border on both sides of a corner) whose corner meets the rounded inside
-     * corner of the box clipping it is rounded as much, or the clip cuts it there. A row filled at rest (selected,
+     * A ring (an inset shadow, an outline, a border on both sides of a corner, a masked line like an agent's aura) whose
+     * corner meets the rounded inside corner of the box clipping it is rounded exactly as much: less and the clip cuts
+     * it there, more and it curves off the corner, leaving what the box shows past it. A row filled at rest (selected,
      * current) inside a rounded box, clear of its edges, has rounded corners of its own.
      */
     corner(out) {
@@ -1866,7 +1867,10 @@
       for (const el of document.body.querySelectorAll("*")) {
         if (!seen(el) || el.closest("svg")) continue;
         const s = style(el);
-        const ringed = s.boxShadow.includes("inset") || (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0);
+        const ringed =
+          s.boxShadow.includes("inset") ||
+          (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) ||
+          (s.maskImage !== "none" && /exclude|xor/.test(s.maskComposite || s.webkitMaskComposite || ""));
         const lined = (side) => parseFloat(s[`border${side}Width`]) > 0 && s[`border${side}Style`] !== "none";
         const rung = CORNERS.filter(([, v, h]) => ringed || (lined(v) && lined(h)));
         const clip = rung.length ? clipperOf(el) : null;
@@ -1885,7 +1889,7 @@
             const want = parseFloat(cs[`border${name}Radius`]) - parseFloat(cs[`border${v}Width`]);
             if (!(want > 0.5) || Math.abs(at[v] - edge[v]) > 1 || Math.abs(at[h] - edge[h]) > 1) continue;
             const own = parseFloat(s[`border${name}Radius`]);
-            if (own < want - 0.5)
+            if (Math.abs(own - want) > 0.5)
               out.push({ rule: "corner", node: el, el: sig(el), box: sig(clip), side: name, px: own, want });
           }
         }

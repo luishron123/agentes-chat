@@ -1740,40 +1740,18 @@ html:not([data-pointer]) .ac-face-edit:focus-visible {
   width: var(--name-face);
   height: var(--name-face);
 }
-/* On the words' first line, whatever their size. */
-.ac-msg__gutter-time {
-  font-size: max(11px, calc(var(--msg-text) - 3px));
-  line-height: var(--msg-line);
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  visibility: hidden;
-  /* Unseen, it takes no room either: its line hangs past a row with nothing in it yet (a card still loading), and the
-     last row in the list would scroll the list by what hangs. */
-  content-visibility: hidden;
-}
-.ac-msg--grouped:hover .ac-msg__gutter-time,
-html:not([data-pointer]) .ac-msg--grouped:focus-within .ac-msg__gutter-time {
-  visibility: visible;
-  content-visibility: visible;
-}
 /*
- * A grouped row's receipt in its gutter: on hover or focus with its time, as quiet as the time at rest (the group's
- * first row shows its own always), on the words' first line, its end 4px short of them (into the row's gap). The time
- * shows on its left, overflowing the gutter leftwards, capped at 12px so at the larger text sizes it stays inside the
- * row's own padding. Never on two lines: the gutter gets the clock without its day period (`gutterTime`), which fits
- * in every language. Hidden by opacity, not visibility, so the keys still reach its popover (the row's focus shows it).
+ * A grouped row's receipt in its gutter: on hover or focus, as quiet as a time at rest (the group's first row shows its
+ * own always), on the words' first line, its end 4px short of them (into the row's gap). The row's time is in its bar
+ * (`.ac-msg__bar-time`). Hidden by opacity, not visibility, so the keys still reach its popover (the row's focus shows
+ * it).
  */
 .ac-msg__gutter--aside {
   justify-content: flex-end;
   align-items: flex-start;
-  gap: var(--space-1);
 }
 .ac-msg__gutter--aside > * {
   flex: none;
-}
-.ac-msg__gutter--aside > .ac-msg__gutter-time {
-  font-size: min(12px, max(11px, calc(var(--msg-text) - 3px)));
 }
 .ac-msg__gutter--aside > .ac-msg__aside {
   margin-right: calc(var(--space-1) - var(--space-3));
@@ -5598,6 +5576,41 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
   opacity: 1;
   pointer-events: auto;
 }
+/*
+ * A grouped row's time, first in its bar (`MessageBarTime`): the row has no name's line, and the bar stands where a time
+ * on its first line would. Words, not a button: the bar's height, its own side padding, the full date on hover.
+ */
+.ac-msg__bar-time {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--space-2) var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+/* A row with no bar (a conversation I only read): the time alone where the bar would stand, on hover. */
+.ac-msg__bar-alone {
+  position: absolute;
+  top: var(--msg-block);
+  inset-inline-end: var(--msg-inline);
+  display: flex;
+  line-height: var(--msg-line);
+  opacity: 0;
+  pointer-events: none;
+}
+.ac-msg__bar-alone > .ac-msg__bar-time {
+  padding: 0;
+}
+.ac-msg:has(.ac-msg__actions) .ac-msg__bar-alone {
+  display: none;
+}
+.ac-msg--grouped:hover .ac-msg__bar-alone,
+html:not([data-pointer]) .ac-msg--grouped:focus-within .ac-msg__bar-alone {
+  opacity: 1;
+  pointer-events: auto;
+}
 .ac-msg__reaction-count {
   font-size: 12px;
 }
@@ -8125,6 +8138,14 @@ html:not([data-pointer]) .ac-seg__item:focus-visible {
 .ac-menu__heading--plain > .ac-icon {
   margin-inline: 1px;
 }
+/* One line at any width: a long address gives way with an ellipsis, its whole text in the heading's title. */
+.ac-menu__heading--plain,
+.ac-menu__heading--plain > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ac-menu__separator {
   margin: 4px var(--menu-item-px);
 }
@@ -9008,6 +9029,27 @@ html:not([data-pointer]) .ac-msg:focus-within .ac-msg__actions,
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* One that opens its page (the post it came from): the house link's quiet underline under the words alone. */
+a.ac-msg__via,
+.ac-msg__mark > a.ac-msg__via {
+  text-decoration: none;
+  cursor: pointer;
+}
+a.ac-msg__via > .ac-msg__via-label {
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+}
+a.ac-msg__via:hover {
+  color: var(--ink2);
+}
+a.ac-msg__via:hover > .ac-msg__via-label {
+  text-decoration-color: currentColor;
+}
+/* The dot after the words is no part of the link's line. */
+a.ac-msg__via .ac-msg__via-label::after {
+  display: inline-block;
+}
 /* In the head it moves to a line of its own, with the time, before it breaks a name. */
 .ac-msg__head > .ac-msg__mark:has(> .ac-msg__via) {
   flex: none;
@@ -9459,6 +9501,105 @@ article.ac-msg[data-bare]:has(> .ac-msg__body > .ac-msg__bubble-head:only-child 
 .ac-msg__bubble-time .ac-msg__time {
   font-size: var(--text-xs);
   color: var(--muted);
+}
+/*
+ * The time in a bubble with words, after them at its bottom end, the receipt beside it (where a phone's chat puts it),
+ * always seen: on the words' last line when it has room, else on a line of its own, never over a word. The last
+ * paragraph or list item ends in a hidden copy of the time (`--msg-stamp`, `Message`'s `timeText`) and the receipt's
+ * room, so that line breaks before the time rather than running under it. A bubble that ends in anything else (code, a
+ * table, a voice note, "Ver mais") keeps a line for it under that. Its ink is the bubble's own, quieter, so it reads on
+ * every tone of mine.
+ */
+.ac-msg__in-time {
+  position: absolute;
+  inset-inline-end: var(--bubble-x);
+  bottom: var(--space-2);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  height: var(--msg-line);
+  font-size: var(--text-xs);
+  line-height: var(--space-4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+  user-select: none;
+}
+.ac-msg__in-time .ac-msg__time {
+  font-size: inherit;
+}
+.ac-msg__in-time > .ac-msg__aside {
+  display: flex;
+  gap: var(--space-1);
+}
+.ac-msg__in-time .ac-receipt__check,
+.ac-msg__in-time .ac-receipt__check:has(> .ac-icon:only-child) {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  padding: 0;
+}
+.ac-msg__in-time .ac-msg__time,
+.ac-msg__in-time > .ac-msg__aside,
+.ac-msg__in-time .ac-receipt,
+.ac-msg__in-time .ac-receipt__check {
+  color: inherit;
+}
+.ac-msg__in-time .ac-receipt__check:hover {
+  color: var(--own-words, var(--ink));
+}
+/* A failed send keeps its red, the only failure cue in the bubble: a lighter red on my dark bubbles, a darker one on a
+   light ink bubble (the dark theme's). */
+.ac-msg__in-time .ac-receipt__check[data-state-kind="failed"] {
+  color: var(--danger);
+}
+.ac-msg--own:is([data-tone="strong"], [data-tone="ink"]) .ac-msg__in-time .ac-receipt__check[data-state-kind="failed"] {
+  color: var(--on-dark-danger);
+}
+[data-theme="dark"] .ac-msg--own[data-tone="ink"] .ac-msg__in-time .ac-receipt__check[data-state-kind="failed"] {
+  color: var(--call-end);
+}
+.ac-msg__in-time .ac-receipt__check .ac-icon {
+  width: 14px;
+  height: 14px;
+}
+.ac-msg__in-time .ac-receipt__check .ac-avatar {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+.ac-msg__text[data-stamp] > .md > p:last-child::after,
+.ac-msg__text[data-stamp] > .md > :is(ul, ol):last-child > li:last-child::after {
+  content: var(--msg-stamp);
+  display: inline-block;
+  padding-inline-start: calc(var(--space-2) + var(--stamp-marks, 0px));
+  font-size: var(--text-xs);
+  line-height: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  visibility: hidden;
+  user-select: none;
+}
+.ac-msg__text[data-stamp]:has(> .ac-msg__in-time .ac-receipt__check) {
+  --stamp-marks: calc(var(--space-1) + var(--space-4));
+}
+.ac-msg__text[data-stamp]:has(> .ac-msg__in-time .ac-receipt .ac-receipt__check):has(
+  > .ac-msg__in-time .ac-receipt__seen .ac-receipt__check
+) {
+  --stamp-marks: calc(2 * (var(--space-1) + var(--space-4)));
+}
+.ac-msg__text[data-stamp]:not(:has(> .md > :is(p, ul, ol):last-child)),
+.ac-msg__text[data-stamp]:has(
+  > .md ~ :not(.msg-clip__foot[hidden], .ac-msg__in-time, .ac-msg__bubble-face, .ac-msg__aside, .ac-visually-hidden)
+) {
+  padding-bottom: calc(var(--space-2) + var(--msg-line));
+}
+/* With the time in my bubble, only the bar stands left of it: the bubble may take the rest. */
+@media not ((hover: none) or (pointer: coarse)) {
+  @container ac-bubble (min-width: 480px) {
+    .ac-msg--own[data-look="bubbles"] > .ac-msg__body:has(> .ac-msg__text > .ac-msg__in-time) {
+      --own-max: min(var(--bubble-w), 100% - 96px);
+    }
+  }
 }
 /*
  * A receipt in bubbles is never on the words: it shows with the time, on hover, keyboard focus or a long press, and
@@ -17212,8 +17353,10 @@ html:not([data-pointer]) .ac-resize:focus-visible::after {
   display: grid;
   place-items: center;
   min-height: 0;
-  /* A smaller window sets `--call-tile-r` so its tiles' corners stay concentric with its own. */
-  border-radius: var(--call-tile-r, var(--radius-section));
+  /* A smaller window sets `--call-tile-r` so its tiles' corners stay concentric with its own. Whatever draws along the
+     tile's edge (its rings, the aura) takes its corner from `--tile-r`. */
+  --tile-r: var(--call-tile-r, var(--radius-section));
+  border-radius: var(--tile-r);
   background: var(--sunken);
 }
 .ac-call-tile::after {
@@ -17365,7 +17508,7 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
   position: absolute;
   inset: var(--tile-aura);
   z-index: var(--z-lifted);
-  border-radius: calc(var(--radius-section) - var(--tile-aura));
+  border-radius: calc(var(--tile-r) - var(--tile-aura));
   pointer-events: none;
 }
 /* On the agent's own sky its own tones barely show: a light line with a white light running round it, the tile's
@@ -17373,6 +17516,9 @@ html:not([data-pointer]) .ac-call-tile__muted:focus-visible {
 .ac-call-tile__aura > .ac-aura,
 [data-theme="dark"] .ac-call-tile__aura > .ac-aura {
   --aura-width: var(--tile-aura);
+  /* Its box reaches the tile's edge, so its corner is the tile's: inherited from the box inside, the line would curve
+     off the tile's corner and leave the picture showing past it. */
+  border-radius: var(--tile-r);
   --aura-glow: var(--on-dark);
   --aura-glow-alpha: 0.45;
   --aura-sweep:

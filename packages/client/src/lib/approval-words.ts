@@ -1,3 +1,4 @@
+import { codingToolBaseName } from "@agenteschat/providers/coding";
 import type { TFunction } from "i18next";
 import type { Approval, ApprovalCoverView, ApprovalRule, CardDelegate } from "../api/types";
 import type { AgentOwnerLike } from "./agent-owner";
@@ -222,6 +223,8 @@ function wordedTitle(t: TFunction, approval: TitledApproval): string | null {
   const inner = innerTool(approval);
   if (inner) return toolName(t, doneParts(inner, false) ?? AS_WRITTEN, inner);
   const p = approval.params ?? {};
+  if (codingToolBaseName(approval.tool) === "import_coding_project")
+    return p.repository ? t("approval.titles.clone_coding_project") : t("toolNames.label.import_coding_project");
   if (OWN_TITLES.has(plainGitTool(approval.tool)))
     return t(`approval.titles.${plainGitTool(approval.tool)}`, {
       language: say(p.language),

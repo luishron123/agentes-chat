@@ -621,6 +621,8 @@ export interface FakeState {
    */
   surface?: {
     name: string;
+    /** The surface's id, when it isn't the lower-cased name (a name that is a symbol). */
+    id?: string;
     /** `app`: listed as a surface whose replies stay in the app (ADR 0322), alone in `surfaces`. */
     reply?: "app";
     allowed?: boolean;
@@ -2535,7 +2537,8 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
         const sf = state.surface;
         if (sf?.reply === "app") {
           const { name, reply, links, workspaces = [] } = sf;
-          const entry = { id: name.toLowerCase(), name, reply, allowed: sf.allowed ?? true, links, workspaces };
+          const id = sf.id ?? name.toLowerCase();
+          const entry = { id, name, reply, allowed: sf.allowed ?? true, links, workspaces };
           return { surfaces: [entry], surface: null, allowed: false, links: [] };
         }
         return sf

@@ -45,6 +45,7 @@ import {
   type Message,
   markStopping,
   noteCaptchaAttempt,
+  noteCaptchaRunFinished,
   type OpenConsult,
   openConversation,
   quietRunsByChannel,
@@ -347,6 +348,9 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
     // A comment on a picture, a video or a PDF was resolved or opened again (ADR 0208): its line and its pin follow.
     case "message.resolved":
       cacheResolved(qc, orgId, event.channelId, event.messageId, event.resolved);
+      break;
+    case "run.finished":
+      noteCaptchaRunFinished(event);
       break;
     case "message.reactions":
       cacheReactions(qc, orgId, channelId, event.messageId, event.reactions);

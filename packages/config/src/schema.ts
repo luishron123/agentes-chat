@@ -1635,6 +1635,10 @@ export const envVars = {
             z
               .object({
                 token: z.string().min(32, "each token must be at least 32 characters"),
+                id: z
+                  .string()
+                  .regex(/^[a-z0-9][a-z0-9_-]{0,31}$/, "lower-case letters, digits, - and _, at most 32")
+                  .optional(),
                 name: z.string().trim().min(1).max(32),
                 openUrl: z
                   .url({ protocol: /^https$/ })
@@ -1647,10 +1651,10 @@ export const envVars = {
           .optional(),
       ),
     description:
-      'More chat surfaces beside the one of `SURFACE_*` (ADR 0322), as a JSON array of `{ "token", "name", "openUrl", "only"?, "reply"? }`: each one\'s own bridge token (at least 32 characters, different from every other token), name, open address and list of who may link it, as `SURFACE_BRIDGE_TOKEN`, `SURFACE_NAME`, `SURFACE_OPEN_URL` and `SURFACE_ONLY` set them for the first one. The token a call to `/api/surface/v1` carries says which surface it speaks for. `reply` says where the assistant\'s answers are read: `chat` (default) on the surface, as for `SURFACE_*`; `app` in the apps alone, for a public place such as a social network: nothing is ever sent there, and its service only links people, posts their messages and ends links. A server bridges at most one `chat` surface, `SURFACE_*` counted. Names must differ in their lower-cased form, which stored links are keyed by. Unset (default): only `SURFACE_*`, if set.',
+      'More chat surfaces beside the one of `SURFACE_*` (ADR 0322), as a JSON array of `{ "token", "id"?, "name", "openUrl", "only"?, "reply"? }`: each one\'s own bridge token (at least 32 characters, different from every other token), name, open address and list of who may link it, as `SURFACE_BRIDGE_TOKEN`, `SURFACE_NAME`, `SURFACE_OPEN_URL` and `SURFACE_ONLY` set them for the first one. The token a call to `/api/surface/v1` carries says which surface it speaks for. `reply` says where the assistant\'s answers are read: `chat` (default) on the surface, as for `SURFACE_*`; `app` in the apps alone, for a public place such as a social network: nothing is ever sent there, and its service only links people, posts their messages and ends links. A server bridges at most one `chat` surface, `SURFACE_*` counted. `id` is what stored links are keyed by: lower-case letters, digits, `-` and `_`, the lower-cased name when absent (required when the name is not plain ASCII), so a name a person reads differently from its key (a symbol, capitals) keeps the links when it changes. A surface already in use that adds `id` sets it to its lower-cased name of before, or its links, codes and messages\' `meta.via` stay behind. Ids differ from each other and from the lower-cased `SURFACE_NAME`. Unset (default): only `SURFACE_*`, if set.',
     section: "Chat surfaces",
     example:
-      '[{"token":"<output of openssl rand -base64 48>","name":"Example Social","openUrl":"https://bridge.example.com/link?code={text}","reply":"app"}]',
+      '[{"token":"<output of openssl rand -base64 48>","id":"social","name":"Example Social","openUrl":"https://bridge.example.com/link?code={text}","reply":"app"}]',
     secret: true,
   },
   SUPPORT_EMAIL: {

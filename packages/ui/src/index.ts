@@ -286,6 +286,7 @@ export {
 export {
   DayDivider,
   Message,
+  MessageBarTime,
   MessageBubbleEnd,
   type MessageLook,
   MessageLookContext,

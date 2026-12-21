@@ -13,7 +13,7 @@ export function isCodingApp(value: unknown): value is CodingAppId {
 }
 
 const ROUTED_TOOL =
-  /^(coding_projects|start_coding_task|coding_task_status|send_coding_message|stop_coding_task)__([a-z0-9_]+)_[a-f0-9]{16}$/;
+  /^(coding_projects|import_coding_project|start_coding_task|coding_task_status|send_coding_message|stop_coding_task)__([a-z0-9_]+)_[a-f0-9]{16}$/;
 
 /** A coding operation's shared name. Keep the full tool name when routing a call to a connection. */
 export function codingToolBaseName(name: string): string {

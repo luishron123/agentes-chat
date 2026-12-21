@@ -1,6 +1,8 @@
-import { findPullRequestUrl } from "@agenteschat/adapters";
+import { findPullRequestUrl, redactCommon } from "@agenteschat/adapters";
 import { z } from "zod";
+import { projectPath, repositoryKey } from "./projects";
 import {
+  CodingLaunchRejected,
   type CodingMcpCall,
   type CodingProject,
   type CodingProvider,
@@ -30,12 +32,45 @@ const id = z
   .max(512)
   .regex(/^[^\p{Cc}]+$/u);
 const link = z.string().nullish();
+const identity = z.object({
+  canonicalKey: z.string().nullish(),
+  locator: z.object({ remoteName: z.string().nullish(), remoteUrl: z.string().nullish() }).nullish(),
+  webUrl: z.string().nullish(),
+  origin: z.object({ canonicalKey: z.string().nullish(), remoteUrl: z.string().nullish() }).nullish(),
+});
 const page = z.object({
   projects: z.array(
-    z.object({ id, title: z.string(), deletedAt: z.string().nullish(), archivedAt: z.string().nullish() }),
+    z.object({
+      id,
+      title: z.string(),
+      workspaceRoot: z.string().nullish(),
+      repositoryIdentity: identity.nullish(),
+      deletedAt: z.string().nullish(),
+      archivedAt: z.string().nullish(),
+    }),
   ),
   nextCursor: z.number().int().nonnegative().nullish(),
 });
+
+// A fork can share T3's primary identity with upstream. Match the checkout's origin when known.
+function projectRepository(repo: z.infer<typeof identity> | null | undefined) {
+  if (!repo) return;
+  if (repo.locator?.remoteName === "origin") {
+    const origin = repositoryKey(repo.locator.remoteUrl);
+    if (origin) return origin;
+  }
+  if (repo.origin) return repositoryKey(repo.origin.canonicalKey) ?? repositoryKey(repo.origin.remoteUrl);
+  if (repo.locator?.remoteName && repo.locator.remoteName !== "origin") return;
+  return repositoryKey(repo.canonicalKey) ?? repositoryKey(repo.locator?.remoteUrl) ?? repositoryKey(repo.webUrl);
+}
+
+// A fork's primary locator may describe upstream. Start from the checkout's own origin when present.
+function projectRemote(repo: z.infer<typeof identity> | null | undefined, repository: string | undefined) {
+  if (repo?.origin || repository) return "origin";
+  const name = repo?.locator?.remoteName;
+  if (name && /^[\w.-]+$/.test(name) && codingBranch(name) === name) return name;
+}
+
 const turn = z.object({ threadId: id, runId: id.nullish(), link });
 const pr = z.object({ url: z.string() });
 const detail = z.object({
@@ -141,11 +176,29 @@ function singleQuestion(response: z.infer<typeof pending>, requestId: string) {
   return first;
 }
 
+// MCP can reject the parameters at the protocol layer or as a tool result. Only
+// translate known validation failures. A transport error leaves the outcome unknown.
+const invalidRequest = z.object({
+  code: z.union([z.literal(-32602), z.literal("invalid_request")]),
+  message: z.string(),
+});
+function checkLaunchRejection(error: unknown, text: string) {
+  const invalid = invalidRequest.safeParse(error).data;
+  if (invalid || text.includes("Invalid parameters for tool 't3_thread_launch'"))
+    throw new CodingLaunchRejected(/\bbase ?ref\b/i.test(invalid?.message ?? text) ? "worktree" : "parameters");
+}
+
 export function t3Provider(callTool: CodingMcpCall): CodingProvider {
   async function call<T>(name: string, args: Record<string, unknown>, schema: z.ZodType<T>): Promise<T> {
-    const result = await callTool(name, args);
+    const result = await callTool(name, args).catch((error: unknown) => {
+      if (name === t3Adapter.actions.start) checkLaunchRejection(error, error instanceof Error ? error.message : "");
+      throw error;
+    });
     // A refusal or a malformed result may echo credentials or a private prompt.
-    if (result.isError) throw new Error(`T3 Code refused ${name}`);
+    if (result.isError) {
+      if (name === t3Adapter.actions.start) checkLaunchRejection(result.structuredContent, result.content);
+      throw new Error(`T3 Code refused ${name}`);
+    }
     let data = result.structuredContent;
     if (data === undefined) {
       try {
@@ -229,19 +282,36 @@ export function t3Provider(callTool: CodingMcpCall): CodingProvider {
     async projects() {
       const projects = new Map<string, CodingProject>();
       let cursor = 0;
-      // Pages can shift between calls. Never loop indefinitely on a remote cursor.
+      // A partial list can make an ambiguous project look unique. Only return a complete scan.
       for (let i = 0; i < 20; i++) {
         const result = await call(t3Adapter.actions.projects, { cursor, limit: 100 }, page);
         for (const project of result.projects) {
-          if (project.deletedAt || project.archivedAt) continue;
-          projects.set(project.id, { id: project.id, name: project.title.trim() || project.id });
+          if (project.deletedAt || project.archivedAt) {
+            projects.delete(project.id);
+            continue;
+          }
+          // The id travels to the agent and can be persisted. Reject unsafe ids instead of omitting a candidate.
+          if (!/^[\p{L}\p{N}_.:-]+$/u.test(project.id) || redactCommon(project.id) !== project.id)
+            throw new Error("Invalid T3 Code project identifier");
+          const repository = projectRepository(project.repositoryIdentity);
+          const remoteName = projectRemote(project.repositoryIdentity, repository);
+          const path = projectPath(project.workspaceRoot);
+          projects.set(project.id, {
+            id: project.id,
+            name: project.title.trim() || project.id,
+            ...(repository && { repository }),
+            ...(remoteName && { remoteName }),
+            ...(path && { path }),
+          });
         }
-        if (result.nextCursor == null || result.nextCursor <= cursor) break;
+        if (result.nextCursor == null) return [...projects.values()];
+        if (result.nextCursor <= cursor) break;
         cursor = result.nextCursor;
       }
-      return [...projects.values()];
+      throw new Error("Incomplete T3 Code project list");
     },
-    async start({ projectId, title, prompt, requestId }) {
+    async start({ projectId, project, title, prompt, requestId }) {
+      const remote = project?.remoteName;
       const opened = await call(
         t3Adapter.actions.start,
         {
@@ -250,8 +320,13 @@ export function t3Provider(callTool: CodingMcpCall): CodingProvider {
           message: prompt,
           clientRequestId: requestId,
           runtimeMode: "approval-required",
-          // Without baseRef, T3 resolves the project's remote default or its local branch.
-          workspaceStrategy: { type: "worktree", startFromOrigin: true },
+          // T3 requires baseRef but project_list doesn't name a default branch. Git's remote
+          // HEAD follows that default even when the project checkout is on a feature branch.
+          workspaceStrategy: {
+            type: "worktree",
+            baseRef: remote ? `${remote}/HEAD` : "HEAD",
+            startFromOrigin: !!remote,
+          },
         },
         turn.extend({ projectId: id }),
       );

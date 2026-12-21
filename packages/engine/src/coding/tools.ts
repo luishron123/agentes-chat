@@ -8,6 +8,9 @@ import { personBehindCall } from "../requester";
 import { RUN_CODE_TOOL } from "../sandbox";
 import type { ToolDefinition, ToolSource } from "../tools/types";
 import { type CodingDeps, codingOptions } from "./access";
+import { importActions, projectImportTool } from "./project-import";
+import { codingRequestTexts } from "./project-request";
+import { publicProject, requestedProject, resolveProject } from "./projects";
 import { codingTasksHere, codingView, startCodingTask, taskFromChat } from "./tasks";
 
 const text = (maxLength: number, description: string) => ({ type: "string", minLength: 1, maxLength, description });
@@ -16,17 +19,22 @@ const prompt = text(
   "The request and only the relevant context the coding app needs. No credentials or private conversation history.",
 );
 const task = text(36, "The coding task id in this conversation from coding_task_status.");
+const project = text(
+  4096,
+  "Exact project title, owner/repo, Git URL or absolute folder as supplied by the person. Omit only if they did not specify one.",
+);
 const operations = {
   projects: {
     name: "coding_projects",
-    description: "List projects in the agent's connected coding app.",
-    properties: {},
+    description:
+      "Find a project on this connection or computer. Pass the person's project reference unchanged. Only matched returns a selected projectId. For ambiguous or choose, ask_user with the distinct options. Missing and empty are different from unavailable.",
+    properties: { project },
     required: [],
   },
   start: {
     name: "start_coding_task",
     description:
-      "Start independent work in a new coding session. A request from the main chat gets a dedicated thread, and a request in an existing discussion stays there. In a coding thread, continue its existing task with send_coding_message. Use the default project unless the person names another. Include the desired tests and whether a pull request was requested. Questions, results and PR updates arrive in the task thread automatically. When acknowledged is true, your message is already posted. End with an empty reply unless you have something else to say. Never poll or start the same request twice.",
+      "Start independent work in a new coding session. A request from the main chat gets a dedicated thread, and a request in an existing discussion stays there. In a coding thread, continue its existing task with send_coding_message. Pass the exact project reference and the matched id from coding_projects. Include the desired tests and whether a pull request was requested. Questions, results and PR updates arrive in the task thread automatically. When acknowledged is true, your message is already posted. End with an empty reply unless you have something else to say. Never poll or start the same request twice.",
     properties: {
       title: text(120, "Short task title in the person's language"),
       message: {
@@ -35,7 +43,8 @@ const operations = {
           "One public first-person sentence in the person's language about what you will check (up to 200 characters). This opens the thread. Use plain text without links, mentions, private instructions, credentials or claims of success. The app name appears separately.",
       },
       prompt,
-      project_id: text(512, "An exact id from coding_projects. Omit for the default project."),
+      project,
+      project_id: text(512, "The matched projectId on this same destination. Never substitute another id."),
     },
     required: ["title", "prompt"],
   },
@@ -83,7 +92,7 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
         // destination and default project even for a computer, which has no connector id.
         const tag = `__${dest.provider}_${sha256(JSON.stringify([dest.targetId, dest.projectId])).slice(0, 16)}`;
         const label = target && target !== app ? `${app} · ${target}` : app;
-        return (Object.keys(operations) as (keyof typeof operations)[]).map((op): ToolDefinition => {
+        const tools = (Object.keys(operations) as (keyof typeof operations)[]).map((op): ToolDefinition => {
           const { name, description, properties, required } = operations[op];
           const reads = op === "read" || op === "projects";
           return {
@@ -100,6 +109,9 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
                   connector: { key: mcp.key, via: "mcp", tool: mcp.adapter.actions[op] },
                   wraps: [
                     exposedToolName(mcp.prefix, mcp.adapter.actions[op]),
+                    ...(op === "projects" && dest.provider === "t3"
+                      ? importActions.map((action) => exposedToolName(mcp.prefix, action))
+                      : []),
                     ...(op === "send" && mcp.adapter.question
                       ? [exposedToolName(mcp.prefix, mcp.adapter.question.name)]
                       : []),
@@ -120,13 +132,37 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
               const title = String(input.title ?? "").trim();
               try {
                 if (call.confidential) throw new ForbiddenError();
-                if (op === "projects")
+                if (op === "projects") {
+                  const projects = await access.provider.projects().catch(() => null);
+                  if (!projects)
+                    return {
+                      isError: true,
+                      content: JSON.stringify({
+                        status: "unavailable",
+                        target: label,
+                        message:
+                          "Couldn't list projects. Check the connection and access. Do not import or start a task.",
+                      }),
+                    };
+                  const ref =
+                    (input.project as string | undefined) ?? requestedProject(await codingRequestTexts(call), projects);
+                  const result = resolveProject(projects, { project: ref, defaultProjectId: dest.projectId });
                   return {
                     content: JSON.stringify({
+                      status: result.status,
+                      target: label,
                       defaultProjectId: dest.projectId,
-                      projects: await access.provider.projects(),
+                      projectId: result.status === "matched" ? result.project.id : undefined,
+                      projects: (ref === undefined
+                        ? projects
+                        : result.status === "matched"
+                          ? [result.project]
+                          : result.candidates
+                      ).map(publicProject),
+                      ...(access.projectImport ? { canRegister: true, canClone: access.projectImport.canClone } : {}),
                     }),
                   };
+                }
                 if (op === "read" && !id)
                   return { content: JSON.stringify(await codingTasksHere(deps.db, call, dest)) };
                 if ((op === "start" && !title) || ((op === "start" || op === "send") && !prompt))
@@ -138,6 +174,7 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
                         prompt,
                         message: input.message as string | undefined,
                         projectId: input.project_id as string | undefined,
+                        project: input.project as string | undefined,
                       })
                     : null;
                 const row =
@@ -152,7 +189,7 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
                 const posted = opened?.posted;
                 const { canControl: _, ...view } = codingView(row, false);
                 return {
-                  content: JSON.stringify({ ...view, ...(posted ? { acknowledged: true } : {}) }),
+                  content: JSON.stringify({ ...view, error: opened?.error, ...(posted ? { acknowledged: true } : {}) }),
                   data: {
                     codingTaskId: row.id,
                     state: row.state,
@@ -174,6 +211,15 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
             },
           };
         });
+        if (access.projectImport && mcp)
+          tools.push(
+            projectImportTool(
+              access.projectImport,
+              { prefix: mcp.prefix, key: mcp.key, targetId: dest.targetId, label, tag },
+              access.provider,
+            ),
+          );
+        return tools;
       });
     },
   };

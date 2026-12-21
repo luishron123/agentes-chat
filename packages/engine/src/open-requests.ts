@@ -8,12 +8,19 @@ import { type AgentRun, replyThreadOf } from "./runs";
 import { channelReaderSql, everyReaderSql } from "./task-access";
 import type { ToolContext } from "./tools/types";
 
-const { agentQuestions, approvals, browserHandoffs, channels, messages, secretRequests } = schema;
+const { agentQuestions, agents, approvals, browserHandoffs, channels, contextProposals, messages, secretRequests } =
+  schema;
 
-/** A request for a person an agent made and nobody answered yet: help on one of its screens, a secret, a question. */
+/** How far back a change the agent proposed still counts as waiting on a person here. */
+const OPEN_CHANGE_DAYS = 30;
+
+/**
+ * A request for a person an agent made and nobody answered yet: help on one of its screens, a secret, a question, or a
+ * change it proposed (settings, apps, instructions) that waits on a person's click, in whichever conversation.
+ */
 export interface OpenRequest {
   id: string;
-  kind: "browser" | "desktop" | "secret" | "question";
+  kind: "browser" | "desktop" | "secret" | "question" | "change";
   /** What it asked, in its words. */
   what: string;
   runId: string | null;
@@ -139,14 +146,47 @@ function openRequestQueries(db: Executor, caller: Caller) {
           gt(agentQuestions.expiresAt, now),
         ),
       ),
+    // Waiting for a person's click: not decided yet, or left out by the review for a person to apply (`leftOutByReview`).
+    changes: db
+      .select({
+        id: contextProposals.id,
+        kind: sql<OpenRequest["kind"]>`'change'`.as("kind"),
+        what: sql<string>`${contextProposals.target}::text || coalesce(' of ' || ${agents.name}, '')`.as("what"),
+        runId: sql<string | null>`null::uuid`.as("run_id"),
+        createdAt: contextProposals.createdAt,
+        // No one conversation: its card goes where it was asked (null, which a union with the enum takes).
+        channelName: sql<string>`null`.as("channel_name"),
+        channelKind: sql<(typeof channels.$inferSelect)["kind"]>`null`.as("channel_kind"),
+      })
+      .from(contextProposals)
+      .leftJoin(agents, eq(agents.id, contextProposals.agentId))
+      .where(
+        and(
+          eq(contextProposals.orgId, orgId),
+          eq(contextProposals.proposedByAgentId, agentId),
+          openChangeSql,
+          gt(contextProposals.createdAt, new Date(now.getTime() - OPEN_CHANGE_DAYS * 86_400_000)),
+        ),
+      ),
   };
 }
+
+/** A proposal that still waits on a person: undecided, or left out by its review for whoever may to apply. */
+export const openChangeSql = sql`(${contextProposals.status} = 'pending' or (${contextProposals.status} = 'rejected'
+  and ${contextProposals.decidedByUserId} is null and ${contextProposals.review} is not null
+  and cardinality(${contextProposals.itemIds}) = 0))`;
+
+/** A request a run waits on (help, a secret, a question): every kind but a proposed change, which no run waits on. */
+export type AskRequest = OpenRequest & { kind: Exclude<OpenRequest["kind"], "change"> };
+export const isAsk = (r: OpenRequest): r is AskRequest => r.kind !== "change";
 
 /** Whether the agent has any open request in this conversation: one query, asked on every tool listing. */
 export async function hasOpenRequest(db: Executor, caller: Caller) {
   const q = openRequestQueries(db, caller);
   const [row] = rowsOf<{ open: boolean }>(
-    await db.execute(sql`select (exists(${q.handoffs}) or exists(${q.secrets}) or exists(${q.questions})) as open`),
+    await db.execute(
+      sql`select (exists(${q.handoffs}) or exists(${q.secrets}) or exists(${q.questions}) or exists(${q.changes})) as open`,
+    ),
   );
   return row?.open === true;
 }
@@ -155,7 +195,7 @@ export async function hasOpenRequest(db: Executor, caller: Caller) {
 export async function openRequestsOf(db: Executor, caller: Caller): Promise<OpenRequest[]> {
   // One statement: it is read before the model call on every turn with tools (packages/engine/test/budget-queries).
   const q = openRequestQueries(db, caller);
-  const rows = await q.handoffs.unionAll(q.secrets).unionAll(q.questions);
+  const rows = await q.handoffs.unionAll(q.secrets).unionAll(q.questions).unionAll(q.changes);
   return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
@@ -164,11 +204,14 @@ const KIND_TEXT: Record<OpenRequest["kind"], string> = {
   desktop: "help on your desktop",
   secret: "a secret",
   question: "a question",
+  change: "a change you proposed, waiting for a person's click",
 };
 
-/** One request as the agent reads it: id, what, where. */
+/** One request as the agent reads it: id, what, where (a proposed change has no one place: its card goes where asked). */
 export const openRequestLine = (r: OpenRequest) =>
-  `- ${r.id}: ${KIND_TEXT[r.kind]}, "${cutText(r.what, 200)}", ${r.channelKind === "dm" ? "in a DM" : `in #${r.channelName}`}`;
+  `- ${r.id}: ${KIND_TEXT[r.kind]}, "${cutText(r.what, 200)}"${
+    r.kind === "change" ? "" : `, ${r.channelKind === "dm" ? "in a DM" : `in #${r.channelName}`}`
+  }`;
 
 export const WITHDRAW_REQUEST_TOOL = "withdraw_request";
 

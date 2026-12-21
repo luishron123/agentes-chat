@@ -9,6 +9,7 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   or,
   schema,
   sql,
@@ -45,7 +46,9 @@ import {
   resolveCoding,
 } from "./access";
 import { readChecks } from "./github";
-import type { CodingSession } from "./provider";
+import { codingRequestTexts, requestedApp } from "./project-request";
+import { mayReferenceProject, projectName, requestedProject, resolveLaunch, resolveProject } from "./projects";
+import { CodingLaunchRejected, type CodingSession } from "./provider";
 import { visibleCodingTask } from "./visibility";
 
 const { codingTasks: tasks } = schema;
@@ -250,10 +253,12 @@ function acknowledgement(raw: string | undefined, prompt: string) {
   return text;
 }
 
+type LaunchFailure = CodingLaunchRejected["reason"] | "unconfirmed";
+
 async function announce(
   tx: Executor,
   row: CodingTask,
-  cause: { before: CodingTask } | { trigger: string; message?: string },
+  cause: { before: CodingTask; launchFailure?: LaunchFailure | undefined } | { trigger: string; message?: string },
 ) {
   const { orgId, channelId, threadId, agentId, title, session, prState, ci, state } = row;
   const before = "before" in cause ? cause.before : undefined;
@@ -264,7 +269,11 @@ async function announce(
   if (!started && !(changed && state !== "working") && !pr) return;
   const locale = await lineLocale(tx, orgId, row.createdBy, row.runId);
   const app = codingApps[row.provider].label;
-  const stateText = serverText(locale, stateKey[state]);
+  const launchFailure =
+    state === "failed" && !session && "before" in cause ? (cause.launchFailure ?? "unconfirmed") : null;
+  const stateText = launchFailure
+    ? serverText(locale, `coding.launch.${launchFailure}`, { app })
+    : serverText(locale, stateKey[state]);
   const detail =
     changed && (state === "waiting" || state === "completed" || state === "failed")
       ? session?.text || (state === "waiting" ? serverText(locale, "coding.openForDecision", { app }) : "")
@@ -274,7 +283,7 @@ async function announce(
   const dedicated = (root?.meta.codingTask as { id?: unknown } | undefined)?.id === row.id;
   const acknowledged = !threadId && "trigger" in cause;
   const status = [
-    !dedicated && app,
+    !dedicated && !launchFailure && app,
     !dedicated && title,
     (!dedicated || (changed && (!detail || state === "failed"))) && stateText,
     pr && prState && serverText(locale, `coding.pr.${prState}`),
@@ -332,7 +341,7 @@ type Change = Pick<CodingTask, "state" | "session"> & Partial<Pick<CodingTask, "
 async function settle(
   deps: CodingDeps,
   prev: CodingTask,
-  change: Change,
+  { launchFailure, ...change }: Change & { launchFailure?: LaunchFailure },
   actor?: { type: "agent" | "person"; id: string; action: string },
   prompt?: string,
 ) {
@@ -378,7 +387,7 @@ async function settle(
             { startRuns: false, deliver: false, handled: true },
           )
         : null;
-    return { row, reply, message: await announce(tx, row, { before: prev }) };
+    return { row, reply, message: await announce(tx, row, { before: prev, launchFailure }) };
   });
   if (result.reply) {
     await publishMessageCreated(deps.pubsub, messageView(result.reply.message)).catch(() => {});
@@ -437,8 +446,8 @@ export async function startCodingTask(
   ctx: ToolContext,
   dest: Destination,
   access: CodingAccess,
-  input: { title: string; prompt: string; message?: string; projectId?: string },
-) {
+  input: { title: string; prompt: string; message?: string; projectId?: string; project?: string },
+): Promise<{ row: CodingTask; posted?: { messageId: string; text: string }; error?: string }> {
   const { orgId, agentId, channelId, runId } = ctx;
   const createdBy = await personBehindCall(ctx);
   if (!createdBy || !UUID.test(runId) || ctx.confidential || ctx.background || ctx.codeSession)
@@ -451,15 +460,49 @@ export async function startCodingTask(
     if (await isThreadArchived(deps.db, orgId, existingThread)) throw new ForbiddenError();
     const root = await getMessage(deps.db, orgId, existingThread);
     if (!root || root.channelId !== channelId || root.threadId || root.deletedAt) throw new NotFoundError();
-    if (root.authorType === "agent" && root.meta.codingTask)
+    // Tasks launched inside an ordinary discussion keep the person's message as their thread root.
+    const [bound] = await deps.db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.orgId, orgId),
+          eq(tasks.channelId, channelId),
+          eq(tasks.threadId, existingThread),
+          eq(tasks.agentId, agentId),
+          ne(tasks.runId, runId),
+        ),
+      )
+      .limit(1);
+    if (bound || (root.authorType === "agent" && root.meta.codingTask))
       throw new ValidationError(
         "This thread already has a coding task. Use coding_task_status and send_coding_message to continue it. Start separate work in the main conversation.",
       );
   }
-  const projects = await access.provider.projects();
-  const selected = input.projectId || dest.projectId || (projects.length === 1 ? projects[0]?.id : null);
-  const project = projects.find((p) => p.id === selected);
-  if (!project) throw new ValidationError("Pick a project from coding_projects before starting");
+  // Recheck the live list after approval, before writing a task, opening a thread or touching a checkout.
+  const request = await codingRequestTexts(ctx);
+  const app = requestedApp(request);
+  if (app && app !== dest.provider)
+    throw new ValidationError(
+      "The person requested a different coding app. Ask before changing apps. No task started.",
+    );
+  const projects = await access.provider.projects().catch(() => null);
+  if (!projects) throw new ValidationError("Couldn't list projects. Check the connection and access. No task started.");
+  const selected = resolveLaunch(projects, { ...input, defaultProjectId: dest.projectId }, request);
+  if (selected.status !== "matched") {
+    const reason = {
+      empty: "This destination has no accessible projects.",
+      choose: "There is more than one project.",
+      ambiguous: "Several projects match the request.",
+      stale_default: "The saved project is no longer available.",
+      missing: "The requested project isn't available here.",
+      mismatch: "The chosen project does not match the request.",
+    }[selected.status];
+    throw new ValidationError(
+      `${reason} No task started. Check coding_projects, then ask_user if needed. Never substitute another project.`,
+    );
+  }
+  const project = selected.project;
   // A model retry can get a new tool use id even though it is the same request in the same run.
   const requestKey = sha256(JSON.stringify([dest.provider, dest.targetId, project.id, input.prompt]));
   const result = await deps.db.transaction(async (tx) => {
@@ -475,7 +518,7 @@ export async function startCodingTask(
         runId,
         requestKey,
         title: clean(input.title, 120),
-        project: clean(project.name, 200),
+        project: clean(projectName(project), 200),
         projectId: project.id,
         targetId: dest.targetId,
         provider: dest.provider,
@@ -537,14 +580,23 @@ export async function startCodingTask(
   // Never replay a launch after an uncertain result. Some providers cannot deduplicate across connections.
   const fresh = await accessOrDisconnect(deps, row);
   if (!fresh) throw new ForbiddenError();
-  const session = await fresh.provider
-    .start({ requestId: row.id, title: row.title, projectId: project.id, prompt: input.prompt })
-    .catch(() => null);
-  const updated = await settle(
-    deps,
-    row,
-    session ? await withChecks(deps, row, session, true) : { state: "failed", session: null },
-  );
+  let session: CodingSession;
+  try {
+    session = await fresh.provider.start({
+      requestId: row.id,
+      title: row.title,
+      projectId: project.id,
+      project,
+      prompt: input.prompt,
+    });
+  } catch (error) {
+    const launchFailure = error instanceof CodingLaunchRejected ? error.reason : "unconfirmed";
+    return {
+      row: await settle(deps, row, { state: "failed", session: null, launchFailure }),
+      error: serverText("en", `coding.launch.${launchFailure}`, { app: codingApps[row.provider].label }),
+    };
+  }
+  const updated = await settle(deps, row, await withChecks(deps, row, session, true));
   return {
     row: updated,
     ...(!existingThread && updated.state === "working"
@@ -699,7 +751,27 @@ export async function taskFromChat(
   await requireVisibleOrigin(deps.db, row);
   if (!input) return row;
   if (!row.createdBy || (await personBehindCall(ctx)) !== row.createdBy) throw new ForbiddenError();
-  return changeTask(deps, row, await currentAccess(deps, row), input, { type: "agent", id: ctx.agentId });
+  const access = await currentAccess(deps, row);
+  if (input.action === "send") {
+    const texts = await codingRequestTexts(ctx);
+    const app = requestedApp(texts);
+    const separate =
+      "This thread is bound to one coding session. Ask the person to start separate work in the main conversation.";
+    if (app && app !== row.provider) throw new ValidationError(separate);
+    if (mayReferenceProject(texts)) {
+      const projects = await access.provider.projects().catch(() => null);
+      if (!projects) throw new ValidationError("Couldn't verify the project. Nothing sent. Check the connection.");
+      // Resolve the full title against the live list. "Store Admin" must never be shortened to "Store".
+      const project = requestedProject(texts, projects);
+      if (
+        project !== undefined &&
+        project !== row.project &&
+        resolveProject(projects, { project, projectId: row.projectId }).status !== "matched"
+      )
+        throw new ValidationError(separate);
+    }
+  }
+  return changeTask(deps, row, access, input, { type: "agent", id: ctx.agentId });
 }
 
 export async function codingTasksHere(db: Database, ctx: Chat, dest: Destination) {

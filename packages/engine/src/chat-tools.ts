@@ -359,7 +359,10 @@ export function createChatToolSource(deps: {
           if (!here && (await askerSpeaksIn(ctx.db, ctx.orgId, ctx.runId, channel.id))) {
             return { content: askerSpeaksThere(channel.name), isError: true };
           }
-          const moving = input.move_here === true;
+          const inThread = replyThreadOf(ctx) !== null;
+          // Its own conversation's top level, where its reply goes: the post is that reply, and nothing moves.
+          const asReply = here && !inThread;
+          const moving = input.move_here === true && !asReply;
           const [run] = await ctx.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.id, ctx.runId));
           // A channel that replies in threads keeps a run there (ADR 0214): it never moves to a main timeline. A run
           // under its own first message (ADR 0261) was asked in a main timeline: it moves like one.
@@ -379,10 +382,8 @@ export function createChatToolSource(deps: {
           const keptHere = Boolean(run?.replyInThread) && !(moving && (await underOwnLine()));
           const threadsOnly = keptHere || channel.replyInThreads;
           if (moving && threadsOnly) return { content: threadsOnlyText(keptHere, channel.name), isError: true };
-          const inThread = replyThreadOf(ctx) !== null;
-          const movable = (moving || (here && inThread)) && !threadsOnly && !!run && (await movableRun(ctx.db, run));
           // From a thread of the same channel, a post there is a new message at its top level: what was asked.
-          if (here && !inThread) return { content: SAME_CONVERSATION, isError: true };
+          const movable = (moving || (here && inThread)) && !threadsOnly && !!run && (await movableRun(ctx.db, run));
           if (moving && !movable) {
             return { content: "This work stays where it is: post without `move_here`.", isError: true };
           }
@@ -450,12 +451,23 @@ export function createChatToolSource(deps: {
               ...(files.length > 0 ? { artifacts: files } : {}),
               // Kept as `send_gif` keeps it: no URL, and its title never reaches the model (ADR 0091 §6).
               ...(gif ? { media: gif } : {}),
-              postedFrom: origin(ctx, requester),
+              ...(asReply ? {} : { postedFrom: origin(ctx, requester) }),
               ...(unreached.length > 0 ? { unreachedAgents: unreached } : {}),
               ...(missed.length > 0 ? { unreachedPeople: missed } : {}),
               ...((await runReadOutsideById(ctx.db, ctx.orgId, ctx.runId)) ? { readOutside: true } : {}),
             },
           });
+          if (asReply) {
+            if (deps.pubsub) {
+              const [view] = await withWikiLinks(ctx.db, ctx.orgId, [messageView(message)]);
+              if (view) await publishMessageCreated(deps.pubsub, view, { goesOn: true });
+            }
+            const note = unreachedNote(unreached, `#${channel.name}`, true, missed, routine !== null);
+            return {
+              content: `Posted here as your reply. End your turn without repeating it.${note ? ` ${note}` : ""}`,
+              data: { message: { id: message.id, channelId: channel.id }, repliedHere: text },
+            };
+          }
           await recordAudit(ctx.db, {
             orgId: ctx.orgId,
             actor: { type: "agent", id: ctx.agentId },

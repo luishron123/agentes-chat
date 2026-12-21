@@ -62,7 +62,7 @@ import type { PageLayoutRequest } from "@agenteschat/adapters/page-layout";
 import type { ControlBrowser, ControlBrowserDoing } from "@agenteschat/adapters/runner-control";
 import { CODE_VALUE, SECRET_NAME } from "@agenteschat/adapters/secret-box";
 import { vaultRuleLabel, vaultRuleMatches } from "@agenteschat/adapters/vault/site";
-import { applyCaptcha, type CaptchaBridge, detectCaptcha } from "./browser-captcha";
+import { applyCaptcha, type CaptchaBridge, type CaptchaObservation, detectCaptcha } from "./browser-captcha";
 import { layoutPage, layoutRequestProblem, snapshotPage } from "./browser-layout";
 import { picturePage } from "./browser-picture";
 import type { BrowserPorts } from "./browser-ports";
@@ -1246,6 +1246,20 @@ const STUCK_STEPS: Record<string, string> = {
 };
 /** A deadline that passed (`deadlined`): the server words it for the agent (`runnerFailureText`). */
 const STUCK_CODE = "browser_stuck";
+/**
+ * `agent-browser`'s CLI stops waiting for its daemon after a read timeout (30 s, or a wait's own timeout plus 10 s):
+ * the socket read fails with EAGAIN (os error 11 on Linux, 35 on macOS) or WSAETIMEDOUT (10060 on Windows), checked
+ * in 0.42.0's source. Its daemon is still held by Chrome (a page that hung), and every command after it waits behind
+ * that and fails the same way until that Chrome stops.
+ */
+const DAEMON_HELD = /\(os error (?:11|35|10060)\)|Resource temporarily unavailable|WouldBlock/;
+/** The answer to a command whose browser stopped answering (`DAEMON_HELD`): its Chrome was stopped. */
+const BROWSER_HUNG: BrowserAnswer = {
+  success: false,
+  data: null,
+  error:
+    "The browser stopped answering on that page for 30 seconds or more, so it was closed (its sign-ins stay). That step may or may not have happened. Your next browser command opens it again: open the page again and read it before going on. If the same page hangs again, tell the person it doesn't load in your browser.",
+};
 /** The answer to a command a person's taking control cut short (`stopInput`). */
 const TOOK_OVER: BrowserAnswer = {
   success: false,
@@ -3006,6 +3020,7 @@ export class BrowserManager {
     agent: AgentScope,
     allowedDomains?: unknown,
     signal?: AbortSignal,
+    show = false,
   ): Promise<MachineReplies["browser.captcha.detect"]> {
     const allowed = allowedDomainsOf(allowedDomains);
     const agentId = String(agent.id ?? "");
@@ -3034,8 +3049,32 @@ export class BrowserManager {
         observation: { ...found.observation, descriptor, targetId },
         descriptor,
       });
-      const form = found.observation.form;
+      const { form, shown, corner } = found.observation;
+      if (show && shown) this.captchaShows(session, shown, session.headed ? corner : undefined);
       return { status: "detected", descriptor, ...(form ? { form } : {}) };
+    });
+  }
+
+  /**
+   * An automatic verification starts on the widget `shown`: whoever watches sees the agent's cursor go to it, outlined
+   * (`solve`), on the page and, with its window's `corner`, on the desktop. Only the apps draw it: the page and the
+   * agent's real pointer are never touched.
+   */
+  private captchaShows(session: Session, { box, view }: NonNullable<CaptchaObservation["shown"]>, corner?: Point) {
+    const { agentId } = session;
+    // On its checkbox, where a person would click: every supported widget draws it at its left.
+    const at = { x: box.x + Math.min(30, box.width / 2), y: box.y + box.height / 2 };
+    this.opts.send({ type: "browser.pointer", agentId, ...at, ...view, act: "solve", box });
+    if (!corner) return;
+    const onScreen = { ...box, x: corner.x + box.x, y: corner.y + box.y };
+    this.opts.send({
+      type: "desktop.pointer",
+      agentId,
+      x: corner.x + at.x,
+      y: corner.y + at.y,
+      ...DESKTOP_SIZE,
+      act: "solve",
+      box: onScreen,
     });
   }
 
@@ -3101,6 +3140,7 @@ export class BrowserManager {
         observation: binding.observation,
         request,
         ...(signal ? { signal } : {}),
+        onSent: () => this.opts.send({ type: "browser.captcha.sent", attemptId: request.attemptId }),
       });
     });
   }
@@ -3309,6 +3349,13 @@ export class BrowserManager {
         },
       ));
     const answer = taken?.aborted && !plain.success ? TOOK_OVER : plain;
+    if (!answer.success && DAEMON_HELD.test(answer.error ?? "")) {
+      // Asking the daemon anything (its page, `close`) waits behind the hung command: Chrome stopping lets go of it.
+      this.opts.log(`the browser of ${agent.handle} stopped answering on "${command}": its Chrome stops`);
+      await this.stopChrome(session);
+      this.noteAct(session, command, args, BROWSER_HUNG, link);
+      return BROWSER_HUNG;
+    }
     // agent-browser sizes the page for a full-page shot and leaves it at the window's pixel ratio after (measured on
     // Chrome for Testing 156): the emulated size goes back.
     if (session.viewport && command === "screenshot" && (args.includes("--full") || args.includes("-f"))) {

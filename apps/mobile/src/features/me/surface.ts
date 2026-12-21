@@ -3,7 +3,9 @@ import { formatTimeLeft } from "@agenteschat/client/lib/actions";
 import { rightHandName } from "@agenteschat/client/lib/right-hand";
 import {
   hourLabel,
+  isSurfaceLinkResult,
   RENEW_BEFORE_MS,
+  type SurfaceLinkResult,
   type SurfaceRow,
   surfaceEntryOf,
   surfaceMarkUrl,
@@ -22,6 +24,16 @@ export function linkStep(row: SurfaceRow, linked: boolean): LinkStep {
   if (linked) return "linked";
   return row.kind === "pending" ? "confirm" : "code";
 }
+
+/**
+ * Back from a surface's sign-in page, the params name the surface whose row opens its sheet and the result it shows
+ * (an unknown one reads as none). Null when they name another surface or none.
+ */
+export const surfaceReturnOf = (
+  params: { surface?: string; result?: string },
+  id: string,
+): { result: SurfaceLinkResult | undefined } | null =>
+  params.surface === id ? { result: isSurfaceLinkResult(params.result) ? params.result : undefined } : null;
 
 /** No code yet, or the shown one is about to run out. */
 export const codeIsStale = (deadline: number | null, now: number) =>
@@ -94,7 +106,8 @@ export const surfaceWorkspaceText = (
 
 /**
  * The tag on a person's message written on the surface, or null. `data`: the links answer, for the surface's name.
- * `mark`: the surface's logo's path, for one written there (a forwarded one keeps the quote glyph).
+ * `mark`: the surface's logo's path, for one written there (a forwarded one keeps the quote glyph). `href`: the
+ * person's own post there, which a tap opens (ADR 0322).
  */
 export function surfaceTagText(
   t: TFunction,
@@ -102,16 +115,22 @@ export function surfaceTagText(
   person: string,
   data: SurfaceLinks | null | undefined,
   locale?: string,
-): { label: string; hint: string; mark: string | null } | null {
+): { label: string; hint: string; mark: string | null; href: string | null } | null {
   const via = surfaceVia(meta);
   if (!via) return null;
   const surface = surfaceViaName(via.surface, surfaceEntryOf(data, via.surface)?.surface?.name, locale);
   return via.forwarded
-    ? { label: t("surface.forwarded", { surface }), hint: t("surface.forwardedTip", { person, surface }), mark: null }
+    ? {
+        label: t("surface.forwarded", { surface }),
+        hint: t("surface.forwardedTip", { person, surface }),
+        mark: null,
+        href: via.url,
+      }
     : {
         label: t("surface.via", { surface }),
         hint: t("surface.viaTip", { person, surface }),
         mark: surfaceMarkUrl(via.surface),
+        href: via.url,
       };
 }
 

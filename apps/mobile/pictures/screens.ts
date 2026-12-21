@@ -1300,6 +1300,14 @@ export const SHOTS: Shot[] = [
     path: "/me/notifications",
   },
   {
+    area: "Settings",
+    screen: "Linked accounts",
+    state: "Loaded",
+    world: "team",
+    route: "(app)/(main,sheet)/me/linked-accounts.tsx",
+    path: "/me/linked-accounts",
+  },
+  {
     area: "Agents",
     screen: "New agent",
     state: "First step",

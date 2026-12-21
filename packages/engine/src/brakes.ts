@@ -820,7 +820,8 @@ export const DIGEST_AFTER_MS = 3600_000;
 
 /**
  * The noise digest (§5): per agent and conversation, the items held as noise for at least `DIGEST_AFTER_MS` go out as
- * one summary line, for the agent's owner. Returns how many digests were posted.
+ * one summary line, for the agent's owner. Several agents of one owner holding the same items in one conversation post
+ * it once. Returns how many digests were posted.
  */
 export async function postAutonomyDigests(deps: { db: Database; pubsub?: PubSub }, now = new Date()) {
   const { db } = deps;
@@ -837,6 +838,7 @@ export async function postAutonomyDigests(deps: { db: Database; pubsub?: PubSub 
       sql`min(${autonomySignals.createdAt}) <= ${new Date(now.getTime() - DIGEST_AFTER_MS).toISOString()}::timestamptz`,
     );
   let posted = 0;
+  const said = new Set<string>();
   for (const d of due) {
     if (!d.channelId) continue;
     const forUserId = await ownerOfAgent(db, d.orgId, d.agentId);
@@ -868,11 +870,15 @@ export async function postAutonomyDigests(deps: { db: Database; pubsub?: PubSub 
         .slice(0, 15)
         .map((g) => `• ${g.title}${g.n > 1 ? ` ×${g.n}` : ""}`)
         .join("\n");
+      const body = `${serverText(locale, "chat.body.autonomy_digest", { count: String(items.length) })}\n${lines}`;
+      const once = JSON.stringify([d.orgId, d.channelId, forUserId, body]);
+      if (said.has(once)) return null;
+      said.add(once);
       const m = await insertMessage(tx, {
         orgId: d.orgId,
         channelId: d.channelId as string,
         author: { type: "agent", agentId: d.agentId, runId: null, hop: 1, stretchId: null },
-        body: `${serverText(locale, "chat.body.autonomy_digest", { count: String(items.length) })}\n${lines}`,
+        body,
         meta: {
           autonomyNote: { kind: "digest", forUserId },
           bodyCode: "autonomy_digest",

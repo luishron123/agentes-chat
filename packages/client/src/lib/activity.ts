@@ -62,6 +62,7 @@ export type ActivityKind =
   | "checkingTask"
   | "cancelingTask"
   | "listingProjects"
+  | "addingProject"
   | "sendingInstructions"
   | "keepingRunning"
   | "uploadingArtifact"
@@ -411,6 +412,7 @@ const BUILTIN: Record<string, ActivityKind> = {
 /** Coding calls keep their app label when available. A saved step without one still says what it did. */
 const CODING_ACTIVITIES = new Map<string, ActivityKind>([
   ["coding_projects", "listingProjects"],
+  ["import_coding_project", "addingProject"],
   ["start_coding_task", "startingTask"],
   ["coding_task_status", "checkingTask"],
   ["send_coding_message", "sendingInstructions"],

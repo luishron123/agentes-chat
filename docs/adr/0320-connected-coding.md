@@ -51,6 +51,17 @@ retain their original provider and target across preference changes. Revoking th
 removes access. A new protocol needs an explicit authorization path. An unknown id cannot fall back to
 another provider.
 
+Resolve an explicit project against the destination's live inventory by exact title, repository identity or
+absolute folder. A preference can only fill an omitted project. An ambiguous name, a missing default or a
+failed lookup stops launch. The agent can use the normal question flow to disambiguate. Check the requester's
+own message and answers again at launch, after any approval, before creating a task or thread. Keep folder
+paths out of project lists shown to the model and clients.
+
+Project import is optional. A managed T3 Code action can register a folder supplied by the requester. With
+both grants it can first clone a GitHub repository the requester supplied. Apply both actions' approval rules,
+check the returned checkout before registration and leave uncertain writes for verification. Starting a task
+still requires a fresh lookup and its own permission. Orca works with existing local repositories.
+
 Each main-timeline request opens a named thread rooted at the agent's reply, followed and managed by the
 requester. Its metadata carries the local task id. It may also reference the requester's original visible
 message in that conversation. The client displays its text only while it is available in that chat's cache.

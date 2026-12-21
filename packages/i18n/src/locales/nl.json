@@ -2445,7 +2445,6 @@
     "otherServerAny": "agentes.chat of die van je team",
     "otherServerTeam": "Die van je team, via het adres",
     "addAccount": "Nog een account toevoegen",
-    "yourServer": "Je server",
     "serverHere": "agentes.chat op deze {{device}}",
     "serverStopped": "gestopt",
     "serverOffline": "offline sinds {{time}}",
@@ -2808,7 +2807,12 @@
       "hint": "{{assistant}} krijgt hier de berichten die ons account op {{surface}} noemen. De antwoorden blijven in agentes.chat.",
       "none": "{{assistant}} kan verzoeken uit je berichten op {{surface}} aannemen",
       "pending": "Een account wacht op je bevestiging",
-      "unlinkText": "{{assistant}} krijgt je berichten op {{surface}} niet meer. Je kunt het altijd opnieuw koppelen."
+      "unlinkText": "{{assistant}} krijgt je berichten op {{surface}} niet meer. Je kunt het altijd opnieuw koppelen.",
+      "result": {
+        "denied": "Je hebt het op {{surface}} niet toegestaan, dus er is niets gekoppeld. Open het opnieuw wanneer je zover bent.",
+        "expired": "Die aanmelding is verlopen voordat ze klaar was. Open {{surface}} opnieuw om opnieuw te beginnen.",
+        "failed": "{{surface}} heeft de aanmelding niet afgerond. Open het opnieuw om het nog eens te proberen."
+      }
     },
     "workspace": {
       "title": "Antwoordt in",
@@ -3128,6 +3132,7 @@
     "linkCopied": "Link gekopieerd.",
     "reply": "Beantwoorden",
     "quoteOf": "Antwoord op {{name}}: {{excerpt}}. Bekijk het bericht",
+    "openProfile": "Profiel van {{name}} openen",
     "quoteGone": "Oorspronkelijk bericht verwijderd",
     "quoteNoWords": "Bericht zonder tekst",
     "replyingTo": "Antwoord aan {{name}}",
@@ -3535,6 +3540,7 @@
       "appliedByYou": "Toegepast door jou",
       "declinedBy": "Geweigerd door {{name}}",
       "declinedByYou": "Geweigerd door jou",
+      "alreadySo": "Was al zo, niets te veranderen",
       "undo": "Ongedaan maken",
       "undone": "Ongedaan gemaakt",
       "stale": "Verouderd",
@@ -5669,6 +5675,12 @@
       "removed": "{{name}} ontkoppeld",
       "listOf": "Koppelingen met {{name}}",
       "note": "Je agenten lezen wat daar staat als ze het nodig hebben. Naar agentes.chat wordt niets gekopieerd behalve namen en adressen.",
+      "leftOut": {
+        "organization_one": "{{count}} login hier hoort bij een {{name}}-organisatie die dit account nog niet heeft bevestigd, dus agents zien hem niet. Vraag de beheerder van de organisatie het account te bevestigen en synchroniseer daarna.",
+        "organization_other": "{{count}} logins hier horen bij een {{name}}-organisatie die dit account nog niet heeft bevestigd, dus agents zien ze niet. Vraag de beheerder van de organisatie het account te bevestigen en synchroniseer daarna.",
+        "unreadable_one": "{{count}} login hier gebruikt versleuteling die deze verbinding niet kan lezen, dus agents zien hem niet. Sla er in {{name}} een kopie van op en synchroniseer daarna.",
+        "unreadable_other": "{{count}} logins hier gebruiken versleuteling die deze verbinding niet kan lezen, dus agents zien ze niet. Sla in {{name}} van elk een kopie op en synchroniseer daarna."
+      },
       "error": {
         "auth_failed": "Inloggen geweigerd",
         "locked": "Verkeerd wachtwoord",
@@ -6077,6 +6089,7 @@
     },
     "titles": {
       "run_code": "Een opdracht uitvoeren",
+      "clone_coding_project": "Een project klonen en toevoegen",
       "upload_file": "{{path}} naar Drive sturen",
       "run_skill_script": "De skill {{skill}} gebruiken",
       "post_message": "Posten in #{{channel}}",
@@ -7580,6 +7593,7 @@
         "computer_failed": "De computer liep tegen een probleem aan en stopte.",
         "computer_timeout": "De computer deed er te lang over om te antwoorden.",
         "computer_recovering": "De computer had een probleem en we starten hem opnieuw op. Stuur het bericht over een paar minuten opnieuw, zodra hij terug is.",
+        "computer_tools": "Het AI-programma op de computer startte twee keer zonder de tools van agentes.chat. Start het agentes.chat-programma op die computer opnieuw (of werk het bij) en stuur het bericht daarna opnieuw.",
         "disk_full": "De schijf van deze computer is vol. Verwijder bestanden die je daar niet meer nodig hebt (een agent kan dat zodra er weer wat ruimte is), of vraag een beheerder om ruimte vrij te maken.",
         "cli_failed": "Het programma {{brain}} is gestopt met een fout: {{detail}}",
         "cli_stopped": "Het programma {{brain}} is gestopt met een fout.",
@@ -12516,7 +12530,6 @@
       "stale": "oude cijfers, {{ago}} bijgewerkt",
       "lastRead": "{{windows}}: laatst gelezen {{ago}}",
       "notShared": "{{maker}} deelt het gebruik hier niet.",
-      "geminiNotShared": "Google deelt het gebruik hier niet. Bekijk het in de Antigravity-app.",
       "offer": {
         "use": "{{label}} gebruiken ({{pct}}%)",
         "useUnknown": "{{label}} gebruiken"
@@ -13064,6 +13077,11 @@
     "orcaSetup": "Verbind de agent met een computer met de Orca-CLI en sta toe dat de agent code uitvoert.",
     "disconnected": "App losgekoppeld",
     "openForDecision": "Open {{app}} om het verzoek te beoordelen.",
+    "launch": {
+      "worktree": "{{app}} kon de worktree niet maken. De basisreferentie ontbreekt of is ongeldig.",
+      "parameters": "{{app}} heeft de sessieparameters geweigerd. Controleer de integratie voordat je het opnieuw probeert.",
+      "unconfirmed": "{{app}} heeft niet bevestigd of de sessie is gestart. Controleer dit in de app voordat je het opnieuw probeert."
+    },
     "pr": {
       "open": "Open PR",
       "merged": "PR samengevoegd",
@@ -16993,6 +17011,7 @@
       "search_files": "Bestanden doorzoeken",
       "run_code": "Code uitvoeren",
       "coding_projects": "Programmeerprojecten weergeven",
+      "import_coding_project": "Project toevoegen",
       "start_coding_task": "Programmeertaak starten",
       "coding_task_status": "Status van een programmeertaak bekijken",
       "send_coding_message": "Instructies voor een programmeertaak sturen",
@@ -18162,7 +18181,15 @@
       "nameTaken": "Die naam is al in gebruik. Kies een andere.",
       "deleteName": "Typ de naam van het kanaal om het te verwijderen.",
       "generalKept": "#general kan niet worden verwijderd.",
+      "generalRename": "#general kan niet worden hernoemd.",
       "generalStays": "Iedereen blijft in #general.",
+      "dmFixed": "Een direct gesprek verander je niet zoals een kanaal.",
+      "rolesPrivate": "Alleen een privékanaal kan tot rollen worden beperkt. Maak het eerst privé.",
+      "rolesUnknown": "Een van die rollen staat niet meer in de workspace.",
+      "rolesMax": "Een kanaal kan tot hoogstens {{max}} rollen worden beperkt.",
+      "personUnknown": "Die persoon zit niet meer in de workspace.",
+      "permissionBoth": "Een recht kan toegestaan of geweigerd zijn, niet allebei.",
+      "overridesMax": "Een kanaal kan hoogstens {{max}} uitzonderingen hebben. Verwijder er eerst een.",
       "leadChannelOnly": "Alleen kanalen hebben een verantwoordelijke agent.",
       "leadNotMember": "De verantwoordelijke agent moet in het kanaal zitten.",
       "groupNameInvalid": "Geef het een naam van maximaal 80 tekens, op één regel.",
@@ -20384,6 +20411,7 @@
       "account": "Je account",
       "appearance": "Weergave",
       "notifications": "Meldingen",
+      "links": "Gekoppelde accounts",
       "download": "Apps van agentes.chat",
       "general": "Algemeen",
       "right_hand": "Rechterhand",
@@ -20425,6 +20453,7 @@
       "account": "Je profiel, e-mail, tijdzone en taal.",
       "appearance": "Hoe de app en je gesprekken er voor jou uitzien.",
       "notifications": "Wat je hier als melding bereikt. De inbox bewaart alles.",
+      "links": "Je accounts in andere apps die je assistent bereiken.",
       "download": "Dezelfde workspace op je computer en je telefoon, met je account.",
       "general": "Naam, tijdzone en wat elke agent over de werkruimte weet.",
       "right_hand": "Ieders eigen assistent.",
@@ -21710,6 +21739,7 @@
         "checkingTask": "Een taak gecontroleerd",
         "cancelingTask": "Een taak geannuleerd",
         "listingProjects": "De projecten bekeken",
+        "addingProject": "Een project toegevoegd",
         "sendingInstructions": "Instructies verstuurd",
         "keepingRunning": "Hield een programma draaiende",
         "uploadingArtifact": "Een bestand naar Drive gestuurd",
@@ -21842,6 +21872,7 @@
       "checkingTask": "een taak aan het controleren",
       "cancelingTask": "een taak aan het annuleren",
       "listingProjects": "de projecten aan het bekijken",
+      "addingProject": "een project aan het toevoegen",
       "sendingInstructions": "instructies aan het sturen",
       "keepingRunning": "houdt een programma draaiende",
       "uploadingArtifact": "een bestand naar Drive aan het sturen",
@@ -22993,7 +23024,8 @@
       "scroll": "Scrolt",
       "drag": "Sleept",
       "wait": "Wacht",
-      "open": "Opent site"
+      "open": "Opent site",
+      "solve": "Verifiëren"
     },
     "watch": {
       "title": "In de browser",
@@ -23001,6 +23033,7 @@
       "takeover": "Overnemen",
       "captcha": {
         "solving": "Verificatie wordt opgelost…",
+        "sent": "Formulier verzonden. Het antwoord van de site wordt gecontroleerd…",
         "passed": "Verificatie geslaagd en het formulier is verzonden.",
         "needsPerson": "Een persoon moet de verificatie afronden.",
         "cancelled": "Verificatie geannuleerd.",

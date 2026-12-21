@@ -286,3 +286,17 @@ reports, old cards and a channel that changes preferences. Run `bun run --cwd ap
 `bun run check:work-conversation` for the browser flow and `bun run check:work-conversation --transfer`
 for DM and channel moves, reload, approval and final delivery. Run `bun run check:work-conversation --safety-net`
 separately to exercise the real four-minute timer.
+
+
+## Addendum 2026-12-20: what goes on in the work's thread after its report closes home
+
+After a work reported home, its agent could keep going in the work's own thread: a timer a turn set there
+(`follow_up`), an answer a turn there waited on. Each result landed under the anchor, where nobody looks once the
+report says the work ended.
+
+- **The closing message goes home.** A run its trigger's notice woke (`meta.notice`), whose closing message would go in
+  the own thread of an ended work of its agent (`endedWorkThread`), posts that message where the report went
+  (`workThread` in the executor). What it says on the way, its cards and lines stay in the thread.
+- **A person in the thread is answered there.** A run a person's message started keeps answering where they wrote.
+- Tests: `works.test.ts` (in the thread while the work is on; home once it ended; a person's question in the thread
+  answered there).

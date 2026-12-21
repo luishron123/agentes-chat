@@ -53,7 +53,7 @@ import { COMPUTER_DOWN_JOB, noticeComputerDown } from "./computer-down";
 import { crowdedAgents, publishQueueChanged } from "./computer-queue";
 import { forgetComposioAccount } from "./connectors/composio";
 import { CONNECTOR_FORGET_JOB, type ConnectorDeps } from "./connectors/connections";
-import { startNoteRun } from "./consultations";
+import { startNoteRun, traceMention } from "./consultations";
 import { getChannelCached } from "./context";
 import { ASKED_JOB, settleAskedLater } from "./context/asked";
 import { consolidateOrg } from "./context/consolidate";
@@ -824,15 +824,28 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
           }
           const reportLater = await deferMentionReport(deps.db, message, allowed);
           if (reportLater) allowed = allowed.filter((id) => id !== reportLater);
-          // Only the agents its settings let it call (ADR 0131 §8), then the brakes on work nobody asked for.
+          // Only the agents its settings let it call (ADR 0131 §8), then the brakes on work nobody asked for. A routine
+          // names only the agents that must act (`wakeAll`): never noise for them, though repeats and caps still hold.
           allowed = await onlyCallable(message, allowed);
           if (allowed.length > 0)
-            allowed = (await brakeWakes({ db: deps.db, pubsub: deps.pubsub, judge: brakeJudge() }, message, allowed))
-              .wake;
+            allowed = (
+              await brakeWakes({ db: deps.db, pubsub: deps.pubsub, judge: brakeJudge() }, message, allowed, {
+                triage: !actingRoutine,
+              })
+            ).wake;
           const res = allowed.length
             ? await dispatchMentions(deps.db, input, { maxHops: deps.maxHops, onlyAgentIds: allowed })
             : { runs: [] };
           const dropped = "dropped" in res ? (res.dropped ?? []) : [];
+          // Woken in a channel for a person: the person's DM with each agent it woke shows the two agents' line. Best
+          // effort: the runs already started, and the reach notes and receipts below must not wait on a side line.
+          if (askerRun && where?.kind === "channel" && res.runs.length > 0)
+            await traceMention(
+              deps,
+              message,
+              askerRun,
+              res.runs.map((r) => r.agentId),
+            ).catch(() => {});
           // A member its mention didn't reach hears it as a note, or the people here read why not.
           const reach = await settleReach(deps, message, {
             blocked: [...dropped.filter((d) => d.reason === "audience").map((d) => d.agentId), ...refused],

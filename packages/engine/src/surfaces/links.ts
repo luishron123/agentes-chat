@@ -84,6 +84,8 @@ export interface SurfaceLinkView {
   status: "pending" | "active";
   display: string | null;
   profileName: string | null;
+  /** The sender's picture on the surface (`https://`), when its service sent one. */
+  avatarUrl: string | null;
   orgId: string | null;
   orgName: string | null;
   createdAt: string;
@@ -195,7 +197,13 @@ function codeValue(value: string): { userId: string; orgId: string } | null {
  */
 export async function claimLink(
   deps: LinkDeps,
-  input: { externalId: string; display: string | null; profileName: string | null; code: string },
+  input: {
+    externalId: string;
+    display: string | null;
+    profileName: string | null;
+    avatarUrl?: string | null;
+    code: string;
+  },
   surface = requireSurface(),
 ) {
   const normalised = normalizeLinkCode(input.code);
@@ -228,6 +236,7 @@ export async function claimLink(
         externalId: input.externalId,
         display: input.display,
         profileName: input.profileName,
+        avatarUrl: input.avatarUrl ?? null,
         status: "pending",
         orgId: owner.orgId,
       })
@@ -454,7 +463,7 @@ export async function requestLink(
             locale: emailLocale(user.locale),
             surface: surface.name,
             display: shownAs(link),
-            url: `${mailFrom.replace(/\/$/, "")}/org/${home.orgId}/settings/notifications?link=asked`,
+            url: `${mailFrom.replace(/\/$/, "")}/org/${home.orgId}/settings/links?link=asked`,
           },
         });
       }
@@ -1101,6 +1110,7 @@ async function viewsOf(db: Executor, where: SQL | undefined): Promise<SurfaceLin
     status: link.status,
     display: link.display,
     profileName: link.profileName,
+    avatarUrl: link.avatarUrl,
     orgId: link.orgId,
     orgName: link.orgId ? orgName : null,
     createdAt: link.createdAt.toISOString(),

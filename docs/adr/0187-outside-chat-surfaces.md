@@ -244,7 +244,7 @@ they type. Nothing in the schema changes: the request is a `pending` link like a
   chance at most 3 in 90.
 - Recorded, the link answers in the account's oldest workspace the surface can answer in (§8 moves it after), and the
   account is emailed (`surface_request`): who asks, and a button that opens the app's settings on the confirm step
-  (`/org/{orgId}/settings/notifications?link=1`). The email carries no digits and its link confirms nothing.
+  (`/org/{orgId}/settings/notifications?link=1`, Linked accounts since ADR 0322 §8). The email carries no digits and its link confirms nothing.
 - The existing confirm step shows the sender in full, says the link was `asked` for, and takes the two digits
   (`POST /api/app/me/surface-links/{id}/confirm { digits }`). Only that account's signed-in session confirms. The
   step shows the newest request, which may be a stranger's made after the person's own, so the digits are checked

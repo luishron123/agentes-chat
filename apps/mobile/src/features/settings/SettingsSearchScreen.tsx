@@ -1,6 +1,7 @@
-import { useAuthConfig } from "@agenteschat/client";
+import { useAuthConfig, useSurfaceLinks } from "@agenteschat/client";
 import { showsAbout } from "@agenteschat/client/lib/about";
 import { markTerms, searchTerms } from "@agenteschat/client/lib/search-filters";
+import { linksShown } from "@agenteschat/client/lib/surface-links";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -29,11 +30,14 @@ export function useFoundSettings(q: string): FoundSetting[] {
   const contact = Boolean(server?.supportChat);
   const feedback = server?.feedback === true;
   const appIcon = icon.supported && icon.icon !== null;
+  const links = linksShown(useSurfaceLinks().data);
   const active = Boolean(q.trim());
   const index = useMemo(
     () =>
-      active ? prepareSettings(settingsIndex({ org, others, appIcon, about, contact, feedback }), (key) => t(key)) : [],
-    [active, org, others, appIcon, about, contact, feedback, t],
+      active
+        ? prepareSettings(settingsIndex({ org, others, appIcon, about, contact, feedback, links }), (key) => t(key))
+        : [],
+    [active, org, others, appIcon, about, contact, feedback, links, t],
   );
   return useMemo(() => findSettings(q, index), [q, index]);
 }

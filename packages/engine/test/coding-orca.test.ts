@@ -96,7 +96,7 @@ test("only local, visible Git repositories, and only on the selected POSIX compu
     ],
   });
   status.os = "darwin";
-  expect(await app.projects()).toEqual([{ id: repo.id, name: repo.displayName }]);
+  expect(await app.projects()).toEqual([{ id: repo.id, name: repo.displayName, path: repo.path }]);
   expect(calls[0]).toStartWith("orca 'repo' 'list'");
   status.os = "windows";
   await expect(app.projects()).rejects.toThrow("Linux or macOS");
@@ -104,6 +104,60 @@ test("only local, visible Git repositories, and only on the selected POSIX compu
   status.online = false;
   await expect(app.projects()).rejects.toThrow("online");
   expect(calls).toHaveLength(1);
+});
+
+const origin = {
+  remoteName: "origin",
+  canonicalKey: "github.com/example/store",
+  remoteUrl: "git@github.com:example/store.git",
+};
+
+test("Orca discovery identifies an origin but never treats a fork's upstream as its checkout", async () => {
+  const { app, calls } = fixture({
+    repos: [
+      { ...repo, gitRemoteIdentity: origin },
+      { ...repo, id: "fork", path: "/work/fork", gitRemoteIdentity: { ...origin, remoteName: "upstream" } },
+      { ...repo, id: "local", path: "/work/local", gitRemoteIdentity: null },
+    ],
+  });
+  expect(await app.projects()).toEqual([
+    { id: repo.id, name: repo.displayName, path: repo.path, repository: origin.canonicalKey },
+    { id: "fork", name: repo.displayName, path: "/work/fork" },
+    { id: "local", name: repo.displayName, path: "/work/local" },
+  ]);
+  expect(calls).toHaveLength(1);
+});
+
+test("an ambiguous local id or checkout path cannot be used to select a project", async () => {
+  for (const other of [
+    { ...repo, id: "second", path: `${repo.path}/` },
+    { ...repo, path: "/work/other" },
+  ]) {
+    const { app } = fixture({ repos: [repo, other] });
+    await expect(app.projects()).rejects.toThrow("Ambiguous Orca repository");
+  }
+});
+
+test("Orca rechecks the listed checkout before creating a coordinator or starting a worker", async () => {
+  const project = { id: repo.id, name: repo.displayName, path: repo.path, repository: origin.canonicalKey };
+  const listed = { ...repo, gitRemoteIdentity: origin };
+  for (const changed of [
+    { ...listed, path: "/work/elsewhere" },
+    { ...listed, gitRemoteIdentity: { ...origin, canonicalKey: "github.com/another/store" } },
+    { ...listed, gitRemoteIdentity: null },
+  ]) {
+    const { app, calls } = fixture({ repo: changed });
+    await expect(app.start({ ...brief, project })).rejects.toThrow("The Orca repository changed");
+    expect(calls).toHaveLength(1);
+  }
+});
+
+test("a missing or invalid Orca checkout is not a launch target", async () => {
+  for (const path of [undefined, "", "other/project", "../other", "/work/../other", "C:\\work\\app"]) {
+    const { app, calls } = fixture({ repo: { ...repo, path } });
+    await expect(app.start(brief)).rejects.toThrow(/Unexpected Orca response|Choose a local Orca Git repository/);
+    expect(calls).toHaveLength(1);
+  }
 });
 
 const launch = [
@@ -119,7 +173,7 @@ const launch = [
 
 test("the brief reaches a supervised worker in a new worktree as literal stdin", async () => {
   const { app, calls } = fixture(...launch, opened);
-  const session = await app.start(brief);
+  const session = await app.start({ ...brief, project: { id: repo.id, name: repo.displayName, path: repo.path } });
   expect(session).toEqual(working);
   expect(calls[2]).toStartWith("orca-ide 'terminal' 'create'");
   expect(captured(calls[2] ?? "").words).toContain(`path:${repo.path}`);

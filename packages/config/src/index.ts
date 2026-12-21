@@ -88,11 +88,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     }
   }
   const extra = config.SURFACES ?? [];
-  const surfaceIds = [config.SURFACE_BRIDGE_TOKEN ? config.SURFACE_NAME : undefined, ...extra.map((s) => s.name)]
-    .filter((name): name is string => Boolean(name))
-    .map((name) => name.toLowerCase());
+  const unkeyed = extra.find((s) => !s.id && [...s.name.toLowerCase()].some((c) => c.charCodeAt(0) > 0x7f));
+  if (unkeyed) {
+    throw new ConfigError([
+      `SURFACES: "${unkeyed.name}" is not plain ASCII, so it can't be the key its links are stored by: set its "id"`,
+    ]);
+  }
+  const surfaceIds = [
+    config.SURFACE_BRIDGE_TOKEN ? config.SURFACE_NAME?.toLowerCase() : undefined,
+    ...extra.map((s) => s.id ?? s.name.toLowerCase()),
+  ].filter((id): id is string => Boolean(id));
   if (new Set(surfaceIds).size !== surfaceIds.length) {
-    throw new ConfigError(["SURFACES: every surface needs its own name (SURFACE_NAME's included), capitals aside"]);
+    throw new ConfigError([
+      "SURFACES: every surface needs its own id (its lower-cased name when it has none, SURFACE_NAME's included)",
+    ]);
   }
   const chats = extra.filter((s) => s.reply !== "app").length + (config.SURFACE_BRIDGE_TOKEN ? 1 : 0);
   if (chats > 1) {

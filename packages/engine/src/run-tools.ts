@@ -133,6 +133,8 @@ export interface ToolSideEffects {
   reacted?: boolean;
   /** It sent a GIF or its sticker (`send_gif`, `send_sticker`, ADR 0091): an empty final reply posts nothing. */
   mediaSent?: boolean;
+  /** What `post_message` posted at its own conversation's top level: its reply, so saying it again posts nothing. */
+  repliedHere?: string;
   /** A mission `report` card was posted: it is the answer, an empty final reply posts nothing. */
   reported?: boolean;
   /** Nobody called it by name and it called `pass` (reply-policy.ts): the run ends without a message. */
@@ -332,6 +334,7 @@ export function absorbToolData(t: ToolSideEffects, data: Record<string, unknown>
   if (suggestion) t.codeSuggestion = suggestion;
   if (data.reacted) t.reacted = true;
   if (data.mediaSent) t.mediaSent = true;
+  if (typeof data.repliedHere === "string") t.repliedHere = data.repliedHere.trim();
   if (data.reported) t.reported = true;
   // Only the `pass` tool's `{ reason }` (reply-policy.ts) ends the run without a message: a phone flow's `passed` says
   // whether its test did, and never swallows the reply.
@@ -409,6 +412,7 @@ export function mergeToolEffects(t: ToolSideEffects, e: ToolSideEffects | null |
   if (e.codeSuggestion) t.codeSuggestion = e.codeSuggestion;
   if (e.reacted) t.reacted = true;
   if (e.mediaSent) t.mediaSent = true;
+  if (e.repliedHere) t.repliedHere = e.repliedHere;
   if (e.reported) t.reported = true;
   if (e.passed) t.passed = e.passed;
   if (e.repo) t.repo = e.repo;
@@ -433,6 +437,7 @@ const hasEffects = (e: ToolSideEffects) =>
       e.codeSuggestion ||
       e.reacted ||
       e.mediaSent ||
+      e.repliedHere ||
       e.reported ||
       e.passed ||
       e.repo ||

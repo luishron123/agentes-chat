@@ -9,6 +9,8 @@ import { type Browser, browser, createTestServer, signUp, type TestServer } from
 const CHAT_TOKEN = "chat-bridge-test-token-".padEnd(48, "y");
 const SOCIAL_TOKEN = "social-bridge-test-token-".padEnd(48, "z");
 
+const AVATAR = "https://images.example.com/ana_400x400.jpg";
+
 let t: TestServer;
 let bridge: NonNullable<ReturnType<typeof operatorFetch>>;
 let ana: Browser;
@@ -24,6 +26,7 @@ beforeAll(async () => {
       SURFACES: JSON.stringify([
         {
           token: SOCIAL_TOKEN,
+          id: "social",
           name: "Example Social",
           openUrl: "https://bridge.example.com/link?code={text}",
           reply: "app",
@@ -67,7 +70,13 @@ async function call(path: string, token: string, init: { json?: unknown; form?: 
 }
 
 type Listed = {
-  surfaces: { id: string; name: string; reply: string; allowed: boolean; links: { id: string; status: string }[] }[];
+  surfaces: {
+    id: string;
+    name: string;
+    reply: string;
+    allowed: boolean;
+    links: { id: string; status: string; avatarUrl: string | null }[];
+  }[];
   surface: { name: string } | null;
   allowed: boolean;
 };
@@ -75,19 +84,31 @@ const list = async () => (await (await ana("/api/app/me/surface-links")).json())
 
 async function linkSocial() {
   const minted = await ana(`/api/app/organizations/${anaOrg}/surface-link/code`, {
-    json: { surface: "example social" },
+    json: { surface: "social" },
   });
   const { code, openUrl } = (await minted.json()) as { code: string; openUrl: string };
   expect(openUrl).toBe(`https://bridge.example.com/link?code=${code}`);
   // The chat's service can't take it: a code is for its own surface.
+  const plain = await call("/links/claim", SOCIAL_TOKEN, {
+    json: {
+      externalId: "social-42",
+      display: null,
+      profileName: null,
+      avatarUrl: "http://images.example.com/a.jpg",
+      code,
+    },
+  });
+  expect(plain.status).toBe(400);
   const elsewhere = await call("/links/claim", CHAT_TOKEN, {
     json: { externalId: "social-42", display: null, profileName: null, code },
   });
   expect(elsewhere.code).toBe("surface.code_gone");
   const claimed = await call("/links/claim", SOCIAL_TOKEN, {
-    json: { externalId: "social-42", display: "@ana_example", profileName: "Ana", code },
+    json: { externalId: "social-42", display: "@ana_example", profileName: "Ana", avatarUrl: AVATAR, code },
   });
   expect(claimed.status).toBe(201);
+  const waiting = (await list()).surfaces.find((s) => s.id === "social")?.links[0];
+  expect([waiting?.status, waiting?.avatarUrl]).toEqual(["pending", AVATAR]);
   const confirmed = await ana(`/api/app/me/surface-links/${String(claimed.body.linkId)}/confirm`, { json: {} });
   expect(confirmed.status).toBe(200);
   return String(claimed.body.linkId);
@@ -107,7 +128,7 @@ test("the apps list every surface, with the chat's entry repeated for apps from 
   const listed = await list();
   expect(listed.surfaces.map((s) => [s.id, s.name, s.reply, s.allowed])).toEqual([
     ["example chat", "Example Chat", "chat", true],
-    ["example social", "Example Social", "app", true],
+    ["social", "Example Social", "app", true],
   ]);
   expect(listed.surface).toEqual({ name: "Example Chat" });
 });
@@ -118,7 +139,7 @@ test("a server with only the public surface still tells the apps there is one to
   try {
     expect(((await (await ana("/api/app/auth-config")).json()) as { surface: boolean }).surface).toBe(true);
     const listed = await list();
-    expect(listed.surfaces.map((s) => [s.id, s.reply, s.allowed])).toEqual([["example social", "app", true]]);
+    expect(listed.surfaces.map((s) => [s.id, s.reply, s.allowed])).toEqual([["social", "app", true]]);
     expect([listed.surface, listed.allowed]).toEqual([null, false]);
   } finally {
     setSurfaces(all);
@@ -127,24 +148,44 @@ test("a server with only the public surface still tells the apps there is one to
 
 test("a linked person's public post lands in their DM with the posts beside it, and nothing is queued for it", async () => {
   const linkId = await linkSocial();
-  expect((await list()).surfaces.find((s) => s.id === "example social")?.links.map((l) => l.id)).toEqual([linkId]);
+  expect((await list()).surfaces.find((s) => s.id === "social")?.links.map((l) => l.id)).toEqual([linkId]);
   const form = new FormData();
   form.append("externalId", "social-42");
   form.append("inboundId", "post-1001");
   form.append("text", "send it to Bea please");
+  form.append("url", "https://social.example.com/ana/status/1001");
   form.append(
     "context",
-    JSON.stringify([{ kind: "quoted", author: "@someone_else", text: "Our launch is on Friday." }]),
+    JSON.stringify([
+      {
+        kind: "quoted",
+        author: "@someone_else",
+        text: "Our launch is on Friday.",
+        url: "https://social.example.com/someone_else/status/900",
+      },
+    ]),
   );
   const posted = await call("/messages", SOCIAL_TOKEN, { form });
   expect(posted.status).toBe(201);
+  // The account's language, the service's fallback when the post's own words don't show theirs.
+  expect(posted.body.locale).toBe("pt-BR");
   const [m] = await t.db
     .select()
     .from(schema.messages)
     .where(and(eq(schema.messages.orgId, anaOrg), eq(schema.messages.id, String(posted.body.messageId))));
-  expect(m?.meta.via).toMatchObject({ kind: "surface", surface: "example social", linkId });
+  expect(m?.meta.via).toMatchObject({
+    kind: "surface",
+    surface: "social",
+    linkId,
+    url: "https://social.example.com/ana/status/1001",
+  });
   expect(m?.meta.outsideContext).toEqual([
-    { kind: "quoted", author: "@someone_else", text: "Our launch is on Friday." },
+    {
+      kind: "quoted",
+      author: "@someone_else",
+      text: "Our launch is on Friday.",
+      url: "https://social.example.com/someone_else/status/900",
+    },
   ]);
   expect(await t.db.select().from(schema.surfaceDeliveries)).toEqual([]);
 
@@ -174,6 +215,15 @@ test("a linked person's public post lands in their DM with the posts beside it, 
   bad.append("text", "and this");
   bad.append("context", JSON.stringify([{ kind: "liked", author: "@x", text: "?" }]));
   expect((await call("/messages", SOCIAL_TOKEN, { form: bad })).status).toBe(400);
+  // The post's own address is an https one, and short.
+  for (const url of ["http://social.example.com/ana/status/1", `https://social.example.com/${"a".repeat(512)}`]) {
+    const plain = new FormData();
+    plain.append("externalId", "social-42");
+    plain.append("inboundId", "post-1003");
+    plain.append("text", "and this");
+    plain.append("url", url);
+    expect((await call("/messages", SOCIAL_TOKEN, { form: plain })).status).toBe(400);
+  }
 
   // The chat's service doesn't know this sender: links are per surface.
   const other = new FormData();

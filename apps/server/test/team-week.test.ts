@@ -278,6 +278,8 @@ test("a personal workspace still has its usual cards but cannot activate retired
   );
   expect((await owner(`${retired}/actions`, { method: "POST", json: { op: "stop" } })).status).toBe(404);
   expect(await t.db.select().from(schema.initiativeProfiles)).toHaveLength(0);
+  const handlers = Object.keys(t.engine.handlers);
+  for (const kind of ["personal.check", "personal.publish"]) expect(handlers).not.toContain(kind);
   const jobs = await t.db.select({ kind: schema.outbox.kind }).from(schema.outbox);
   expect(jobs.some((job) => job.kind === "personal.check" || job.kind === "personal.publish")).toBe(false);
 });

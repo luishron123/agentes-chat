@@ -55,6 +55,8 @@ export interface SettingsReach {
   /** The server has a support chat (Contact us) and takes feedback (Send feedback): Você's Help sheets. */
   contact?: boolean;
   feedback?: boolean;
+  /** Some outside surface the server bridges lets this account link it: Você's Linked accounts. */
+  links?: boolean;
 }
 
 const ME = "mobile.me.title";
@@ -68,7 +70,6 @@ const HELP = "mobile.me.help";
 /** The person's own settings, in Você's order, with the rows Você shows only here and now. */
 function mine(reach: SettingsReach): SettingEntry[] {
   const org = reach.org;
-  const personal = isPersonal(org);
   const pref = [ME, PREFERENCES];
   const rows: (SettingEntry | false)[] = [
     {
@@ -116,15 +117,13 @@ function mine(reach: SettingsReach): SettingEntry[] {
       href: "/me/notifications",
       words: `${WORDS}.notifications`,
     },
-    // A personal workspace lists its approvals under Settings › Advanced (ADR 0159 §3).
-    {
-      id: "approvals",
+    reach.links === true && {
+      id: "links",
       scope: "me",
-      icon: "shield",
-      label: "settings.section.approvals",
-      path: personal ? [SETTINGS, ADVANCED] : pref,
-      href: "/me/approvals",
-      words: `${WORDS}.approvals`,
+      icon: "link",
+      label: "settings.section.links",
+      path: pref,
+      href: "/me/linked-accounts",
     },
     !!org && {
       id: "start",

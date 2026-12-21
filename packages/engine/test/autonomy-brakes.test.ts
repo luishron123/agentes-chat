@@ -650,6 +650,24 @@ describe("one item is worked once, noise waits for a digest, repeats stop (ยง4โ€
     expect(await postAutonomyDigests(f, new Date(Date.now() + 2 * DIGEST_AFTER_MS))).toBe(0);
   });
 
+  test("several agents holding the same items in one conversation post one digest; other items still get theirs", async () => {
+    f = await setup();
+    const ada = await agentOf("Ada", "ada");
+    const bia = await agentOf("Bia", "bia");
+    const caio = await agentOf("Caio", "caio");
+    const m = await alert(f.agent.id, "Sentry: ResizeObserver loop limit exceeded @ada @bia");
+    const held = (await brakeWakes({ db: f.db, judge: fakeJudge(0.9) }, m, [ada.id, bia.id])).held;
+    expect([held.get(ada.id), held.get(bia.id)]).toEqual(["digest", "digest"]);
+    await brakeWakes({ db: f.db, judge: fakeJudge(0.9) }, await alert(f.agent.id, "Fila lenta @caio"), [caio.id]);
+    expect(await postAutonomyDigests(f, new Date(Date.now() + DIGEST_AFTER_MS + 1000))).toBe(2);
+    const digests = (await f.db.select().from(messages)).filter(
+      (x) => (x.meta as { bodyCode?: string }).bodyCode === "autonomy_digest",
+    );
+    expect(digests.filter((d) => d.body.includes("ResizeObserver"))).toHaveLength(1);
+    expect(digests.filter((d) => d.authorAgentId === caio.id)).toHaveLength(1);
+    expect((await signalsOf("digest")).every((r) => r.doneAt)).toBe(true);
+  });
+
   test("news an agent posts (a deploy note) is held without work and never counted as an alert in the digest", async () => {
     f = await setup();
     await f.db.update(schema.users).set({ locale: "en" }).where(eq(schema.users.id, f.owner.id));

@@ -379,7 +379,7 @@ describe("CAPTCHA lifecycle", () => {
     let applied = false;
     const result = await advanceCaptchaAttempt(
       deps(fake.implementation, {
-        decide: async () => ({ outcome: "manual_required", reason: "not_asked" }),
+        decide: async () => ({ outcome: "manual_required", reason: "held" }),
         apply: async () => {
           applied = true;
           return { status: "applied" };
@@ -390,7 +390,7 @@ describe("CAPTCHA lifecycle", () => {
     );
     expect(result).toMatchObject({
       state: "manual_required",
-      errorClass: "decision_not_asked",
+      errorClass: "decision_held",
       provider: null,
       providerAttemptId: null,
       reservedNanoUsd: 0,
@@ -567,7 +567,7 @@ describe("CAPTCHA lifecycle", () => {
         ...dependencies,
         decide: async () => {
           decisions++;
-          return { outcome: "manual_required", reason: "not_asked" };
+          return { outcome: "manual_required", reason: "held" };
         },
       },
       org.id,
@@ -654,7 +654,7 @@ describe("CAPTCHA lifecycle", () => {
       .where(eq(schema.captchaAttempts.id, attempt.id));
     await expect(
       advanceCaptchaAttempt(
-        deps(fake.implementation, { decide: async () => ({ outcome: "manual_required", reason: "not_asked" }) }),
+        deps(fake.implementation, { decide: async () => ({ outcome: "manual_required", reason: "held" }) }),
         org.id,
         attempt.id,
       ),

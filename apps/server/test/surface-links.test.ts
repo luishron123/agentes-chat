@@ -553,9 +553,7 @@ test("a link asked for from the surface: the bridge answers the same whatever th
   expect((await list()).links.filter((l) => l.asked)).toEqual([]);
   const sent = await requestEmails();
   expect(sent.map((p) => p.to)).toEqual([["iris@example.com"]]);
-  expect(sent[0]?.template.url).toBe(
-    `${t.config.PUBLIC_URL.replace(/\/$/, "")}/org/${org}/settings/notifications?link=asked`,
-  );
+  expect(sent[0]?.template.url).toBe(`${t.config.PUBLIC_URL.replace(/\/$/, "")}/org/${org}/settings/links?link=asked`);
 
   // The calls' rows hold whom a recorded request touched, the sender as a hash, and never the address. Asking again
   // while its request waits touches that request: it gets the new digits.

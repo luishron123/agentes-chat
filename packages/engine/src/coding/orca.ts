@@ -3,6 +3,7 @@ import { z } from "zod";
 import { shellQuote } from "../code-sessions";
 import type { MachineCaller } from "../machine-hub";
 import { branchSlug } from "../mission-worktree";
+import { projectPath, repositoryKey } from "./projects";
 import { type CodingProvider, type CodingSession, codingBranch } from "./provider";
 
 // Orca Orchestration's --json receipts. Only our worker in our run can provide an answer.
@@ -21,12 +22,23 @@ const repo = z.object({
   kind: z.string().optional(),
   connectionId: z.string().nullish(),
   executionHostId: z.string().nullish(),
+  gitRemoteIdentity: z.object({ remoteName: z.string(), canonicalKey: z.string() }).nullish().catch(undefined),
 });
 const localGit = (r: z.infer<typeof repo>) =>
   r.hiddenAt == null &&
   !r.connectionId &&
   (!r.executionHostId || r.executionHostId === "local") &&
   (!r.kind || r.kind === "git");
+
+function orcaProject(r: z.infer<typeof repo>) {
+  const path = projectPath(r.path);
+  if (!path?.startsWith("/")) throw new Error("Choose a local Orca Git repository");
+  // Orca groups a fork with its upstream when both remotes are present. Only origin identifies the checkout.
+  const remote = r.gitRemoteIdentity;
+  const repository = remote?.remoteName === "origin" ? repositoryKey(remote.canonicalKey) : undefined;
+  return { id: r.id, name: r.displayName.trim() || r.id, path, ...(repository ? { repository } : {}) };
+}
+
 const sender = z.string().regex(/^term_[\w.-]{1,255}$/);
 const cursor = z.object({ dispatch: id, owner: sender.optional(), question: id.optional() });
 const opened = z.object({
@@ -217,12 +229,23 @@ export function orcaProvider(hub: MachineCaller, machineId: string, agent: Agent
   return {
     async projects() {
       const { repos } = await cli(["repo", "list"], z.object({ repos: z.array(repo) }));
-      return repos.filter(localGit).map((r) => ({ id: r.id, name: r.displayName.trim() || r.id }));
+      const projects = repos.filter(localGit).map(orcaProject);
+      // The coordinator uses a path and the worker uses an id. Both must identify the same single checkout.
+      for (const key of ["id", "path"] as const) {
+        if (new Set(projects.map((p) => p[key])).size !== projects.length) throw new Error("Ambiguous Orca repository");
+      }
+      return projects;
     },
-    async start({ projectId, requestId, title, prompt }) {
+    async start({ projectId, project, requestId, title, prompt }) {
       const target = `id:${id.parse(projectId)}`;
       const { repo: selected } = await cli(["repo", "show", "--repo", target], z.object({ repo }));
       if (selected.id !== projectId || !localGit(selected)) throw new Error("Choose a local Orca Git repository");
+      const current = orcaProject(selected);
+      if (
+        project &&
+        (current.id !== project.id || current.path !== project.path || current.repository !== project.repository)
+      )
+        throw new Error("The Orca repository changed. Choose it again");
       const { agents } = await cli(
         ["agent", "installed"],
         z.object({ agents: z.array(z.object({ id, default: z.boolean() })) }),

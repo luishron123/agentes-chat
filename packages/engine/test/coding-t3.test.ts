@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { CodingSession } from "../src/coding/provider";
+import { publicProject } from "../src/coding/projects";
+import { CodingLaunchRejected, type CodingSession } from "../src/coding/provider";
 import { t3Provider } from "../src/coding/t3";
 import { type McpCallResult, mcpSessionOver } from "../src/connectors/mcp";
 
@@ -44,10 +45,10 @@ test("the SDK transport preserves T3's structured result when its visible text o
   }
 });
 
-test("T3 project discovery handles shifting pages, text-only MCP results and private project metadata", async () => {
+test("T3 deduplicates shifting pages, removes newly archived projects and keeps only useful match data", async () => {
   const web = { id: "web", title: "Web", workspaceRoot: "/private/folder", scripts: [{ command: "secret" }] };
   const { provider, calls } = fixture(
-    { isError: false, content: JSON.stringify({ projects: [web], nextCursor: 1 }) },
+    { isError: false, content: JSON.stringify({ projects: [web, { id: "one", title: "One" }], nextCursor: 2 }) },
     ok({
       projects: [
         web,
@@ -55,17 +56,182 @@ test("T3 project discovery handles shifting pages, text-only MCP results and pri
         { id: "two", title: "Two", deletedAt: "2026-01-01" },
         { id: "mobile", title: "Mobile" },
       ],
-      nextCursor: 1,
+      nextCursor: null,
     }),
   );
   expect(await provider.projects()).toEqual([
-    { id: "web", name: "Web" },
+    { id: "web", name: "Web", path: "/private/folder" },
     { id: "mobile", name: "Mobile" },
   ]);
   expect(calls).toEqual([
     ["t3_project_list", { cursor: 0, limit: 100 }],
-    ["t3_project_list", { cursor: 1, limit: 100 }],
+    ["t3_project_list", { cursor: 2, limit: 100 }],
   ]);
+});
+
+test("T3 matches a fork to its origin even when its primary identity describes upstream", async () => {
+  const { provider } = fixture(
+    ok({
+      projects: [
+        {
+          id: "fork",
+          title: "Shop",
+          repositoryIdentity: {
+            canonicalKey: "github.com/example/store",
+            locator: { remoteName: "upstream", remoteUrl: "https://user:private@example.com/example/store.git" },
+            origin: { canonicalKey: "github.com/example/fork" },
+          },
+        },
+        {
+          id: "checkout",
+          title: "Shop",
+          repositoryIdentity: {
+            canonicalKey: "github.com/example/store",
+            locator: { remoteName: "origin", remoteUrl: "git@github.com:example/checkout.git" },
+          },
+        },
+        { id: "store", title: "Shop", repositoryIdentity: { canonicalKey: "github.com/example/store" } },
+        { id: "docs", title: "Docs", repositoryIdentity: { webUrl: "https://github.com/example/docs" } },
+        {
+          id: "worker",
+          title: "Worker",
+          repositoryIdentity: { origin: { remoteUrl: "https://github.com/example/worker.git" } },
+        },
+        {
+          id: "unverified",
+          title: "Unverified",
+          repositoryIdentity: {
+            canonicalKey: "github.com/example/store",
+            locator: { remoteName: "upstream", remoteUrl: "git@github.com:example/store.git" },
+          },
+        },
+        { id: "local", title: "Local", repositoryIdentity: null },
+      ],
+    }),
+  );
+  expect(await provider.projects()).toEqual([
+    { id: "fork", name: "Shop", repository: "github.com/example/fork", remoteName: "origin" },
+    { id: "checkout", name: "Shop", repository: "github.com/example/checkout", remoteName: "origin" },
+    { id: "store", name: "Shop", repository: "github.com/example/store", remoteName: "origin" },
+    { id: "docs", name: "Docs", repository: "github.com/example/docs", remoteName: "origin" },
+    { id: "worker", name: "Worker", repository: "github.com/example/worker", remoteName: "origin" },
+    { id: "unverified", name: "Unverified", remoteName: "upstream" },
+    { id: "local", name: "Local" },
+  ]);
+});
+
+test("a stalled, backwards or truncated project scan never selects from a partial list", async () => {
+  const projects = [{ id: "web", title: "Only so far" }];
+  for (const nextCursor of [0, 1]) {
+    const { provider } = fixture(ok({ projects, nextCursor: 1 }), ok({ projects, nextCursor }));
+    await expect(provider.projects()).rejects.toThrow("Incomplete T3 Code project list");
+  }
+  const { provider, calls } = fixture(...Array.from({ length: 20 }, (_, i) => ok({ projects, nextCursor: i + 1 })));
+  await expect(provider.projects()).rejects.toThrow("Incomplete T3 Code project list");
+  expect(calls).toHaveLength(20);
+});
+
+test("never expose an unsafe T3 project identifier or silently skip it", async () => {
+  for (const id of [
+    "/private/store",
+    "C:\\private\\store",
+    "https://key@example.com",
+    "sk-1234567890abcdef",
+    "x\u202ey",
+  ]) {
+    const { provider } = fixture(
+      ok({
+        projects: [
+          { id: "a", title: "A" },
+          { id, title: "B" },
+        ],
+      }),
+    );
+    await expect(provider.projects()).rejects.toThrow(/^Invalid T3 Code project identifier$/);
+  }
+});
+
+test("the MCP launch contract requires a worktree base, including for projects without a remote", async () => {
+  const server = new McpServer({ name: "coding", version: "1" });
+  const strategies: unknown[] = [];
+  server.registerTool(
+    "t3_thread_launch",
+    {
+      inputSchema: {
+        workspaceStrategy: z.object({
+          type: z.literal("worktree"),
+          baseRef: z.string().min(1),
+          startFromOrigin: z.boolean(),
+        }),
+      },
+    },
+    async ({ workspaceStrategy }) => {
+      strategies.push(workspaceStrategy);
+      return { content: [{ type: "text", text: "Started" }], structuredContent: turn };
+    },
+  );
+  const [client, transport] = InMemoryTransport.createLinkedPair();
+  await server.connect(transport);
+  const connection = await mcpSessionOver(client);
+  try {
+    for (const [i, repositoryIdentity] of [
+      { locator: { remoteName: "origin", remoteUrl: "git@github.com:example/store.git" } },
+      { locator: { remoteName: "upstream" }, origin: { canonicalKey: "github.com/example/fork" } },
+      { locator: { remoteName: "company" } },
+      null,
+    ].entries()) {
+      const provider = t3Provider((name, args) =>
+        name === "t3_project_list"
+          ? Promise.resolve(ok({ projects: [{ id: "web", title: "Store", repositoryIdentity }] }))
+          : connection.callTool(name, args),
+      );
+      const [project] = await provider.projects();
+      if (!project) throw new Error("Missing project");
+      expect(await provider.start({ ...input, project, requestId: `launch-${i}` })).toEqual(session);
+    }
+    expect(strategies).toEqual([
+      { type: "worktree", baseRef: "origin/HEAD", startFromOrigin: true },
+      { type: "worktree", baseRef: "origin/HEAD", startFromOrigin: true },
+      { type: "worktree", baseRef: "company/HEAD", startFromOrigin: true },
+      { type: "worktree", baseRef: "HEAD", startFromOrigin: false },
+    ]);
+  } finally {
+    await connection.close();
+  }
+});
+
+test("checkout metadata stays private and an unsafe remote never becomes a Git ref", async () => {
+  for (const remoteName of ["company", "--help", "../branch", "x\u202ey", "https://key@example.com"]) {
+    const repositoryIdentity = { locator: { remoteName } };
+    const { provider, calls } = fixture(ok({ projects: [{ id: "web", title: "Shop", repositoryIdentity }] }), ok(turn));
+    const [project] = await provider.projects();
+    if (!project) throw new Error("Missing project");
+    expect(publicProject(project)).toEqual({ id: "web", name: "Shop" });
+    await provider.start({ ...input, project });
+    expect(calls[1]?.[1].workspaceStrategy).toMatchObject({
+      baseRef: remoteName === "company" ? "company/HEAD" : "HEAD",
+    });
+  }
+});
+
+test("T3 launch validation failures disclose only a known reason across MCP error formats", async () => {
+  const project = "/private/checkout";
+  const { provider } = fixture({
+    ...refused,
+    structuredContent: { code: "invalid_request", message: `Base ref does not resolve in ${project}` },
+  });
+  const invalid = t3Provider(async () => {
+    throw Object.assign(new Error(`Invalid runtimeMode in ${project}`), { code: -32602 });
+  });
+  for (const [app, reason] of [
+    [provider, "worktree"],
+    [invalid, "parameters"],
+  ] as const) {
+    const error = await app.start(input).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CodingLaunchRejected);
+    expect(error).toMatchObject({ reason });
+    expect(String(error)).not.toContain(project);
+  }
 });
 
 test("launch a supervised worktree, retry with the same key, and steer the same thread", async () => {
@@ -81,7 +247,7 @@ test("launch a supervised worktree, retry with the same key, and steer the same 
       message: input.prompt,
       clientRequestId: "req1",
       runtimeMode: "approval-required",
-      workspaceStrategy: { type: "worktree", startFromOrigin: true },
+      workspaceStrategy: { type: "worktree", baseRef: "HEAD", startFromOrigin: false },
     },
   ]);
   expect(calls[1]).toEqual(calls[0]);

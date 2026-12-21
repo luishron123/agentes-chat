@@ -39,7 +39,7 @@ export const CREATED_TEAM_ACTION = "create_team";
 export type SurfaceReply = "chat" | "app";
 
 export interface SurfaceConfig {
-  /** The lower-cased name: what rows and `meta.via` store. */
+  /** What rows and `meta.via` store: the config's `id`, else the lower-cased name. */
   id: string;
   name: string;
   /** Holds `{text}` once. */
@@ -87,14 +87,21 @@ export function surfaceAllowed(email: string, surface: SurfaceConfig | null = su
 /** One more surface of `SURFACES` (ADR 0322), as the config reads it. */
 export interface ExtraSurface {
   token: string;
+  id?: string;
   name: string;
   openUrl: string;
   only?: string[];
   reply?: SurfaceReply;
 }
 
-const surfaceOf = (s: { name: string; openUrl: string; only?: string[]; reply?: SurfaceReply }): SurfaceConfig => ({
-  id: s.name.toLowerCase(),
+const surfaceOf = (s: {
+  id?: string;
+  name: string;
+  openUrl: string;
+  only?: string[];
+  reply?: SurfaceReply;
+}): SurfaceConfig => ({
+  id: s.id ?? s.name.toLowerCase(),
   name: s.name,
   openUrl: s.openUrl,
   only: s.only?.length ? s.only : null,

@@ -34,7 +34,7 @@ function fakeRunner() {
     const succeeded = answered && dispatchId === "dispatch_1";
     switch (verb) {
       case "list":
-        return { repos: [repo, { ...repo, id: "repo_2", displayName: "Other" }] };
+        return { repos: [repo, { ...repo, id: "repo_2", displayName: "Store Admin", path: "/src/other" }] };
       case "show":
         if (command.includes("'worktree' 'show'"))
           return {
@@ -122,7 +122,8 @@ function fakeRunner() {
 
 test("Orca from a chat thread: choose a repo, launch, poll, answer, receive PR, follow up and stop", async () => {
   const prompt = "Fix checkout. Run tests and open a PR.";
-  let ask: { name: string; input: Record<string, string> } | undefined = {
+  type AgentCall = { name: string; input: Record<string, string> };
+  let ask: AgentCall | undefined = {
     name: "start_coding_task",
     input: { title: "Fix checkout", message: "I’ll check the order.", prompt, project_id: repo.id },
   };
@@ -286,6 +287,22 @@ test("Orca from a chat thread: choose a repo, launch, poll, answer, receive PR, 
   expect(((await note.json()) as { meta: Record<string, unknown> }).meta.forWork).toBeUndefined();
   await t.drain();
   expect(runner.commands("send")).toHaveLength(0);
+  // A reply inside a normal discussion must not retarget its existing task, or start another project over it.
+  const attempts: AgentCall[] = [
+    { name: "send_coding_message", input: { task_id: id, prompt: "Switch to Store Admin" } },
+    { name: "start_coding_task", input: { title: "Store Admin", prompt: "Fix search", project_id: "repo_2" } },
+  ];
+  for (const next of attempts) {
+    ask = next;
+    expect(
+      (await api(path, { json: { threadId: root.id, body: "@dev corrija a busca no projeto Store Admin" } })).status,
+    ).toBe(201);
+    await t.drain();
+    expect(ask).toBeUndefined();
+  }
+  expect(runner.commands("send")).toHaveLength(0);
+  expect(runner.commands("worker-start")).toHaveLength(1);
+  expect((await thread()).filter((m) => m.meta.codingTask)).toHaveLength(1);
   ask = { name: "send_coding_message", input: { task_id: id, prompt: "Check discounts" } };
   const reply = await api(path, { json: { threadId: root.id, body: "@dev can you check discounts too?" } });
   expect(reply.status).toBe(201);

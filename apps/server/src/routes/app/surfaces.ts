@@ -58,6 +58,10 @@ const SurfaceLink = z
       .nullable()
       .openapi({ description: "What the surface shows of the sender: shown, never trusted." }),
     profileName: z.string().nullable().openapi({ description: "The sender's own name on the surface. Untrusted." }),
+    avatarUrl: z.string().nullable().openapi({
+      description:
+        "The sender's picture on the surface (`https://`), loaded directly with no referrer. Null: none was sent, show initials.",
+    }),
     orgId: z.uuid().nullable(),
     orgName: z.string().nullable(),
     createdAt: z.string(),

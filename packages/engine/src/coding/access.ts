@@ -23,6 +23,9 @@ import { assertCanWork } from "../standing";
 import { freshGrantedKeys, isAllowed, toolAccess } from "../tools/scopes";
 import type { ToolContext } from "../tools/types";
 import { codingComputers, orcaComputers, requireCodingComputer } from "./computers";
+import type { ProjectImport } from "./project-import";
+import { requestedApp } from "./project-request";
+import { projectOptions } from "./projects";
 import type { CodingProvider, McpCodingAdapter } from "./provider";
 import { bindCodingMcp, codingAdapters, codingLaunchTools } from "./registry";
 
@@ -150,10 +153,7 @@ export async function codingOptions(deps: CodingDeps, ctx: ToolContext, userId: 
     request.authorUserId === userId &&
     !request.deletedAt &&
     ownTyped(request) &&
-    !/\b(?:sem|without|n[aã]o|never|do not|don't)\b[^.!?\n]{0,40}\borca\b/iu.test(request.body) &&
-    /(?:^|\b(?:use|usar|usando|usa|via|with|using|in|no|pelo|para|pro)\s+(?:(?:o|the)\s+)?)orca(?:-ide)?\b/iu.test(
-      request.body.trim(),
-    );
+    requestedApp([request.body]) === "orca";
   const computers = deps.hub
     ? await orcaComputers(
         db,
@@ -186,6 +186,7 @@ export async function codingOptions(deps: CodingDeps, ctx: ToolContext, userId: 
 
 export interface CodingAccess {
   provider: CodingProvider;
+  projectImport?: ProjectImport;
   mcp?: { prefix: string; key: string; adapter: McpCodingAdapter };
   /** A write that goes through the gateway must carry the same approval as the underlying action. */
   asks: (op: "start" | "send" | "stop") => boolean;
@@ -284,7 +285,7 @@ export async function codingProjects(
 ) {
   const { access } = await selected(deps, actorId, orgId, agentId, input);
   try {
-    return { projects: await access.provider.projects() };
+    return { projects: projectOptions(await access.provider.projects()) };
   } catch {
     throw new ValidationError("The coding app couldn't list its projects");
   }
@@ -300,7 +301,8 @@ export async function setCodingDestination(
   await requireAgentManager(deps.db, actorId, orgId, agentId);
   const choice = input.provider === null ? null : await selected(deps, actorId, orgId, agentId, input);
   if (choice?.dest.projectId) {
-    const projects = await choice.access.provider.projects().catch(() => []);
+    const projects = await choice.access.provider.projects().catch(() => null);
+    if (!projects) throw new ValidationError("The coding app couldn't list its projects");
     if (!projects.some((project) => project.id === choice.dest.projectId))
       throw new ValidationError("Choose an available project");
   }

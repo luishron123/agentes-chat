@@ -411,3 +411,44 @@ test("a refused or absent approval is not authorization, even if the checking qu
   expect(unknown?.fallback).not.toContain("Nenhum clique");
   expect(await f.db.select().from(schema.approvals)).toHaveLength(0);
 });
+
+test("a teammate wake sees its own live card without treating the teammate as a decision maker", async () => {
+  f = await setup();
+  const own = await shownCard("Release fixtures");
+  const peer = await createAgent(f.db, f.owner.id, f.org.id, { name: "Ops", handle: "ops" }, NEW_AGENT_DEFAULTS);
+  const other = await shownCard("Other private details", peer.id);
+  const placeWithoutPerson = { ...place(), personId: null };
+  const text = await approvalContext(f.db, placeWithoutPerson);
+  expect(text).toContain("Release fixtures");
+  expect(text).toContain(own.messageId);
+  expect(text).not.toContain(other.messageId);
+  expect(text).not.toContain("Other private details");
+  expect(text).not.toContain("addressed to the person who wrote");
+  expect(await approvalClaimCheck(f.db, placeWithoutPerson, "Clique em Aprovar.", "")).not.toBeNull();
+  await f.db.update(schema.messages).set({ deletedAt: new Date() }).where(eq(schema.messages.id, own.messageId));
+  expect(await approvalContext(f.db, placeWithoutPerson)).not.toContain(own.messageId);
+});
+
+test("external instructions stay intact and a false card loses only its instruction", async () => {
+  f = await setup();
+  const external = "No Gerenciador de Anúncios, clique em Aprovar para liberar a campanha.";
+  const news = "Os 3 criativos aprovados ontem já estão no Drive.";
+  const next = "Aproveite e revise o orçamento.";
+  const body = [external, news, next].join("\n\n");
+  expect(await approvalClaimCheck(f.db, place(), body, "")).toBeNull();
+  const mixed = [
+    external,
+    `Clique em **Aprovar**. ${news}`,
+    next,
+    "> Clique em Aprovar",
+    "Conferi o prazo. Clique em Aprovar.",
+  ].join("\n\n");
+  const out = await approvalClaimCheck(f.db, place(), mixed, "");
+  expect(out?.fallback).toContain("Nenhum clique");
+  for (const kept of [external, news, next, "> Clique em Aprovar", "Conferi o prazo."])
+    expect(out?.fallback).toContain(kept);
+  expect(out?.fallback).not.toContain("**Aprovar**");
+  expect(out?.fallback).not.toContain("prazo. Clique");
+  const en = await approvalClaimCheck(f.db, place(), "Click Approve. The approved file is ready.", "");
+  expect(en?.fallback).toContain("The approved file is ready.");
+});

@@ -315,6 +315,8 @@ function approvalRows(
           : pending,
         own ? eq(approvals.agentId, agentId) : eq(approvals.channelId, channelId),
         own ? undefined : sql`not ${sealed} and ${cardPresent()}`,
+        // A wake without a person can see this agent's live work, never a colleague's card.
+        part === "here" && !personId ? eq(approvals.agentId, agentId) : undefined,
         // Apply the chat boundary before the limit and the audience check. Even the fact that a card
         // is waiting belongs to that chat. Two ordinary rooms both have a null conversation id.
         own
@@ -403,13 +405,18 @@ export async function approvalContext(
   if (!own.length && !here.length && !recent.length) return "";
   const lines = here
     .slice(0, MAX_OPEN_APPROVALS)
-    .flatMap((row) => (row.asked ? [openApprovalLine(asOpen(orgId, row), now.getTime())] : []));
+    .flatMap((row) => (!personId || row.asked ? [openApprovalLine(asOpen(orgId, row), now.getTime())] : []));
   return [
     openRequestsBlock([], own),
     "# Approval check in this conversation",
     CARD_RULE,
     ...(lines.length
-      ? ["Pending cards addressed to the person who wrote, including colleagues' requests:", ...lines]
+      ? [
+          personId
+            ? "Pending cards addressed to the person who wrote, including colleagues' requests:"
+            : "Your own cards already waiting here. Do not request them again. No person is verified to decide in this turn.",
+          ...lines,
+        ]
       : [
           here.length
             ? "No verified card to point this person to in this list. Someone else may need to decide."
@@ -431,10 +438,11 @@ export async function approvalContext(
  * are not evidence of an in-app card. These patterns never authorize or execute an action. */
 function cardClaim(text: string, request: string) {
   if (!/aprov|approv/i.test(text)) return null;
-  const words = text
-    .replace(/\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|$)|^\s*>.*$/gm, "")
-    .replace(/[*_]/g, "")
-    .trim();
+  // Keep offsets in the original draft. Fences and quotations must survive a fallback verbatim.
+  const masked = text.replace(/\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|$)|^[ \t]*>.*$/gm, (part) =>
+    part.replace(/[^\r\n]/g, " "),
+  );
+  const words = masked.replace(/[*_]/g, "").trim();
   if (
     !words ||
     request.includes(words) ||
@@ -449,7 +457,10 @@ function cardClaim(text: string, request: string) {
     /\b(?:aprovaç(?:ão|ões) pendentes? (?:aqui|na (?:aba|caixa|conversa))|(?:aprove|aprova|aprovar) (?:o |no |esse |este )?(?:meu )?(?:cartão|card|pedido) de aprovação|(?:cartão|pedido|card) de aprovação (?:está |ficou )?pendente)\b/i;
   const en =
     /\b(?:opened|sent|created|posted) (?:you )?(?:an? |the )?approval (?:requests?|cards?)\b|\b(?:click|tap) (?:on )?(?:the )?["“'‘]?approve\b/i;
-  const line = words.split(/[.!?\n]/).find((s) => {
+  const external =
+    /\b(?:github|gitlab|banco|paypal|e-mail|email|slack|whatsapp|extern[oa]|external|gerenciador de an[uú]ncios|ads manager|meta ads|google ads)\b/i;
+  const claims = (s: string) => {
+    if (external.test(s) || !s.trim() || request.includes(s.trim())) return false;
     if (
       /\b(?:expirou|aprovad[oa]s?|recusad[oa]s?|cancelad[oa]s?|aprovou|já decidiu|already approved|expired|denied|cancelled|canceled|rejected)\b/i.test(
         s,
@@ -463,17 +474,26 @@ function cardClaim(text: string, request: string) {
     )
       return false;
     return pt.test(s) || click.test(s) || inbox.test(s) || en.test(s);
-  });
-  if (!line || /\b(?:github|gitlab|banco|paypal|e-mail|email|slack|whatsapp|extern[oa]|external)\b/i.test(line))
-    return null;
-  return en.test(line) ? "en" : "pt";
+  };
+  let language: "pt" | "en" | undefined;
+  let offset = 0;
+  const kept: string[] = [];
+  for (const part of masked.split(/(?<=\n)|(?<=[.!?])(?=\s)/)) {
+    const original = text.slice(offset, offset + part.length);
+    offset += part.length;
+    const sentence = part.replace(/[*_]/g, "");
+    if (claims(sentence)) language ??= en.test(sentence) ? "en" : "pt";
+    else kept.push(original);
+  }
+  return language ? { language, kept: kept.join("").trim() } : null;
 }
 
 /** Recheck before publishing. A concurrent decision can invalidate even a correct initial
  * snapshot. Omit the check for a real tool pause, which posts its card in the same transaction. */
 export async function approvalClaimCheck(db: Executor, place: ApprovalPlace, text: string, request: string) {
-  const language = cardClaim(text, request);
-  if (!language) return null;
+  const claim = cardClaim(text, request);
+  if (!claim) return null;
+  const { language, kept } = claim;
   const rows = await approvalRows(
     db,
     place.orgId,
@@ -484,8 +504,7 @@ export async function approvalClaimCheck(db: Executor, place: ApprovalPlace, tex
     place.personId,
   ).catch(() => null);
   const refs = Array.from(text.matchAll(/\/org\/[\da-f-]+\/(?:c|threads)\/[\da-f-]+\?m=([\da-f-]{36})/gi), (m) => m[1]);
-  if (rows?.some((row) => (!place.personId || row.asked) && (!refs.length || refs.includes(row.messageId ?? ""))))
-    return null;
+  if (rows?.some((row) => row.asked && (!refs.length || refs.includes(row.messageId ?? "")))) return null;
   const verified = rows?.length === 0;
   // Never infer a decision from absence, including when a different person is responsible.
   const notice =
@@ -499,8 +518,7 @@ export async function approvalClaimCheck(db: Executor, place: ApprovalPlace, tex
   return {
     nudge:
       "Not posted: your draft claims an approval card that is not currently verified for this person in this conversation. Rewrite the answer once without directing them to approve. Keep useful facts. Do not repeat an action, open a replacement request or call a tool. Absence of a card is neither consent nor proof of completion.",
-    // Preserve separate paragraphs about completed work if a rewrite is empty or repeats the instruction.
-    fallback: [notice, ...text.split(/\n{2,}/).filter((p) => !/aprov|approv/i.test(p) && p.trim())].join("\n\n"),
+    fallback: kept ? `${notice}\n\n${kept}` : notice,
   };
 }
 

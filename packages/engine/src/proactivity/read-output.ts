@@ -2,13 +2,14 @@ import { CONFIDENTIAL_META_KEY } from "../confidential";
 import type { McpCallResult } from "../connectors/mcp";
 import { type Reading, signal } from "./native";
 import { cleanText, day, hour, key, type Signal } from "./policy";
-import { object } from "./read-input";
+import { object, outlookEvents } from "./read-input";
 
 function body(value: unknown) {
   if (!object(value)) return;
   if (
     value[CONFIDENTIAL_META_KEY] === true ||
     value.confidential ||
+    (typeof value.sensitivity === "string" && /^(?:private|personal|confidential)$/i.test(value.sensitivity)) ||
     value.sealedBody ||
     value.isError === true ||
     value.successful === false ||
@@ -63,6 +64,35 @@ const time = (v: unknown) => {
       : NaN;
 };
 const timeNumber = (s: string) => Number(s) * (s.length === 10 ? 1000 : 1);
+// A Graph dateTime without an offset is a wall clock reading. Only use it when the response
+// confirms the UTC requested in readInput. Never infer the person's timezone from the server.
+function outlookTime(value: unknown) {
+  if (!object(value) || typeof value.dateTime !== "string") return NaN;
+  const s = value.dateTime;
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?(?:Z|[+-]\d\d:\d\d)?$/.test(s)) return NaN;
+  if (/(?:Z|[+-]\d\d:\d\d)$/.test(s)) return Date.parse(s);
+  return value.timeZone === "UTC" ? Date.parse(`${s}Z`) : NaN;
+}
+
+function outlookSummary(row: Record<string, unknown>) {
+  if (
+    row.sensitivity !== "normal" ||
+    row.isCancelled !== false ||
+    typeof row.subject !== "string" ||
+    !row.subject.trim()
+  )
+    return null;
+  const start = outlookTime(row.start);
+  const end = outlookTime(row.end);
+  if (!(end > start)) return null;
+  return {
+    id: row.id,
+    subject: row.subject,
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+    updatedAt: row.lastModifiedDateTime,
+  };
+}
 const selected = [
   "subject",
   "title",
@@ -124,6 +154,7 @@ function page(data: unknown, depth = 0): unknown[] {
     const v = data[field];
     if (Array.isArray(v) || object(v)) return page(v, depth + 1);
   }
+  if (Array.isArray(data.value)) return data.value;
   const entries = Object.entries(data).find(
     ([k, v]) =>
       Array.isArray(v) &&
@@ -137,29 +168,25 @@ function page(data: unknown, depth = 0): unknown[] {
 export function observations(data: unknown, name: string, scope: string, now: Date, since: Date): Reading {
   const rows = page(data);
   const output = new Map<string, Signal>();
-  let partial = false;
+  let partial = object(data) && !!data["@odata.nextLink"];
   for (const v of rows.slice(0, 12)) {
     if (typeof v !== "string" && !object(v)) {
       partial = true;
       continue;
     }
-    const row = object(v) ? v : { text: v };
+    const raw = object(v) ? v : { text: v };
     try {
-      body(row);
+      body(raw);
     } catch {
       partial = true;
       continue;
     }
-    const labels = Array.isArray(row.labelIds) ? row.labelIds : [];
-    if (
-      row.from === "the bot" ||
-      row.deleted ||
-      row.trashed ||
-      row.isDraft ||
-      row.cancelled ||
-      labels.some((x) => ["TRASH", "DRAFT", "SPAM", "SENT"].includes(String(x)))
-    )
+    if (raw.deleted || raw.trashed || raw.isDraft || raw.cancelled || raw.isCancelled || raw.from === "the bot")
       continue;
+    const row: Record<string, unknown> | null = outlookEvents(name) ? outlookSummary(raw) : raw;
+    if (!row) continue;
+    const labels = Array.isArray(raw.labelIds) ? raw.labelIds : [];
+    if (labels.some((x) => ["TRASH", "DRAFT", "SPAM", "SENT"].includes(String(x)))) continue;
     const stamp = time(
       row.messageTimestamp ??
         row.internalDate ??

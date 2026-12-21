@@ -504,6 +504,91 @@ test("only constrained reads with known parameters can be offered, even if a ser
   ).toEqual(["abc"]);
 });
 
+test("bounded calendar reads ask for dates and a small event projection instead of receiving large previews", () => {
+  const window = { now, since: new Date(+now - day), zone: "America/Sao_Paulo" };
+  const props = {
+    top: { type: "integer" },
+    timezone: { type: "string" },
+    select: { type: "array", items: { type: "string" } },
+    filter: { type: "string" },
+  };
+  const events = { type: "object", properties: props };
+  const fields = ["id", "subject", "start", "end", "isCancelled", "sensitivity", "lastModifiedDateTime"];
+  const start = now.toISOString();
+  const end = new Date(+now + 14 * day).toISOString();
+  expect(readInput("OUTLOOK_LIST_EVENTS", events, window, "recent")).toEqual({
+    top: 6,
+    timezone: "UTC",
+    select: fields,
+    filter: `start/dateTime ge '${start}' and start/dateTime le '${end}'`,
+  });
+  const view = {
+    type: "object",
+    properties: { ...props, start_datetime: { type: "string" }, end_datetime: { type: "string" } },
+    required: ["start_datetime", "end_datetime"],
+  };
+  expect(readInput("OUTLOOK_GET_CALENDAR_VIEW", view, window, "upcoming")).toEqual({
+    top: 6,
+    timezone: "UTC",
+    select: fields,
+    start_datetime: start,
+    end_datetime: end,
+  });
+  expect(readInput("list_events", events, window, "recent")).toEqual({ top: 6, timezone: window.zone });
+  expect(readInput("OUTLOOK_LIST_EVENTS", { ...events, required: ["mailbox"] }, window, "upcoming")).toBeNull();
+  expect(
+    readInput("OUTLOOK_LIST_EVENTS", { type: "object", properties: { top: props.top } }, window, "upcoming"),
+  ).toEqual({ top: 6 });
+});
+
+test("calendar excerpts keep exact UTC times and omit cancelled, private, incomplete and out-of-window events", () => {
+  const event = {
+    id: "a",
+    subject: "Museum tour",
+    start: { dateTime: "2026-12-22T13:30:00.0000000", timeZone: "UTC" },
+    end: { dateTime: "2026-12-22T14:30:00.0000000", timeZone: "UTC" },
+    isCancelled: false,
+    sensitivity: "normal",
+    lastModifiedDateTime: "2026-10-10T12:00:00Z",
+    body: { text: "Do not include the event body" },
+    location: "Do not include the full location",
+  };
+  const rows = [
+    { ...event, id: "b", isCancelled: true },
+    { ...event, id: "c", sensitivity: "private" },
+    { ...event, id: "d", sensitivity: "confidential" },
+    { ...event, id: "e", sensitivity: "personal" },
+    { ...event, id: "f", sensitivity: undefined },
+    { ...event, id: "g", start: { ...event.start, timeZone: "Europe/Rome" } },
+    { ...event, id: "h", start: { dateTime: "2026-12-21T11:59:59.000Z" } },
+    { ...event, id: "i", start: { dateTime: "2027-01-05T01:00:00Z" } },
+    { ...event, id: "j", start: null },
+    { ...event, id: "k", end: event.start },
+    { ...event, id: "l", confidential: true },
+    event,
+  ];
+  for (const op of ["OUTLOOK_LIST_EVENTS", "OUTLOOK_GET_CALENDAR_VIEW"]) {
+    const result = observations({ value: rows }, op, "scope", now, new Date(+now - hour));
+    expect(result.signals).toHaveLength(1);
+    expect(result.signals[0]?.snippet).toBe("Museum tour · 2026-12-22T13:30:00.000Z · 2026-12-22T14:30:00.000Z");
+    expect(result.signals[0]?.label).toBe(op);
+    expect(result.signals[0]?.external).toBe(true);
+    const offset = { ...event, start: { dateTime: "2026-12-22T10:30:00-03:00" } };
+    const paged = observations(
+      { value: [offset], "@odata.nextLink": "https://example.com/page2" },
+      op,
+      "scope",
+      now,
+      now,
+    );
+    expect(paged.signals).toEqual(result.signals);
+    expect(paged.partial).toBe(true);
+    expect(observations({ value: [] }, op, "scope", now, now).signals).toHaveLength(0);
+  }
+  const restricted = rows.slice(0, 4);
+  expect(observations({ items: restricted }, "list_events", "scope", now, now).signals).toHaveLength(0);
+});
+
 test("mail excerpts omit addresses, links, attachments, credentials, expired results and confidential output", () => {
   const values = observations(
     {

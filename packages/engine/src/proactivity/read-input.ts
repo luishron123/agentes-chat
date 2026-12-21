@@ -11,6 +11,9 @@ export const purposes = ["recent", "upcoming", "pending", "today"] as const;
 export type Purpose = (typeof purposes)[number];
 type Window = { now: Date; since: Date; zone: string };
 const pageSize = 6;
+export const outlookEvents = (name: string) => name === "OUTLOOK_LIST_EVENTS" || name === "OUTLOOK_GET_CALENDAR_VIEW";
+// Whole events include HTML and attendees. The router can only return a preview of a large page.
+const eventFields = ["id", "subject", "start", "end", "isCancelled", "sensitivity", "lastModifiedDateTime"];
 export const queryTerms: Record<Purpose, string> = {
   recent: "recent",
   upcoming: "upcoming",
@@ -87,7 +90,10 @@ export function readInput(
         ? to
         : from;
       input[field] = rule.format === "date" || k.endsWith("date") ? d.toISOString().slice(0, 10) : d.toISOString();
-    } else if (k === "timezone") input[field] = w.zone;
+    } else if (k === "timezone") input[field] = outlookEvents(name) ? "UTC" : w.zone;
+    else if (k === "select" && outlookEvents(name) && rule.type === "array") input[field] = [...eventFields];
+    else if (k === "filter" && name === "OUTLOOK_LIST_EVENTS" && rule.type === "string")
+      input[field] = `start/dateTime ge '${from.toISOString()}' and start/dateTime le '${to.toISOString()}'`;
     else if (
       [
         "includedeclinedinvites",

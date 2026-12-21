@@ -6,6 +6,7 @@ setupDom();
 import type { Message } from "@agenteschat/client";
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { holdToWords } from "@/lib/selection-words";
+import { builtCss, declarations } from "./built-css";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
@@ -90,7 +91,24 @@ const clear = async () => {
   composer().setSelectionRange(0, 0);
 };
 
+// The time now sits inside the element that holds the words. The test DOM doesn't
+// load the app stylesheet. Apply the built rule so the clock never becomes the last
+// selected word, including in the cases that end directly after the text element.
+const stamp = ".ac-msg__in-time";
+const stampSelection = declarations(await builtCss(), stamp)
+  .filter(([property]) => property === "user-select" || property === "-webkit-user-select")
+  .map(([property, value]) => `${property}: ${value}`)
+  .join("; ");
+
 describe("Citar on a whole paragraph, taken with a triple click", () => {
+  let clockStyle: HTMLStyleElement;
+  beforeEach(() => {
+    clockStyle = document.createElement("style");
+    clockStyle.textContent = `${stamp} { ${stampSelection} }`;
+    document.head.append(clockStyle);
+  });
+  afterEach(() => clockStyle.remove());
+
   test("the last paragraph, the only one and one in the middle all show Citar, and quote just their words", async () => {
     await renderApp(URL_OF(), { api: createFakeApi(withPlan()) });
     await settle(8);

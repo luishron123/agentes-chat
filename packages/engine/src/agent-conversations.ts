@@ -9,6 +9,7 @@ import { noDmRefusal, openDm, personAgentDmKey } from "./dms";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { publishUserEvent } from "./events";
 import { followsThreadSql, threadReadAtSql } from "./follows";
+import { liveTaskSqlAs } from "./machine-tasks";
 import { landedAfterSql } from "./message-place";
 import { quietNoticeSql } from "./notices";
 import { requireChangePermission, requirePermission } from "./organizations";
@@ -224,7 +225,8 @@ async function ensureIdle(tx: Executor, orgId: string, ids: string[]) {
       union all select 'work' from ${schema.agentRuns} where channel_id in (select id from rooms)
         and status in ('queued','running','waiting_approval','waiting_input')
       union all select 'work' from ${schema.agentWorks} where channel_id in (select id from rooms) and status in ('queued','live')
-      union all select 'work' from ${schema.machineTasks} where channel_id in (select id from rooms) and status in ('queued','running')
+      union all select 'work' from ${schema.machineTasks} mt where mt.org_id = ${orgId}::uuid
+        and mt.channel_id in (select id from rooms) and ${liveTaskSqlAs("mt")}
       -- The originating run can finish long before the connected app does. A revoked
       -- connection or an obsolete poll from before Stop must not lock a room forever.
       union all select 'work' from ${schema.codingTasks} t where t.org_id = ${orgId}::uuid

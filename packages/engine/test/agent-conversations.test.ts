@@ -437,6 +437,41 @@ test("a computer resumes only its own session and uses the same isolated work fo
   expect(new Set(seen.map((t) => t.session?.id)).size).toBe(3);
 }, 30000);
 
+test("a resumable computer task prevents archive and trash until it actually ends", async () => {
+  f = await setup();
+  const { channelId } = await create();
+  const { machineId } = await pairMachine(f, f.owner.id, f.org.id, {
+    name: "Laptop",
+    hostname: "fixture",
+    os: "darwin",
+    arch: "arm64",
+    version: "0.13.0",
+    protocol: MACHINE_PROTOCOL_VERSION,
+    workspace: "/Users/example/work",
+    exec: true,
+  });
+  await f.db.insert(schema.machineTasks).values({
+    orgId: f.org.id,
+    agentId: f.agent.id,
+    machineId,
+    channelId,
+    title: "Build",
+    executor: "shell",
+    status: "interrupted",
+  });
+  for (const action of ["archive", "trash"] as const)
+    await expect(change(channelId, action)).rejects.toMatchObject({
+      code: "conversation.busy",
+      params: { reason: "work" },
+    });
+  expect((await change((await create()).channelId, "archive")).state).toBe("archived");
+  await f.db
+    .update(schema.machineTasks)
+    .set({ endedAt: new Date() })
+    .where(eq(schema.machineTasks.channelId, channelId));
+  expect((await change(channelId, "archive")).state).toBe("archived");
+});
+
 test("calls, decisions and scheduled returns protect only the conversation still in use", async () => {
   f = await setup();
   const { channelId } = await create("One");

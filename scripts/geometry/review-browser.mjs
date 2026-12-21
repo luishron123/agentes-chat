@@ -347,7 +347,7 @@ async function quoteInThread(page, name) {
   await paragraph.scrollIntoViewIfNeeded();
   const following = panel.locator(message(next));
   await following.locator(".ac-msg__text p").waitFor();
-  const select = await following.locator(".ac-msg__bubble-time").evaluate((clock) => {
+  const select = await following.locator(".ac-msg__text > .ac-msg__in-time").evaluate((clock) => {
     const style = getComputedStyle(clock);
     return style.getPropertyValue("user-select") || style.getPropertyValue("-webkit-user-select");
   });

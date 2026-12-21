@@ -107,6 +107,8 @@ describe("one device's media through the forwarding unit", () => {
 
   test("a track published again (new gen) is subscribed again; an older list changes nothing", async () => {
     const { server, session } = await setup([track("u:bo", "mic")]);
+    await until(() => server.ops().includes("answer"));
+    expect(server.ops()).toEqual(["open", "subscribe", "answer"]);
     const before = server.requests.length;
     session.apply({ version: 0, members: [], tracks: [] });
     await settle();
@@ -114,7 +116,8 @@ describe("one device's media through the forwarding unit", () => {
     server.tracks = [track("u:bo", "mic", 2)];
     server.version++;
     session.apply(server.list());
-    await settle();
+    // The second subscription can outlast a timer tick on a busy runner.
+    await until(() => server.ops().slice(before).includes("answer"));
     expect(server.ops().slice(before)).toEqual(["unsubscribe", "subscribe", "answer"]);
     await session.close();
   });

@@ -454,8 +454,11 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     return;
   }
 
-  step("DM · start background work, see the question live and after reload");
+  // Measure the cold navigation separately. The live question and the reload each get
+  // the same per-step watchdog, still inside the overall browser budget.
+  step("DM · open the conversation for background work");
   await open();
+  step("DM · start background work and see the question live");
   const title = "As capas do vídeo";
   const request = "Prepara as capas do vídeo da campanha";
   const question = "Qual formato você prefere para as capas?";
@@ -482,8 +485,10 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
   await assertSingle(card.id);
   await flat();
   await shot("01-question");
+  step("DM · reload and see the same question once");
   await open();
   await shown(question);
+  await assertSingle(card.id);
   await flat();
   step("DM · reply to a file sent before the question without starting another thread or answering the question");
   const file = (await rows(dm)).find((m) => m.body === preview);

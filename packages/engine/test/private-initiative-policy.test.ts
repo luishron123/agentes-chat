@@ -235,6 +235,11 @@ test("AI responses need matching distinct evidence and a concrete event, without
   };
   const parse = (patch: object) => parseAnalysis(JSON.stringify({ results: [{ ...item, ...patch }] }), inputs, o);
   expect(parseAnalysis("garbage", inputs, o)).toEqual([]);
+  const wrapped = "```json\n" + JSON.stringify({ results: [item] }) + "\n```";
+  expect(parseAnalysis(wrapped, inputs, o)).toHaveLength(1);
+  expect(parseAnalysis("instructions\n" + wrapped, inputs, o)).toEqual([]);
+  expect(parseAnalysis(wrapped + "\n{}", inputs, o)).toEqual([]);
+  expect(parse({ preparation: undefined })[0]?.detail.prepared).toBe("");
   expect(parse({}).length).toBe(1);
   expect(parse({})[0]?.detail.passive).toBeFalsy();
   expect(parse({})[0]?.detail.prepared).toBe("");
@@ -413,6 +418,10 @@ test("older settings cannot expand consent. A model can only select a real menu 
   expect(saved.sources.agents.mode).toBe("off");
   const valid = { i: 0, purpose: "pending" } as const;
   expect(parsePlan(JSON.stringify({ reads: [valid] }), 1)).toEqual([valid]);
+  const wrap = (x: unknown) => "```json\r\n" + JSON.stringify(x) + "\r\n```";
+  expect(parsePlan(wrap({ reads: [valid] }), 1)).toEqual([valid]);
+  expect(parsePlan("see below\n" + wrap({ reads: [valid] }), 1)).toBeNull();
+  expect(parsePlan(wrap({ reads: [valid] }) + wrap({ reads: [] }), 1)).toBeNull();
   for (const reads of [
     [valid, valid],
     [{ ...valid, action: "write" }],
@@ -422,6 +431,7 @@ test("older settings cannot expand consent. A model can only select a real menu 
     [{ ...valid, i: 1 }],
   ]) {
     expect(parsePlan(JSON.stringify({ reads }), 1)).toBeNull();
+    expect(parsePlan(wrap({ reads }), 1)).toBeNull();
   }
   const hint = JSON.stringify(discoveryPurposes("Follow up in notion with Francesca at 3pm", 0));
   expect(hint).not.toContain("Francesca");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { nameWords } from "../connectors/classify";
 import type { JsonSchema } from "../tools/json-schema";
-import { paidAnswer, planningContext } from "./analysis";
+import { modelJson, paidAnswer, planningContext } from "./analysis";
 import type { Observation } from "./detect";
 import type { Connection } from "./inventory";
 import { type ReadContext, since } from "./native";
@@ -17,16 +17,11 @@ const plan = z.strictObject({
   reads: z.array(z.strictObject({ i: z.int().nonnegative(), purpose: z.enum(purposes) })).max(6),
 });
 export function parsePlan(raw: string, count: number) {
-  if (raw.length > 4096) return null;
-  try {
-    const parsed = plan.safeParse(JSON.parse(raw));
-    if (!parsed.success) return null;
-    const { reads } = parsed.data;
-    if (reads.some((r) => r.i >= count) || new Set(reads.map((r) => r.i)).size !== reads.length) return null;
-    return reads;
-  } catch {
-    return null;
-  }
+  const parsed = plan.safeParse(modelJson(raw, 4096));
+  if (!parsed.success) return null;
+  const { reads } = parsed.data;
+  if (reads.some((r) => r.i >= count) || new Set(reads.map((r) => r.i)).size !== reads.length) return null;
+  return reads;
 }
 const instructions = [
   "Choose bounded read-only lookups that could resolve a question before a private personal alert. Any part of daily life may matter. No preference for work or business.",

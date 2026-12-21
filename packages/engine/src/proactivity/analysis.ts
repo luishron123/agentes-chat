@@ -26,7 +26,7 @@ const output = z.strictObject({
         fact: field(350),
         why: field(200),
         next: field(220),
-        preparation: z.string().max(900),
+        preparation: z.string().max(900).default(""),
         confidence: z.int().min(1).max(4),
         importance: z.int().min(1).max(4),
       }),
@@ -119,15 +119,21 @@ export function sample(o: Observation) {
   return result;
 }
 
-function parseResponse(text: string, inputs: Signal[], o: Observation): Candidate[] | null {
-  if (text.length > 18000) return null;
-  let raw: unknown;
+/** Some providers wrap an otherwise complete JSON answer in a single Markdown block.
+ * Never search surrounding prose for an action. Both callers still validate the entire object. */
+export function modelJson(text: string, limit: number): unknown {
+  if (text.length > limit) return null;
+  const body = text.trim();
+  const block = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i.exec(body);
   try {
-    raw = JSON.parse(text);
+    return JSON.parse(block?.[1] ?? body);
   } catch {
     return null;
   }
-  const parsed = output.safeParse(raw);
+}
+
+function parseResponse(text: string, inputs: Signal[], o: Observation): Candidate[] | null {
+  const parsed = output.safeParse(modelJson(text, 18000));
   if (!parsed.success) return null;
   const out: Candidate[] = [];
   for (const r of parsed.data.results) {

@@ -142,6 +142,13 @@ if (args[0] === "-p" || promptFile) {
     parent_tool_use_id: null,
     ...base,
   });
+  if (prompt.includes("Only write the report now")) {
+    const text = "Sem alteração confirmada.";
+    delta(text);
+    out(msg([{ type: "text", text }]));
+    out({ type: "result", subtype: "success", result: text, is_error: false, num_turns: 1, ...base });
+    process.exit(0);
+  }
   delta("Let me ");
   delta("check.");
   const calls = [];

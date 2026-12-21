@@ -27,6 +27,7 @@ import {
   sql,
 } from "@agenteschat/db";
 import { approvalTitleIn, approvalWordingOn } from "./approval-wording";
+import { phoneJoinsCalls } from "./calls/types";
 import { errorNumber } from "./errors";
 import { machineNameIn } from "./machine-names";
 import { mediaOf } from "./media";
@@ -316,6 +317,8 @@ async function pushTargets(db: Database, userId: string, now: Date) {
 // ── Delivery (job `push.send`) ────────────────────────────────────────────────
 
 export interface PushDeps {
+  /** Use the same compatibility check as room tokens and live incoming calls. */
+  callTransport?: "sfu" | "livekit";
   db: Database;
   /** Phones (Android through FCM, iPhones through APNs: `createPhonePushSender`); absent = no phone push. */
   push?: PushSender | null;
@@ -645,7 +648,10 @@ export async function deliverPush(
       .delete(pushDevices)
       .where(and(eq(pushDevices.userId, row.userId), inArray(pushDevices.token, targets.ended)));
   }
-  const phones = deps.push ? targets.phones : [];
+  // A ring on a phone too old to join the call would open a call it can't answer: its other devices ring instead.
+  const phones = deps.push
+    ? targets.phones.filter((d) => row.kind !== "call_incoming" || phoneJoinsCalls(d.appVersion, deps.callTransport))
+    : [];
   const browsers = deps.webPush ? targets.browsers : [];
   if (phones.length === 0 && browsers.length === 0) return none;
 
@@ -728,7 +734,9 @@ export async function deliverPush(
   let sent = 0;
   const gone: string[] = [];
   const failures: { retryable: boolean; error: string; status?: number | null }[] = [];
-  let phoneRequestFailed = false;
+  // The phone request failed, or a phone refused its push for good (FCM's 400 for a malformed message): with
+  // nothing delivered, the job fails, so it is listed.
+  let phoneFailed = false;
 
   if (deps.push && phones.length > 0) {
     // How it presents and groups on an iPhone; Android takes neither.
@@ -760,11 +768,12 @@ export async function deliverPush(
       // platform this server sends nothing to (`skipped`) is no failure: it would keep the others from a retry.
       for (const r of results) {
         if (r.ok || r.unregistered || r.skipped) continue;
-        failures.push({ retryable: r.retryable === true, error: r.error ?? "not sent" });
+        if (r.retryable !== true) phoneFailed = true;
+        failures.push({ retryable: r.retryable === true, error: r.error ?? "not sent", status: r.status });
       }
     } catch (error) {
-      phoneRequestFailed = true;
       const retryable = (error as { retryable?: unknown } | null)?.retryable;
+      phoneFailed = true;
       failures.push({
         retryable: retryable !== false,
         error: String(error),
@@ -804,7 +813,7 @@ export async function deliverPush(
   }
   if (sent === 0 && failures.length > 0) {
     const retryable = failures.every((f) => f.retryable);
-    if (retryable || phoneRequestFailed) {
+    if (retryable || phoneFailed) {
       // The status a sender answered, when it is the only failure: several failures have no one status.
       const status = failures.length === 1 ? (failures[0]?.status ?? undefined) : undefined;
       throw new PushError(`push not delivered: ${failures.map((f) => f.error).join("; ")}`, retryable, status);

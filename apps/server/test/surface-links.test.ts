@@ -95,6 +95,7 @@ async function mint(b: Browser = ana, orgId = anaOrg) {
 
 const list = async (b: Browser = ana) =>
   (await (await b("/api/app/me/surface-links")).json()) as {
+    surfaces: { id: string; name: string; allowed: boolean }[];
     surface: { name: string } | null;
     allowed: boolean;
     links: {
@@ -113,7 +114,7 @@ const errorCode = async (res: Response) => ((await res.json()) as { error?: { co
 
 test("bridge off: the list answers the off shape, every other route surface.off, and auth-config says so", async () => {
   setSurface(null);
-  expect(await list()).toEqual({ surface: null, allowed: false, links: [], workspaces: [] });
+  expect(await list()).toEqual({ surfaces: [], surface: null, allowed: false, links: [], workspaces: [] });
   const minted = await mint();
   expect([minted.status, minted.body.error?.code]).toEqual([404, "surface.off"]);
   const id = Bun.randomUUIDv7();
@@ -492,6 +493,18 @@ const requestEmails = async () =>
     .map((j) => j.payload as { to: string[]; template: { kind: string; url?: string } })
     .filter((p) => p.template.kind === "surface_request");
 
+// The tests share the outbox. PostgreSQL may return a different recipient's message last.
+async function signUpEmailFor(recipient: string) {
+  const matches = (await t.db.select().from(schema.outbox).where(eq(schema.outbox.kind, "email.send")))
+    .map((j) => j.payload as { to: string[]; template: { kind: string; code?: string } })
+    .filter((p) => p.template.kind === "surface_code" && p.to.includes(recipient));
+  expect(matches).toHaveLength(1);
+  expect(matches[0]?.to).toEqual([recipient]);
+  const code = matches[0]?.template.code ?? "";
+  expect(code).toMatch(/^\d{6}$/);
+  return code;
+}
+
 test("a link asked for from the surface: the bridge answers the same whatever the address, and tells nothing of it", async () => {
   const iris = browser(t);
   await signUp(iris, "iris@example.com");
@@ -540,9 +553,7 @@ test("a link asked for from the surface: the bridge answers the same whatever th
   expect((await list()).links.filter((l) => l.asked)).toEqual([]);
   const sent = await requestEmails();
   expect(sent.map((p) => p.to)).toEqual([["iris@example.com"]]);
-  expect(sent[0]?.template.url).toBe(
-    `${t.config.PUBLIC_URL.replace(/\/$/, "")}/org/${org}/settings/notifications?link=asked`,
-  );
+  expect(sent[0]?.template.url).toBe(`${t.config.PUBLIC_URL.replace(/\/$/, "")}/org/${org}/settings/links?link=asked`);
 
   // The calls' rows hold whom a recorded request touched, the sender as a hash, and never the address. Asking again
   // while its request waits touches that request: it gets the new digits.
@@ -555,11 +566,6 @@ test("a link asked for from the surface: the bridge answers the same whatever th
 
 test("a new account from the surface: the emailed code makes it as a sign-up does, linked, with a workspace of its own", async () => {
   const NEW = "nova.conta@example.com";
-  const code = async () =>
-    (await t.db.select().from(schema.outbox).where(eq(schema.outbox.kind, "email.send")))
-      .map((j) => j.payload.template as { kind: string; code: string })
-      .filter((template) => template.kind === "surface_code")
-      .at(-1)?.code ?? "";
   const type = (typed: string, email = NEW) =>
     call("/link-requests/code", { ...SENDER_NEW, email, code: typed, locale: "fr" });
   const SENDER_NEW = { externalId: "sender-new", display: "+1 555 0143", profileName: "Nova Conta" };
@@ -567,8 +573,7 @@ test("a new account from the surface: the emailed code makes it as a sign-up doe
 
   const asked = await call("/link-requests", { ...SENDER_NEW, email: NEW, locale: "fr" });
   expect([asked.status, Object.keys(asked.body).sort()]).toEqual([202, ["digits", "expiresAt", "requestId"]]);
-  const sent = await code();
-  expect(sent).toMatch(/^\d{6}$/);
+  const sent = await signUpEmailFor(NEW);
   // A wrong code and an address with an account read the same.
   const wrong = await type(sent === "000000" ? "000001" : "000000");
   const known = await type(sent, "ana@example.com");
@@ -626,11 +631,7 @@ test("a chat with no form hands back the request id in place of the address, whi
   const asked = await call("/link-requests", { ...SENDER, email: NEW, locale: "en" });
   const requestId = String(asked.body.requestId);
   expect(requestId).not.toContain("rui");
-  const [job] = (await t.db.select().from(schema.outbox).where(eq(schema.outbox.kind, "email.send")))
-    .map((j) => j.payload.template as { kind: string; code: string })
-    .filter((template) => template.kind === "surface_code")
-    .slice(-1);
-  const code = job?.code ?? "";
+  const code = await signUpEmailFor(NEW);
   const type = (body: Record<string, unknown>) =>
     call("/link-requests/code", { ...SENDER, locale: "en", code, ...body });
 
@@ -656,11 +657,7 @@ test("a new account whose workspace waits for its plan gets the plan view to pay
     const NEW = "paga.depois@example.com";
     const SENDER_NEW = { externalId: "sender-pay", display: "+1 555 0144", profileName: "Paga Depois" };
     await call("/link-requests", { ...SENDER_NEW, email: NEW, locale: "en" });
-    const code =
-      (await t.db.select().from(schema.outbox).where(eq(schema.outbox.kind, "email.send")))
-        .map((j) => j.payload.template as { kind: string; code: string; to?: unknown })
-        .filter((template) => template.kind === "surface_code")
-        .at(-1)?.code ?? "";
+    const code = await signUpEmailFor(NEW);
     const made = await call("/link-requests/code", { ...SENDER_NEW, email: NEW, code, locale: "en" });
     expect(made.status).toBe(201);
     expect(made.body).toMatchObject({ orgName: "Personal", ready: false });
@@ -786,7 +783,7 @@ test("past 120 claims an hour across senders: surface.busy, and one operator eve
     .select()
     .from(schema.operatorEvents)
     .where(eq(schema.operatorEvents.type, "surface.cap_reached"));
-  expect(events.map((e) => e.data)).toEqual([{ cap: "claims" }]);
+  expect(events.map((e) => e.data)).toEqual([{ cap: "claims", surface: "example chat" }]);
 });
 
 test("nothing of the page or the PIN answers anymore, and the links name neither", async () => {

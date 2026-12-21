@@ -185,6 +185,49 @@ test("a LISTEN whose connection died without closing is made again on a new one,
   await pubsub.close?.();
 });
 
+test("a missed heartbeat from the dead connection cannot restart a healthy LISTEN waiting for its first NOTIFY", async () => {
+  const { notifier, state, killListen } = flakyPostgres({ restart: true });
+  const send = notifier.notify;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let blocked = false;
+  notifier.notify = async (channel, payload) => {
+    if (state.restarts > 0 && !blocked) {
+      blocked = true;
+      await held;
+    }
+    return send(channel, payload);
+  };
+  const pubsub = await createPostgresPubSub(notifier, {
+    heartbeatMs: 10,
+    notifyTimeoutMs: 1_000,
+    notifyLostMs: 2_000,
+  });
+  const { resumed, got } = watch(pubsub);
+  try {
+    killListen();
+    await until(() => blocked);
+    expect(blocked).toBe(true);
+    await pubsub.publish("t", { type: "x", n: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 45));
+    expect(state.restarts).toBe(1);
+    expect(resumed).toHaveLength(0);
+    release();
+    await until(() => got.length > 0);
+    expect(got).toEqual([1]);
+    expect(resumed).toHaveLength(1);
+    killListen();
+    await until(() => resumed.length === 2);
+    expect(state.restarts).toBe(2);
+    expect(resumed).toHaveLength(2);
+  } finally {
+    release();
+    await pubsub.close?.();
+  }
+});
+
 test("a LISTEN or UNLISTEN that never answers doesn't stop the heartbeat: it keeps trying until the LISTEN is back", async () => {
   // No way to drop the connection: the driver keeps the dead one until the OS gives up (`reconnect`).
   const { notifier, state, killListen, reconnect } = flakyPostgres();

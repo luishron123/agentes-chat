@@ -225,6 +225,15 @@ async function ensureIdle(tx: Executor, orgId: string, ids: string[]) {
         and status in ('queued','running','waiting_approval','waiting_input')
       union all select 'work' from ${schema.agentWorks} where channel_id in (select id from rooms) and status in ('queued','live')
       union all select 'work' from ${schema.machineTasks} where channel_id in (select id from rooms) and status in ('queued','running')
+      -- The originating run can finish long before the connected app does. A revoked
+      -- connection or an obsolete poll from before Stop must not lock a room forever.
+      union all select 'work' from ${schema.codingTasks} t where t.org_id = ${orgId}::uuid
+        and t.channel_id in (select id from rooms) and (
+          t.state in ('starting','working','waiting') or t.lease_until > now()
+          or (t.state = 'disconnected' and exists (
+            select 1 from ${schema.outbox} j where j.org_id = t.org_id and j.kind = 'coding.poll'
+            and j.status in ('pending','processing') and j.dedupe_key = 'coding.poll:' || t.id::text || ':' || t.revision::text
+          )))
       union all select 'work' from ${schema.missions} where channel_id in (select id from rooms)
         and status in ('proposed','active','paused','awaiting_close')
       union all select 'work' from ${schema.agentConsultations} h where h.org_id = ${orgId}::uuid

@@ -380,9 +380,15 @@ describe("Tarefas: + in a column's head", () => {
   test("a custom column of A fazer gets its own +; who may not create tasks sees none", async () => {
     const state = seedState();
     const api = createFakeApi(state);
-    await api.issues.addColumn(ORG_ID, { name: "Benachrichtigungseinstellungen", stage: "todo" });
+    const name = "Benachrichtigungseinstellungen";
+    await api.issues.addColumn(ORG_ID, { name, stage: "todo" });
     await go(state, api);
-    expect(screen().getByRole("button", { name: "Nova tarefa em Benachrichtigungseinstellungen" })).toBeTruthy();
+    const long = within(column(name));
+    expect(long.getByRole("heading", { name }).textContent).toBe(name);
+    expect(long.getByRole("button", { name: `Opções da coluna ${name}` })).toBeTruthy();
+    await click(long.getByRole("button", { name: `Nova tarefa em ${name}` }));
+    await settle(3);
+    expect(screen().getByRole("dialog", { name: "Nova tarefa" })).toBeTruthy();
     cleanup();
     const viewer = seedState();
     const org = viewer.me?.organizations[0];

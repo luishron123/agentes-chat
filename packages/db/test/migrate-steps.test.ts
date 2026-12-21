@@ -121,3 +121,77 @@ test("the open jobs' key index: one built by hand is kept, one a cut-short build
     await close();
   }
 });
+
+test("retiring private follow-ups keeps history and closes only the retired jobs on upgrade", async () => {
+  const before = migrations.findIndex((m) => m.sql.some((s) => s.includes('CREATE TABLE "initiative_profiles"')));
+  expect(before).toBeGreaterThan(0);
+  const pg = new PGlite({ extensions: { vector } });
+  const db = drizzle(pg);
+  try {
+    await migrateInSteps(db, migrationsFolder, before);
+    await pg.exec(`with tenant as (insert into organizations (name) values ('Sample workspace') returning id)
+    insert into organization_settings(org_id,mode,timezone) select id,'personal','Europe/Paris' from tenant`);
+    const beforeState = await pg.query("select * from organization_settings");
+    await migrateInSteps(db, migrationsFolder, before + 1);
+    await migrateInSteps(db, migrationsFolder, before + 1);
+    expect((await pg.query("select * from organization_settings")).rows).toEqual(beforeState.rows);
+    const { rows } = await pg.query(`select
+   (select count(*)::int from initiative_profiles) as profiles,
+   (select count(*)::int from initiative_items) as items,
+   (select count(*)::int from initiative_decisions) as decisions,
+   (select count(*)::int from outbox where kind like 'personal.%') as jobs,
+   (select count(*)::int from drizzle.__drizzle_migrations) as migrations`);
+    expect(rows).toEqual([{ profiles: 0, items: 0, decisions: 0, jobs: 0, migrations: before + 1 }]);
+
+    // Populate the last version that could schedule a private check.
+    await pg.exec(`
+      insert into users (id, name, email) values ('owner', 'Alex', 'owner@example.com');
+      insert into organization_members (org_id, user_id, role) select id, 'owner', 'owner' from organizations;
+      insert into agents (org_id, name, handle, model) select id, 'Helper', 'helper', 'test' from organizations;
+      insert into initiative_profiles (org_id,user_id,agent_id,mode,preferences,checkpoints,enabled_at,next_check)
+        select org_id, 'owner', id, 'active', '{"mode":"active","exclude":["history"]}',
+               '{"lease":"old","leasedUntil":42,"turn":3}', now(), now() from agents;
+      insert into initiative_items (org_id,user_id,agent_id,source,topic,fingerprint,state,detail,review_at,expires_at)
+        select org_id,user_id,agent_id,'tasks','a','v','watching','{"title":"Private note"}',now(),now()+interval '1 day'
+        from initiative_profiles;
+      insert into initiative_decisions (org_id,user_id,agent_id,topic,category,reason,simulated,zone,revision,cost_nano_usd)
+        select org_id,user_id,agent_id,'a','task','analysis',false,'UTC',1,123 from initiative_profiles;
+      insert into outbox (id,kind,payload,status,locked_by,locked_until) values
+        (gen_random_uuid(),'personal.check','{}','pending',null,null),
+        (gen_random_uuid(),'personal.publish','{}','processing','old',now()+interval '1 minute'),
+        (gen_random_uuid(),'routine.run','{}','pending',null,null),
+        (gen_random_uuid(),'personal.other','{}','pending',null,null);
+    `);
+    const unaffected = () =>
+      pg.query("select * from outbox where kind in ('routine.run','personal.other') order by kind");
+    const beforeJobs = await unaffected();
+    const previous = await pg.query("select generation from initiative_profiles");
+    await migrateInSteps(db, migrationsFolder);
+    await migrateInSteps(db, migrationsFolder);
+    expect((await unaffected()).rows).toEqual(beforeJobs.rows);
+    expect((await pg.query("select * from organization_settings")).rows).toEqual(beforeState.rows);
+    expect((await pg.query("select generation from initiative_profiles")).rows).not.toEqual(previous.rows);
+    expect(
+      (await pg.query("select mode, next_check, revision, preferences, checkpoints from initiative_profiles")).rows,
+    ).toEqual([
+      {
+        mode: "off",
+        next_check: null,
+        revision: 2,
+        preferences: { mode: "off", exclude: ["history"] },
+        checkpoints: { turn: 3 },
+      },
+    ]);
+    expect((await pg.query("select detail, review_at from initiative_items")).rows).toEqual([
+      { detail: { title: "Private note" }, review_at: null },
+    ]);
+    expect((await pg.query("select cost_nano_usd::int as value from initiative_decisions")).rows).toEqual([
+      { value: 123 },
+    ]);
+    const closed = await pg.query(`select kind from outbox where kind in ('personal.check','personal.publish')
+      and status='done' and completed_at is not null and locked_until is null and locked_by is null order by kind`);
+    expect(closed.rows).toEqual([{ kind: "personal.check" }, { kind: "personal.publish" }]);
+  } finally {
+    await pg.close();
+  }
+}, 30_000);

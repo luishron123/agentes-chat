@@ -256,3 +256,30 @@ test("one suggestion put away alone is not the card put away, and its proposal s
   // What I muted is not a setting of the screen: the prefs the apps read do not list it.
   expect(await (await owner(`${base}/team-week`)).json()).not.toHaveProperty("muted");
 });
+
+test("a personal workspace still has its usual cards but cannot activate retired follow-ups", async () => {
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId } = await seedOrg(owner);
+  await t.db
+    .insert(schema.organizationSettings)
+    .values({ orgId, mode: "personal" })
+    .onConflictDoUpdate({ target: schema.organizationSettings.orgId, set: { mode: "personal" } });
+  const prefix = `/api/app/organizations/${orgId}`;
+  const retired = `${prefix}/right-hand/proactivity`;
+  const cards = await owner(`${prefix}/team-week`);
+  expect(cards.status).toBe(200);
+  const prefs = await cards.json();
+  expect(prefs).toMatchObject({ switches: liveLodiSwitches() });
+  for (const key of ["personalInitiatives", "personalDigest", "personalClock"]) expect(prefs).not.toHaveProperty(key);
+  expect((await owner(retired)).status).toBe(404);
+  expect((await owner(retired, { method: "PUT", json: { revision: 0, preferences: { mode: "active" } } })).status).toBe(
+    404,
+  );
+  expect((await owner(`${retired}/actions`, { method: "POST", json: { op: "stop" } })).status).toBe(404);
+  expect(await t.db.select().from(schema.initiativeProfiles)).toHaveLength(0);
+  const handlers = Object.keys(t.engine.handlers);
+  for (const kind of ["personal.check", "personal.publish"]) expect(handlers).not.toContain(kind);
+  const jobs = await t.db.select({ kind: schema.outbox.kind }).from(schema.outbox);
+  expect(jobs.some((job) => job.kind === "personal.check" || job.kind === "personal.publish")).toBe(false);
+});

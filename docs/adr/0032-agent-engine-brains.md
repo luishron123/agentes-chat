@@ -405,3 +405,13 @@ On the phone the account hid behind a menu row and a sheet, a line asked before 
 - **Runner.** Whenever it starts a new thread or session for a turn that asked to resume, it sends `promptFresh` instead of `prompt` (`freshPromptOf`): Claude Code on the first turn of a process started with `--session-id`, Codex's app-server on the first turn of a thread it had to start, `codex exec` without a stored thread, Grok's and Antigravity's retry as a new chat, Cursor without a stored chat, OpenCode and Devin on `session/new`. It then emits `session_fresh` (once per turn), which isn't counted as the turn's first event in its timings.
 - **Server.** `session_fresh` becomes the run's context step `{ sessionFresh: true }`, so how often a resume found nothing to resume can be counted.
 - Not covered: a Cursor `--resume` of a chat Cursor no longer has still fails the turn (no retry as a new chat there).
+
+## Addendum (2026-12-19): changing an agent's AI on the phone
+
+The profile gives “Thinks with” and “Usage” separate rows. The account, the plan window and the monthly budget can each use the full text column. People who can change the agent's AI open its settings from “Thinks with”. Usage still opens the breakdown.
+
+The settings show the active account, with its usage under the address. Tapping it opens a sheet. Every option keeps the same space for the check as the selection changes. The sheet saves only when the person confirms an available choice. Dismissing it discards the selection. Adding an account or signing in again opens the corresponding flow once the sheet closes.
+
+After the save, the phone offers Undo in the same temporary confirmation used for model and effort changes. This keeps the controls in place. A switch to a borrowed plan includes the notice to its owner. Undo restores an assigned API key or the workspace default when the previous choice is known.
+
+“Switch them too” stays available below the settings while the chosen account is active. It checks which agents still use the previous account, names those it could not move and offers Undo for the agents it moved.

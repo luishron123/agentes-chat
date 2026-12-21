@@ -68,6 +68,10 @@ export interface CallSnapshot {
   cameraOn: boolean;
   screenOn: boolean;
   captionsOn: boolean;
+  /** My connection has been poor for a while: my tile says so. */
+  poorLink: boolean;
+  /** My camera is on but sends nothing: my tile says others can't see it. */
+  cameraStuck: boolean;
   members: CallMember[];
   faces: Record<string, FaceState>;
   /** The newest captions, oldest first. */
@@ -98,7 +102,9 @@ export const CALL_IDLE_SNAPSHOT: CallSnapshot = {
   audio: CALL_AUDIO_DEFAULT,
   cameraOn: false,
   screenOn: false,
-  captionsOn: true,
+  captionsOn: false,
+  poorLink: false,
+  cameraStuck: false,
   members: [],
   faces: {},
   captions: [],

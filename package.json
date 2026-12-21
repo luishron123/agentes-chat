@@ -20,6 +20,7 @@
     "check:geometry": "bun scripts/geometry/check.ts",
     "check:shifts": "bun scripts/geometry/shifts.ts",
     "check:inbox": "bun scripts/inbox-e2e.ts",
+    "check:work-conversation": "bun scripts/work-conversation-e2e.ts",
     "check:catalog": "bun scripts/catalog/coverage.ts --out catalog-out/coverage.json",
     "catalog:build": "bun scripts/catalog/emails.ts && bun run --cwd tools/catalog build",
     "catalog:dev": "bun scripts/catalog/emails.ts && bun run --cwd tools/catalog dev",
@@ -65,6 +66,7 @@
     "dompurify": "^3.5.1"
   },
   "patchedDependencies": {
+    "postgres@3.4.9": "patches/postgres@3.4.9.patch",
     "react-native-screens@4.30.0": "patches/react-native-screens@4.30.0.patch",
     "@legendapp/list@3.9.2": "patches/@legendapp%2Flist@3.9.2.patch",
     "react-native-pdf-light@3.2.1": "patches/react-native-pdf-light@3.2.1.patch",

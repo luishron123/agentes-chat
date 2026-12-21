@@ -291,7 +291,9 @@ export const Trash: StoryObj = screen(wiki, {
     // On a phone the trash is in the pages drawer, out of reach while it is closed.
     await openPagesDrawer();
     await press(/Trash/);
-    await expect((await page().findAllByText(/Trash/, {}, { timeout: 5000 }))[0]).toBeVisible();
+    await expect(
+      await page().findByText("Old onboarding", { selector: ".wiki-trash__row b" }, { timeout: 5000 }),
+    ).toBeVisible();
   },
 });
 

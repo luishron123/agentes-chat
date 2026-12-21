@@ -27,6 +27,7 @@ export * from "./notifications";
 export * from "./operator";
 export * from "./plugins";
 export * from "./push";
+export * from "./retired";
 export * from "./runtime";
 export * from "./sandbox";
 export * from "./site-icons";

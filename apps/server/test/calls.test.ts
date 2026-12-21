@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createFakeVoiceService, type FakeVoiceService, VoiceServiceError } from "@agenteschat/adapters";
-import { applyVoiceEvents, forgetVoiceConfig } from "@agenteschat/engine";
+import { applyVoiceEvents, forgetVoiceConfig, listPushDevices } from "@agenteschat/engine";
 import { CAMERA_SCENES } from "@agenteschat/ui/camera/catalog";
 import { type Browser, browser, createTestServer, seedOrg, signUp, type TestServer } from "./harness";
 
@@ -183,6 +183,80 @@ test("an sfu call's media steps: open with the device's offer, bounded SDP, and 
   const stranger = browser(server);
   await signUp(stranger, "media-stranger@example.com");
   expect([403, 404]).toContain((await media(stranger, { op: "open" })).status);
+});
+
+test("a phone app from before the forwarding unit's call client hears of no calls and is told to update", async () => {
+  const { server, owner, orgId, channelId } = await start();
+  const { user } = (await (await owner("/api/auth/get-session")).json()) as { user: { id: string } };
+  const phone = (version?: string) => ({
+    origin: null,
+    headers: { "x-agentes-client": "mobile", ...(version ? { "x-agentes-app-version": version } : {}) },
+  });
+  const available = `/api/app/organizations/${orgId}/calls/available`;
+  for (const old of [phone("0.1.29"), phone("0.1.9"), phone()]) {
+    expect(await (await owner(available, old)).json()).toEqual({ available: false, recording: false });
+    const start = await owner(`/api/app/organizations/${orgId}/channels/${channelId}/call`, {
+      ...old,
+      json: { clientId: crypto.randomUUID() },
+    });
+    expect(start.status).toBe(409);
+    expect(await errorCode(start)).toBe("app.update_required");
+  }
+  // The web and newer phones are as before, and an old phone's answer to a live call is the same refusal.
+  for (const now of [{}, phone("0.1.30"), phone("0.1.100"), phone("1.0.0")]) {
+    expect(await (await owner(available, now)).json()).toEqual({ available: true, recording: true });
+  }
+  const joined = await owner(`/api/app/organizations/${orgId}/channels/${channelId}/call`, {
+    ...phone("0.1.30"),
+    json: { clientId: crypto.randomUUID() },
+  });
+  expect(joined.status).toBe(200);
+  const { call } = (await joined.json()) as { call: { id: string } };
+  const token = `/api/app/organizations/${orgId}/calls/${call.id}/token`;
+  const refused = await owner(token, { ...phone("0.1.29"), json: {} });
+  expect(await errorCode(refused)).toBe("app.update_required");
+  expect((await owner(token, { json: {} })).status).toBe(200);
+
+  // Checking availability must not change any phone's registration, including another phone of this user.
+  const device = { platform: "ios", token: "c0de".repeat(16), locale: "en" };
+  expect((await owner("/api/app/push/devices", { ...phone("0.1.29"), json: device })).status).toBeLessThan(300);
+  const registered = async () => (await listPushDevices(server.db, user.id)).map((d) => d.appVersion);
+  await owner(available, {});
+  expect(await registered()).toEqual(["0.1.29"]);
+  await owner(available, phone("0.1.31"));
+  expect(await registered()).toEqual(["0.1.29"]);
+  expect((await owner("/api/app/push/devices", { ...phone("0.1.31"), json: device })).status).toBeLessThan(300);
+  expect(await registered()).toEqual(["0.1.31"]);
+});
+
+test("only an explicitly configured LiveKit room allows a 0.1.28 phone to start and join", async () => {
+  const { server, owner, orgId, channelId } = await start();
+  server.config.VOICE_SERVICE_TRANSPORT = "livekit";
+  const phone = (version: string) => ({
+    origin: null,
+    headers: { "x-agentes-client": "mobile", "x-agentes-app-version": version },
+  });
+  const root = `/api/app/organizations/${orgId}`;
+  for (const version of ["0.1.27", "0.0.90", "unknown", "0.1.28.invalid", ""]) {
+    expect(await (await owner(`${root}/calls/available`, phone(version))).json()).toEqual({
+      available: false,
+      recording: false,
+    });
+  }
+  for (const version of ["0.1.28", "0.1.29", "0.1.30", "0.2.1", "1.0.0"]) {
+    expect(await (await owner(`${root}/calls/available`, phone(version))).json()).toMatchObject({ available: true });
+  }
+  const startCall = await owner(`${root}/channels/${channelId}/call`, {
+    ...phone("0.1.28"),
+    json: { clientId: crypto.randomUUID() },
+  });
+  expect(startCall.status).toBe(200);
+  const { call } = (await startCall.json()) as { call: { id: string } };
+  const token = `${root}/calls/${call.id}/token`;
+  expect((await owner(token, { ...phone("0.1.28"), json: {} })).status).toBe(200);
+  expect(await errorCode(await owner(token, { ...phone("0.1.27"), json: {} }))).toBe("app.update_required");
+  server.config.VOICE_SERVICE_TRANSPORT = "sfu";
+  expect(await errorCode(await owner(token, { ...phone("0.1.28"), json: {} }))).toBe("app.update_required");
 });
 
 test("CSRF: a write from another site is refused", async () => {

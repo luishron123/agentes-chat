@@ -17,6 +17,7 @@ export const PUSH_REGISTERED = "push-registered";
 export function registrationKey(
   device: Pick<DeviceRegistration, "token" | "platform" | "locale" | "appId" | "sandbox">,
   places: readonly (readonly [place: string, sharedWith: readonly string[]])[],
+  appVersion?: string,
 ): string {
   const where = [...places].map(([place, shared]) => [place, [...shared].sort()] as const);
   where.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -27,6 +28,7 @@ export function registrationKey(
     device.appId ?? null,
     device.sandbox ?? false,
     where,
+    appVersion ?? null,
   ]);
 }
 

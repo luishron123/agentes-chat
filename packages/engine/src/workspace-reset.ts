@@ -147,6 +147,10 @@ export const RESET_TOMBSTONES = ["agents", "right_hand_seats"] as const;
  * `MESSAGE_BATCH` at a time and then whatever came meanwhile.
  */
 export const RESET_ERASES = [
+  // Historical rows from migration 0482 still belong to the workspace.
+  "initiative_decisions",
+  "initiative_items",
+  "initiative_profiles",
   "integration_app_channels",
   "agent_actions",
   "agent_budget_periods",
@@ -183,6 +187,7 @@ export const RESET_ERASES = [
   "browser_profiles",
   "budget_reservations",
   "captcha_attempts",
+  "captcha_outcome_days",
   "calendar_attendees",
   "calendar_events",
   "calendar_proposals",
@@ -197,6 +202,8 @@ export const RESET_ERASES = [
   "channel_permission_overrides",
   "channel_reads",
   "code_sessions",
+  "coding_destinations",
+  "coding_tasks",
   "messages",
   "channels",
   "choice_answers",

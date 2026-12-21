@@ -353,10 +353,14 @@ export function ChatHeader({
   // Reading far up, a DM's pill closes to the face (the screen is the messages); a new reply opens it again.
   const quietBelow = unseen.messages === 0;
   const pillInView = focused || peeking;
+  const coding = options.kind === "thread" ? options.coding : null;
+  const readOnly = options.kind === "thread" && !!options.readOnly;
   const pill = useMemo(
     () =>
       pillKind === "thread" ? (
         <ThreadPill
+          coding={coding}
+          readOnly={readOnly}
           title={pillTitle}
           subtitle={pillSubtitle}
           onPress={codeId ? pressCode : pressOptions}
@@ -415,6 +419,8 @@ export function ChatHeader({
       subtitle,
       pillTitle,
       pillSubtitle,
+      coding,
+      readOnly,
       codeId,
       pressCode,
       threadExtra,
@@ -634,8 +640,8 @@ export function ChatHeader({
     : undefined;
   return (
     <>
-      {/* A clear bar on every conversation (DM, channel, thread): the band behind it is ours, below, so the
-          system's scroll edge never makes one look different from another. */}
+      {/* Panes and iOS float the header over the conversation. A native Android stack keeps its
+          opaque bar above the list, including on the way back from a thread. */}
       {menuBar ? (
         <MenuBar
           title={title}
@@ -736,8 +742,8 @@ export function MenuBar({
   return (
     <PushedHeader
       title={pill ?? title}
-      plate
-      solid={false}
+      plate={IOS}
+      solid={!IOS}
       {...(shown ? { actions: [more] } : {})}
       {...(shown && lead ? { lead } : {})}
     />

@@ -41,6 +41,31 @@ import {
 
 export const VOICE_PREFIX = "/api/voice/v1";
 
+// Keep the wire format forward compatible without giving a bridge arbitrary log fields.
+const numericMetrics = new Set([
+  "firstMs",
+  "firstAudioMs",
+  "playoutMs",
+  "gaps",
+  "gapMaxMs",
+  "packets",
+  "lost",
+  "loss",
+  "jitterMs",
+  "rttMs",
+  "speed",
+]);
+function voiceLineMetrics(stats: Record<string, number | string | null>) {
+  const fields: Record<string, number | string> = {};
+  for (const [key, value] of Object.entries(stats)) {
+    if (numericMetrics.has(key) && typeof value === "number" && Number.isFinite(value)) fields[key] = value;
+    if ((key === "voice" || key === "model") && typeof value === "string" && /^[a-z0-9._:/-]{1,80}$/i.test(value)) {
+      fields[key] = value;
+    }
+  }
+  return fields;
+}
+
 const tags = ["Voice"];
 const errors = {
   400: errorResponse("Invalid request"),
@@ -90,6 +115,23 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
     async (c) => {
       const { events } = c.req.valid("json");
       await applyVoiceEvents(calls, events as VoiceEvent[]);
+      // A line's numbers (an agent's voice, model, first audio and playout gaps; the media path's packets, loss,
+      // jitter and round trip), for reading a glitch back by call and speaker: never its words.
+      for (const event of events) {
+        if (event.type !== "utterances") continue;
+        for (const item of event.items) {
+          if (!item.stats) continue;
+          log?.info("voice line", {
+            ...voiceLineMetrics(item.stats),
+            callId: event.callId,
+            speaker: item.speaker,
+            startMs: item.startMs,
+            ms: item.endMs - item.startMs,
+            lang: item.lang && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(item.lang) ? item.lang : null,
+            mark: item.mark ?? null,
+          });
+        }
+      }
       return c.json({ ok: true as const }, 200);
     },
   );
@@ -235,6 +277,7 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
       log?.info("voice who", {
         callId: input.callId,
         answer: result.answer,
+        aside: "aside" in result ? result.aside : undefined,
         reason: result.reason,
         ms: Math.round(performance.now() - asked),
       });

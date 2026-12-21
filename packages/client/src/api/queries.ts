@@ -105,6 +105,7 @@ import type { WikiAccess } from "../lib/wiki";
 import { isLiveFileKind, liveRefOf, type ResolvedMark } from "../live/types";
 import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
+import { withContinued } from "../realtime/steer";
 import type { ApiClient } from "./client";
 import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
 import { accountWithConcurrentEdits, keepExtensionRevision } from "./extensions";
@@ -243,6 +244,7 @@ import type {
   ProblemReportSendInput,
   Proposal,
   ReactionCount,
+  RecentPlace,
   Reminder,
   ReminderInput,
   RightHandApprovals,
@@ -288,6 +290,7 @@ import type {
   ToolDecision,
   UnreadEvent,
   UsageOverviewPeriod,
+  WaitingList,
   WebhookProvider,
   WebhookSetup,
   WifiPairing,
@@ -681,10 +684,16 @@ export function useSurfaceLinks() {
   return useQuery({ queryKey: keys.surfaceLinks, queryFn: () => api.surfaces.list(), enabled: bridged });
 }
 
-/** A code to type on the surface, answering in `orgId` once confirmed. Changes no link, so nothing reads again. */
+/**
+ * A code to type on the surface (`surface`, an id; left out, the chat surface), answering in `orgId` once confirmed.
+ * Changes no link, so nothing reads again.
+ */
 export function useMintSurfaceCode() {
   const api = useApi();
-  return useMutation({ mutationFn: (orgId: string) => api.surfaces.mintCode(orgId), meta: { silent: true } });
+  return useMutation({
+    mutationFn: (input: { orgId: string; surface?: string }) => api.surfaces.mintCode(input.orgId, input.surface),
+    meta: { silent: true },
+  });
 }
 
 /** A refusal often means the link changed elsewhere, so the list reads again whatever the answer. */
@@ -1484,6 +1493,8 @@ export function useDecideActionCard(
   return useMutation({
     mutationFn: (decision: "apply" | "dismiss" | "ask") =>
       part(api, "actionCards").decide(orgId, where.messageId, decision, knows),
+    // The card says why it was refused, in place (its callers): no toast beside it.
+    meta: { silent: true },
     onSuccess: ({ card }) => {
       cacheActionCard(qc, orgId, where, card);
       for (const key of [
@@ -2455,6 +2466,30 @@ export function conversationKept(
   );
 }
 
+/** Two background reads leave room for a real click and its first picture or video on a busy connection.
+ * A foreground read never enters this queue. The query client still shares a read of the same conversation.
+ */
+export async function warmRecentMessages(
+  qc: QueryClient,
+  api: ApiClient,
+  orgId: string,
+  ids: readonly string[],
+  lastIds: ReadonlyMap<string, string | null>,
+  signal: AbortSignal,
+) {
+  let next = 0;
+  const read = async () => {
+    while (!signal.aborted && next < ids.length) {
+      const id = ids[next++];
+      const current = workspaces.get(qc);
+      if (current && (current.orgId !== orgId || current.api !== api)) return;
+      if (!id || conversationKept(qc, orgId, id, lastIds.get(id) ?? null)) continue;
+      await qc.prefetchQuery(messagesQuery(api, orgId, id));
+    }
+  };
+  await Promise.all([read(), read()]);
+}
+
 /**
  * Once the lists arrive, loads the unread and most recent conversations while
  * the app is idle, once per organization: opening them is then instant. `whole`: each with what its rows wait for
@@ -2476,11 +2511,16 @@ export function usePrefetchRecent(orgId: string, count = RECENT_PREFETCH, { whol
     const lastIds = new Map<string, string | null>();
     for (const c of channels.data ?? []) lastIds.set(c.id, c.lastMessage?.id ?? null);
     for (const d of dms.data ?? []) lastIds.set(d.channelId, d.lastMessage?.id ?? null);
+    const pending = new AbortController();
     const run = () => {
+      if (pending.signal.aborted) return;
+      if (!whole) {
+        void warmRecentMessages(qc, api, orgId, ids, lastIds, pending.signal);
+        return;
+      }
       for (const id of ids) {
         if (conversationKept(qc, orgId, id, lastIds.get(id) ?? null, whole)) continue;
-        if (whole) prefetchConversation(qc, api, orgId, id);
-        else void qc.prefetchQuery(messagesQuery(api, orgId, id));
+        prefetchConversation(qc, api, orgId, id);
       }
     };
     const idle = globalThis as {
@@ -2489,10 +2529,16 @@ export function usePrefetchRecent(orgId: string, count = RECENT_PREFETCH, { whol
     };
     if (idle.requestIdleCallback) {
       const handle = idle.requestIdleCallback(run, { timeout: 2_000 });
-      return () => idle.cancelIdleCallback?.(handle);
+      return () => {
+        pending.abort();
+        idle.cancelIdleCallback?.(handle);
+      };
     }
     const timer = setTimeout(run, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      pending.abort();
+      clearTimeout(timer);
+    };
   }, [ready, orgId, count, whole, api, qc]);
 }
 
@@ -2575,6 +2621,17 @@ export function useAddChannelMember(orgId: string) {
  * from there too, or it would stay "sending…" next to the real one.
  */
 export function cacheMessage(qc: ReturnType<typeof useQueryClient>, orgId: string, landed: Message) {
+  // A status line can follow a completed task, whose card has already stopped polling.
+  const coding = (landed.meta?.codingTask ?? landed.meta?.codingUpdate) as { id?: unknown } | undefined;
+  const reply = landed.meta?.codingReply as { id?: unknown } | undefined;
+  // A partial message can arrive before the author. Still cache the message, but never
+  // trust its task metadata without the matching author type.
+  const author = landed.author?.type;
+  const codingId = author === "agent" ? coding?.id : author === "person" ? reply?.id : null;
+  if (typeof codingId === "string") {
+    void qc.invalidateQueries({ queryKey: keys.codingTask(orgId, codingId) });
+    void qc.invalidateQueries({ queryKey: keys.conversationCoding(orgId, landed.channelId) });
+  }
   // A run that handed work over before this message of it came: its lines go under it.
   const handed = landed.agentRunId && !landed.threadId ? handedByRun.get(`${orgId}:${landed.agentRunId}`) : undefined;
   const message = handed && !landed.handedWorks ? { ...landed, handedWorks: handed } : landed;
@@ -2917,6 +2974,11 @@ export function cacheMessageMeta(
     if (!list.some((m) => m && m.id === messageId)) return data;
     return list.map((m) => (m.id === messageId ? { ...m, meta: { ...(m.meta ?? {}), ...patch(m.meta ?? {}) } } : m));
   });
+}
+
+/** Update the original report in every loaded list, whether Continue was pressed here or on another device. */
+export function cacheContinued(qc: QueryClient, orgId: string, channelId: string, messageId: string, newRunId: string) {
+  cacheMessageMeta(qc, orgId, channelId, messageId, (meta) => withContinued(meta, newRunId));
 }
 
 /**
@@ -5920,6 +5982,98 @@ export function withHandedWork(list: Message[], work: WorkView): Message[] {
   const last = list.findLastIndex((m) => m && m.agentRunId === work.askerRunId);
   if (last < 0) return list;
   return list.map((m, i) => (i === last ? { ...m, handedWorks: [...(m.handedWorks ?? []), work] } : m));
+}
+
+/**
+ * A move is already committed. Drop the old rows before saving another local snapshot and retarget
+ * the composer's links before opening the new conversation, even on a slow connection. Refetch the
+ * destination normally so it never starts with an incomplete thread.
+ */
+export function cacheMovedMessages(
+  qc: QueryClient,
+  orgId: string,
+  channelId: string,
+  root: string,
+  inThread: boolean,
+  ids?: string[],
+) {
+  if (!inThread) {
+    // A visit can outlive an empty work thread even if the job moved before its first request.
+    // The server knows whether the old thread still has a name or a conversation of its own.
+    const recent = keys.recents(orgId);
+    if (qc.getQueryData<RecentPlace[]>(recent)?.some((p) => p.channelId === channelId && p.threadId === root))
+      void qc.invalidateQueries({ queryKey: recent });
+  }
+  if (!ids?.length) return;
+  const key = inThread ? keys.messages(orgId, channelId) : keys.thread(orgId, channelId, root);
+  const moved = new Set(ids);
+  if (!inThread) {
+    // The link under the card comes from a separate read. Don't offer "1 reply · waiting for you"
+    // beside the very request that just came back. Keep a real discussion and its title intact.
+    const rows = qc.getQueryData<Message[]>(key);
+    const anchor =
+      rows?.find((m) => m.id === root) ??
+      qc.getQueryData<Message[]>(keys.messages(orgId, channelId))?.find((m) => m.id === root);
+    if (anchor?.longWork && !rows?.some((m) => m.id !== root && !moved.has(m.id))) {
+      const index = keys.channelThreads(orgId, channelId, "all");
+      qc.setQueryData<ThreadPage>(index, (page) => {
+        const entry = page?.threads.find((t) => t.id === root);
+        if (!page || !entry || entry.replyCount !== moved.size || entry.context || entry.mission) return;
+        const empty = { ...entry, replyCount: 0, lastMessage: null, needsYou: false };
+        return { ...page, threads: page.threads.map((t) => (t === entry ? empty : t)) };
+      });
+    }
+  }
+  qc.setQueryData<Message[]>(key, (list) =>
+    list?.some((m) => moved.has(m.id)) ? list.filter((m) => !moved.has(m.id)) : undefined,
+  );
+  const to = inThread ? root : null;
+  qc.setQueryData<WaitingList>(keys.waiting(orgId), (list) => {
+    if (!list) return;
+    const items = list.items.map((item) => {
+      const { source } = item;
+      if (
+        (source.channelId ?? source.dmId) !== channelId ||
+        !source.messageId ||
+        !moved.has(source.messageId) ||
+        (source.threadId ?? null) === to
+      )
+        return item;
+      return { ...item, source: { ...source, threadId: to ?? undefined } };
+    });
+    return items.some((item, i) => item !== list.items[i]) ? { ...list, items } : undefined;
+  });
+  qc.setQueryData<Approval[]>(keys.approvals(orgId), (list) => {
+    if (!list) return;
+    const items = list.map((a) =>
+      a.status === "pending" && a.channelId === channelId && a.messageId && moved.has(a.messageId) && a.threadId !== to
+        ? { ...a, threadId: to }
+        : a,
+    );
+    return items.some((a, i) => a !== list[i]) ? items : undefined;
+  });
+}
+
+/** Set an explicit destination. An open card moves between two lists and keeps the same message id. */
+export function useSetWorkThread(orgId: string, channelId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, inThread }: { runId: string; inThread: boolean }) =>
+      api.agents.setWorkThread(orgId, runId, inThread),
+    onSuccess: ({ work, messageIds }, { inThread }) => {
+      cacheMovedMessages(qc, orgId, channelId, work.anchorMessageId, inThread, messageIds);
+      cacheMessageWork(qc, orgId, channelId, work);
+    },
+    onSettled: () => {
+      // A stale button can also mean that a different device already moved or finished this job.
+      void qc.invalidateQueries({ queryKey: ["org", orgId, "channel", channelId] });
+      void qc.invalidateQueries({ queryKey: keys.threads(orgId) });
+      void qc.invalidateQueries({ queryKey: keys.notifications(orgId) });
+      void qc.invalidateQueries({ queryKey: keys.approvals(orgId) });
+    },
+    meta: { silent: true },
+  });
 }
 
 /** A long work changed (`agent.work`, ADR 0121): its anchor's cached message carries the new view. */
@@ -8982,6 +9136,7 @@ export function useThreadRange(orgId: string, thread: ThreadInfo | undefined, en
  * the work in it (closing may have stopped it).
  */
 function refreshThread(qc: ReturnType<typeof useQueryClient>, orgId: string, thread: ThreadInfo, gone = false) {
+  void qc.invalidateQueries({ queryKey: keys.conversationCoding(orgId, thread.channelId) });
   if (gone) qc.removeQueries({ queryKey: keys.threadInfo(orgId, thread.id) });
   else qc.setQueryData(keys.threadInfo(orgId, thread.id), thread);
   void qc.invalidateQueries({ queryKey: keys.threads(orgId), predicate: (q) => q.queryKey[3] !== "one" });
@@ -9943,6 +10098,7 @@ function patchConversationRow(
                 ? {
                     lastMessage: {
                       id: line.id,
+                      ...(e.threadId && { threadId: e.threadId }),
                       body: last.body,
                       meta: last.meta,
                       mediaKind: last.mediaKind,

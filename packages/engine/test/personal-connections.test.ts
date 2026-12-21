@@ -487,6 +487,38 @@ describe("a personal connection serves only its own person, as a personal Vault 
     expect(linear.calls).toEqual([]);
   });
 
+  test("a new request cannot answer a teammate's cardless question with choices", async () => {
+    const { bia, run } = await walterAsksInGeneral();
+    await f.db.update(schema.agentRuns).set({ status: "waiting_input" }).where(eq(schema.agentRuns.id, run.id));
+    await f.db.insert(schema.agentQuestions).values({
+      orgId: f.org.id,
+      runId: run.id,
+      agentId: f.agent.id,
+      channelId: f.general.id,
+      threadId: null,
+      toolUseId: "q2",
+      text: "Which project?",
+      choices: ["Alpha", "Beta"],
+      requestedForUserId: null,
+      expiresAt: new Date(Date.now() + 3600_000),
+    });
+    const next = await insertMessageWithRuns(
+      f.db,
+      {
+        orgId: f.org.id,
+        channelId: f.general.id,
+        author: { type: "person", userId: bia.id },
+        body: "@dev show my work",
+      },
+      { startRuns: true },
+    );
+    expect(next.answered).toBeNull();
+    expect(next.runs).toHaveLength(1);
+    expect(next.runs[0]?.id).not.toBe(run.id);
+    const [pending] = await f.db.select().from(schema.agentQuestions).where(eq(schema.agentQuestions.runId, run.id));
+    expect(pending?.status).toBe("open");
+  });
+
   test("a teammate answering the question its run asked ends it too", async () => {
     const { bia, linear, source, asked, run } = await walterAsksInGeneral();
     await f.db.update(schema.agentRuns).set({ status: "waiting_input" }).where(eq(schema.agentRuns.id, run.id));
@@ -1218,7 +1250,7 @@ describe("what the team's paths never name nor hand out", () => {
     expect(byWalter.personal).toEqual(["Walter Linear", `connector:${mine.id}`]);
     expect(byWalter.choices.join()).not.toContain(mine.id);
     expect((await resolveApps(f.db, f.org.id, ["Walter Linear"], f.owner.id)).personal).toEqual([]);
-    expect(await pendingConnectors(f.db, f.org.id, new Set())).toEqual([]);
+    expect(await pendingConnectors(f.db, f.org.id, new Set(), { agentId: ops.id })).toEqual([]);
     const missing = await missingPermissions({ db: f.db, orgId: f.org.id, agentId: ops.id });
     expect(missing.map((m) => m.connectionId)).not.toContain(mine.id);
     // propose_agent tells the agent what it may name; an unknown channel makes it say all of it.

@@ -75,3 +75,48 @@ test.skipIf(!server)("a stuck lock wait, a long statement and an idle transactio
     await close();
   }
 });
+
+// A timed-out callback can still resume in JavaScript. Reuse its one pool slot
+// first, then release the callback while a different transaction owns the slot.
+test.skipIf(!server)(
+  "a late callback cannot query or roll back the next transaction in its slot",
+  async () => {
+    const pool = postgres(server as string, { max: 1, onnotice: () => {} });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let report!: (result: unknown) => void;
+    const attempt = new Promise<unknown>((resolve) => {
+      report = resolve;
+    });
+    try {
+      const expired = pool.begin(async (tx) => {
+        await tx`select set_config('idle_in_transaction_session_timeout', '300ms', true)`;
+        await gate;
+        try {
+          report(await tx`select 1`);
+        } catch (error) {
+          report(error);
+          throw error;
+        }
+      });
+      await expect(expired).rejects.toThrow();
+      await pool.begin(async (other) => {
+        await other`select set_config('agentes.test_scope', 'second', true)`;
+        release();
+        expect(await attempt).toMatchObject({ code: "CONNECTION_CLOSED" });
+        const [next] = await other`select current_setting('agentes.test_scope', true) as value`;
+        expect(next?.value).toBe("second");
+        await other.savepoint(async (inner) => {
+          expect((await inner`select 2 as n`)[0]?.n).toBe(2);
+        });
+      });
+      expect((await pool`select 3 as n`)[0]?.n).toBe(3);
+    } finally {
+      release();
+      await pool.end({ timeout: 5 });
+    }
+  },
+  20_000,
+);

@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import { createFakeVoiceService, type FakeVoiceService } from "@agenteschat/adapters";
+import { channelTopic, createFakeVoiceService, type FakeVoiceService, type RealtimeEvent } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
 import {
   applyVoiceEvents,
   CALL_ASK_GUIDANCE,
   type CallsEngine,
   callMedia,
+  callScreenIdle,
+  callScreenInUse,
   createCallVoiceToolSource,
   createChannel,
   createJobHandlers,
@@ -22,7 +24,11 @@ import {
   type ToolContext,
   voiceHandoff,
 } from "../src";
+import { saidWhole, voiceChat } from "../src/calls/bridge";
+import { callFeature } from "../src/calls/calls";
 import { isAgentOnlyNotice } from "../src/notices";
+import { activeRunsIn } from "../src/recovery";
+import { sayNowApplies } from "../src/say-now";
 import { type Fixture, setup } from "./fixtures";
 
 let f: Fixture;
@@ -47,14 +53,16 @@ beforeAll(async () => {
               },
             ],
           }
-        : { chunks: ["Sure."] },
+        : JSON.stringify(req.messages.at(-1)?.content).includes("send me the link")
+          ? { chunks: ["It's in the chat now.\n\nhttps://example.com/report"] }
+          : { chunks: ["Sure."] },
   });
 });
 afterAll(() => f.close());
 
 beforeEach(() => {
   forgetVoiceConfig();
-  voice = createFakeVoiceService();
+  voice = createFakeVoiceService({ agentScreen: 1, unsaidToChat: 1 });
   calls = {
     db: f.db,
     pubsub: f.pubsub,
@@ -162,6 +170,43 @@ test("work asked out loud wakes the agent's own run for who said it, and nothing
     kind: "person",
     personId: f.owner.id,
   });
+  await endCall(calls, call.id, "empty");
+});
+
+test("the run's brief carries the call's words, not hands going up and down, and a cut line says so", async () => {
+  const { call } = await callWithAgent("asks-hands");
+  const me = `u:${f.owner.id}`;
+  const hands = Array.from({ length: 14 }, (_, i) => ({
+    speaker: me,
+    startMs: 10_000 + i * 1000,
+    endMs: 10_000 + i * 1000,
+    text: "",
+    lang: null,
+    mark: i % 2 ? ("hand_down" as const) : ("hand" as const),
+  }));
+  await applyVoiceEvents(calls, [
+    {
+      id: "h1",
+      type: "utterances",
+      callId: call.id,
+      items: [
+        { speaker: me, startMs: 5_000, endMs: 6_000, text: "Check the invoice totals.", lang: "en" },
+        { speaker: `a:${f.agent.id}`, startMs: 7_000, endMs: 8_000, text: "On it, the March", lang: "en", mark: "cut" },
+        ...hands,
+      ],
+    },
+  ]);
+  const { messageId } = await voiceHandoff(calls, {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: me,
+    text: "And April?",
+  });
+  const [m] = await f.db.select().from(schema.messages).where(eq(schema.messages.id, messageId));
+  const text = (m?.meta as { notice?: { text: string } } | undefined)?.notice?.text ?? "";
+  expect(text).toContain(": Check the invoice totals.");
+  expect(text).toContain(": On it, the March [cut off]");
+  expect(text).not.toMatch(/: \n|: $/m);
   await endCall(calls, call.id, "empty");
 });
 
@@ -290,4 +335,242 @@ test("an agent in a call changes its own voice when asked, kept as chosen", asyn
   await endCall(calls, call.id, "empty");
   // Not in a live call here: not listed.
   expect(await source.tools(ctx)).toHaveLength(0);
+});
+
+test("the agent's tile shows its computer while its work for the call uses it, and leaves a minute after", async () => {
+  const { room, call } = await callWithAgent("asks-screen");
+  const { messageId } = await voiceHandoff(calls, {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: `u:${f.owner.id}`,
+    text: "Open the dashboard for us",
+  });
+  const [run] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, messageId));
+  if (!run) throw new Error("no run");
+  const ctx = { db: f.db, orgId: f.org.id, agentId: f.agent.id, runId: run.id, triggerMessageId: messageId };
+  // A browser that runs out of sight (not on its desktop) can't show on the tile: nothing turns on.
+  await callScreenInUse(voice, ctx, "browser_open");
+  expect(voice.shared).toEqual([]);
+  // Its desktop at work for the call: the tile shows it, once per run.
+  await callScreenInUse(voice, { ...ctx, runId: `${run.id}-2` }, "desktop_click");
+  await callScreenInUse(voice, { ...ctx, runId: `${run.id}-2` }, "desktop_type");
+  expect(voice.shared).toEqual([{ callId: call.id, agentId: f.agent.id, on: true }]);
+  // Work a person's chat message woke (no call ask) never touches the tile.
+  const chat = await insertMessage(f.db, {
+    orgId: f.org.id,
+    channelId: room.id,
+    author: { type: "person", userId: f.owner.id },
+    body: "hello",
+  });
+  await callScreenInUse(voice, { ...ctx, runId: crypto.randomUUID(), triggerMessageId: chat.id }, "desktop_click");
+  expect(voice.shared).toHaveLength(1);
+  // Its work ends: the screen leaves the tile a minute later, by a job.
+  await sayRunAnswer(calls, { callId: call.id, agentId: f.agent.id, runId: run.id });
+  const [off] = await f.db
+    .select()
+    .from(schema.outbox)
+    .where(eq(schema.outbox.dedupeKey, `call.screen_off:${run.id}`));
+  expect(off?.kind).toBe("call.screen_off");
+  expect((off?.nextAttemptAt.getTime() ?? 0) - Date.now()).toBeGreaterThan(50_000);
+  // Other work of its for the call still running keeps it on; once none runs, off.
+  await f.db.update(schema.agentRuns).set({ status: "running" }).where(eq(schema.agentRuns.id, run.id));
+  const other = { orgId: f.org.id, callId: call.id, agentId: f.agent.id, runId: crypto.randomUUID() };
+  await callScreenIdle(calls, other);
+  expect(voice.shared).toHaveLength(1);
+  await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, run.id));
+  await callScreenIdle(calls, other);
+  expect(voice.shared.at(-1)).toEqual({ callId: call.id, agentId: f.agent.id, on: false });
+  // An answer said whole, and one the call fails to say, still take the screen off.
+  const offFor = async (runId: string) =>
+    (
+      await f.db
+        .select()
+        .from(schema.outbox)
+        .where(eq(schema.outbox.dedupeKey, `call.screen_off:${runId}`))
+    )[0]?.kind;
+  const whole = crypto.randomUUID();
+  await sayRunAnswer(calls, { callId: call.id, agentId: f.agent.id, runId: whole, text: "Sure." });
+  expect(await offFor(whole)).toBe("call.screen_off");
+  const unsaid = crypto.randomUUID();
+  voice.say = async () => {
+    throw new Error("voice service down");
+  };
+  await expect(sayRunAnswer(calls, { callId: call.id, agentId: f.agent.id, runId: unsaid })).rejects.toThrow();
+  expect(await offFor(unsaid)).toBe("call.screen_off");
+  await endCall(calls, call.id, "empty");
+});
+
+test("an agent in a call stops sharing its screen when asked, and can't show one that runs out of sight", async () => {
+  const { room, call } = await callWithAgent("asks-share");
+  const ctx = { db: f.db, orgId: f.org.id, agentId: f.agent.id, channelId: room.id, runId: "" } as ToolContext;
+  const share = (await createCallVoiceToolSource(voice).tools(ctx)).find((t) => t.name === "share_call_screen");
+  if (!share) throw new Error("not listed in the call");
+  expect((await share.execute({ show: false }, ctx)).isError).toBeFalsy();
+  expect(voice.shared.at(-1)).toEqual({ callId: call.id, agentId: f.agent.id, on: false });
+  // No browser on its desktop here: it says so instead of a tile that shows nothing.
+  const on = await share.execute({ show: true }, ctx);
+  expect(on.isError).toBe(true);
+  expect(voice.shared).toHaveLength(1);
+  voice.shareAgent = async () => false;
+  expect((await share.execute({ show: false }, ctx)).isError).toBe(true);
+  await endCall(calls, call.id, "empty");
+});
+
+/** Agent messages in the call's conversation other than notices: what people read in its chat. */
+const chatOf = async (channelId: string) =>
+  (
+    await f.db
+      .select()
+      .from(schema.messages)
+      .where(and(eq(schema.messages.channelId, channelId), eq(schema.messages.authorType, "agent")))
+  ).filter((m) => !m.meta.notice);
+
+test("the two voice contracts are independent and limited to the listed workspace", async () => {
+  voice.setConfig({ calls: "on", orgs: [f.org.id], unsaidToChat: 1 });
+  expect(await callFeature(calls, f.org.id, "unsaidToChat")).toBe(true);
+  expect(await callFeature(calls, f.org.id, "agentScreen")).toBe(false);
+  expect(await callFeature(calls, crypto.randomUUID(), "unsaidToChat")).toBe(false);
+  forgetVoiceConfig();
+  voice.config = async () => {
+    throw new Error("offline");
+  };
+  expect(await callFeature(calls, f.org.id, "unsaidToChat")).toBe(false);
+  expect(await callFeature(calls, f.org.id, "agentScreen")).toBe(false);
+});
+
+test("accepting a short line into a muted voice queue cannot lose the written answer or repeat it", async () => {
+  voice.setConfig({ calls: "on", orgs: "all", audioProfiles: 1 });
+  const { room, call } = await callWithAgent("asks-muted");
+  const { messageId } = await voiceHandoff(calls, {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: `u:${f.owner.id}`,
+    text: "What is the status?",
+  });
+  const [run] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, messageId));
+  if (!run) throw new Error("no run");
+  await voice.quietAgent(f.org.id, call.id, f.agent.id, true);
+  const handlers = createJobHandlers({ ...f.jobDeps, calls });
+  await drainOutbox(f.db, handlers);
+  await drainOutbox(f.db, handlers);
+  expect(voice.quiet.has(`${call.id}:${f.agent.id}`)).toBe(true);
+  expect((await chatOf(room.id)).map((m) => [m.body, m.threadId, m.agentRunId])).toEqual([["Sure.", null, run.id]]);
+  expect(voice.said.filter((s) => s.callId === call.id)).toHaveLength(1);
+  expect(voice.said.at(-1)?.unposted).toBeUndefined();
+  await endCall(calls, call.id, "empty");
+});
+
+test("a service without an agent screen never offers or turns one on, even for desktop work", async () => {
+  voice.setConfig({ calls: "on", orgs: "all", audioProfiles: 1 });
+  const { room, call } = await callWithAgent("asks-no-tile");
+  const { messageId } = await voiceHandoff(calls, {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: `u:${f.owner.id}`,
+    text: "What is the status?",
+  });
+  const [run] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, messageId));
+  if (!run) throw new Error("no run");
+  const ctx = {
+    db: f.db,
+    orgId: f.org.id,
+    agentId: f.agent.id,
+    channelId: room.id,
+    runId: run.id,
+    triggerMessageId: messageId,
+  };
+  await callScreenInUse(voice, ctx, "desktop_click");
+  expect(voice.shared).toEqual([]);
+  const offered = await createCallVoiceToolSource(voice).tools(ctx as ToolContext);
+  expect(offered.some((t) => t.name === "share_call_screen")).toBe(false);
+  expect(offered).toHaveLength(1);
+  await drainOutbox(f.db, createJobHandlers({ ...f.jobDeps, calls }));
+  expect(
+    await f.db
+      .select()
+      .from(schema.outbox)
+      .where(eq(schema.outbox.dedupeKey, `call.screen_off:${run.id}`)),
+  ).toHaveLength(0);
+  expect((await chatOf(room.id)).map((m) => m.body)).toEqual(["Sure."]);
+  await endCall(calls, call.id, "empty");
+});
+
+test("an answer said whole stays out of the call's chat: the call says it, and posts it only if it can't", async () => {
+  const { room, call } = await callWithAgent("asks-quiet");
+  const handlers = createJobHandlers({ ...f.jobDeps, calls });
+  const events: RealtimeEvent[] = [];
+  f.pubsub.subscribe(channelTopic(room.id), (e) => events.push(e));
+  const { messageId } = await voiceHandoff(calls, {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: `u:${f.owner.id}`,
+    text: "Can you check the build?",
+  });
+  expect(events.find((e) => e.type === "agent.thinking")).toMatchObject({ background: true });
+  const [run] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, messageId));
+  if (!run) throw new Error("no run");
+  // Its work shows on the call's tile, never as a working row in the conversation, nor as a line on the way there.
+  expect((await activeRunsIn(f.db, f.org.id, room.id)).find((r) => r.runId === run.id)?.background).toBe(true);
+  expect(await sayNowApplies(f.db, run)).toBe(false);
+  await drainOutbox(f.db, handlers);
+  // The run's own "thinking" says so too: a device that missed the delivery's event makes no row from it.
+  const thinking = events.filter((e) => e.type === "agent.thinking");
+  expect(thinking.length).toBeGreaterThan(1);
+  for (const e of thinking) expect(e).toMatchObject({ background: true });
+  expect(await chatOf(room.id)).toEqual([]);
+  expect(voice.said.at(-1)).toMatchObject({ callId: call.id, agentId: f.agent.id, text: "Sure.", unposted: true });
+  // The job ran after the agent left: its answer is posted where it was asked, as the run's.
+  await f.db
+    .update(schema.callParticipants)
+    .set({ state: "left" })
+    .where(and(eq(schema.callParticipants.callId, call.id), eq(schema.callParticipants.agentId, f.agent.id)));
+  const said = voice.said.length;
+  const finish = () => sayRunAnswer(calls, { callId: call.id, agentId: f.agent.id, runId: run.id, text: "Sure." });
+  await Promise.all([finish(), finish()]);
+  expect(voice.said).toHaveLength(said);
+  expect((await chatOf(room.id)).map((m) => [m.body, m.agentRunId])).toEqual([["Sure.", run.id]]);
+  const [saved] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.id, run.id));
+  expect(saved?.replyMessageId).toBe((await chatOf(room.id))[0]?.id);
+  await endCall(calls, call.id, "empty");
+  // The worker lost its acknowledgement after commit. A repeated job must not post a second copy.
+  await finish();
+  expect((await chatOf(room.id)).map((m) => [m.body, m.agentRunId])).toEqual([["Sure.", run.id]]);
+  // The voice service posts one it didn't say as the agent leaves or the call ends: still taken.
+  await voiceChat(calls, { callId: call.id, agentId: f.agent.id, text: "The build is green." });
+  expect((await chatOf(room.id)).map((m) => m.body)).toContain("The build is green.");
+});
+
+test("an answer with a link goes to the chat, its spoken lines to the call; a call that ended gets it all posted", async () => {
+  const { room, call } = await callWithAgent("asks-link");
+  const handlers = createJobHandlers({ ...f.jobDeps, calls });
+  await voiceHandoff(calls, {
+    callId: call.id,
+    agentId: f.agent.id,
+    speaker: `u:${f.owner.id}`,
+    text: "Please send me the link to the report",
+  });
+  await drainOutbox(f.db, handlers);
+  expect((await chatOf(room.id)).map((m) => m.body)).toEqual(["It's in the chat now.\n\nhttps://example.com/report"]);
+  expect(voice.said.at(-1)).toMatchObject({ callId: call.id, agentId: f.agent.id, text: "It's in the chat now." });
+  expect(voice.said.at(-1)?.unposted).toBeUndefined();
+
+  const later = await callWithAgent("asks-ended");
+  await voiceHandoff(calls, {
+    callId: later.call.id,
+    agentId: f.agent.id,
+    speaker: `u:${f.owner.id}`,
+    text: "Can you check the build?",
+  });
+  await endCall(calls, later.call.id, "empty");
+  await drainOutbox(f.db, handlers);
+  expect((await chatOf(later.room.id)).map((m) => m.body)).toEqual(["Sure."]);
+  await endCall(calls, call.id, "empty");
+});
+
+test("said whole: plain lines only, nothing confidential", () => {
+  expect(saidWhole("Sure, it's done.", {})).toBe(true);
+  expect(saidWhole("It's done.\n\nThe build took four minutes.", {})).toBe(true);
+  expect(saidWhole("It's done.\n\n- build: ok\n- tests: ok", {})).toBe(false);
+  expect(saidWhole("It's done, see https://example.com/build", {})).toBe(false);
+  expect(saidWhole("It's done.", { confidential: true })).toBe(false);
 });

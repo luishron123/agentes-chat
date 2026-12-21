@@ -74,6 +74,22 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   };
   const draftA = `Revisar o texto ${engine}`;
   const draftB = `Separar as fotos ${engine}`;
+  // A two-line release notice used to cover the thread target and composer on a phone. Stub only
+  // the public release lookup. Playwright routing would also intercept unrelated WebKit requests.
+  const release = "9.9.9";
+  if (touch) {
+    await page.context().addInitScript((version) => {
+      const original = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        if (url.origin === "https://api.github.com" && url.pathname === "/repos/agentes-chat/agentes-chat/releases") {
+          window.releaseCheck = version;
+          return Promise.resolve(Response.json([{ tag_name: `v${version}`, draft: false, prerelease: false }]));
+        }
+        return original(input, init);
+      };
+    }, release);
+  }
   await page.goto(chat(a), { waitUntil: "domcontentloaded", timeout: 20_000 });
   await current.waitFor();
   await body.waitFor();
@@ -167,7 +183,12 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   assert.equal(await body.inputValue(), "");
   await body.fill(draftB);
   assert.equal(await message(a.delivery).count(), 0);
-  await message(b.threadId).locator(".thread-line").first().click();
+  const replies = message(b.threadId).locator(".thread-line").first();
+  if (touch) {
+    await page.waitForFunction((version) => window.releaseCheck === version, release);
+    assert.equal(await page.getByRole("button", { name: "Como atualizar" }).count(), 0);
+    await replies.tap();
+  } else await replies.click();
   await visibleDelivery();
   assert.equal(new URL(page.url()).searchParams.get("thread"), b.threadId);
   await shot(page, `${engine}-named-thread`);
@@ -199,6 +220,24 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
     await enter(a);
     assert.equal(await body.inputValue(), draftA);
     report("touchConversations", { threadReload: true, draft: true });
+    // The notice must still be available in the same browser, even if the chat stays open.
+    assert.notEqual(await page.evaluate(() => localStorage.getItem("agentes.serverUpdate.seen")), release);
+    const about = await page.context().newPage();
+    try {
+      about.setDefaultTimeout(9000);
+      await about.goto(`${here}/settings/about`, { waitUntil: "domcontentloaded", timeout: 20_000 });
+      await Promise.all([
+        about.getByRole("heading", { name: `Atualize para a ${release}` }).waitFor(),
+        about.getByRole("button", { name: "Como atualizar", exact: true }).waitFor(),
+      ]);
+      assert.equal(await about.evaluate(() => localStorage.getItem("agentes.serverUpdate.seen")), release);
+      report("updateOutsideChat", true);
+    } catch (error) {
+      await shot(about, `${engine}-about-failure`).catch(() => {});
+      throw error;
+    } finally {
+      await about.close();
+    }
     return;
   }
 

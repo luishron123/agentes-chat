@@ -845,7 +845,10 @@ describe("in a run", () => {
     const nudged = f.provider.calls.map((c) => JSON.stringify(c.request.messages).includes(ANSWER_NUDGE));
     expect(nudged[0]).toBe(false);
     expect(nudged.slice(1)).toContain(true);
-    expect(await agentSaid(f.general.id)).toEqual([LINE]);
+    const visible = (await messages()).filter((m) => m.channelId === f.general.id && m.authorType === "agent");
+    expect(visible.map((m) => m.body)).toEqual([LINE, "The response stopped before finishing. Ask again to continue."]);
+    expect(visible[1]?.meta).toMatchObject({ bodyCode: "brain_interrupted", replyMissing: { runId: run.id } });
+    expect(visible[1]?.agentRunId).toBeNull();
     const steps = await f.db.select().from(schema.agentRunSteps).where(eq(schema.agentRunSteps.runId, run.id));
     expect(steps.filter((s) => s.data.passed !== undefined)).toEqual([]);
     expect(events.some((e) => e.type === "agent.passed")).toBe(false);

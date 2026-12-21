@@ -135,6 +135,8 @@ test("told to go on, a turn that only re-runs the same call earns no second nudg
   const nudged = steps.map((s) => s.data.nudged).filter(Boolean);
   // Once to keep its promise; the same check again is no progress, so it is asked to ask (never a second promise).
   expect(nudged).toEqual(["promise", "ask"]);
+  const delivered = await f.db.select().from(schema.messages);
+  expect(delivered.some((m) => m.meta.bodyCode === "brain_interrupted")).toBe(false);
   expect(report.modelCalls).toBe(6);
 });
 

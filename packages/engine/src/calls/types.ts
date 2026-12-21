@@ -157,6 +157,13 @@ export type CallRecordingEvent = {
   recording: CallRecordingView;
 };
 
+/**
+ * What a transcript row marks beyond words: `cut`, an agent's line cut short by someone talking (its text is what
+ * played); `hand` and `hand_down`, a raised hand going up or down (no words of its own).
+ */
+export const UTTERANCE_MARKS = ["cut", "hand", "hand_down"] as const;
+export type UtteranceMark = (typeof UTTERANCE_MARKS)[number];
+
 export type CallUtteranceView = {
   speaker: string;
   kind: "person" | "agent";
@@ -165,6 +172,7 @@ export type CallUtteranceView = {
   endMs: number;
   text: string;
   lang: string | null;
+  mark: UtteranceMark | null;
 };
 
 /** What the voice service reports to core (`POST /api/voice/v1/events`); each one is safe to send twice. */
@@ -184,7 +192,16 @@ export type VoiceEvent =
       id: string;
       type: "utterances";
       callId: string;
-      items: { speaker: string; startMs: number; endMs: number; text: string; lang: string | null }[];
+      items: {
+        speaker: string;
+        startMs: number;
+        endMs: number;
+        text: string;
+        lang: string | null;
+        mark?: UtteranceMark;
+        /** How the line was spoken and carried: logged by the bridge, never stored. */
+        stats?: Record<string, number | string | null>;
+      }[];
     }
   | { id: string; type: "transcript_closed"; callId: string }
   /** The call's media list changed (`sfu` calls): passed on to the people in it, never stored. */
@@ -238,3 +255,13 @@ export type VoiceRecordingEvent =
       state: "failed";
       reason: "no_start" | "recorder" | "upload" | "disk";
     };
+
+/** The service must actually issue LiveKit joins for the older client. Unknown versions cannot join. */
+export const phoneJoinsCalls = (version: string | null, transport: "livekit" | "sfu" = "sfu") => {
+  const release = version?.match(/^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.+-]+)?$/);
+  if (!release) return false;
+  const major = Number(release[1]);
+  const minor = Number(release[2]);
+  const patch = Number(release[3]);
+  return major > 0 || minor > 1 || (minor === 1 && patch >= (transport === "livekit" ? 28 : 30));
+};

@@ -4,7 +4,7 @@ import { domWindow, setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
-import { createFakeApi, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
@@ -180,11 +180,10 @@ describe("finding the settings", () => {
     expect(options(menu)).toEqual(["Membros", "Aplicativos", "Skills", "Configurações do workspace"]);
   });
 
-  test("one gear in the sidebar: the voice panel's, after the person's name (the column's only on the rail)", async () => {
+  test("no gear in a team's sidebar: Configurações is in my face's menu", async () => {
     await go("issues");
     const nav = screen().getByRole("navigation", { name: "Navegação do workspace" });
-    const gears = within(nav).getAllByRole("link", { name: "Configurações" });
-    expect(gears.map((g) => g.closest(".sidebar__foot .sidebar__me") !== null)).toEqual([true]);
+    expect(within(nav).queryAllByRole("link", { name: "Configurações" })).toEqual([]);
   });
 
   test("every section has its own URL, with the sub-nav marking it", async () => {
@@ -267,6 +266,35 @@ describe("finding the settings", () => {
         .getAttribute("href"),
     ).toBe("https://git.example.com/fork");
     expect(screen().getByText("Copyright © 2026 AGENTESCHAT, LLC e colaboradores")).toBeTruthy();
+  });
+
+  test("a server update waits until leaving chat and gets out of the way on return without dismissing other actions", async () => {
+    const state = seedState({ authConfig: { cloud: false } });
+    state.instance = { version: "0.1.18" };
+    state.serverRelease = {
+      version: "0.1.20",
+      url: "https://github.com/agentes-chat/agentes-chat/releases/tag/v0.1.20",
+    };
+    const notice = "Saiu o agentes.chat 0.1.20 para este servidor";
+    const { router, services } = await go(`c/${ENG_ID}`, state);
+    expect(state.serverReleaseAsked).toBeGreaterThan(0);
+    expect(Boolean(screen().queryByText(notice))).toBe(false);
+    const settings = () =>
+      act(() => router.navigate({ to: "/org/$orgId/settings/$section", params: { orgId: ORG_ID, section: "about" } }));
+    await settings();
+    await settle(3);
+    expect(screen().getByText(notice)).toBeTruthy();
+    await act(() => services.toasts.show("Saved", "success", { label: "Undo", run: () => {} }));
+    await act(() =>
+      router.navigate({ to: "/org/$orgId/dm/agent/$agentId", params: { orgId: ORG_ID, agentId: ADA_ID } }),
+    );
+    await settle(3);
+    expect(Boolean(screen().queryByText(notice))).toBe(false);
+    expect(screen().getByRole("button", { name: "Undo" })).toBeTruthy();
+    await settings();
+    await settle(3);
+    expect(Boolean(screen().queryByText(notice))).toBe(false);
+    expect(screen().getByRole("heading", { name: "Atualize para a 0.1.20" })).toBeTruthy();
   });
 
   test("a newer server release: who configures the workspace gets its upgrade and one notice, a member neither", async () => {

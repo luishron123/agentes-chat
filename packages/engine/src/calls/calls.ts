@@ -33,6 +33,7 @@ export const CALL_RECAP_JOB = "call.recap";
 export const CALL_SWEEP_JOB = "call.sweep";
 export const CALL_SAY_JOB = "call.say";
 export const CALL_RING_TIMEOUT_JOB = "call.ring_timeout";
+export const CALL_SCREEN_OFF_JOB = "call.screen_off";
 
 /** How long a call rings on the people it rings before it counts as missed. */
 export const RING_MS = 45_000;
@@ -74,6 +75,16 @@ type ChannelRow = typeof channels.$inferSelect;
 
 const nowOf = (deps: Pick<CallsDeps, "now">) => deps.now?.() ?? new Date();
 
+/** The people in this conversation's live call right now (none when no call is live there). */
+export async function peopleInLiveCall(db: Executor, channelId: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ userId: callParticipants.userId })
+    .from(callParticipants)
+    .innerJoin(calls, eq(calls.id, callParticipants.callId))
+    .where(and(eq(calls.channelId, channelId), eq(calls.state, "live"), eq(callParticipants.state, "in")));
+  return new Set(rows.flatMap((r) => (r.userId ? [r.userId] : [])));
+}
+
 let configCache: { voice: VoiceService; at: number; value: VoiceServiceConfig } | null = null;
 
 /** The voice service's switch, read at most once a minute per process; its last answer stands while it is away. */
@@ -93,6 +104,16 @@ export async function voiceConfig(deps: Pick<CallsDeps, "voice" | "now">): Promi
 /** Forgets the switch read last (tests). */
 export function forgetVoiceConfig() {
   configCache = null;
+}
+
+/** A 204 from a speech queue need not mean the answer will be heard. Check each optional contract explicitly. */
+export async function callFeature(
+  deps: Pick<CallsDeps, "voice" | "now">,
+  orgId: string,
+  feature: "unsaidToChat" | "agentScreen",
+) {
+  const config = await voiceConfig(deps);
+  return config.calls === "on" && config[feature] === 1 && (config.orgs === "all" || config.orgs.includes(orgId));
 }
 
 /** Whether calls here can be recorded: the voice service films them and this server keeps recordings. */

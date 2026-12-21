@@ -254,23 +254,37 @@ export function workPairItem(w: WorkView): ConsultPairItem | null {
 
 const CLOSED_STATUSES: ReadonlySet<string> = new Set(["answered", "expired", "failed"]);
 
+/** Where an agent's @mention that woke another was written: its line opens it there. */
+export interface TalkMention {
+  channelId: string;
+  threadId: string | null;
+  messageId: string;
+}
+
 /**
  * Another agent's request in the DM of the agent it went to (a `hand_off` notice, packages/engine/src/consultations.ts
  * `traceHandOff`): the agent that asked, the channel where the person asked it (none for a DM), and the pair row it
- * draws there, which opens the exchange. Null for any other message.
+ * draws there, which opens the exchange. `mention`: it was an @mention in a channel (`traceMention`), opened where it
+ * was written; its item's id is no consultation's. Null for any other message.
  */
 export function handOffOf(
   meta: Record<string, unknown> | undefined,
-): { askerId: string; askedIn: string | null; item: ConsultPairItem } | null {
+): { askerId: string; askedIn: string | null; item: ConsultPairItem; mention: TalkMention | null } | null {
   const notice = noticeOf(meta);
   const r = notice?.kind === "hand_off" ? notice.refs : null;
-  if (!r?.consultationId || !r.askerAgentId || !r.agentId) return null;
+  const mention =
+    r?.mention && r.mentionIn
+      ? { channelId: r.mentionIn, threadId: r.mentionThread ?? null, messageId: r.mention }
+      : null;
+  const id = r?.consultationId ?? (mention ? `mention:${mention.messageId}` : null);
+  if (!id || !r?.askerAgentId || !r.agentId) return null;
   const status = r.status && CLOSED_STATUSES.has(r.status) ? (r.status as ConsultPairItem["status"]) : "open";
   return {
     askerId: r.askerAgentId,
     askedIn: r.askedIn ?? null,
+    mention,
     item: {
-      id: r.consultationId,
+      id,
       kind: r.kind === "note" ? "note" : "question",
       consultedAgentId: r.agentId,
       status,
@@ -804,8 +818,19 @@ export interface RelayedAnswer<T extends RelayRow = RelayRow> {
   consultation: RunConsultation;
 }
 
-/** What a consulted run posts for the person rather than for the agent that asked: a request, a file, a card. */
-const FOR_PEOPLE = ["approvalId", "question", "secretRequest", "notice", "files", "artifacts", "media", "actionCard"];
+/** These posts belong to the reader. A handedReport is the final copy placed in the original chat by endWork.
+ * Folding it into the pair row as well as hiding the duplicate notice would hide the entire delivery. */
+const FOR_PEOPLE = [
+  "approvalId",
+  "question",
+  "secretRequest",
+  "notice",
+  "files",
+  "artifacts",
+  "media",
+  "actionCard",
+  "handedReport",
+];
 
 /** Words only, nothing the person acts on or opens: they can go into the asker's quote. */
 const relayable = (row: RelayRow) =>
@@ -817,7 +842,7 @@ const relayable = (row: RelayRow) =>
  * passes them on in its next message close below (`CONSULT_NEAR_ROWS`): that message opens with them as a quote,
  * which opens the two agents' conversation (where the words stay whole). With no such message (not yet, or farther
  * away) the first of that question's words is its slim pair row (`standIns`), opening the same conversation, and the
- * rest draw nothing. Requests, files and cards the consulted run posts are for the person and always stay.
+ * rest draw nothing. Requests, files, cards and final reports copied home for the person keep their own rows.
  * `rows`: the conversation's messages in order. `relays`: by the asker's message id; `relayed`: every folded id;
  * `standIns`: by message id, the question whose pair row takes that message's place.
  */

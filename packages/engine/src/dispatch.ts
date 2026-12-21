@@ -16,11 +16,11 @@ import {
   tryXactLock,
 } from "@agenteschat/db";
 import { audienceSql } from "./audience";
-import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal } from "./authority";
+import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal, UUID } from "./authority";
 import { agentLineRank, frontOfLine } from "./computer-queue";
 import { dmAgents, isAgentOnlyDm } from "./dms";
 import { getMessage, type Message } from "./messages";
-import { isSelfWake } from "./notices";
+import { isSelfWake, selfWakeOf } from "./notices";
 import { enqueue } from "./outbox";
 import { routineCreatorOf } from "./requester";
 import { rightHandReaches } from "./right-hand";
@@ -31,6 +31,8 @@ import {
   askedThreadSql,
   inChannelRun,
   joinsRun,
+  mainArrival,
+  parkedLong,
   placeAfter,
   repliesInThreadSql,
   waitsOnUsage,
@@ -164,8 +166,8 @@ export async function startOrJoinRun(
     threadRootId !== message.id || place?.replyInThread
       ? null
       : place
-        ? { main: "handed" }
-        : { main: { userId: message.authorUserId, several: Boolean(options.several), asked: askedThread } };
+        ? { main: "inline" }
+        : mainArrival(message.authorUserId, Boolean(options.several), message.meta, askedThread);
   // One active run per agent and conversation (background runs hold no slot): the message goes to it, read at its next step, instead of a second run.
   if (!options.background) {
     // Several runs may be active (in the agents' DM one per person behind them; elsewhere a person's run
@@ -174,6 +176,7 @@ export async function startOrJoinRun(
     // (`holdsMessages`): the agent answers this in a run of its own meanwhile.
     // Its run in the channel waiting for its computer, its plan or its budget takes the message: one turn per agent
     // there, not one per mention, each waiting for the same thing. Not a Continuar's: that starts a fresh stretch.
+    // Nor one that goes on only past `PARKED_JOIN_MS` (`parkedLong`): its own run may reach a sign-in with room.
     const waitingForComputer =
       !main || options.granted
         ? sql<boolean>`false`
@@ -196,9 +199,14 @@ export async function startOrJoinRun(
           eq(agentRuns.channelId, message.channelId),
           inArray(agentRuns.status, [...ACTIVE_RUN_STATUSES]),
           eq(agentRuns.background, false),
+          sql`not ${parkedLong(sql`${agentRuns}`)}`,
           // A person's message never goes to background work at work: a reply turn answers it (agents' still join).
           message.authorUserId
-            ? workTakesPersonMessage(sql`${agentRuns}`, message.authorUserId)
+            ? workTakesPersonMessage(
+                sql`${agentRuns}`,
+                message.authorUserId,
+                sql`${message.meta?.replyToWorkId ?? null}::text`,
+              )
             : workKeepsThread(sql`${agentRuns}`),
           // In a DM the main timeline is one conversation; each thread (a mission's) is its own.
           sql`(${joinsRun(sql`${agentRuns}`, { thread: threadRootId })} or ${
@@ -267,7 +275,7 @@ export async function startOrJoinRun(
       stretchOf(message),
       agentId,
       message.id,
-      isSelfWake(message, agentId),
+      selfWakeOf(message, agentId),
     );
     if (stop) {
       await pauseStretch(tx, message.orgId, await holdOf(tx, message, agentId, trigger, stop, options.after));
@@ -690,8 +698,21 @@ export async function dispatchMentions(
 ): Promise<DispatchResult> {
   const message = await getMessage(db, input.orgId, input.messageId);
   if (!message) return { runs: [], skipped: "message_missing" };
+  // A typed answer already resumed the asking agent's run. Unlike a new run it has a different
+  // trigger message, so deduplication on (trigger, agent) cannot catch its delayed mention.
+  const question = message.meta.answersQuestionId;
+  let resumed: string | undefined;
+  if (message.authorType === "person" && typeof question === "string" && UUID.test(question)) {
+    const q = schema.agentQuestions;
+    const [answered] = await db
+      .select({ agentId: q.agentId })
+      .from(q)
+      .where(and(eq(q.orgId, message.orgId), eq(q.channelId, message.channelId), eq(q.id, question)));
+    resumed = answered?.agentId;
+  }
   const candidates = message.mentionedAgentIds.filter(
-    (id) => id !== message.authorAgentId && (!options.onlyAgentIds || options.onlyAgentIds.includes(id)),
+    (id) =>
+      id !== message.authorAgentId && id !== resumed && (!options.onlyAgentIds || options.onlyAgentIds.includes(id)),
   );
   if (candidates.length === 0) return { runs: [], skipped: "no_mentions" };
   if (await hopLimitReached(db, message, options.maxHops)) return { runs: [], skipped: "hop_limit" };

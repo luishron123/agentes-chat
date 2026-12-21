@@ -1,0 +1,78 @@
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -238,2 +238,3 @@
+       , connection
++      , reservation
+       , prepare = null
+@@ -244,3 +245,6 @@
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = error => {
++          while (queries.length) queries.shift().reject(error)
++          reject(error)
++        })
+       ])
+@@ -292,2 +296,5 @@
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        // A suspended transaction may resume after a disconnect or after its slot was reused.
++        if (c.reserved !== reservation)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         c.queue === full
+@@ -301,3 +308,3 @@
+       move(c, reserved)
+-      c.reserved = () => queries.length
++      c.reserved = reservation = () => queries.length
+         ? c.execute(queries.shift())
+diff --git a/cjs/src/index.js b/cjs/src/index.js
+--- a/cjs/src/index.js
++++ b/cjs/src/index.js
+@@ -238,2 +238,3 @@
+       , connection
++      , reservation
+       , prepare = null
+@@ -244,3 +245,6 @@
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = error => {
++          while (queries.length) queries.shift().reject(error)
++          reject(error)
++        })
+       ])
+@@ -292,2 +296,5 @@
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        // A suspended transaction may resume after a disconnect or after its slot was reused.
++        if (c.reserved !== reservation)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         c.queue === full
+@@ -301,3 +308,3 @@
+       move(c, reserved)
+-      c.reserved = () => queries.length
++      c.reserved = reservation = () => queries.length
+         ? c.execute(queries.shift())
+diff --git a/cf/src/index.js b/cf/src/index.js
+--- a/cf/src/index.js
++++ b/cf/src/index.js
+@@ -239,2 +239,3 @@
+       , connection
++      , reservation
+       , prepare = null
+@@ -245,3 +246,6 @@
+         scope(connection, fn),
+-        new Promise((_, reject) => connection.onclose = reject)
++        new Promise((_, reject) => connection.onclose = error => {
++          while (queries.length) queries.shift().reject(error)
++          reject(error)
++        })
+       ])
+@@ -293,2 +297,5 @@
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        // A suspended transaction may resume after a disconnect or after its slot was reused.
++        if (c.reserved !== reservation)
++          return q.reject(Errors.connection('CONNECTION_CLOSED', options))
+         c.queue === full
+@@ -302,3 +309,3 @@
+       move(c, reserved)
+-      c.reserved = () => queries.length
++      c.reserved = reservation = () => queries.length
+         ? c.execute(queries.shift())

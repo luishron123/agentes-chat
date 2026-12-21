@@ -67,6 +67,14 @@ The voice model talks. The call's current chat agent handles work using its usua
 
 The app checks current microphone, presence, access to that agent and any attached screen grant before accepting the request. A successful return with a message ID acknowledges the request. It does not prove the message was sent, the recipient replied or the work finished. The ordinary agent reports the tool result in the originating conversation. An uncertain delivery is not retried automatically.
 
+## Delivery on older voice services
+
+A voice service can accept an answer into a queue and drop it when the agent is muted, interrupted or leaves. The default path stores the work result in the original conversation and sends its spoken part to the room. This covers work requested during a call. Ordinary live dialogue stays in the call.
+
+A service may advertise `unsaidToChat: 1` in its authenticated configuration when it guarantees that an answer marked `unposted` reaches the call chat if playback falls short. Only then may a complete short answer use voice alone. Answers with files, approvals, links or changes still follow the chat rules. The service must list the workspace. Query its configuration outside the transaction that stores the result.
+
+The separate `agentScreen: 1` flag enables the service's agent desktop tiles and screen controls. It does not grant any screen permissions. People sharing their own screen with an agent use the existing capture and consent flow.
+
 ## Agent speech speed
 
 A compatible voice service may advertise `speechSpeed: 1` alongside `audioProfiles: 1`. With this capability, the call settings include a workspace default and an optional agent override. Speed is independent of the model and voice. The allowed factors are 0.9, 1, 1.1, 1.2, 1.3 and 1.5. Omission preserves an existing preference and null clears an agent override. Old installations start at 1. The same access, concurrency and idle-call rules protect edits to saved settings. The editor auditions an existing sample locally with pitch preservation. Changing speed alone never asks a provider for a new sample.

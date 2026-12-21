@@ -300,6 +300,8 @@ html:not([data-pointer]) .issues-col__unfold:focus-visible {
   line-height: 20px;
   font-weight: 650;
   color: var(--ink2);
+  /* Prefer syllable boundaries for long column names. Keep unbroken identifiers inside the column too. */
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .issues-col__head > .tabular {

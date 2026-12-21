@@ -61,6 +61,8 @@ export interface FakeRoom {
   mics?: boolean[];
   /** Each device the app moved to, in order (filled in by the fake). */
   devices?: string[];
+  /** Each noise suppression the app asked for, in order (filled in by the fake). */
+  noises?: string[];
   /** The connection's round trip (ms); 42 when left out. */
   rtt?: number;
   /** Who speaks now, said once the room is up (my own identity too): for the small window and my caption line. */
@@ -259,7 +261,14 @@ export function createFakeCalls(
     leave: async (_orgId, callId) => {
       record("calls.leave", callId);
       const call = find(callId);
-      set(call, { participants: call.participants.filter((p) => !(p.kind === "person" && p.id === me())) });
+      const participants = call.participants.filter((p) => !(p.kind === "person" && p.id === me()));
+      const ongoing = participants.some((p) => p.kind === "person" && (p.state === "in" || p.state === "joining"));
+      set(
+        call,
+        ongoing
+          ? { participants }
+          : { participants, state: "ended", endReason: "empty", endedAt: new Date().toISOString() },
+      );
     },
     decline: async (_orgId, callId) => void record("calls.decline", callId),
     activity: async (_orgId, callId) => void record("calls.activity", callId),
@@ -471,6 +480,9 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
       },
       setDevice: async (kind, id) => {
         room.devices = [...(room.devices ?? []), `${kind}:${id ?? "system"}`];
+      },
+      setNoise: async (noise) => {
+        room.noises = [...(room.noises ?? []), noise];
       },
       rtt: async () => room.rtt ?? 42,
       // Mirrors the room: a camera turning on with a background this browser can't run comes on plain, said once.

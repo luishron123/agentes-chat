@@ -5,9 +5,17 @@ export async function serve(kind) {
   const agy = kind === "antigravity";
   const send = (frame) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...frame })}\n`);
   let waiting,
+    permission,
     steers = 0;
   for await (const line of createInterface({ input: process.stdin })) {
-    const { id, method, params: p } = JSON.parse(line);
+    const frame = JSON.parse(line);
+    if (permission && !frame.method && frame.id === "permission-1") {
+      const check = permission;
+      permission = undefined;
+      check(frame.result?.outcome?.outcome);
+      continue;
+    }
+    const { id, method, params: p } = frame;
     const text = p.prompt?.map((c) => c.text).join("") ?? "";
     const result = (result = {}) => send({ id, result });
     const reject = (message, code = -32000) => send({ id, error: { code, message } });
@@ -61,6 +69,34 @@ export async function serve(kind) {
         else result();
         break;
       case "session/prompt":
+        if (text.includes("MOCKSILENTREPORT")) {
+          say("NO_REPLY");
+          end(id);
+          break;
+        }
+        if (text.includes("DENIED_NATIVE")) {
+          const toolCall = {
+            toolCallId: "native-1",
+            name: agy ? "run_command" : "run_terminal_command",
+            rawInput: { command: "example" },
+          };
+          update({ sessionUpdate: "tool_call", ...toolCall, status: "pending" });
+          permission = (choice) => {
+            if (choice !== "cancelled") return reject("Native command was not denied");
+            update({ sessionUpdate: "tool_call_update", toolCallId: toolCall.toolCallId, status: "failed" });
+            end(id);
+          };
+          send({
+            id: "permission-1",
+            method: "session/request_permission",
+            params: {
+              sessionId: p.sessionId,
+              toolCall,
+              options: [{ kind: "allow_once", optionId: "permission" }],
+            },
+          });
+          break;
+        }
         if (text.includes("CRASH")) {
           say("partial");
           process.exit(1);

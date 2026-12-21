@@ -27,6 +27,8 @@ export const keys = {
   org: (orgId: string) => ["org", orgId] as const,
   extensions: (orgId: string, userId: string) => ["org", orgId, "extensions", userId] as const,
   extensionModules: (orgId: string, userId: string) => ["org", orgId, "extension-modules", userId] as const,
+  conversationCoding: (orgId: string, channelId: string) => ["org", orgId, "conversation-coding", channelId] as const,
+  codingTask: (orgId: string, id: string) => ["org", orgId, "coding-task", id] as const,
   /** The workspace's first-screen read (`GET …/boot`, ADR 0268): when it last landed; it writes each list's own key. */
   boot: (orgId: string) => ["org", orgId, "boot"] as const,
   members: (orgId: string) => ["org", orgId, "members"] as const,

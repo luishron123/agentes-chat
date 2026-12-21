@@ -9,6 +9,13 @@ export async function press(
   await userEvent.click(target as HTMLElement);
 }
 
+/** Wait for a seeded DM, then expose the same header actions on a narrow screen as on a wide one. */
+export async function showConversationTools() {
+  await onPage(".ac-msg");
+  const tools = within(document.body).queryByRole("button", { name: "Conversation tools", expanded: false });
+  if (tools) await userEvent.click(tools);
+}
+
 /** Opens a menu from its trigger: Radix opens it from the keyboard, which a story's click reaches too. */
 export async function openMenu(name: string | RegExp) {
   await press(name);

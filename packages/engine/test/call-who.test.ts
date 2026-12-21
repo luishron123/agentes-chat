@@ -199,3 +199,22 @@ test("an agent named like the keep-out option keeps an option of its own", () =>
   const { keys } = whoQuestion({ ...input, agents: [{ ...ada, name: "aside" }, bruno] });
   expect([...keys.keys()]).toEqual(["aside (2)", "Bruno"]);
 });
+
+test("Portuguese locations and comma-separated calls keep only explicit, selected speakers", () => {
+  const more = [...agents, { name: "Léo", agentId: "leo", role: "" }];
+  const all = [...ids, "leo"];
+  const pick = (turn: string, proposed = all) => turnSpeakers({ ...input, turn, agents: more }, proposed);
+  expect(pick("Ada, pergunta pro Bruno o que tem no Drive")).toEqual(ids);
+  expect(pick("Ada, Bruno e Léo, o que acham?")).toEqual(all);
+  expect(pick("Léo, Bruno, Ada, falem um por vez.")).toEqual([...all].reverse());
+  expect(pick("Ada, Bruno e Léo, o que acham?", [ada.agentId])).toEqual([ada.agentId]);
+  expect(pick("Ada, Bruno escreveu no Drive?")).toEqual([ada.agentId]);
+  expect(pick("Ada, o que tem no Drive do Bruno?")).toEqual([ada.agentId]);
+  for (const line of [
+    "Ada y Bruno, no hablen.",
+    "Ada e Bruno, não respondam.",
+    "Ada and Bruno, no more answers.",
+    "No, both of you stop.",
+  ])
+    expect(pick(line)).toEqual([ada.agentId]);
+});

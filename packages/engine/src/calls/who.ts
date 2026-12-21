@@ -248,12 +248,22 @@ export function turnSpeakers(input: WhoInput, proposed: string[]) {
   const known = new Set(input.agents.map((a) => a.agentId));
   const ids = [...new Set(proposed.filter((id) => known.has(id)))];
   const one = ids.slice(0, 1);
-  const line = words(input.turn)
-    .join(" ")
-    .replace(/^(?:(?:oi|ola|hey|please|por favor|oye) )+/, "");
+  const address = input.turn
+    .split(",")
+    .map((part) => words(part).join(" "))
+    .filter(Boolean)
+    .join(" , ")
+    .replace(/^(?:(?:oi|ola|hey|please|por favor|oye) (?:, )?)+/, "");
+  const line = address.replaceAll(" , ", " ");
   const people = new Set(input.people.map((name) => words(name)[0]).filter((name) => name && name.length > 1));
   if (people.has(line.split(" ")[0])) return [];
-  if (ids.length < 2 || /["“”«»]/.test(input.turn) || /\b(nao|nunca|no|not|don t|never)\b/.test(line)) return one;
+  // "No" introducing a Portuguese location ("o que tem no Drive") is not a refusal.
+  // Keep the conservative reading for English, Spanish and an ambiguous standalone "no".
+  const portuguese = /\b(?:pergunt[ae]|pro|pra|voces|o que|respondam|digam|falem|quero que|acham)\b/.test(line);
+  const negative =
+    /\b(?:nao|nunca|not|don t|never)\b/.test(line) ||
+    (/\bno\b/.test(line) && (!portuguese || /(?:^|, )no\b|\bno$/.test(address)));
+  if (ids.length < 2 || /["“”«»]/.test(input.turn) || negative) return one;
 
   // Match the beginning of the address, including names in a relay. Prefer a unique full name to a first name.
   const aliases = new Map<string, string | null>();
@@ -264,7 +274,8 @@ export function turnSpeakers(input: WhoInput, proposed: string[]) {
     }
   }
   const named: string[] = [];
-  let rest = line;
+  let rest = address;
+  let afterComma = false;
   for (let i = 0; i < ids.length; i++) {
     const match = [...aliases]
       .filter(([name]) => rest === name || rest.startsWith(`${name} `))
@@ -272,13 +283,21 @@ export function turnSpeakers(input: WhoInput, proposed: string[]) {
     if (!match) break;
     const [name, id] = match;
     if (!id || !ids.includes(id) || named.includes(id)) return one;
-    named.push(id);
     rest = rest.slice(name.length).trimStart();
+    // A comma can enumerate names, but "Ada, Bruno wrote this" addresses Ada alone.
+    if (afterComma && rest && !/^(?:,|e|y|and) /.test(rest)) break;
+    named.push(id);
+    afterComma = rest.startsWith(", ");
+    if (afterComma) rest = rest.slice(2);
     const link =
       /^(?:(?:e|y|and|depois|then|luego|agora) |(?:pergunt[ae]|peca|diga|fala|ask|tell|pregunta|dile) (?:(?:pro|para|pra|ao|a|o|to) )*)/.exec(
         rest,
       );
-    if (!link) break;
+    if (!link) {
+      if (afterComma) continue;
+      break;
+    }
+    afterComma = false;
     rest = rest.slice(link[0].length);
   }
   if (named.length) return named;

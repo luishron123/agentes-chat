@@ -156,8 +156,6 @@ export const LONG_JOB_KINDS = [
   "team_week.post",
   "team_day.post",
   "team_watch.check",
-  // The opt-in private sweep can wait on connectors or a model.
-  "personal.check",
   // A model call each, the weekly one queued for every workspace at once (`right-hand-rules.ts`).
   "right_hand.rule_spread",
   "right_hand.instruction_conflicts",
@@ -196,13 +194,13 @@ export const jobsOfRun = (runId: string) =>
   and(eq(outbox.kind, RUN_JOB), sql`starts_with(${outbox.dedupeKey}, ${`${RUN_JOB}:${runId}`})`);
 
 /**
- * Background work (ADR 0053 §10): a private check, a routine firing (`routine.run`), or the execution of a routine's
+ * Background work (ADR 0053 §10): a routine firing (`routine.run`), or the execution of a routine's
  * background run (`agent_run.execute` of a run with `agent_runs.background`). A person's message never
- * waits behind it: it holds at most half of a worker's long slots. These kinds are in `LONG_JOB_KINDS`.
+ * waits behind it: it holds at most half of a worker's long slots. Both kinds are in `LONG_JOB_KINDS`.
  * A widget's test before it is made (a draft, ADR 0135 §16) isn't: its creator watches the preview build, so its
  * routine's firing and its run take a person's slots.
  */
-const backgroundJobSql = sql`(${outbox.kind} = 'personal.check' or (${outbox.kind} = 'routine.run' and not exists (
+const backgroundJobSql = sql`((${outbox.kind} = 'routine.run' and not exists (
     select 1 from ${schema.routineRuns} rr join ${schema.dashboardWidgets} w on w.routine_id = rr.routine_id and w.draft
     where rr.id = ${payloadId("routineRunId")}))
   or (${outbox.kind} = 'agent_run.execute' and exists (

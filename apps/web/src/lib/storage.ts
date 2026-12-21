@@ -194,7 +194,6 @@ export const STORAGE_KEYS = {
    * `@agenteschat/client/lib/composer-drafts`), forgotten on sign-out.
    */
   composerDrafts: "agentes.drafts",
-  initiativeClock: "agentes.personal-clock",
   /**
    * Prefix (`.<user id>.<org id>`): the wait the bigger computer's offer last showed on and until when "Not now" hides
    * it (JSON, `lib/bigger-computer.ts`).

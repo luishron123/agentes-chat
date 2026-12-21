@@ -247,8 +247,6 @@ export interface ConnectorDeps {
   connect?: McpConnect;
   /** Services through Composio (ADR 0107): null without `COMPOSIO_API_KEY`. */
   composio?: ComposioConnectors | null;
-  /** Identity-bound servers can return confidential results only to the originating interactive thread. */
-  interactiveHosts?: ReadonlySet<string>;
   /** Between reads of a Composio account still finishing its sign-in (tests: 0). */
   composioPollMs?: number;
   /**

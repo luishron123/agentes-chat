@@ -24,7 +24,6 @@ export const STORED = {
   /** "0": the agents' Live Activity is off on this phone (Você › Notificações, ADR 0210); on by default. */
   liveActivityOff: "live-activity-off",
   /** This install's id for the Live Activity's registration (`POST /api/app/push/live-activity`). */
-  initiativeClock: "personal-clock",
   liveActivityInstall: "live-activity-install",
   /** How many times our notifications sheet opened by itself (@agenteschat/client/lib/push-offer). */
   pushOffers: "push-offers",

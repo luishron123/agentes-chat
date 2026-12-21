@@ -2,7 +2,6 @@ import { and, type Executor, eq, rowsOf, type SQL, schema, sql } from "@agentesc
 import { NotFoundError } from "./errors";
 import { stringsOf, wholeIn } from "./format";
 import { maySql } from "./permissions";
-import { stopInitiatives } from "./proactivity/stop";
 
 /**
  * What each person lets the right hand do for them by itself, kept in `organization_members.team_week`: the day's
@@ -296,7 +295,6 @@ export async function setLodiPrefs(
   return db.transaction(async (tx) => {
     const now = await readLodiPrefs(tx, orgId, userId, true);
     const prefs = patchLodiPrefs(now.prefs, patch, now.admin);
-    if (patch.off === true) await stopInitiatives(tx, orgId, userId);
     await tx
       .update(schema.organizationMembers)
       .set({ teamWeek: sql`${schema.organizationMembers.teamWeek} || ${JSON.stringify(prefs)}::jsonb` })

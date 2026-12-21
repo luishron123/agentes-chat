@@ -17,7 +17,8 @@ import {
 import { agents } from "./agents";
 import { organizationMembers } from "./tenancy";
 
-// The assistant is shared. Its watch list, material and interruption budget belong to exactly one member.
+// Storage only. Migration 0483 retires these schedules. Keep the original definitions so future
+// schema generation, workspace reset and membership removal preserve the historical data boundary.
 const owner = () => ({
   orgId: uuid().notNull(),
   userId: text().notNull(),

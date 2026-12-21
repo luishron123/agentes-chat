@@ -702,7 +702,6 @@ const KNOWN = {
   "team_week.done": "errors.said.alreadyDone",
   "upload.not_pending": "errors.said.alreadyDone",
   // What an invite card names (a role) moved since: the server rewrote the card, so a refresh shows it as it is.
-  version_conflict: "errors.said.changed",
   "action_card.changed": "errors.said.changed",
   "agent.mail_loss_changed": "errors.said.changed",
   // A card for several items, sent as one by an app that predates them.

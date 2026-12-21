@@ -415,7 +415,6 @@ import { useArchiveChannelWithUndo } from "@/components/entity-menus";
 import { useDraftShortcuts } from "@/components/extensions/useDraftShortcuts";
 import { ContactOfferRow, FeedbackOfferRow } from "@/components/FeedbackOffer";
 import { GroupCover, groupWho } from "@/components/GroupCover";
-import { InitiativeLaunch } from "@/components/Initiatives";
 import { InPlaceProvider } from "@/components/InPlace";
 import { HandedTaskChips, IssueTakenLine, IssueWorkCard, ViewChips } from "@/components/IssueWork";
 import { ArrivalCard, useArrival } from "@/components/invite/Arrival";
@@ -538,7 +537,6 @@ import { onChannelDetails, takeChannelDetails } from "@/lib/channel-details";
 import { inTextField, selectingIn } from "@/lib/context-menu";
 import { desktopPlatform, thisMac } from "@/lib/desktop";
 import { reportError } from "@/lib/error-reports";
-import { receiveInitiativeDraft } from "@/lib/initiative-draft";
 import { holdOnScreen } from "@/lib/island";
 import { composes, typingInField } from "@/lib/keys";
 import { lazyDialog } from "@/lib/lazy-dialog";
@@ -1143,10 +1141,6 @@ function ChannelView({
     draftKey ? peekDraft(draftKey) : undefined,
   );
   const setDraft = draft.set;
-  useEffect(() => {
-    if (!draftKey || thread?.id) return;
-    return receiveInitiativeDraft(me.user.id, channel.id, (text) => draft.set((now) => (now.trim() ? now : text)));
-  }, [channel.id, draftKey, thread?.id, me.user.id, draft]);
   const quoteKey = draftKeyOf(channel.id, thread?.id);
   // A first task handed with a blank at its end ("…para este cliente:"): a hint to finish it, gone at the first key.
   const [handed, setHanded] = useState(() => (draftKey ? peekDraft(draftKey) : undefined));
@@ -6329,9 +6323,6 @@ export const TimelineMessage = memo(function TimelineMessage({
               {toolOff && <WaitToolOffAction {...toolOff} />}
               {deviceWait && <DeviceWaitCard wait={deviceWait} message={m} />}
               {noAi && <NoAiCard message={m} />}
-              {m.author.type === "agent" &&
-                meta.bodyCode === "personal_initiative" &&
-                typeof meta.initiative === "string" && <InitiativeLaunch item={meta.initiative} />}
               {actionCard && <ActionCard message={m} />}
               {filesFix && m.author.id && <FailedRunFix code={filesFix} agentId={m.author.id} />}
               {m.author.type === "agent" && !m.local && m.meta?.replyChips ? <ReplyChips message={m} /> : null}

@@ -387,7 +387,6 @@ export function buildEngine(o: EngineOptions) {
     publicUrl: config.PUBLIC_URL,
     http: o.http,
     connect: withComposio(o.mcpConnect ?? connectOverHttp, composio),
-    interactiveHosts: new Set(mcpCallerIdentity(config).keys()),
     composio,
     onConnected: (connection: Parameters<typeof settleConnectCards>[1]) =>
       void settleConnectCards({ db, pubsub: adapters.pubsub }, connection),
@@ -1071,7 +1070,6 @@ export function buildEngine(o: EngineOptions) {
       }
     : undefined;
   const jobDeps: JobDeps = {
-    personalInitiatives: config.PERSONAL_INITIATIVES,
     calls,
     feedbackBlobs: adapters.platformBlobs,
     feedbackFetch: o.http,

@@ -81,7 +81,6 @@ import { notificationRoutes } from "./routes/app/notifications";
 import { personUsageRoutes } from "./routes/app/person-usage";
 import { planUsageRoutes } from "./routes/app/plan-usage";
 import { pluginRoutes } from "./routes/app/plugins";
-import { initiativeRoutes } from "./routes/app/proactivity";
 import { problemReportRoutes } from "./routes/app/problem-reports";
 import { pushRoutes } from "./routes/app/push";
 import { questionRoutes } from "./routes/app/questions";
@@ -318,7 +317,6 @@ export function createApp(options: AppOptions) {
     api.route("/app", planUsageRoutes(deps));
     api.route("/app", personUsageRoutes(deps));
     api.route("/app", teamWeekRoutes(deps));
-    api.route("/app", initiativeRoutes(deps));
     // The first agents a person's own AI proposes on the onboarding (ADR 0264).
     api.route("/app", firstAgentRoutes(deps));
     api.route("/app", dashboardRoutes(deps));

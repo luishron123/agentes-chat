@@ -430,8 +430,6 @@ const GAP_WEBHOOKS = "not in the MCP yet: incoming webhooks (GitHub, Sentry)";
 
 /** Write routes that stay in the app, with why. The `GAP_` ones are owed: the next tool actions to add. */
 const APP_ONLY: Record<string, string> = {
-  "PUT /right-hand/proactivity": "Only the signed-in person grants ongoing access to their private sources.",
-  "POST /right-hand/proactivity/actions": "The owner confirms a follow-up, pauses it or chooses the time zone device.",
   "PUT /call-audio": "Only a workspace administrator in the app can supply keys or authorize paid call audio.",
   "POST /call-audio/preview": "Only a person managing call settings can spend workspace credits on a voice sample.",
   "POST /call-audio/voices": "Only a person can request the external voice library with the workspace key.",

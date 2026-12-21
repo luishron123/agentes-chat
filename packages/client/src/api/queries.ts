@@ -10454,9 +10454,6 @@ export function applyUnreadEvent(qc: QueryClient, orgId: string, event: { type: 
     }
     clearThreadUnread(qc, orgId, e.threadId);
     refreshThreadUnread(qc, orgId);
-  } else if (e.type === "personal.changed") {
-    void qc.invalidateQueries({ queryKey: keys.initiatives(orgId) });
-    void qc.invalidateQueries({ queryKey: keys.teamWeek(orgId) });
   } else if (e.type === "surface_link.changed") void qc.invalidateQueries({ queryKey: keys.surfaceLinks });
   else if (e.type === "place.visited")
     readOncePerBurst(`${orgId}:recents`, () => void qc.invalidateQueries({ queryKey: keys.recents(orgId) }));

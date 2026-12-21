@@ -5,7 +5,6 @@ import type {
   ExtensionShelf,
   ModuleReport,
 } from "@agenteschat/extensions";
-import { initiativeReplySchema, panelSchema } from "@agenteschat/extensions/proactivity";
 import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
 import { createCallsApi } from "../calls/api";
 import { createCodeApi } from "../code/api";
@@ -1043,20 +1042,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<void>(`${org(orgId)}/usage/people/${enc(userId)}/raise`, { json: { limitUsd } }),
       refuseMoreUsage: (orgId, userId) =>
         request<void>(`${org(orgId)}/usage/people/${enc(userId)}/refuse`, { json: {} }),
-      initiativePanel: (orgId, query = {}) =>
-        request<unknown>(`${org(orgId)}/right-hand/proactivity`, { query: { ...query, v: "2" } }).then((data) =>
-          panelSchema.parse(data),
-        ),
-      saveInitiatives: (orgId, edit) =>
-        request<{ revision: number }>(`${org(orgId)}/right-hand/proactivity`, {
-          method: "PUT",
-          query: { v: "2" },
-          json: edit,
-        }),
-      actInitiative: (orgId, action) =>
-        request<unknown>(`${org(orgId)}/right-hand/proactivity/actions`, { json: action }).then((data) =>
-          initiativeReplySchema.parse(data),
-        ),
       teamWeek: (orgId) => request<LodiPrefs>(`${org(orgId)}/team-week`).then(lodiPrefsOf),
       setTeamWeek: (orgId, patch) =>
         request<LodiPrefs>(`${org(orgId)}/team-week`, { method: "PUT", json: patch }).then(lodiPrefsOf),

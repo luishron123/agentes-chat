@@ -131,7 +131,6 @@ export const keys = {
   peopleUsage: (orgId: string, period: object = {}) => ["org", orgId, "people-usage", period] as const,
   personUsage: (orgId: string, userId: string) => ["org", orgId, "people-usage", "person", userId] as const,
   personLimits: (orgId: string) => ["org", orgId, "people-usage", "limits"] as const,
-  initiatives: (orgId: string) => ["private-initiatives", orgId] as const,
   teamWeek: (orgId: string) => ["org", orgId, "team-week"] as const,
   platformKey: (orgId: string) => ["org", orgId, "platform-key"] as const,
   roster: (orgId: string, channelId: string) => ["org", orgId, "channel", channelId, "roster"] as const,

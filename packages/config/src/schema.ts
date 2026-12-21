@@ -208,12 +208,6 @@ export const envVars = {
     description: "Set to 0 to pause creation of named agent conversations. Existing conversations remain accessible.",
     section: "Server",
   },
-  PERSONAL_INITIATIVES: {
-    schema: z.string().trim().optional(),
-    description:
-      "Optional private assistant follow-ups. Set one personal workspace ID and member ID, separated by a colon. Empty disables the feature. The member still has to opt in.",
-    section: "Server",
-  },
   CLI_LIVE_UPDATE: {
     schema: z.enum(["0", "1"]).default("1"),
     description: "Refresh official CLI pins on the server. Set to 0 for the built-in pins.",

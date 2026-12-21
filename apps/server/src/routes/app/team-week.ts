@@ -1,7 +1,6 @@
 import {
   actOnTeamWeek,
   getLodiPrefs,
-  initiativeCapability,
   LODI_SWITCHES,
   liveLodiSwitches,
   type RoutineDeps,
@@ -50,9 +49,6 @@ const TeamWeekSaved = z.object({
 });
 
 const TeamWeekPrefs = TeamWeekSaved.extend({
-  personalInitiatives: z.literal(true).optional(),
-  personalDigest: z.string().optional(),
-  personalClock: z.object({ device: z.string(), revision: z.number(), zone: z.string() }).optional(),
   timezone: z.string().openapi({ description: "The workspace's time zone, which `day` and `weekHour` are in." }),
   dayTimezone: z.string().openapi({ description: "My own time zone, else the workspace's: `dayHour` is in it." }),
   switches: z.array(z.enum(LODI_SWITCHES)).openapi({
@@ -92,8 +88,6 @@ export function teamWeekRoutes(deps: AppDeps) {
   const { db, adapters } = deps;
   const app = createAppRouter(deps);
   app.use("/organizations/*", requireSession(deps.auth));
-  const capability = async (orgId: string, userId: string) =>
-    initiativeCapability(db, deps.config.PERSONAL_INITIATIVES, orgId, userId);
   const routines: RoutineDeps = {
     db,
     pubsub: adapters.pubsub,
@@ -115,11 +109,7 @@ export function teamWeekRoutes(deps: AppDeps) {
     }),
     async (c) =>
       c.json(
-        {
-          ...(await getLodiPrefs(db, c.req.valid("param").orgId, c.get("user").id)),
-          switches: liveLodiSwitches(),
-          ...(await capability(c.req.valid("param").orgId, c.get("user").id)),
-        },
+        { ...(await getLodiPrefs(db, c.req.valid("param").orgId, c.get("user").id)), switches: liveLodiSwitches() },
         200,
       ),
   );
@@ -139,7 +129,6 @@ export function teamWeekRoutes(deps: AppDeps) {
         {
           ...(await setLodiPrefs(db, c.req.valid("param").orgId, c.get("user").id, c.req.valid("json"))),
           switches: liveLodiSwitches(),
-          ...(await capability(c.req.valid("param").orgId, c.get("user").id)),
         },
         200,
       ),

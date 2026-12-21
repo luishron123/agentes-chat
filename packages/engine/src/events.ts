@@ -842,16 +842,11 @@ export type ChannelEvent =
 
 const INLINE_LIMIT = 6000;
 
-export async function publishChannelEvent(
-  pubsub: PubSub | undefined,
-  event: ChannelEvent,
-  retryable = false,
-): Promise<void> {
+export async function publishChannelEvent(pubsub: PubSub | undefined, event: ChannelEvent): Promise<void> {
   if (!pubsub) return;
   try {
     await pubsub.publish(channelTopic(event.channelId), event);
   } catch {
-    if (retryable) throw new Error("Live event could not be published");
     // Real-time is best effort: clients catch up from the API on reconnect.
   }
 }
@@ -935,26 +930,21 @@ export function activityLine(message: MessageView): ActivityLine | null {
 export async function publishMessageCreated(
   pubsub: PubSub,
   posted: MessageView,
-  options: { activity?: boolean; goesOn?: boolean; changed?: boolean; retryable?: boolean } = {},
+  options: { activity?: boolean; goesOn?: boolean; changed?: boolean } = {},
 ) {
   // The parts of a long agent text written ahead of this one go out first, each as the message it is.
   const { before, ...message } = posted;
-  for (const part of before ?? [])
-    await publishMessageCreated(pubsub, part, { goesOn: options.goesOn, retryable: options.retryable });
+  for (const part of before ?? []) await publishMessageCreated(pubsub, part, { goesOn: options.goesOn });
   const inline = Buffer.byteLength(JSON.stringify(message)) <= INLINE_LIMIT;
   const authorUserId = message.author.type === "person" ? message.author.id : null;
-  await publishChannelEvent(
-    pubsub,
-    {
-      type: "message.created",
-      channelId: message.channelId,
-      messageId: message.id,
-      ...(inline ? { message } : { threadId: message.threadId, agentRunId: message.agentRunId, authorUserId }),
-      ...(options.goesOn ? { goesOn: true as const } : {}),
-      ...(options.changed ? { changed: true as const } : {}),
-    },
-    options.retryable,
-  );
+  await publishChannelEvent(pubsub, {
+    type: "message.created",
+    channelId: message.channelId,
+    messageId: message.id,
+    ...(inline ? { message } : { threadId: message.threadId, agentRunId: message.agentRunId, authorUserId }),
+    ...(options.goesOn ? { goesOn: true as const } : {}),
+    ...(options.changed ? { changed: true as const } : {}),
+  });
   if (options.activity === false) return;
   try {
     const line = activityLine(message);

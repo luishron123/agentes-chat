@@ -120,11 +120,9 @@ import { formatPercent } from "@agenteschat/client/lib/format";
 import { type CopySlot, nextCopy } from "@agenteschat/client/lib/next-copy";
 import { isReturnLine } from "@agenteschat/client/lib/notices";
 import { nextMonthIso, usageWhen } from "@agenteschat/client/lib/plan-usage";
-import { useInitiativeZone } from "@agenteschat/client/lib/proactivity";
 import { hearRelay } from "@agenteschat/client/lib/relay";
 import { useSeat } from "@agenteschat/client/lib/seat-context";
 import { playSound, soundForEvent } from "@agenteschat/client/lib/sounds";
-import { teamWeekCardOf } from "@agenteschat/client/lib/team-week";
 import { playAgentReaction } from "@agenteschat/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
@@ -143,7 +141,6 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { checkAppVersion } from "@/lib/app-version";
 import { desktopNotice, desktopRelays, inDesktopApp, thisMac } from "@/lib/desktop";
-import { initiativeClock } from "@/lib/initiative-clock";
 import { feedIsland, island } from "@/lib/island";
 import { notificationAudience } from "@/lib/sounds";
 import { useToast } from "@/lib/toast";
@@ -470,7 +467,6 @@ export function RealtimeProvider({
   children: ReactNode;
 }) {
   const fromContext = useContext(SocketFactoryContext);
-  useInitiativeZone(orgId, initiativeClock);
   const createSocket = explicit ?? fromContext;
   const qc = useQueryClient();
   const api = useApi();
@@ -1025,8 +1021,6 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
           cacheMessage(qc, orgId, event.message);
         }
         // A return set, canceled or come: the bar's list reads again.
-        if (event.message && teamWeekCardOf(event.message.meta)?.period === "day")
-          void qc.invalidateQueries({ queryKey: keys.teamWeek(orgId) });
         if (event.message && isReturnLine(event.message.meta))
           void qc.invalidateQueries({ queryKey: keys.followUps(orgId, channelId) });
         if (!event.message) {

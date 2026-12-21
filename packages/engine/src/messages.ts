@@ -897,13 +897,7 @@ export async function insertMessageWithRuns(
    * `part`: one of an agent's long text's messages (`insertLongAgentMessage`): only the first notifies and only the
    * last is routed and assessed, so the reply rings and routes once; a part's own mentions still do both.
    */
-  options: {
-    startRuns: boolean;
-    deliver?: boolean;
-    handled?: boolean;
-    privateInitiative?: boolean;
-    part?: { first: boolean; last: boolean };
-  },
+  options: { startRuns: boolean; deliver?: boolean; handled?: boolean; part?: { first: boolean; last: boolean } },
 ): Promise<{
   message: PostedMessage;
   /** `replyInThread`: it answers under the message (ADR 0214). */
@@ -935,9 +929,7 @@ export async function insertMessageWithRuns(
   // waits for the reply's own assessment.
   // A hand-off result shown on the main timeline already notified people and integrations from its thread.
   const handOffResult = input.author.type === "agent" && !!input.meta?.handOffResult;
-  // A personal panel pointer has no downstream recipients, including app webhooks and the router.
-  const privateInitiative = options.privateInitiative === true && input.author.type === "agent" && !input.author.runId;
-  const silent = isMediaAfterReply(input.meta) || handOffResult || privateInitiative;
+  const silent = isMediaAfterReply(input.meta) || handOffResult;
   const notFirst = options.part ? !options.part.first : false;
   const notLast = options.part ? !options.part.last : false;
   if (body.length > MAX_MESSAGE_LENGTH && input.author.type === "agent")
@@ -1469,13 +1461,13 @@ export async function insertMessageWithRuns(
         union all
         select gen_random_uuid(), ${input.orgId}::uuid, 'search.index',
           jsonb_build_object('kind', 'message', 'sourceId', m.id), 'search.index:message:' || m.id, 8 from m
-          where not ${mediaOnly || privateInitiative}::boolean
+          where not ${mediaOnly}::boolean
         union all
         select gen_random_uuid(), ${input.orgId}::uuid, 'message.posted', jsonb_build_object('messageId', m.id),
           'message.posted:' || m.id, 8 from m
           -- An agent's message without a mention goes to the router too: another agent may chime in (ADR 0034).
           -- A GIF or a sticker alone goes to nobody, an agent's silent one after its reply included (ADR 0091).
-          where not ${mediaOnly || handOffResult || privateInitiative || options.handled === true}::boolean and (m.author_type = 'person' or cardinality(m.mentioned_agent_ids) > 0
+          where not ${mediaOnly || handOffResult || options.handled === true}::boolean and (m.author_type = 'person' or cardinality(m.mentioned_agent_ids) > 0
             or (m.hop < ${AGENT_CHIME_IN_MAX_HOP} and not ${notLast}::boolean))
         union all
         -- In-app notifications: people mentioned, a reply in a thread, a person's DM, an agent's answer to whoever
@@ -1494,7 +1486,7 @@ export async function insertMessageWithRuns(
           ${INTEGRATION_DELIVERY_ATTEMPTS}
         from m join ${schema.integrationAppChannels} iac on iac.channel_id = m.channel_id
         join ${schema.integrationApps} ia on ia.id = iac.app_id
-        where m.author_type = 'agent' and not ${handOffResult || privateInitiative}::boolean and m.body <> '' and ia.webhook_url is not null and ia.token_hash is not null
+        where m.author_type = 'agent' and not ${handOffResult}::boolean and m.body <> '' and ia.webhook_url is not null and ia.token_hash is not null
           and m.meta -> 'notice' is null and coalesce(m.meta ->> 'confidential', '') <> 'true'
         on conflict do nothing
         returning id

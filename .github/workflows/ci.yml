@@ -34,7 +34,7 @@ permissions:
 
 env:
   # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: 4e5caacd431e2e7b96df1f06e2072f1cf083b143
+  COMPAT_REVISION: f402b7dec920bc0f8cd2cd8194ceafc6932a94c0
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -992,40 +992,11 @@ jobs:
           docker compose start agentes
           wait_for_app "$(jq -r .version apps/server/package.json)"
           curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
-          # The owner and calendar belong only to the disposable self-host fixture.
-          me=$(curl -fsS -b cookies.txt "$URL/api/app/me")
-          org=$(jq -er '.organizations[0].id' <<<"$me")
-          user=$(jq -er '.user.id' <<<"$me")
-          url="$URL/api/app/organizations/$org"
-          endpoint="$url/right-hand/proactivity"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b cookies.txt "$endpoint")" = 404
-          curl -fsS -b cookies.txt -H "Origin: $URL" -H 'Content-Type: application/json' -X PATCH \
-            -d '{"mode":"personal"}' "$url/settings" >/dev/null
-          docker compose stop agentes
-          docker compose run --no-deps --pull never -d --name personal --service-ports \
-            -e "PERSONAL_INITIATIVES=$org:$user" agentes
-          wait_for_app "$(jq -r .version apps/server/package.json)"
-          before=$(curl -fsS -b cookies.txt "$endpoint")
-          jq -e '.preferences.mode == "off" and .preferences.ai == false' <<<"$before"
-          jq '{revision, preferences} | .preferences.mode = "active" | .preferences.sources.calendar.mode = "auto"' <<<"$before" |
-            curl -fsS -b cookies.txt -H "Origin: $URL" -H 'Content-Type: application/json' -X PUT --data-binary @- "$endpoint" |
-            jq -e '.revision == 1'
-          ready() {
-            docker compose exec -T postgres psql -X -U agentes -d agentes -tAc \
-              "select count(*) from initiative_profiles where mode='active' and checkpoints #>> '{readings,calendar,status}' = 'ready'" | grep -x 1
-          }
-          for _ in $(seq 45); do
-            if ready; then break; fi
-            sleep 2
-          done
-          ready
-          curl -fsS -b cookies.txt -H "Origin: $URL" -H 'Content-Type: application/json' \
-            -d '{"op":"stop"}' "$endpoint/actions" >/dev/null
-          curl -fsS -b cookies.txt "$endpoint" | jq -e '.preferences.mode == "off"'
-          docker stop personal
-          docker compose start agentes
-          wait_for_app "$(jq -r .version apps/server/package.json)"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b cookies.txt "$endpoint")" = 404
+          # Retired private follow-ups must have neither a scheduler nor a queue after an upgrade and rollback test.
+          docker compose exec -T postgres psql -X -U agentes -d agentes -tAc \
+            "select count(*) from initiative_profiles where mode <> 'off' or next_check is not null" | grep -x 0
+          docker compose exec -T postgres psql -X -U agentes -d agentes -tAc \
+            "select count(*) from outbox where kind in ('personal.check', 'personal.publish') and status in ('pending', 'processing')" | grep -x 0
       # Export the original image, never a running container or its test data. No registry credentials required.
       - name: Export the tested Linux image and checksum
         if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'

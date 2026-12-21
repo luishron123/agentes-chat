@@ -81,7 +81,6 @@ import { useAgentComputer } from "@/components/computer/facts";
 import { useOpenComputer } from "@/components/computer/open";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { HelpLink } from "@/components/HelpLink";
-import { InitiativeLaunch } from "@/components/Initiatives";
 import { LoadingLine } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { RightHandFacts } from "@/components/RightHandFacts";
@@ -125,7 +124,6 @@ export function RightHandSettingsSection({ agent }: { agent: Agent }) {
           </SettingRows>
         </Card>
         <RightHandApprovalsCard />
-        <InitiativeLaunch />
       </section>
       <RightHandOwn name={agent.name} />
       {can(org, "manage_agents") && (

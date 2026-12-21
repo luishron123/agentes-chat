@@ -9366,7 +9366,6 @@ export type UnreadEvent =
   /** I read or wrote somewhere, on any device: "Continuar de onde parou" reads again. */
   | { type: "place.visited"; channelId: string; threadId: string | null; at: string }
   /** One of my outside chat surface links changed (ADR 0187): `surfaces.list` reads again. */
-  | { type: "personal.changed" }
   | { type: "surface_link.changed"; linkId: string; status: "pending" | "active" | "gone" }
   /** How my conversations look here, changed on another device (`chatPrefs` as the server keeps it). */
   | { type: "chat.prefs"; chatPrefs: ChatPrefs };

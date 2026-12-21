@@ -18,7 +18,6 @@ import {
   enqueueConsolidations,
   enqueueFirstDeliveryChecks,
   enqueueIdleReflections,
-  enqueueInitiatives,
   enqueueOverdueAccountDeletions,
   enqueueOverdueDeletions,
   enqueueRightHandChecks,
@@ -31,7 +30,6 @@ import {
   expireBrowserHandoffs,
   expireConsultations,
   expireFolderRequests,
-  expireInitiatives,
   expireQuestions,
   expireSecretRequests,
   type FeedbackFileDeps,
@@ -143,7 +141,6 @@ export function logJobFailure(log: Logger, job: OutboxJob, error: unknown, outco
 }
 
 export interface WorkerDeps {
-  personalInitiatives?: string;
   db: Database;
   handlers: JobHandlers;
   pubsub: PubSub;
@@ -730,15 +727,6 @@ export function startWorkers(deps: WorkerDeps) {
   every("rightHand", WORKER_INTERVALS_MS.rightHand, async () => {
     if ((await enqueueRightHandChecks(db)) > 0) void ticks.get("outbox")?.();
   });
-
-  if (deps.personalInitiatives) {
-    // A short indexed due check keeps a ten-minute interval from rounding up to twenty minutes.
-    every("personalInitiatives", 60_000, async () => {
-      if ((await sweepsHere(db, deps.role)) && (await enqueueInitiatives(db, deps.personalInitiatives)) > 0)
-        void ticks.get("outbox")?.();
-    });
-    daily("personalExpiry", () => expireInitiatives(db, deps.personalInitiatives));
-  }
 
   every("firstDeliveries", WORKER_INTERVALS_MS.firstDeliveries, async () => {
     if (!(await sweepsHere(db, deps.role))) return;

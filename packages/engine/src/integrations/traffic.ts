@@ -256,6 +256,7 @@ async function toAppMessages(db: Database, orgId: string, list: StoredMessage[])
 }
 
 /** What a list may not show an app: a notice for an agent, a confidential thread's words, a deleted message. */
+// Private system messages from older servers remain private even after their producer is gone.
 const readable = sql`${messages.deletedAt} is null and ${messages.meta} -> 'notice' is null
   and coalesce(${messages.meta} ->> 'confidential', '') <> 'true'
   and ${messages.meta} -> 'initiative' is null and ${messages.body} <> ''`;

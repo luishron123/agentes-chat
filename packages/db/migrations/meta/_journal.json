@@ -3263,6 +3263,13 @@
       "when": 1797794505047,
       "tag": "0482_personal_initiatives",
       "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1797794505048,
+      "tag": "0483_retire_personal_checks",
+      "breakpoints": true
     }
   ]
 }

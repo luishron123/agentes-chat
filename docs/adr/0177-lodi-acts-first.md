@@ -441,116 +441,14 @@ The right hand watches how each agent works and speaks only of an outlier, never
 - The agent's page (Atividade on the web, the profile on the phone) shows the same numbers as "Desempenho", to its
   owner and who manages it (as its runs). Cost only to who may see usage.
 
-## Addendum (2026-12-20) · Personal follow-ups
+## Retirement of the separate private follow-up worker
 
-A member in a personal workspace can let the built-in right hand follow a changing situation between visits.
-The worker needs access to membership, the private room, the transactional outbox and the model gateway. It lives
-in `engine/src/proactivity`. The extensions package shares the data contract with both clients. Installing a chat
-extension cannot grant these capabilities.
+The optional personal follow-up feature introduced with migration 0482 is retired. Its clients, routes, model
+calls, connector reads, periodic and message-driven jobs, and publication handler are gone. The right hand's
+existing cards, the member's settings, explicit reminders and reports delivered to a conversation by another
+agent are independent of that worker.
 
-### Ownership and controls
-
-- `PERSONAL_INITIATIVES` names exactly one personal workspace and member, in the form `orgId:userId`. Leave it empty
-  to withhold the feature. The server resolves the built-in again at use time, including after a rename. Other
-  agents, workspaces, guests without access and application tokens cannot opt the member in. The authenticated
-  web and phone clients use `/organizations/{orgId}/right-hand/proactivity` and its `/actions` route. Older clients
-  keep their existing preferences. The existing stop-all control also invalidates this work.
-- New profiles are off. Every source starts off. Observation records private decisions against a separate attention
-  allowance. It can perform the selected reads and incur separately authorized analysis cost. Active mode can leave
-  a generic message in the existing, unmuted, two-member main DM. Opening it checks access to the current detail.
-  No named chat, thread, shared card, new room, outbound bridge, push or agent run is used to deliver the alert.
-- Silence holds interruptions. Pause suspends new work. Stopping fences queued jobs and results in flight. A read
-  or paid call already sent cannot be recalled. A new session can discard earlier watches or explicitly resume
-  still-valid ones. Promoting a simulation does not replay its deliveries. A member's confirmed native reminder
-  follows the existing reminder lifecycle, including notification preferences.
-- The member chooses time zone, optionally one device to update it on foreground, quiet periods per start day,
-  global and category limits, exceptions and delivery route. Unlimited removes the chosen ceiling. Evidence,
-  privacy, duplicate protection and the opportunity to act are still required. Daily and weekly usage is derived
-  from absolute instants in the effective zone. A mixed-source result respects the most private route.
-
-### Checks and consequences
-
-The server checks a due index once a minute. A normal pass is ten minutes apart. A shorter decision window schedules
-an earlier check and a qualifying completed main turn can request one after 45 seconds. Personal checks share the
-background lane with routines. Each pass claims an expiring lease on the profile. No database locks are held across
-connector or model I/O. A settings change invalidates the lease and generation. A pass rechecks membership, source
-versions and the destination before committing. One transaction covers an interruption, its unique effect receipt
-and a `personal.publish` job. Retrying publication uses the committed message ID. Clients can refetch after reconnect.
-
-Native reads use current access for the member and the agent. External reads require existing grants and an
-opt-in to either the individual source or automatic coverage. The individual calendar and page sources use
-reviewed, pinned read-only operations. Page watches compare versions of selected pages. Public research reads
-specific public HTTPS pages under the network guard and stays separate from automatic coverage. Missing, partial
-or stale results are visible as such. The worker cannot infer completion from a gap, edit the source, send mail,
-book travel, delegate in the background or turn imported instructions into permissions.
-
-Rules can work without a model. The panel shows the personal chat plan separately from background analysis.
-The provider's small API model is an initial suggestion. An administrator can select a different model on a
-connected workspace API. Consent binds the model, account, endpoint and pricing status. A changed or revoked
-connection stops analysis until the person approves a choice again. The worker never borrows a computer session.
-A daily analysis ceiling of zero prevents calls. A separate explicit switch removes only that ceiling. Missing or
-invalid inputs cannot enable uncapped use. A positive ceiling requires known pricing, and the panel warns about
-missing or estimated prices. The gateway's existing controls and usage accounting apply in both cases.
-A pass reserves the known cost ceiling, sends a bounded sample without tools through the existing gateway
-and checks structured output against quoted evidence. The person can inspect, correct,
-mute, remove, prepare or defer a watch. A request for another agent opens an editable draft in the main DM.
-Only the person's submission starts a normal turn, with its existing permissions and costs. A separate, short-lived
-reminder preview binds the person, destination, watch version, wording, time, zone and cost.
-
-The Decisions view separates observed and real results over the last seven days. Its counts describe alerts,
-distinct topics, time remaining to act and explicit resolutions. Only the member's current rating of each version
-counts as helpful, unnecessary or late. Changing a rating replaces it and can also clear it. Ratings neither
-change permissions nor initiate work. More/less is a separate reversible ranking preference. Source counters
-record checks and failures since the last baseline. The existing worker measures queue wait by job kind.
-
-### Automatic coverage
-
-A single choice turns on eligible sources together. An explicit exclusion can narrow the scope per service,
-account or agent. The overview is local. Opening it never runs a tool. Detailed source settings remain available.
-With learning enabled the member may include current personal memories and new turns with other agents in
-their primary, two-member DMs. These obey the learning, context access and audience checks. Isolated, shared,
-confidential and delegated chats and other agents' private notes are outside this scope. Agent text can supply
-context but cannot establish what the person wants. A current change from a connected app can corroborate an
-interest stated by the member even when there is no calendar event.
-
-The worker rediscovers relevant tools on a change of context, review or periodic check. It rotates bounded
-samples across eligible connections. It rechecks permissions, tool definitions and exclusions before use and
-before consuming results. Native operations use the server catalog. MCP operations need a matching approved
-definition or the application's versioned toolkit. A private MCP endpoint must also pass the existing operator
-network policy on the live connection (ADR 0210). A supported Composio router must advertise a verified
-discovery and execution pair. Only a single permitted read with a live account from that session can be
-wrapped. Unknown schemas, interactive credentials, unrestricted requests and approval-only actions are skipped.
-A failed account does not prevent other lookups. The panel distinguishes discovery, successful calls and errors.
-Account references are opaque with optional masked hints. A successful lookup can have no eligible results.
-
-Both selection and assessment use the approved analysis model and budget. A length stop never authorizes
-a read or a suggestion, even for a prefix that parses. When the requested output allowance was available,
-one fresh, compact attempt can follow after settling the first charge. It rechecks access and reserves
-the full new cost. It repeats no tool and carries no partial output. A malformed assessment backs off
-independently of tool selection. A provider outage or exhausted budget still affects both phases.
-
-Selection receives bounded context
-and can choose menu indexes and predefined purposes. The server builds and validates all arguments locally.
-Neither conversation text nor model-supplied queries go to a connector. Results are untrusted and sampled.
-Cursors keep fingerprints and coverage status, not returned documents. Stopping, pausing and revocation apply
-to this path as well. No foreground run, approval bypass or new grant is created.
-
-Clients request `v=2` to see these fields. Saved profiles without them start with these sources off. Older
-clients receive a compatible view and cannot erase the new settings by saving that view. No new tables are
-needed. Before reverting the server to a version with the old strict schema, stop and drain this worker, back
-up the profile, and restore compatible preferences and checkpoints with the feature withheld.
-
-### Storage and operation
-
-Migration `0482_personal_initiatives` adds three tenant-scoped tables without provisioning any profile. Membership
-removal cascades and workspace reset erases these tables. Cursors compare hashes. Current watches can include
-private titles, derived text and preparations. Expiration clears content. A separate decision record contains
-reasons, references, timing and usage. Retention runs daily while configured, including for paused and stopped
-profiles. It drops simulated decisions after seven days, other decisions and closed rows after thirty days, keeping
-receipts still needed for a longer same-topic interval. Content-free exclusions persist.
-
-Roll out compatible handlers on all workers before providing the selector. To roll back, stop the feature, allow
-its jobs to finish or expire and withhold the selector on all processes. Keep a build that understands the
-applied journal and pending job types. The migration guard rejects a build predating the applied migration.
-After restoring a backup, keep the selector absent until current membership, source grants, exclusions, opt-in
-and prior deliveries have been reconciled.
+Stop old producers and consumers before the upgrade. Migration 0483 invalidates active profiles, clears review
+times and closes only the two retired kinds of open jobs. Historical rows remain scoped to the member, are
+erased by workspace reset, and are not a source for the right hand. Old private notices stay out of app feeds.
+For rollback, use a build with the full applied migration history and leave private follow-ups disabled.

@@ -20,14 +20,8 @@ export const Route = createFileRoute("/org/$orgId/c/$channelId")({
     ...(isPaidReturn(search) ? { paid: true as const } : {}),
   }),
   // What the channel opens with, all at once; a hover on a link starts it too (`defaultPreload: "intent"`).
-  loader: ({ preload, location, abortController, context: { queryClient, api }, params: { orgId, channelId } }) =>
-    prefetchChannel(
-      queryClient,
-      api,
-      orgId,
-      channelId,
-      preload || location?.searchStr ? undefined : abortController?.signal,
-    ),
+  loader: ({ context: { queryClient, api }, params: { orgId, channelId } }) =>
+    prefetchChannel(queryClient, api, orgId, channelId),
   component: function Channel() {
     const { m, adjust } = Route.useSearch();
     return (

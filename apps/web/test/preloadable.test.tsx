@@ -46,7 +46,7 @@ test("a failed preload does not pin a rejected promise for future visits", async
   expect(fetches).toBe(2);
 });
 
-test("chat and dialogs share a quiet serial queue, but an explicit open does not wait", async () => {
+test("chat and dialogs share a quiet batch, but an explicit open does not wait", async () => {
   jest.useFakeTimers();
   const loads: number[] = [];
   const chunks = Array.from({ length: 6 }, (_, i) =>
@@ -70,24 +70,11 @@ test("chat and dialogs share a quiet serial queue, but an explicit open does not
       expect(loads).toEqual([5]);
     }
     jest.advanceTimersByTime(1100);
-    expect(loads).toEqual([5, 0]);
-    await chunks[0]?.load();
-    jest.advanceTimersByTime(200);
-    expect(loads).toEqual([5, 0, 1]);
-    await chunks[1]?.load();
-    document.body.dispatchEvent(new Event("input"));
-    jest.advanceTimersByTime(3900);
-    expect(loads).toEqual([5, 0, 1]);
-    jest.advanceTimersByTime(200);
-    expect(loads).toEqual([5, 0, 1, 2]);
-    await chunks[2]?.load();
-    jest.advanceTimersByTime(200);
     expect(loads).toEqual([5, 0, 1, 2, 3]);
-    await chunks[3]?.load();
-    jest.advanceTimersByTime(1500);
-    expect(loads).toEqual([5, 0, 1, 2, 3, 4]);
-    await chunks[4]?.load();
-    jest.advanceTimersByTime(200);
+    document.body.dispatchEvent(new Event("input"));
+    jest.advanceTimersByTime(1000);
+    expect(loads).toEqual([5, 0, 1, 2, 3]);
+    jest.advanceTimersByTime(4000);
     expect(loads).toEqual([5, 0, 1, 2, 3, 4]);
   } finally {
     stop();

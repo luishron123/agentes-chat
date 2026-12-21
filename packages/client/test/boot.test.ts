@@ -14,7 +14,6 @@ import {
   readBoot,
   rememberWorkspace,
   seedCards,
-  warmRecentMessages,
 } from "../src/index";
 
 /*
@@ -73,58 +72,6 @@ function countingApi(parts: WorkspaceBoot["parts"] | Error | null) {
 }
 
 const ok = (body: unknown) => ({ status: 200, body });
-
-function pendingPages() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
-  const reads: string[] = [];
-  const pending = new Map<string, () => void>();
-  const api = {
-    chat: {
-      messages: (_org: string, channelId: string) => {
-        reads.push(channelId);
-        return new Promise<Message[]>((resolve) =>
-          pending.set(channelId, () => resolve([msg({ channelId, id: channelId })])),
-        );
-      },
-    },
-  } as unknown as ApiClient;
-  rememberWorkspace(qc, api, "o");
-  const abort = new AbortController();
-  const warm = warmRecentMessages(qc, api, "o", ["a", "b", "open", "d"], new Map(), abort.signal);
-  return { qc, api, reads, pending, abort, warm };
-}
-
-test("recent pages yield to a click, share active reads and skip the page the click just filled", async () => {
-  const { qc, api, reads, pending, warm } = pendingPages();
-  expect(reads).toEqual(["a", "b"]);
-  const shared = qc.fetchQuery(messagesQuery(api, "o", "b"));
-  const selected = qc.fetchQuery(messagesQuery(api, "o", "open"));
-  expect(reads).toEqual(["a", "b", "open"]);
-  pending.get("open")?.();
-  await selected;
-  pending.get("a")?.();
-  await until(() => pending.has("d"));
-  expect(reads).toEqual(["a", "b", "open", "d"]);
-  pending.get("b")?.();
-  pending.get("d")?.();
-  await Promise.all([warm, shared]);
-  qc.clear();
-});
-
-for (const leave of ["unmount", "other workspace"]) {
-  test(`recent pages awaiting a slot stop at ${leave}, the active page can finish`, async () => {
-    const { qc, api, reads, pending, abort, warm } = pendingPages();
-    const active = qc.fetchQuery(messagesQuery(api, "o", "a"));
-    if (leave === "unmount") abort.abort();
-    else rememberWorkspace(qc, api, "next");
-    pending.get("a")?.();
-    pending.get("b")?.();
-    await warm;
-    expect((await active)[0]?.id).toBe("a");
-    expect(reads).toEqual(["a", "b"]);
-    qc.clear();
-  });
-}
 
 test("the first screen's lists come in one read; a screen mounting meanwhile waits for it instead of asking", async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

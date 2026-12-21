@@ -24,7 +24,7 @@ Each provider uses the existing channel and thread session keys. The machine als
 
 Only the owner who can still reach the agent may list or read a named conversation. Ordinary DM listings exclude it. The list contains names, timestamps and counts. History is loaded for the chosen channel. The web route uses the existing private channel address, so copied links, notification destinations, the six most recent mounted conversations and drafts use the channel id directly.
 
-For a quick return to an agent with multiple conversations the web client can hold its existing socket subscription for up to 15 seconds, for at most two inactive chats. This requires an acknowledged subscription and a successful page read. A change, disconnect, visibility change or expiry releases it and marks the lists stale. It never marks hidden content read. Other conversations retain the normal close and revalidation behavior.
+The client subscribes to the visible chat. On switching, it releases the previous subscription and refreshes the selected conversation like a regular channel. The mounted views still keep their own drafts.
 
 Archived chats allow history reads. Trash requires a restore first. Neither accepts messages. Both state changes lock related rooms and refuse active jobs, calls, unresolved decisions and pending returns. The revision prevents a stale client from closing a restored conversation. Moving a conversation to trash is reversible. There is no time limit or scheduled purge. The web and desktop picker collapses the archive and trash by default. Searching shows matches in either section and hides the bulk deletion action. A separate menu beside each active conversation uses the same actions and revision checks as the picker.
 

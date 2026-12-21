@@ -48,84 +48,9 @@ export function preloadable<T extends ComponentType<any>>(load: () => Promise<T>
 
 /** Quiet time after the workspace mounts or the person last interacted with it. */
 const PRELOAD_DELAY_MS = 4_000;
-const PRELOAD_BATCH = 2;
-const PRELOAD_PAUSE_MS = 1_500;
-
-/**
- * An idle main thread does not mean an idle connection. A burst of all the optional chunks can
- * queue a chat's first video behind dozens of responses on a high-latency connection. Leave a
- * quiet interval after each interaction and allow one background import at a time. A real open
- * still calls get() immediately, even if its entry hasn't reached the front of this queue.
- */
-export function preloadWhenQuiet(
-  win: Window,
-  imports: Iterable<() => Promise<unknown>>,
-  initialDelay = PRELOAD_DELAY_MS,
-) {
-  const connection = (win.navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
-    .connection;
-  if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
-  const events = [
-    "focusin",
-    "input",
-    "click",
-    "keydown",
-    "pointerdown",
-    "scroll",
-    "wheel",
-    "popstate",
-    "visibilitychange",
-  ];
-  let after = win.performance.now() + initialDelay;
-  let timer = 0;
-  let idle: number | undefined;
-  let closed = false;
-  let inBatch = 0;
-  let queue: (() => Promise<unknown>)[] | undefined;
-  const activity = () => {
-    after = win.performance.now() + PRELOAD_DELAY_MS;
-  };
-  const close = () => {
-    closed = true;
-    win.clearTimeout(timer);
-    if (idle !== undefined) win.cancelIdleCallback?.(idle);
-    for (const type of events) win.removeEventListener(type, activity, true);
-  };
-  function schedule(delay: number) {
-    if (closed) return;
-    timer = win.setTimeout(() => {
-      if (typeof win.requestIdleCallback === "function")
-        idle = win.requestIdleCallback(next, { timeout: PRELOAD_DELAY_MS });
-      else next();
-    }, delay);
-  }
-  function next() {
-    idle = undefined;
-    if (closed) return;
-    const wait = after - win.performance.now();
-    if (wait > 0) return schedule(Math.ceil(wait));
-    if (
-      win.document.hidden ||
-      win.document.visibilityState === "hidden" ||
-      Array.from(win.document.querySelectorAll<HTMLMediaElement>("video, audio")).some((m) => !m.paused && !m.ended)
-    )
-      return schedule(PRELOAD_DELAY_MS);
-    queue ??= Array.from(imports);
-    const load = queue.shift();
-    if (!load) return close();
-    // Even a serial queue can keep the link busy indefinitely. Leave room for
-    // conversation data, images and playback after a small group of imports.
-    const proceed = () => {
-      if (!queue?.length) return close();
-      inBatch = (inBatch + 1) % PRELOAD_BATCH;
-      schedule(inBatch ? 200 : PRELOAD_PAUSE_MS);
-    };
-    void load().then(proceed, proceed);
-  }
-  for (const type of events) win.addEventListener(type, activity, { capture: true, passive: true });
-  schedule(initialDelay);
-  return close;
-}
+/** How many chunks to fetch per idle slice (avoids 48 concurrent fetches starving conversation switches). */
+const PRELOAD_BATCH = 4;
+const PRELOAD_GAP_MS = 350;
 
 /** One queue for the workspace. A separate timer for chat could load its styles during a page switch. */
 export function preloadWorkspace(conversations: readonly Load[]) {
@@ -134,5 +59,66 @@ export function preloadWorkspace(conversations: readonly Load[]) {
 }
 
 export function scheduleWorkspacePreloads(conversations: readonly Load[], dialogs: readonly Load[]) {
-  return preloadWhenQuiet(window, [...conversations, ...dialogs]) ?? (() => {});
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+    .connection;
+  const pages = connection?.saveData || connection?.effectiveType?.endsWith("2g") ? [] : conversations;
+  const queue = [...pages, ...dialogs];
+  let cancelled = false;
+  let timer = 0;
+  let idleId: number | undefined;
+  const w = window as Window & {
+    requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  let at = 0;
+
+  // An import can attach a stylesheet and force WebKit to lay out the conversation on the next key.
+  // Idle callbacks can fire between keystrokes. Check the quiet period when a batch actually starts.
+  const activity = ["focusin", "input", "keydown", "pointerdown", "click", "scroll"];
+  let quietAt = 0;
+  const postpone = () => {
+    quietAt = performance.now() + PRELOAD_DELAY_MS;
+  };
+  const stop = () => {
+    if (cancelled) return;
+    cancelled = true;
+    window.clearTimeout(timer);
+    if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
+    for (const type of activity) window.removeEventListener(type, postpone, true);
+  };
+
+  const nextSlice = () => {
+    idleId = undefined;
+    if (cancelled) return;
+    const remaining = quietAt - performance.now();
+    if (remaining > 0) {
+      timer = window.setTimeout(scheduleIdle, Math.ceil(remaining));
+      return;
+    }
+    const end = Math.min(at + PRELOAD_BATCH, queue.length);
+    for (; at < end; at++) {
+      if (at < pages.length && document.visibilityState === "hidden") continue;
+      void queue[at]?.().catch(() => undefined);
+    }
+    if (at < queue.length) {
+      timer = window.setTimeout(scheduleIdle, PRELOAD_GAP_MS);
+    } else {
+      stop();
+    }
+  };
+
+  const scheduleIdle = () => {
+    if (cancelled || at >= queue.length) return;
+    if (typeof w.requestIdleCallback === "function") {
+      idleId = w.requestIdleCallback(nextSlice, { timeout: PRELOAD_DELAY_MS });
+    } else {
+      nextSlice();
+    }
+  };
+
+  if (queue.length) {
+    for (const type of activity) window.addEventListener(type, postpone, { capture: true, passive: true });
+    timer = window.setTimeout(scheduleIdle, PRELOAD_DELAY_MS);
+  }
+  return stop;
 }

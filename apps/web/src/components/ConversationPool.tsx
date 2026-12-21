@@ -107,7 +107,7 @@ function parseConversationKey(withMark: string): RouteMatch {
 export function ConversationOutlet({ orgId }: { orgId: string }) {
   // A saved desktop session can have both its module and history ready on the very first render.
   // Let the workspace commit while React prepares that first conversation. This value stays true
-  // for the life of the workspace. Only an ordinary return to a kept conversation may then be deferred.
+  // for the life of the workspace, so switching chats never waits on a deferred route or a timer.
   const showConversation = useDeferredValue(true, !inDesktopApp());
   // Follow the exact committed leaf match in `s.matches` (the exact array `<Outlet />` renders), returning a
   // primitive string so `useRouterState`'s referential equality never triggers extra renders or store loops.

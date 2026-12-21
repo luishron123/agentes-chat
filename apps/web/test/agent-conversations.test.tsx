@@ -276,7 +276,7 @@ test("a reconnect retries the original chat and reversed replies from one agent 
   expect(state.calls.filter((x) => x.method === "dms.open")).toHaveLength(0);
 }, 30000);
 
-test("returning to the oldest of three acknowledged chats keeps its listener and its page", async () => {
+test("returning to the oldest of three chats revalidates only the requested page", async () => {
   const { first, last, rooms, pages, open } = fixture(3);
   const middle = rooms[1];
   if (!middle) throw new Error("Incomplete seed");
@@ -289,13 +289,11 @@ test("returning to the oldest of three acknowledged chats keeps its listener and
     await acknowledge(room);
   }
   const loaded = pages.length;
-  const sent = socket.sent.length;
   for (const room of [first, middle, last, first]) await go(room);
-  expect(pages.slice(loaded)).toEqual([]);
-  expect(socket.sent.slice(sent).filter((frame) => (frame as { type: string }).type === "unsubscribe")).toHaveLength(0);
+  expect(pages.slice(loaded)).toEqual([first, middle, last, first].map((r) => r.channelId));
 }, 30000);
 
-test("12 quiet switches reuse acknowledged pages, then an edit from another window forces a fresh read", async () => {
+test("12 switches isolate messages despite delayed receipts and a remote edit appears on return", async () => {
   const { first, last, pages, reads, state, open } = fixture(120);
   const { sockets, go, acknowledge } = await open();
   const socket = sockets.last();
@@ -306,7 +304,6 @@ test("12 quiet switches reuse acknowledged pages, then an edit from another wind
   await go(first);
   expect(new Set(pages)).toEqual(new Set([first.channelId, last.channelId]));
   const loaded = pages.length;
-  const sent = socket.sent.length;
   for (let i = 0; i < 12; i++) {
     const channelId = (i % 2 ? last : first).channelId;
     await go(i % 2 ? first : last);
@@ -322,8 +319,8 @@ test("12 quiet switches reuse acknowledged pages, then an edit from another wind
     expect(feed()).not.toContain(i % 2 ? "Context [120]" : "Context [1]");
   }
   expect(reads()).toBe(1);
-  expect(pages).toHaveLength(loaded);
-  expect(socket.sent.slice(sent)).not.toContainEqual(expect.objectContaining({ type: "subscribe" }));
+  expect(pages.slice(loaded)).toEqual(Array.from({ length: 12 }, (_, i) => (i % 2 ? first : last).channelId));
+  const beforeEdit = pages.length;
 
   const index = state.messages.findIndex((row) => row.channelId === last.channelId);
   const target = state.messages[index];
@@ -345,11 +342,11 @@ test("12 quiet switches reuse acknowledged pages, then an edit from another wind
   );
   expect(feed()).not.toContain("corrected");
   await go(last);
-  expect(pages.slice(loaded)).toEqual([last.channelId]);
+  expect(pages.slice(beforeEdit)).toEqual([last.channelId]);
   expect(feed().split("corrected")).toHaveLength(2);
 }, 30000);
 
-test("hold only two previous chats, and catch up after unconfirmed reads, a late delivery and a lost socket", async () => {
+test("release hidden chats and catch up after unconfirmed reads, a late delivery and a lost socket", async () => {
   const { first, last, rooms, state, open, pages } = fixture(5);
   const { sockets, go, acknowledge } = await open();
   const socket = sockets.last();
@@ -370,7 +367,7 @@ test("hold only two previous chats, and catch up after unconfirmed reads, a late
     if (frame.type === "subscribe") held.add(frame.channelId);
     if (frame.type === "unsubscribe") held.delete(frame.channelId);
   }
-  expect(held).toEqual(new Set(rooms.slice(-3).map((r) => r.channelId)));
+  expect(held).toEqual(new Set([last.channelId]));
   const other = rooms.at(-2);
   if (!other) throw new Error("Incomplete seed");
   const channelId = other.channelId;

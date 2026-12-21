@@ -2467,30 +2467,6 @@ export function conversationKept(
   );
 }
 
-/** Two background reads leave room for a real click and its first picture or video on a busy connection.
- * A foreground read never enters this queue. The query client still shares a read of the same conversation.
- */
-export async function warmRecentMessages(
-  qc: QueryClient,
-  api: ApiClient,
-  orgId: string,
-  ids: readonly string[],
-  lastIds: ReadonlyMap<string, string | null>,
-  signal: AbortSignal,
-) {
-  let next = 0;
-  const read = async () => {
-    while (!signal.aborted && next < ids.length) {
-      const id = ids[next++];
-      const current = workspaces.get(qc);
-      if (current && (current.orgId !== orgId || current.api !== api)) return;
-      if (!id || conversationKept(qc, orgId, id, lastIds.get(id) ?? null)) continue;
-      await qc.prefetchQuery(messagesQuery(api, orgId, id));
-    }
-  };
-  await Promise.all([read(), read()]);
-}
-
 /**
  * Once the lists arrive, loads the unread and most recent conversations while
  * the app is idle, once per organization: opening them is then instant. `whole`: each with what its rows wait for
@@ -2512,16 +2488,11 @@ export function usePrefetchRecent(orgId: string, count = RECENT_PREFETCH, { whol
     const lastIds = new Map<string, string | null>();
     for (const c of channels.data ?? []) lastIds.set(c.id, c.lastMessage?.id ?? null);
     for (const d of dms.data ?? []) lastIds.set(d.channelId, d.lastMessage?.id ?? null);
-    const pending = new AbortController();
     const run = () => {
-      if (pending.signal.aborted) return;
-      if (!whole) {
-        void warmRecentMessages(qc, api, orgId, ids, lastIds, pending.signal);
-        return;
-      }
       for (const id of ids) {
         if (conversationKept(qc, orgId, id, lastIds.get(id) ?? null, whole)) continue;
-        prefetchConversation(qc, api, orgId, id);
+        if (whole) prefetchConversation(qc, api, orgId, id);
+        else void qc.prefetchQuery(messagesQuery(api, orgId, id));
       }
     };
     const idle = globalThis as {
@@ -2530,16 +2501,10 @@ export function usePrefetchRecent(orgId: string, count = RECENT_PREFETCH, { whol
     };
     if (idle.requestIdleCallback) {
       const handle = idle.requestIdleCallback(run, { timeout: 2_000 });
-      return () => {
-        pending.abort();
-        idle.cancelIdleCallback?.(handle);
-      };
+      return () => idle.cancelIdleCallback?.(handle);
     }
     const timer = setTimeout(run, 300);
-    return () => {
-      pending.abort();
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [ready, orgId, count, whole, api, qc]);
 }
 
@@ -7868,15 +7833,15 @@ export function useFeedbackOffer(
 
 /** The agent's tool tree. `retry: false`: a 404 means the backend doesn't have it yet. */
 /** `others`: someone else's personal connection the agent holds comes too, with no scopes (it can only go off). */
-export const agentAccessQuery = (api: ApiClient, orgId: string, agentId: string, others = false) =>
-  queryOptions({
+export const useAgentAccess = (orgId: string, agentId: string, enabled = true, { others = false } = {}) => {
+  const api = useApi();
+  return useQuery({
     queryKey: others ? [...keys.agentAccess(orgId, agentId), "others"] : keys.agentAccess(orgId, agentId),
     queryFn: () => api.access.get(orgId, agentId, { others }),
+    enabled,
     retry: false,
   });
-
-export const useAgentAccess = (orgId: string, agentId: string, enabled = true, { others = false } = {}) =>
-  useQuery({ ...agentAccessQuery(useApi(), orgId, agentId, others), enabled });
+};
 
 /**
  * Levels saved at once, outside a page's save bar (the web overview's apps and built-in tools, the phone profile's

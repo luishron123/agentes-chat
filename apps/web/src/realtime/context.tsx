@@ -147,7 +147,6 @@ import { notificationAudience } from "@/lib/sounds";
 import { useToast } from "@/lib/toast";
 import { countReconnect } from "@/lib/vitals";
 import { settleShownPushes } from "@/lib/web-push";
-import { holdQuietChat, takeQuietChat } from "./quiet-chats";
 
 /** Live state shared by the channel and the sidebar: runs, receipts and who is typing. */
 export interface LiveState {
@@ -873,7 +872,7 @@ const handledEvents = new WeakSet<ChannelEvent>();
 const CATCH_UP_RECENT = 20;
 
 /** Subscribes to a channel while mounted: live runs + message cache updates. */
-export function useChannelRealtime(orgId: string, channelId: string, enabled: boolean, dmAgentId?: string) {
+export function useChannelRealtime(orgId: string, channelId: string, enabled: boolean) {
   const { connection, streams } = useRealtime();
   const qc = useQueryClient();
   const api = useApi();
@@ -1038,13 +1037,11 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
         if (threadId) refreshRepliedThread(qc, orgId, threadId);
       }
     });
-    // Install the real listener before releasing the temporary one. The two references overlap for this tick.
-    takeQuietChat(connection, qc, orgId, channelId);
     return () => {
-      if (!dmAgentId || !holdQuietChat(connection, qc, orgId, channelId, dmAgentId, close)) close();
       off();
+      close();
     };
-  }, [connection, enabled, orgId, channelId, qc, streams, api, dmAgentId]);
+  }, [connection, enabled, orgId, channelId, qc, streams, api]);
 }
 
 /**

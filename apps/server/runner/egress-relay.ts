@@ -5,14 +5,13 @@ import { chmodSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { createServer, isIP, isIPv6, type Server, type Socket, connect as tcpConnect } from "node:net";
 import path from "node:path";
 import {
-  type BrowserProxyRoute,
   EGRESS_DIRECT_HOSTS,
   EGRESS_SHARE,
   isEgressHost,
   isEgressTarget,
   STREAM_CLOSE,
 } from "@agenteschat/adapters/machine-protocol";
-import { dialViaProxy, type ProxyAddress, ProxyDialError, parseProxyUrl } from "@agenteschat/adapters/proxy-dial";
+import { dialViaProxy, type ProxyAddress, ProxyDialError } from "@agenteschat/adapters/proxy-dial";
 import { publicAddress } from "./egress";
 import { pipeSocket } from "./egress-share";
 import type { NetworkConfig } from "./network-state";
@@ -380,7 +379,6 @@ function serve(client: Socket, open: Open) {
   let stage: "first" | "greeting" | "request" | "http" | "dialing" = "first";
   client.on("error", () => undefined);
   const timer = setTimeout(() => client.destroy(), 30_000);
-  client.once("close", () => clearTimeout(timer));
   const onData = (chunk: Buffer) => {
     buf = Buffer.concat([buf, chunk]);
     if (stage === "first") stage = buf[0] === 5 ? "greeting" : "http";
@@ -442,85 +440,4 @@ function serve(client: Socket, open: Open) {
     );
   };
   client.on("data", onData);
-}
-
-/** A browser-specific route gets a private listener for the lifetime of that Chrome process.
- * The upstream URL stays here. Its name is for TLS, the connection goes to the server-checked address.
- * Never use the general relay's direct/lending path, even if this proxy refuses a request.
- */
-export async function startBrowserProxy(
-  route: Extract<BrowserProxyRoute, { mode: "proxy" }>,
-  connect: (host: string, port: number) => Socket = (host, port) => tcpConnect({ host, port }),
-) {
-  const proxy = parseProxyUrl(route.url);
-  if (!proxy || !publicAddress(route.address)) throw new Error("Invalid browser proxy");
-  let closed = false;
-  const sockets = new Set<Socket>();
-  const track = (s: Socket) => {
-    sockets.add(s);
-    s.once("close", () => sockets.delete(s));
-    return s;
-  };
-  const open: Open = async (target) => {
-    if (closed || !browserTarget(target)) throw { socksReply: SOCKS_REPLY.notAllowed };
-    try {
-      const tcp = await dialViaProxy(proxy, target.host, target.port, {
-        connect: (_name, port) => track(connect(route.address, port)),
-      });
-      if (closed) {
-        tcp.destroy();
-        throw new Error("Browser closed");
-      }
-      return { tcp };
-    } catch {
-      throw { socksReply: SOCKS_REPLY.connectionRefused };
-    }
-  };
-  const server = createServer((client) => {
-    if (closed || sockets.size >= 512) {
-      client.destroy();
-      return;
-    }
-    serve(track(client), open);
-  });
-  const events = server as unknown as EventEmitter;
-  await new Promise<void>((ready, fail) => {
-    events.once("error", fail);
-    server.listen(0, "127.0.0.1", () => {
-      events.off("error", fail);
-      events.on("error", () => undefined);
-      ready();
-    });
-  });
-  const port = (server.address() as { port: number }).port;
-  return {
-    port,
-    args: [
-      `--proxy-server=socks5://127.0.0.1:${port}`,
-      "--proxy-bypass-list=<-loopback>",
-      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-      "--disable-quic",
-      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-    ],
-    close() {
-      if (closed) return;
-      closed = true;
-      server.close();
-      for (const socket of sockets) socket.destroy();
-      sockets.clear();
-    },
-  };
-}
-
-/** Keep the destination a name for proxy-side DNS. Reject literal private addresses and URL parser aliases. */
-function browserTarget(target: Target) {
-  if (!isEgressTarget(target)) return false;
-  if (isIP(target.host)) return publicAddress(target.host);
-  const host = target.host.toLowerCase().replace(/\.$/, "");
-  if (!host.includes(".") || /\.(localhost|internal|local)$/.test(host)) return false;
-  try {
-    return new URL(`https://${host}/`).hostname === host;
-  } catch {
-    return false;
-  }
 }

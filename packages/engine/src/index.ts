@@ -70,13 +70,6 @@ export * from "./browser/profiles";
 export * from "./browser/settings";
 export * from "./browser/tools";
 export * from "./browser/types";
-export {
-  addBrowserProxy,
-  listBrowserProxies,
-  removeBrowserProxy,
-  setBrowserProxy,
-  testBrowserProxy,
-} from "./browser-proxies";
 export * from "./cache";
 export * from "./calendar";
 export * from "./calendar-tools";

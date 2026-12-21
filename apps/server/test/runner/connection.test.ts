@@ -11,7 +11,6 @@ import {
   type RunnerInfo,
   type ServerFrame,
 } from "@agenteschat/adapters/machine-protocol";
-import { BrowserProxyClient } from "../../runner/browser-proxy-client";
 import { connectUrl } from "../../runner/config";
 import {
   backoffDelay,
@@ -1365,46 +1364,4 @@ describe("a brain turn outlives a dropped link (HELD_TURN_PROTOCOL)", () => {
     await done;
     expect(t.aborted).toBe(1);
   });
-});
-
-test("browser-only routes use their own authenticated connection, never a stale reply or the task log", async () => {
-  const client = new BrowserProxyClient(500);
-  const { sockets, connection, lines } = setup({ browserProxies: client });
-  const done = connection.run();
-  try {
-    const key = crypto.randomUUID();
-    expect(await client.lookup(key)).toEqual({ mode: "blocked" });
-    await waitFor(() => sockets.length === 1);
-    const s = sock(sockets, 0);
-    s.handlers.onOpen();
-    await waitFor(() => s.sent.length === 1);
-    s.frame({ type: "welcome", machineId: "box", name: "Box", heartbeatMs: 25000, browserProxyRoutes: true });
-    const own = client.lookup(key);
-    const shared = client.lookup(`profile:${key}`);
-    const route = { mode: "proxy", url: "http://test:dummy@proxy.example:3128", address: "203.0.113.12" } as const;
-    const ids = s.sent.filter((v) => v.type === "browser.proxy.lookup").map((v) => String(v.id));
-    expect(ids.length).toBe(2);
-    s.frame({ type: "browser.proxy.result", id: ids[1] as string, route });
-    s.frame({ type: "browser.proxy.result", id: ids[0] as string, route: { mode: "default" } });
-    expect(await shared).toEqual(route);
-    expect(await own).toEqual({ mode: "default" });
-    const pending = client.lookup(key);
-    connection.reconnect();
-    expect(await pending).toEqual({ mode: "blocked" });
-    expect(JSON.stringify([lines, s.sent])).not.toContain("dummy");
-  } finally {
-    connection.stop();
-    await done;
-  }
-});
-
-test("a connected legacy server keeps defaults. A lost or timed-out lookup on a new server blocks", async () => {
-  const client = new BrowserProxyClient(20);
-  const key = crypto.randomUUID();
-  client.attach(() => {}, false);
-  expect(await client.lookup(key)).toEqual({ mode: "default" });
-  client.attach(() => {}, true);
-  expect(await client.lookup(key)).toEqual({ mode: "blocked" });
-  expect(await client.lookup("../other")).toEqual({ mode: "blocked" });
-  client.detach();
 });

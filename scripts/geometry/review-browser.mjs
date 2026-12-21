@@ -671,17 +671,14 @@ if (!old) {
       await browser.close();
     }
   }
-  // Use a fresh browser for each plugin. No form, scroll position or navigation survives between scenarios.
-  for (const [engine, key, touch, browserRoutes] of [
-    [chromium, "chrome", false, false],
-    [webkit, "webkit", true, false],
-    [chromium, "chrome", false, true],
-    [webkit, "webkit", true, true],
+  for (const [engine, key, touch] of [
+    [chromium, "chrome", false],
+    [webkit, "webkit", true],
   ]) {
     const { page, browser } = await tab(engine, touch);
     try {
-      await check(page, `${browserRoutes ? "browser-proxies" : "extensions"}-${key}`, () =>
-        extensions({ page, ids, here, shot, report, frame: _frame, key, touch, browserRoutes }),
+      await check(page, `extensions-${key}`, () =>
+        extensions({ page, ids, here, shot, report, frame: _frame, key, touch }),
       );
     } finally {
       await browser.close();

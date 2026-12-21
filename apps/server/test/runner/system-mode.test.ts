@@ -558,7 +558,6 @@ test("a system-mode runner (root) without workers does no agent work; machine-le
     "egress.proxy",
     // The proxy a workspace chose (ADR 0262): its user and password stay in root's memory.
     "proxy.set",
-    "browser.proxy.idle",
     // Whether the workspace uses only lent internet: the guard's file and the loopback proxy are root's.
     "egress.only",
   ]);

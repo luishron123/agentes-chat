@@ -67,19 +67,3 @@ export function proxyTestLine(t: TFunction, test: AgentProxyTest, locale: string
     ? t("agentProxy.exitIn", { ip: test.ip, country: regionName(locale, test.country) })
     : t("agentProxy.exit", { ip: test.ip });
 }
-
-/** This panel is fetched only while the administrative dialog is open. Keep URLs out of the mutation cache. */
-export function useBrowserProxyPanel(orgId: string, userId: string) {
-  const api = useApi().browserProxies;
-  const panel = useQuery({
-    queryKey: keys.browserProxies(orgId, userId),
-    queryFn: () => {
-      if (!api) throw new Error("Browser proxies unavailable");
-      return api.list(orgId);
-    },
-    gcTime: 0,
-    retry: false,
-    enabled: !!api,
-  });
-  return { api, panel };
-}

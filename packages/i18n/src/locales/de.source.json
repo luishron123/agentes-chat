@@ -45402,7 +45402,7 @@
     "value": "with a user and password"
   },
   "agentProxy.order": {
-    "value": "The default uses the computer proxy, then the workspace proxy, then a shared or regular connection. A browser with its own proxy uses only that selection. If a proxy fails, access through it is blocked."
+    "value": "The order: this computer's proxy, else the workspace's, then a person's lent internet, then the usual way. While a proxy is set, agents' browsers and websites go through it alone: if it's down, those sites fail until it's back or removed."
   },
   "agentProxy.address": {
     "value": "Proxy address"
@@ -57512,108 +57512,6 @@
   "agora.openManager": {
     "value": "Open the task manager"
   },
-  "browserProxies.title": {
-    "value": "Browser proxies"
-  },
-  "browserProxies.workspace": {
-    "value": "For the workspace"
-  },
-  "browserProxies.intro": {
-    "value": "Choose a connection for each agent browser or shared profile."
-  },
-  "browserProxies.rules": {
-    "value": "The default keeps the current connection. If a chosen proxy fails, the browser blocks access. Chats and AI models keep their current connection."
-  },
-  "browserProxies.target": {
-    "value": "Agent or profile"
-  },
-  "browserProxies.search": {
-    "value": "Search agents or profiles"
-  },
-  "browserProxies.none": {
-    "value": "No results"
-  },
-  "browserProxies.agents": {
-    "value": "Individual browsers"
-  },
-  "browserProxies.profiles": {
-    "value": "Shared profiles"
-  },
-  "browserProxies.profileNote": {
-    "value": "Everyone using this profile shares its connection."
-  },
-  "browserProxies.ownNote": {
-    "value": "This choice covers the individual browser only. The {{name}} profile has its own connection."
-  },
-  "browserProxies.route": {
-    "value": "Browser connection"
-  },
-  "browserProxies.inherit": {
-    "value": "Use default"
-  },
-  "browserProxies.saved": {
-    "value": "Saved proxies"
-  },
-  "browserProxies.add": {
-    "value": "Add proxy"
-  },
-  "browserProxies.name": {
-    "value": "Proxy name"
-  },
-  "browserProxies.privacy": {
-    "value": "Use HTTP, HTTPS or SOCKS5. The address is encrypted. Saving leaves every browser unchanged."
-  },
-  "browserProxies.empty": {
-    "value": "Add a proxy, then choose where to use it. Connections stay the same until you save the choice."
-  },
-  "browserProxies.apply": {
-    "value": "Apply connection"
-  },
-  "browserProxies.applied": {
-    "value": "Connection updated for {{name}}."
-  },
-  "browserProxies.inUse": {
-    "value": "Used by {{names}}"
-  },
-  "browserProxies.used": {
-    "value": "In use. To remove it, change the connection for browsers using this proxy."
-  },
-  "browserProxies.remove": {
-    "value": "Remove {{name}}? This deletes the address and password."
-  },
-  "browserProxies.testHint": {
-    "value": "Test checks the exit IP from the server without opening a browser."
-  },
-  "browserProxies.testResult": {
-    "value": "Server test IP · {{ip}}"
-  },
-  "browserProxies.busy": {
-    "value": "Wait for the task to finish and close the browser before changing connections."
-  },
-  "browserProxies.stale": {
-    "value": "Settings changed. Reopen this screen to review the current choice."
-  },
-  "browserProxies.moved": {
-    "value": "This computer changed. Access is blocked until you confirm the connection again."
-  },
-  "browserProxies.incompatible": {
-    "value": "Connect an up-to-date computer with its browser enabled."
-  },
-  "browserProxies.duplicate": {
-    "value": "This name is taken. Choose another one."
-  },
-  "browserProxies.invalidName": {
-    "value": "Use a short name without an address or password."
-  },
-  "browserProxies.unavailable": {
-    "value": "Add the proxy again under a different name and replace the connection."
-  },
-  "browserProxies.invalid": {
-    "value": "Check the address, port and credentials. Use a public server."
-  },
-  "browserProxies.archived": {
-    "value": "Restore the agent before choosing another proxy."
-  },
   "extensions.plugins": {
     "value": "Plugins"
   },
@@ -57621,7 +57519,7 @@
     "value": "Modules"
   },
   "extensions.pluginIntro": {
-    "value": "Personal plugins and shortcuts are just for you. Workspace administrators manage browser connections."
+    "value": "Plugins change how you use this workspace on the web and desktop. Only you see these choices."
   },
   "extensions.moduleIntro": {
     "value": "Modules are services managed on the server or computer. Their settings can affect everyone in this workspace."

@@ -131,7 +131,6 @@ test("Perfis do navegador: each row says Livre or who uses it, its agents and Fa
     "Assistir Ada",
     "Renomear",
     "Mudar quem pode usar",
-    "Proxies de navegador",
     "Apagar perfil",
   ]);
   await act(async () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }));
@@ -139,7 +138,6 @@ test("Perfis do navegador: each row says Livre or who uses it, its agents and Fa
   expect(await menuOf(rows[0] as HTMLElement, "Empresa A")).toEqual([
     "Renomear",
     "Mudar quem pode usar",
-    "Proxies de navegador",
     "Apagar perfil",
   ]);
   const remove = [...document.querySelectorAll(".ac-menu .ac-menu__item")].at(-1) as HTMLElement;
@@ -148,45 +146,6 @@ test("Perfis do navegador: each row says Livre or who uses it, its agents and Fa
   expect(screen().getByRole("dialog", { name: "Apagar o perfil Empresa A?" }).textContent).toContain(
     "1 agente perde o acesso. Não dá para desfazer.",
   );
-});
-
-test("the proxy shortcut opens on the selected shared browser and leaves its connection alone", async () => {
-  const s = withProfiles();
-  const routes = s.api.browserProxies;
-  if (!routes || !s.api.browserProfiles) throw new Error("Missing browser fixture");
-  await routes.add(ORG_ID, { name: "Office", url: "https://proxy.example" });
-  const initial = await routes.list(ORG_ID);
-  const profiles = await s.api.browserProfiles.list(ORG_ID);
-  routes.list = async () => ({
-    ...initial,
-    targets: profiles.map(({ id, name, machineId }) => ({
-      kind: "profile" as const,
-      id,
-      name,
-      machineId,
-      machineName: "Computer",
-      supported: true,
-      moved: false,
-      revision: null,
-      proxyId: null,
-      defaultProfileId: null,
-    })),
-  });
-  let changes = 0;
-  routes.assign = async () => {
-    changes++;
-  };
-  await renderApp(`/org/${ORG_ID}/settings/computers/${s.machine.id}`, { api: s.api });
-  await settle(8);
-  const trigger = screen().getByRole("button", { name: /^Mais ações de Empresa B/ });
-  await act(async () => fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false }));
-  await settle(2);
-  await click(screen().getByRole("menuitem", { name: "Proxies de navegador" }));
-  await settle(10);
-  const modal = within(screen().getByRole("dialog", { name: "Proxies de navegador" }));
-  expect(modal.getByRole("combobox", { name: "Agente ou perfil" }).textContent).toContain("Empresa B");
-  expect(modal.getByText(/Todos que usam/)).toBeTruthy();
-  expect(changes).toBe(0);
 });
 
 test("an outdated computer says to update it instead of offering Novo perfil", async () => {
@@ -225,40 +184,6 @@ test("Novo perfil: a name, who may use it and one note; Criar e fazer login crea
   expect(s.calls.find((c) => c.method === "takeover")?.args).toEqual(["p-new"]);
 });
 
-test("the agent shortcut opens her individual browser even when the default profile is shared", async () => {
-  const s = withProfiles();
-  const routes = s.api.browserProxies;
-  if (!routes) throw new Error("Missing browser fixture");
-  await routes.add(ORG_ID, { name: "Office", url: "https://proxy.example" });
-  const initial = await routes.list(ORG_ID);
-  routes.list = async () => ({
-    ...initial,
-    targets: initial.targets.map((t) =>
-      t.kind === "agent" ? { ...t, id: ADA_ID, defaultProfileId: "p-busy" } : { ...t, id: "p-busy" },
-    ),
-  });
-  await s.api.sandbox.setTarget(ORG_ID, ADA_ID, s.machine.id);
-  fakeBrowserOf.get(s.api)?.settings.set(ADA_ID, {
-    allowedDomains: null,
-    available: true,
-    reason: null,
-    detail: null,
-    machine: { id: s.machine.id, name: "Servidor" },
-    profileId: "p-busy",
-  });
-  await renderApp(`/org/${ORG_ID}/agents/${ADA_ID}`, { api: s.api });
-  await settle(8);
-  await click(screen().getByRole("button", { name: /^Navegador/ }));
-  const settings = within(screen().getByRole("dialog", { name: "A Ada pode navegar em sites?" }));
-  await click(settings.getByRole("button", { name: "Proxies de navegador" }));
-  await settle(10);
-  const modal = within(screen().getByRole("dialog", { name: "Proxies de navegador" }));
-  expect(modal.getByRole("combobox", { name: "Agente ou perfil" }).textContent).toContain("Ada");
-  await click(modal.getByRole("button", { name: "Team" }));
-  expect(modal.getByRole("combobox", { name: "Agente ou perfil" }).textContent).toContain("Team");
-  expect(s.calls).toEqual([]);
-});
-
 test("the agent's browser: which profile Ada uses, the default tagged, and a member asks for one more", async () => {
   const s = withProfiles("member");
   const browser = fakeBrowserOf.get(s.api);
@@ -276,7 +201,6 @@ test("the agent's browser: which profile Ada uses, the default tagged, and a mem
   await click(screen().getByRole("button", { name: /^Navegador/ }));
   const d = screen().getByRole("dialog", { name: "A Ada pode navegar em sites?" });
   expect(d.textContent).not.toContain("fica com o login");
-  expect(within(d).queryByRole("button", { name: "Proxies de navegador" })).toBeNull();
   const choice = within(d).getByRole("radiogroup", { name: "Qual perfil do navegador a Ada usa?" });
   const rows = within(choice).getAllByRole("radio");
   // Hers first, then the profiles she may use (Empresa A isn't one).

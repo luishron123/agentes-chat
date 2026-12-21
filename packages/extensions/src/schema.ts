@@ -160,31 +160,3 @@ export function applyEdit(shelf: ExtensionShelf, edit: ExtensionEdit): Transitio
   }
   return { next };
 }
-
-/** These shapes may cross the web boundary. There is no read operation for a credential. */
-export const browserProxySchema = z.strictObject({
-  id: z.uuid(),
-  name: z.string(),
-  scheme: z.enum(["http", "https", "socks5"]),
-  hasAuth: z.boolean(),
-  uses: z.int().nonnegative(),
-});
-export const browserProxyEditSchema = z.strictObject({
-  kind: z.enum(["agent", "profile"]),
-  id: z.uuid(),
-  machineId: z.uuid().nullable(),
-  proxyId: z.uuid().nullable(),
-  revision: z.uuid().nullable(),
-});
-export const browserProxyPanelSchema = z.strictObject({
-  proxies: z.array(browserProxySchema),
-  targets: z.array(
-    browserProxyEditSchema.extend({
-      name: z.string(),
-      machineName: z.string().nullable(),
-      supported: z.boolean(),
-      moved: z.boolean(),
-      defaultProfileId: z.uuid().nullable(),
-    }),
-  ),
-});

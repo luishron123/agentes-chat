@@ -16,7 +16,6 @@ import {
   onConsultedRunFinished,
   publishApproval,
 } from "@agenteschat/engine";
-import { attachProxyComputer } from "./browser-proxy-computer";
 import { browser, signUp, type TestServer } from "./harness";
 
 export const PERSON = { email: "bia@example.com", name: "bia" };
@@ -100,11 +99,7 @@ const FILLER = [
 ];
 
 /** Signs the person up and fills the workspace. What `shifts.ts` navigates to. */
-export async function seed(
-  t: TestServer,
-  origin: string,
-  clips?: { fast: Uint8Array; tail: Uint8Array; browserRoutes?: boolean },
-) {
+export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8Array; tail: Uint8Array }) {
   const b = browser(t, origin);
   await signUp(b, PERSON.email);
   const json = async <T>(res: Response | Promise<Response>) => {
@@ -484,7 +479,6 @@ export async function seed(
   const { dms } = await json<{ dms: { channelId: string }[] }>(api("/dms"));
   for (const id of [channelId, long.id, ...dms.map((d) => d.channelId)])
     await api(`/channels/${id}/read`, { json: {} });
-  if (clips?.browserRoutes && inbox[0]) await attachProxyComputer(t, b, orgId, inbox[0].agentId);
   return {
     orgId,
     channelId,

@@ -35,7 +35,6 @@ import {
   type BrowserCaptchaDescriptor,
   type BrowserHandoffInfo,
   type BrowserInputEvent,
-  type BrowserProxyRoute,
   type BrowserSetup,
   type BrowserStreamMode,
   type BrowserTabs,
@@ -70,7 +69,7 @@ import { type CrashedPage, countChromeTraffic, emulationCommands, type TrafficCo
 import { ChromeForTesting, isChromeForTesting } from "./chrome-for-testing";
 import { BROWSER_WM_CLASS } from "./desktop-look";
 import type { DesktopSessions } from "./desktop-session";
-import { egressProxyChromeArgs, startBrowserProxy } from "./egress-relay";
+import { egressProxyChromeArgs } from "./egress-relay";
 import { RunnerError } from "./errors";
 import { processStartedAt } from "./exec";
 import {
@@ -1774,8 +1773,6 @@ export interface StreamSocket {
 }
 
 export interface BrowserManagerOptions {
-  /** Consulted once per Chrome launch. A blocked or failed lookup must never open a browser. */
-  proxyForBrowser?: (key: string) => Promise<BrowserProxyRoute>;
   /** The runner's home: `bin/` for the downloaded binary, `browser/` for our config. */
   home: string;
   log: (line: string) => void;
@@ -2216,23 +2213,6 @@ export class BrowserManager {
   private ready: Promise<string> | null = null;
   /** Each agent's session while it opens: commands that come meanwhile get the same one (one queue, one Chrome). */
   private readonly opening = new Map<string, Promise<Session>>();
-  // A closing session can already be gone from the map while Chrome is still leaving.
-  private readonly browserLifetimes = new Map<symbol, string>();
-  proxyIdle(key: string) {
-    const s = this.sessions.get(key);
-    return (
-      !!this.opts.proxyForBrowser &&
-      !this.closed &&
-      !this.opening.has(key) &&
-      ![...this.browserLifetimes.values()].includes(key) &&
-      !s?.chrome &&
-      !s?.chromeStarting &&
-      !s?.queued &&
-      !s?.stream &&
-      !s?.streamOpening &&
-      !this.held(key)
-    );
-  }
   private failure: { reason: string; code: string; at: number } | null = null;
   private readonly cft: ChromeForTesting | null;
   /** The browser `info` last said it runs (`browserShape`), for `noticeInfo`. */
@@ -3838,26 +3818,6 @@ export class BrowserManager {
       // A Chrome that only restarts or moves to or from the desktop keeps to its one page.
       const reopened = running || profileSession ? null : this.reopenedTabs(profile, allowed);
       const lang = session.agent.lang && LANG_TAG.test(session.agent.lang) ? session.agent.lang : undefined;
-      const lifetime = Symbol();
-      this.browserLifetimes.set(lifetime, session.agentId);
-      let relay: Awaited<ReturnType<typeof startBrowserProxy>> | undefined;
-      const release = () => {
-        this.browserLifetimes.delete(lifetime);
-        relay?.close();
-      };
-      try {
-        if (this.opts.proxyForBrowser) {
-          const route = await this.opts.proxyForBrowser(session.agentId);
-          if (route.mode === "proxy") relay = await startBrowserProxy(route);
-          else if (route.mode !== "default") throw new Error("Blocked");
-        }
-      } catch {
-        release();
-        throw new RunnerError(
-          "browser_unavailable",
-          "The browser could not use its selected connection. Check Browser proxies in Extensions. No other route was used.",
-        );
-      }
       const launch = async (on: ChromeDisplay | null) => {
         prepareProfile(profile, path.join(session.folder, "downloads"), lang);
         const startPage = this.opts.startPageDirectory
@@ -3874,7 +3834,7 @@ export class BrowserManager {
           this.opts.fixedPorts?.cdp ?? 0,
           startPage,
           this.opts.privateNetwork?.(),
-          relay?.args ?? egressProxyChromeArgs(),
+          egressProxyChromeArgs(),
         ).map((a) => (a === "--test-type" && isChromeForTesting(exe) ? CFT_TEST_TYPE : a));
         try {
           const display = on && confinedChrome(exe) ? readableDisplay(on, session.folder) : on;
@@ -3914,7 +3874,6 @@ export class BrowserManager {
           return launch(null);
         });
       } catch (err) {
-        release();
         // Chrome's own words stay in the log: the agent tells the person what failed, plainly.
         if (!(err instanceof ChromeStartError)) {
           this.opts.log(`the browser of ${agent.handle} didn't start: ${err instanceof Error ? err.message : err}`);
@@ -3944,7 +3903,6 @@ export class BrowserManager {
       session.startFails = 0;
       session.startCooling = undefined;
       session.chrome = chrome;
-      void chrome.exited.then(release, release);
       // Opened again once; a start that failed keeps the record for the next one.
       if (reopened) this.dropTabs(session);
       session.version = version ?? undefined;

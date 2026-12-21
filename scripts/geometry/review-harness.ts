@@ -5,7 +5,6 @@
 import { join } from "node:path";
 import { createTestServer } from "../../apps/server/test/harness";
 import { seed } from "../../apps/server/test/shifts-seed";
-import { checkBrowserRoutes } from "./browser-proxies";
 
 const [directory, web, version] = process.argv.slice(2);
 if (!directory || !web || !version) throw new Error("expected fixtures directory, web dist and label");
@@ -21,7 +20,6 @@ const server = Bun.serve({
 });
 try {
   const ids = await seed(t, origin, {
-    browserRoutes: version === "candidate",
     fast: await Bun.file(join(directory, "fast.mp4")).bytes(),
     tail: await Bun.file(join(directory, "tail.mp4")).bytes(),
   });
@@ -30,9 +28,7 @@ try {
     stdout: "inherit",
     stderr: "inherit",
   });
-  const uiExit = await child.exited;
-  if (version === "candidate") await checkBrowserRoutes(directory);
-  process.exitCode = uiExit;
+  process.exitCode = await child.exited;
 } finally {
   server.stop(true);
   await t.close();

@@ -40,10 +40,6 @@ const LODI_APP_ONLY: Record<string, string> = {
   "POST /call-audio/preview": "Only a person managing call settings can spend workspace credits on a voice sample.",
   "POST /call-audio/voices": "Only a person can request the external voice library with the workspace key.",
   "POST /calls/:callId/save": "Only a person who joined may save a private copy of the call notes.",
-  "POST /browser-proxies": "Only an administrator in the app supplies the private browser credentials.",
-  "DELETE /browser-proxies": "A person confirms removal from the workspace browser credential library.",
-  "PUT /browser-proxies/binding": "Only a person can redirect an agent or a shared browser to a different gateway.",
-  "POST /browser-proxies/test": "Only a person may request the external connection check.",
   "POST /agent-conversations": "Only the person starts a separate private chat in the conversation picker.",
   "PATCH /agent-conversations/:channelId": "Only the person renames, archives, trashes or restores a private chat.",
   "POST /agent-conversations/empty-trash":

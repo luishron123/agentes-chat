@@ -152,29 +152,6 @@ describe("a computer that couldn't start an AI account's sign-in", () => {
 });
 
 describe("a failed request in the person's words (errorText)", () => {
-  test("browser proxy refusals use shared translations without the upstream response", () => {
-    for (const [lng, words] of [
-      ["pt-BR", ptBR.browserProxies],
-      ["en", enStrings.browserProxies],
-    ] as const) {
-      const instance = i18next.createInstance();
-      void instance.init({ lng, fallbackLng: "en", resources, initAsync: false });
-      for (const code of [
-        "busy",
-        "archived",
-        "incompatible",
-        "duplicate",
-        "name",
-        "stale",
-        "unavailable",
-        "used",
-      ] as const) {
-        const error = new ApiError(code === "name" ? 400 : 409, `browser_proxy.${code}`, "private response");
-        expect(errorText(instance.t, error)).toBe(words[code === "name" ? "invalidName" : code]);
-      }
-    }
-  });
-
   test("no answer: offline, else the server out of reach; never fetch's or the proxy's own words", () => {
     const network = new NetworkError(new TypeError("Failed to fetch"));
     const proxy = new ApiError(502, "http_502", "Bad Gateway");

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ENG_ID, ORG_ID, screen } from "../app";
-import { dialogOpen, openMenu, press, pressRow } from "../plays";
+import { dialogOpen, openMenu, press } from "../plays";
 
 const meta = {
   title: "Web/Settings/Extensions",
@@ -10,8 +10,6 @@ const meta = {
       files: [
         "pages/ExtensionsPage.tsx",
         "components/extensions/PluginDialog.tsx",
-        "components/extensions/BrowserProxyControl.tsx",
-        "components/extensions/BrowserProxyDialog.tsx",
         "components/extensions/ShortcutPicker.tsx",
         "components/extensions/useDraftShortcuts.tsx",
       ],
@@ -70,33 +68,5 @@ export const TextShortcuts: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
     await openMenu(/^Add$/);
     await press("Text shortcuts", "menuitem");
     await dialogOpen("Text shortcuts");
-  },
-});
-
-const openProxies = async () => {
-  await pressRow("Browser proxies");
-  await dialogOpen("Browser proxies");
-};
-export const EmptyBrowserProxies: StoryObj = screen(path, { play: openProxies });
-export const SavedBrowserProxies: StoryObj = screen(path, {
-  prepare: async (api) => {
-    const routes = api.browserProxies;
-    if (!routes) throw new Error("No browser proxy fixture");
-    const row = await routes.add(ORG_ID, { name: "Office", url: "https://proxy.example" });
-    await routes.assign(ORG_ID, {
-      kind: "profile",
-      id: "team",
-      machineId: "computer",
-      revision: null,
-      proxyId: row.id,
-    });
-  },
-  play: openProxies,
-});
-export const AddBrowserProxy: StoryObj = screen(path, {
-  play: async () => {
-    await openProxies();
-    await press("Add proxy");
-    await dialogOpen("Add proxy");
   },
 });

@@ -27,7 +27,6 @@ import {
 } from "@agenteschat/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BrowserProxyControl } from "@/components/extensions/BrowserProxyControl";
 import { type ExtensionAction, PluginDialog } from "@/components/extensions/PluginDialog";
 import { useOrg } from "@/components/org-context";
 import { usePageTitle } from "@/lib/page-title";
@@ -153,7 +152,6 @@ function Plugins() {
               </Card>
             </Section>
           )}
-          <BrowserProxyControl plugin />
           <Section
             title={t("extensions.shortcuts")}
             action={

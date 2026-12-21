@@ -43,7 +43,6 @@ import { billingRoutes } from "./routes/app/billing";
 import { bootRoutes } from "./routes/app/boot";
 import { browserRoutes } from "./routes/app/browser";
 import { browserProfileRoutes } from "./routes/app/browser-profiles";
-import { browserProxyRoutes } from "./routes/app/browser-proxies";
 import { calendarRoutes } from "./routes/app/calendar";
 import { callRoutes } from "./routes/app/calls";
 import { captchaRoutes } from "./routes/app/captcha";
@@ -272,7 +271,6 @@ export function createApp(options: AppOptions) {
     api.route("/app", browserRoutes(deps));
     api.route("/app", browserProfileRoutes(deps));
     api.route("/app", agentProxyRoutes(deps));
-    api.route("/app", browserProxyRoutes(deps));
     api.route("/app", desktopRoutes(deps));
     api.route("/app", notificationRoutes(deps));
     api.route("/app", waitingRoutes(deps));

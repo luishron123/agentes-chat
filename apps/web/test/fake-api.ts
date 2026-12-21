@@ -164,7 +164,6 @@ import { createFakeAccess } from "./fakes/access";
 import { createFakeApps, type FakeApps } from "./fakes/apps";
 import { createMockArtifacts } from "./fakes/artifacts";
 import { createFakeBrowser, type FakeBrowser } from "./fakes/browser";
-import { fakeBrowserProxies } from "./fakes/browser-proxies";
 import { createFakeCalls, type FakeVoiceCalls } from "./fakes/calls";
 import type { MockContext } from "./fakes/context";
 import { createMockCustomConnectors } from "./fakes/custom-connectors";
@@ -6179,7 +6178,6 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
       },
     },
     browser: browser.client,
-    browserProxies: fakeBrowserProxies(),
     desktop: browser.desktop,
     // "Trabalhando agora" and the task manager only for a test that gives the task manager (`state.taskManager`).
     ...(state.taskManager

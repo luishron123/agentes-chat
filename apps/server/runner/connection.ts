@@ -19,7 +19,6 @@ import {
   retryAfterFromReason,
   waitAfterRetryHint,
 } from "@agenteschat/client/lib/backoff";
-import type { BrowserProxyClient } from "./browser-proxy-client";
 import { type HandlerContext, HeldTurns, handleRequest, type RequestObserver, RequestRunner } from "./handlers";
 import type { McpBridge } from "./mcp";
 
@@ -108,7 +107,6 @@ const REFUSED_EXIT: Record<Exclude<ConnectionOutcome["reason"], "stopped">, numb
 };
 
 export interface ConnectionOptions {
-  browserProxies?: BrowserProxyClient;
   /** `wss://…/api/machines/connect`. */
   url: string;
   token: string;
@@ -357,7 +355,6 @@ export class RunnerConnection {
         if (this.stopped) this.held.abortAll();
         tasks?.detach();
         opts.mcp?.detach();
-        opts.browserProxies?.detach();
         if (this.stopped) socket?.close(RUNNER_STOPPED_CLOSE, "stopped");
         else socket?.close();
         this.endSession = undefined;
@@ -394,7 +391,6 @@ export class RunnerConnection {
             if (typeof frame.heartbeatMs === "number" && frame.heartbeatMs > 0) heartbeatMs = frame.heartbeatMs;
             log(`connected as ${frame.name}`);
             this.live = send;
-            opts.browserProxies?.attach(send, frame.browserProxyRoutes === true);
             opts.onState?.("online");
             opts.onWelcome?.({
               machineId: frame.machineId,
@@ -416,9 +412,6 @@ export class RunnerConnection {
             return;
           case "browser.handoff":
             opts.onBrowserHandoff?.(frame);
-            return;
-          case "browser.proxy.result":
-            if (welcomed) opts.browserProxies?.result(frame);
             return;
           case "clis.pins":
             opts.onPins?.(frame.pins);

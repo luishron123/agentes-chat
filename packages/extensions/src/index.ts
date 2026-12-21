@@ -1,13 +1,6 @@
 /** Small enough for the chat hot path. Validation and file parsing live in /schema. */
 import type { z } from "zod";
-import type {
-  browserProxyEditSchema,
-  browserProxyPanelSchema,
-  browserProxySchema,
-  editSchema,
-  packSchema,
-  shelfSchema,
-} from "./schema";
+import type { editSchema, packSchema, shelfSchema } from "./schema";
 
 export const EXTENSION_API = 1;
 export const MAX_PACK_BYTES = 8192;
@@ -38,20 +31,6 @@ export const BUILTINS = BUILTIN_IDS.map((id) => ({
   initial: "enabled" as const,
   slots: (Object.keys(slots) as PluginSlot[]).filter((key) => slots[key] === id),
 }));
-
-/** Admin-managed plugins have a separate control path. A member's shelf can never bypass a workspace setting. */
-export const BROWSER_PROXIES = {
-  id: "browser-proxies",
-  kind: "plugin",
-  scope: "workspace",
-  source: "bundled",
-  api: EXTENSION_API,
-  version: "1.0.0",
-  slots: ["extensions.manage", "agent.browser", "browser.profile", "computer.proxy"],
-} as const;
-export type BrowserProxy = z.infer<typeof browserProxySchema>;
-export type BrowserProxyPanel = z.infer<typeof browserProxyPanelSchema>;
-export type BrowserProxyEdit = z.infer<typeof browserProxyEditSchema>;
 
 export type ShortcutPack = z.infer<typeof packSchema>;
 export type ExtensionShelf = z.infer<typeof shelfSchema>;

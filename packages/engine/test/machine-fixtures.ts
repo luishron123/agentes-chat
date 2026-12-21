@@ -276,8 +276,6 @@ export function fakeRunner(hub: MachineHub, options: FakeRunnerOptions = {}) {
         if (refused) return fail(refused.fail.code, refused.fail.message);
         return ok(req.op === "keep.start" ? { held: true } : { ended: true });
       }
-      case "browser.proxy.idle":
-        return ok({ idle: true });
       case "browser.picture":
         return ok({ picture: { data: Buffer.from("a page").toString("base64"), width: 1, height: 1 } });
       case "pull": {

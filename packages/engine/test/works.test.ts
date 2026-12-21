@@ -61,6 +61,7 @@ import {
   STOP_WORK_TOOL,
   type SteerMessage,
   setRightHandApprovals,
+  setWorkThread,
   steeredByOthers,
   steerWork,
   sweepEndedInboxes,
@@ -2665,14 +2666,15 @@ test("a late answer to a legacy work is read and answered home", async () => {
   expect(said?.threadId).toBeNull();
 });
 
-test.each(["legacy", "explicit"])(
+test.each(["legacy", "side discussion", "chosen destination"])(
   "a timer in the %s work thread keeps one reply at its destination, a person is answered in place",
   async (kind) => {
     f = await setup({ reply: () => ({ chunks: ["Migração conferida: nada pendente."] }) });
     const run = await working("@dev roda a migração da cobrança");
-    // Only a legacy work automatically opened a progress thread. A new discussion on
-    // the card is a thread someone started themselves and must stay in that thread.
+    // Only legacy work opened its own progress thread. A person can either discuss
+    // the card in place or explicitly move the work to that discussion.
     const { anchor } = kind === "legacy" ? await legacyWork(run) : await moved(run);
+    if (kind === "chosen destination") await setWorkThread(deps(), f.owner.id, f.org.id, run.id, true);
     // A turn of the agent in the work's thread, with a timer set there: each time it fires, the agent wakes there.
     const turn = await finishRun((await working("@dev confere as tabelas depois", anchor.id)).id);
     const wake = async () => {

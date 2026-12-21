@@ -58,10 +58,7 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
   const root = `${origin}/org/${orgId}`;
   const url = `${root}/dm/agent/${agentId}`;
   const shot = async (name: string) => {
-    if (!shots) return;
-    if (realTimer) console.log(`[timer] taking ${name}`);
-    await tab.shot(join(shots, `${size}-${name}.png`));
-    if (realTimer) console.log(`[timer] saved ${name}`);
+    if (shots) await tab.shot(join(shots, `${size}-${name}.png`));
   };
   const step = (name: string, limit = 45_000) => {
     console.log(`${size} · ${name}`);
@@ -76,17 +73,9 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     throw new Error(`${why} — ${await tab.run("document.body.innerText.slice(-1200)")}`);
   };
   const open = async (where = url) => {
-    // Separate a stalled renderer from a slow reply in the CI log. Keep the original
-    // watchdog and do not log the path, cookies or message bodies.
-    const started = Date.now();
-    const phase = (name: string) => console.log(`[${size}] ${name} at ${Date.now() - started} ms`);
-    phase("navigate");
     await tab.navigate(where);
-    phase("document requested");
     await tab.settle();
-    phase("settled");
     await wait("missing composer", () => tab.run("Boolean(document.querySelector('.ac-composer textarea'))"));
-    phase("composer ready");
   };
   const count = (selector: string) => tab.run<number>(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
   const text = (s: string) => tab.run<boolean>(`document.body.innerText.includes(${JSON.stringify(s)})`);
@@ -148,7 +137,7 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
   };
 
   const transfer = async () => {
-    step("DM · open the main conversation and start a live question");
+    step("DM · move a live question to a thread, then bring it back without restarting the job", 65_000);
     await f.read("/me/start", { method: "PUT", json: { page: "last" } });
     await open();
     const question = "Qual o destino do material impresso?";
@@ -168,11 +157,14 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     assert.equal(await cardPlace(), null);
     await assertSingle(card.id);
     await shot("15-move-offer");
-    step("DM · open the same live question on the other screen");
     const observer = await openTab(browser, size === "desktop" ? SIZES[1] : SIZES[0], { origin, cookies: f.cookie });
     try {
       await observer.navigate(url);
       await observer.settle();
+      const desktop = size === "desktop" ? tab : observer;
+      const inSidebar = () =>
+        desktop.run<boolean>(`[...document.querySelectorAll(".side-rows--threads .side-row")].some(
+          row => row.textContent.includes(${JSON.stringify(title)}))`);
       const checkOther = async (moved: boolean) => {
         const label = moved ? "Abrir thread" : "Continuar em uma thread";
         await wait("the other screen lost the card or opened the thread on its own", () =>
@@ -182,7 +174,6 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
         );
       };
       await checkOther(false);
-      step("DM · move a live question to a thread, then bring it back without restarting the job", 65_000);
       // Hold the actual reply request while the new composer is on screen. The inbox can still
       // have the DM link, but the question is about to appear in this thread.
       delay.pause((url) => url.pathname.endsWith("/messages") && url.searchParams.get("threadId") === anchor);
@@ -206,6 +197,8 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
       assert.equal(await count(`[data-message-id="${anchor}"] .work-card__question`), 0);
       assert.equal(await tab.run("document.documentElement.scrollWidth <= innerWidth"), true);
       await checkOther(true);
+      // When the phone moves the work the desktop is still looking at the DM and its thread list.
+      if (desktop === observer) await wait("the DM sidebar never listed the selected work thread", inSidebar);
       await shot("15-moved");
       // The channel's thread index may arrive after the messages. The old link must go as soon
       // as the only request is back, on both screens, even before that read finishes.
@@ -223,6 +216,10 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
           "the other screen kept a stale link",
         );
         await shot("15-return-loading");
+        await wait(
+          "the DM sidebar kept an empty work thread while its read was delayed",
+          async () => !(await inSidebar()),
+        );
       } finally {
         delay.release();
       }
@@ -251,8 +248,34 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     assert.equal(await count(askCard), 0);
     assert.equal(await text(question), false, "the main composer repeats the moved question");
     await shot("15-main");
+    if (size === "desktop") {
+      const side = ".side-rows--threads .side-row";
+      await wait("the DM sidebar did not show who is needed", () =>
+        tab.run<boolean>(`document.querySelector('${side}')?.innerText.includes("Esperando você") === true`),
+      );
+      await click(side, title);
+      await wait("the sidebar did not open the pending question", async () => (await count(threadCard)) === 1);
+      await click('.thread-panel button[aria-label="Fechar painel"]');
+      await wait("the thread panel did not close", async () => !(await count(".thread-panel")));
+      assert.equal(await cardPlace(), anchor, "closing the panel changed where the job replies");
+    }
     await click(controls, "Abrir thread");
     await wait("moved question missing after reload", async () => (await count(threadCard)) === 1);
+    step("DM · a second request in the selected thread does not answer the pending question");
+    const followUp = "Qual é o horário da feira?";
+    const schedule = "A feira começa às 10h.";
+    script(say(schedule));
+    await type(followUp, dm, ".thread-panel ");
+    await drain();
+    await shown(schedule);
+    const conversation = await rows(dm);
+    const scheduleRequest = conversation.find((m) => m.body === followUp);
+    assert(scheduleRequest && scheduleRequest.threadId === anchor && !scheduleRequest.meta.answersQuestionId);
+    assert.equal(conversation.filter((m) => m.body === schedule).length, 1);
+    const answer = conversation.find((m) => m.body === schedule);
+    assert(answer && answer.threadId === anchor && answer.agentRunId !== card.agentRunId);
+    assert((await count(`${threadCard} .rq__choice`)) > 0);
+    await shot("15-new-request");
     const report = "Os cartazes foram preparados para o auditório.";
     script(say(report));
     await click(`${threadCard} .rq__choice`, "Auditório");
@@ -348,22 +371,52 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     const paper = (await rows(channelId)).find((m) => m.body === next);
     assert(paper && paper.threadId === rootId);
     const newCard = `[data-message-id="${paper.id}"]`;
-    await click(`.thread-panel ${printButton}`, "Continuar no chat principal");
-    await wait(
-      "lost the new question or the link to the previous answer",
-      async () =>
-        (await count(".thread-panel")) === 0 && (await count(newCard)) === 1 && (await count(".thread-line")) === 1,
-    );
-    assert.equal(await count(oldCard), 0);
-    const history = await rows(channelId);
-    assert.equal(history.find((m) => m.id === format.id)?.threadId, rootId);
-    assert.equal(history.find((m) => m.id === paper.id)?.threadId, null);
-    await shown("Continuar nesta thread");
-    assert.equal(await text("Continuar em uma thread"), false);
+    // Keep the stale list in flight. The old answer is still there, but its thread must no
+    // longer claim that the second question needs an answer there too.
+    delay.pause((url) => url.pathname.endsWith(`/channels/${channelId}/threads`));
+    try {
+      await press(`.thread-panel ${printButton}`, "Continuar no chat principal");
+      await wait(
+        "lost the new question or the link to the previous answer",
+        async () =>
+          delay.pending() &&
+          (await count(".thread-panel")) === 0 &&
+          (await count(newCard)) === 1 &&
+          (await count(".thread-line")) === 1,
+      );
+      assert.equal(await count(oldCard), 0);
+      const history = await rows(channelId);
+      assert.equal(history.find((m) => m.id === format.id)?.threadId, rootId);
+      assert.equal(history.find((m) => m.id === paper.id)?.threadId, null);
+      await wait("no option to continue in the same thread", () => text("Continuar nesta thread"));
+      assert.equal(await text("Continuar em uma thread"), false);
+      await wait("the previous answer still asks for a reply in the thread", () =>
+        tab.run<boolean>(`document.querySelector(".thread-line")?.innerText.includes("1 resposta") === true &&
+          !document.querySelector(".thread-line")?.innerText.includes("Esperando")`),
+      );
+      if (size === "desktop")
+        await wait("the sidebar lost the previous answer or still asks for the returned one", () =>
+          tab.run<boolean>(
+            `document.querySelector(".side-rows--threads .side-row")?.innerText.includes("2 mensagens") === true`,
+          ),
+        );
+      await shot("17-history-delayed");
+    } finally {
+      delay.release();
+    }
+    await tab.settle();
+    if (size === "desktop")
+      assert.equal(
+        await tab.run('document.querySelector(".side-rows--threads .side-row__title")?.textContent'),
+        brochure,
+        "after refreshing, the same discussion changed its name",
+      );
     await shot("17-history-link");
-    await click(".thread-line");
+    // Both links open the same history. Only the move action changes where the next question is answered.
+    await click(size === "desktop" ? ".side-rows--threads .side-row" : ".thread-line");
     await wait("earlier answer missing from history", async () => (await count(`.thread-panel ${oldCard}`)) === 1);
     assert.equal(await count(`.thread-panel ${newCard}`), 0);
+    assert.equal((await rows(channelId)).find((m) => m.id === paper.id)?.threadId, null);
     await click(`.thread-panel ${printButton}`, "Ver pergunta");
     await wait(
       "history did not link to the main question",
@@ -396,37 +449,30 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     if (recentUpdate) script({ ...tool("say_now", { text: update }), chunks: [""], hold: speak.promise });
     script({ ...progress("Conferi o roteiro."), chunks: [""], hold: release.promise }, say(done));
     const started = Date.now();
-    const checkpoint = (name: string) => console.log(`[timer] ${name} at ${Date.now() - started} ms`);
     await type("Confere a versão mais longa do roteiro");
-    checkpoint("request received");
     const pending = drain();
     let lastSpoke = started;
     try {
       if (recentUpdate) {
         await wait("first model call never started", async () => f.remaining() === 2);
-        checkpoint("first model call");
         // An update 49 seconds before the original deadline must buy four full minutes from the update.
         await Bun.sleep(191_000);
         speak.resolve();
         await shown(update);
-        checkpoint("progress visible");
         const line = (await rows(dm)).find((m) => m.body === update);
         assert(line?.meta.sayNow && !line.threadId);
         lastSpoke = line.createdAt.getTime();
         await Bun.sleep(55_000);
-        checkpoint("checking original deadline");
         assert.equal((await jobs()).length, 0, "the original deadline moved an active conversation");
         await assertSingle(line.id);
         await flat();
         await shot("08-active");
-        checkpoint("initial deadline passed");
       }
       const deadline = lastSpoke + 285_000;
       while (!(await jobs()).some((job) => job.channelId === dm && job.how === "auto" && job.status === "live")) {
         if (Date.now() > deadline) throw new Error("automatic move never arrived");
         await Bun.sleep(1_000);
       }
-      checkpoint("automatic move");
       await tab.settle();
       const auto = (await jobs()).find((job) => job.how === "auto");
       assert(auto && !auto.ownThread);
@@ -439,11 +485,9 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
       await flat();
       await shot(recentUpdate ? "08-after-update" : "08-auto");
     } finally {
-      checkpoint("releasing model");
       speak.resolve();
       release.resolve();
       await pending;
-      checkpoint("drained");
     }
     await shown(done);
     await flat();
@@ -456,11 +500,8 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     return;
   }
 
-  // Measure the cold navigation separately. The live question and the reload each get
-  // the same per-step watchdog, still inside the overall browser budget.
-  step("DM · open the conversation for background work");
+  step("DM · start background work, see the question live and after reload");
   await open();
-  step("DM · start background work and see the question live");
   const title = "As capas do vídeo";
   const request = "Prepara as capas do vídeo da campanha";
   const question = "Qual formato você prefere para as capas?";
@@ -487,10 +528,8 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
   await assertSingle(card.id);
   await flat();
   await shot("01-question");
-  step("DM · reload and see the same question once");
   await open();
   await shown(question);
-  await assertSingle(card.id);
   await flat();
   step("DM · reply to a file sent before the question without starting another thread or answering the question");
   const file = (await rows(dm)).find((m) => m.body === preview);

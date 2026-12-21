@@ -2050,7 +2050,16 @@ export function managementRoutes(deps: AppDeps) {
       description:
         "Only the requester. Open questions and approvals follow the work. Setting the same destination twice is safe.",
       request: { params: OrgParams.extend({ runId: z.uuid() }), body: body(z.object({ inThread: z.boolean() })) },
-      responses: { 200: json(z.object({ work: WorkView, messageIds: z.array(z.uuid()) })), ...errors },
+      responses: {
+        200: json(
+          z.object({
+            work: WorkView,
+            messageIds: z.array(z.uuid()),
+            threadAfterReturn: z.object({ replyCount: z.number().int(), idle: z.boolean() }).nullable().optional(),
+          }),
+        ),
+        ...errors,
+      },
     }),
     async (c) => {
       const { orgId, runId } = c.req.valid("param");

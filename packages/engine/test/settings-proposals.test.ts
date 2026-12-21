@@ -446,6 +446,7 @@ describe("a change of department", () => {
     const refused = await call(f, ctx, { changes: [{ agent: "@dev", group: "Marketing" }], reason: "pediu" });
     expect(refused).toMatchObject({ isError: true });
     expect(refused.content).toContain('no department called "Marketing" here');
+    expect(refused.content).toContain("create it first");
     expect((await getAgent(f.db, f.org.id, f.agent.id))?.groupId).toBe(vendas?.id);
 
     const out = await call(f, ctx, { changes: [{ agent: "@dev", group: "none" }], reason: "pediu" });
@@ -786,6 +787,20 @@ describe("an agent's skills on the card, as on its page", () => {
     expect(row?.applicable).toBe(true);
     await deleteSkill(f.db, f.owner.id, f.org.id, excel.id);
     await expect(decideProposal(f.db, f.owner.id, f.org.id, row?.id ?? "", "accept")).rejects.toThrow(/changed since/);
+    expect(await skillsOf(f)).toEqual([]);
+  });
+
+  test("every skill of a large plugin goes on in one call, and off in one, with no batches", async () => {
+    f = await setup({ rightHand: true });
+    const names = Array.from({ length: 45 }, (_, i) => `plugin-skill-${String(i + 1).padStart(2, "0")}`);
+    for (const n of names) await install(f, n);
+    const ctx = await lodiRun(f, f.owner.id, "liga todas as skills do plugin no dev", true);
+    const on = await call(f, ctx, { changes: [{ agent: "@dev", add_skills: names }], reason: "pediu" });
+    expect(on.isError).toBeFalsy();
+    expect(on.content).toContain("Done: it is in effect");
+    expect((await skillsOf(f)).sort()).toEqual(names);
+    const off = await call(f, ctx, { changes: [{ agent: "@dev", remove_skills: names }], reason: "pediu" });
+    expect(off.content).toContain("Done: it is in effect");
     expect(await skillsOf(f)).toEqual([]);
   });
 

@@ -1083,7 +1083,7 @@ beforeAll(async () => {
       `/orgs/${id}/runs?groupBy=error`,
       `/orgs/${id}/tool-calls?limit=200`,
       ...["tool", "agent", "outcome"].map((by) => `/orgs/${id}/tool-calls?groupBy=${by}`),
-      ...["connections", "audit", "asks", "routines", "unanswered", "support-requests"].map(
+      ...["connections", "audit", "asks", "routines", "unanswered", "support-requests", "tasks"].map(
         (list) => `/orgs/${id}/${list}?limit=200`,
       ),
       `/orgs/${id}/unanswered?summary=true`,
@@ -1113,6 +1113,7 @@ beforeAll(async () => {
     ...["approval", "question", "secret", "handoff", "consultation"].map((kind) => `/orgs/${orgId}/asks?kind=${kind}`),
     `/orgs/${orgId}/asks?runId=${run.id}&open=false`,
     `/orgs/${orgId}/routines?agentId=${agentId}`,
+    `/orgs/${orgId}/tasks?agentId=${agentId}&from=2020-01-01T00:00:00Z`,
     ...messages.map((id) => `/messages/${id}/explain`),
     `/orgs/${orgId}/timeline?channelId=${channelId}&limit=200`,
     `/orgs/${orgId}/timeline?messageId=${look}`,
@@ -1141,7 +1142,7 @@ beforeAll(async () => {
     [`/orgs/${orgId}/timeline`, 400],
     [`/orgs/${orgId}/tool-calls?runId=${UNKNOWN}`, 404],
     [`/orgs/${orgId}/tool-calls?outcome=maybe`, 400],
-    ...["connections", "audit", "asks", "routines", "support-requests", "outside-access"].map(
+    ...["connections", "audit", "asks", "routines", "support-requests", "outside-access", "tasks"].map(
       (list): Call => [`/orgs/${UNKNOWN}/${list}`, 404],
     ),
     [`/orgs/${orgId}/support-requests?cursor=nope`, 400],

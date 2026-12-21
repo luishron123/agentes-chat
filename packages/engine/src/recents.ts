@@ -3,8 +3,9 @@ import { readableChannelIds } from "./channels";
 import { wordsOf } from "./confidential";
 import { type PreviewMeta, previewMediaKind, previewMeta, readableBody } from "./message-preview";
 import { replyExcerpt } from "./messages";
-import { quietNoticeSql } from "./notices";
+import { quietNoticeSql, threadActivitySql } from "./notices";
 import { requirePermission } from "./organizations";
+import { workThreadTitleSql } from "./threads";
 
 const {
   channels,
@@ -105,7 +106,8 @@ export async function listRecents(
               and not exists (select 1 from ${threads} t where t.org_id = r.org_id and t.channel_id = r.channel_id
                 and t.root_message_id = r.root_message_id)
               and not exists (select 1 from ${messages} reply where reply.org_id = r.org_id
-                and reply.channel_id = r.channel_id and reply.thread_id = r.root_message_id and reply.deleted_at is null)
+                and reply.channel_id = r.channel_id and reply.thread_id = r.root_message_id and reply.deleted_at is null
+                and ${threadActivitySql(sql`reply.meta`)})
           ) then null else r.root_message_id end, r.last_read_at, false from ${threadReads} r
           where r.org_id = ${orgId}::uuid and r.user_id = ${userId} and r.last_read_at > ${since}::timestamptz
         union all
@@ -151,7 +153,7 @@ export async function listRecents(
       where cm.channel_id = any(${idList}::uuid[]) and (cm.user_id is null or cm.user_id <> ${userId})`),
     roots.length === 0
       ? []
-      : db.execute(sql`select r.id, r.body, r.meta, t.title from ${messages} r
+      : db.execute(sql`select r.id, r.body, r.meta, coalesce(t.title, ${workThreadTitleSql(sql`r`)}) as title from ${messages} r
           left join ${threads} t on t.org_id = r.org_id and t.root_message_id = r.id
           where r.org_id = ${orgId}::uuid and r.id = any(${`{${roots.join(",")}}`}::uuid[]) and r.deleted_at is null`),
     db.execute(sql`select conversation_channel_id as channel_id, number, title from ${issues}
@@ -170,7 +172,7 @@ export async function listRecents(
       cross join lateral (select * from (
         (select m.body, m.meta, m.created_at, m.author_type, m.author_user_id, m.author_agent_id from ${messages} m
           where p.root_id is not null and m.org_id = ${orgId}::uuid and m.thread_id = p.root_id
-            and m.deleted_at is null and not ${quietNoticeSql(sql`m.meta`)} and m.meta->>'mediaAfter' is null
+            and m.deleted_at is null and ${threadActivitySql(sql`m.meta`)}
           order by m.created_at desc limit 1)
         union all
         (select m.body, m.meta, m.created_at, m.author_type, m.author_user_id, m.author_agent_id from ${messages} m

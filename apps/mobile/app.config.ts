@@ -160,6 +160,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.READ_MEDIA_IMAGES",
       "android.permission.READ_MEDIA_VIDEO",
       "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+      // Location only while in use (expo-location below): never in the background, never as a foreground service.
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "android.permission.FOREGROUND_SERVICE_LOCATION",
     ],
     intentFilters: [
       {
@@ -236,6 +239,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "./plugins/with-android-shrink-resources",
     // Native early DNS/TCP/TLS preconnect at process launch (modules/app-perf), before JS evaluates.
     "./plugins/with-native-preconnect",
+    // No location service on Android: expo-location's manifest brings two, the app starts neither (the plugin says why).
+    "./plugins/with-android-no-location-service",
     // What Android draws itself (a field's cursor and handles, a system dialog) in the app's ink, and no translucent
     // strip over the tab bar with three-button navigation.
     "./plugins/with-android-theme",
@@ -276,7 +281,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       // An agent's location request (ADR 0277): the point is read once, while the app is open, only when the person
       // taps Share on the request. While in use only: no Always texts, no motion, no temporary full accuracy, no
-      // background location or location service on Android (the plugin's defaults leave those off).
+      // background location or location service on Android (their permissions blocked above, the library's services
+      // removed by ./plugins/with-android-no-location-service).
       "expo-location",
       {
         locationWhenInUsePermission: "To share your location with an agent, only when you tap Share on its request.",

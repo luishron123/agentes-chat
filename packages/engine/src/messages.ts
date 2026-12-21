@@ -1178,7 +1178,7 @@ export async function insertMessageWithRuns(
         -- Quoting its live card narrows the options to that job. A report or an unrelated quote cannot.
         select oq.id, oq.run_id, oq.created_at,
           (qr.work_id is null or oq.message_id = ${replyId}::uuid) as accepts_text,
-          (oq.thread_id is not null and coalesce(cardinality(oq.choices), 0) = 0) as open_ended,
+          (oq.thread_id is not null and moved_work.id is null and coalesce(cardinality(oq.choices), 0) = 0) as open_ended,
           picked.matches_option
         from ${agentQuestions} oq
         join ${agentRuns} qr on qr.org_id = oq.org_id and qr.id = oq.run_id
@@ -1186,6 +1186,9 @@ export async function insertMessageWithRuns(
           select exists (select 1 from unnest(oq.choices) choice where lower(choice) = lower(btrim(${body}))
             ${matchAddressedOption}) as matches_option
         ) picked
+        left join ${schema.agentWorks} moved_work on moved_work.org_id = oq.org_id and moved_work.id = qr.work_id
+          and moved_work.channel_id = oq.channel_id and moved_work.anchor_message_id = oq.thread_id
+          and not moved_work.own_thread and moved_work.how <> 'handed'
         where oq.org_id = ${input.orgId}::uuid and oq.channel_id = ${input.channelId}::uuid
           and ${answers}::boolean and oq.status = 'open' and oq.expires_at > now()
           and (qr.work_id is null or exists (

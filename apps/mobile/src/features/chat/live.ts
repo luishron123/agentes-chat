@@ -349,9 +349,6 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
     case "message.resolved":
       cacheResolved(qc, orgId, event.channelId, event.messageId, event.resolved);
       break;
-    case "run.finished":
-      noteCaptchaRunFinished(event);
-      break;
     case "message.reactions":
       cacheReactions(qc, orgId, channelId, event.messageId, event.reactions);
       break;
@@ -390,7 +387,7 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
       // root changed: the message lists read again, and the pins, which list messages wherever they are. The rest under
       // the channel's key (members, roster, questions) is untouched by a thread.
       if (event.change === "moved" || event.change === "returned") {
-        cacheMovedMessages(qc, orgId, event.channelId, event.threadId, event.change === "moved", event.messageIds);
+        cacheMovedMessages(qc, orgId, event.channelId, event.threadId, event.change === "moved", event);
         // Another device may have changed the conversation that an approval opens.
         void qc.invalidateQueries({ queryKey: keys.approvals(orgId) });
       }
@@ -448,6 +445,10 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
     case "browser.captcha.updated":
       // An agent's automatic verification: its run's browser card stays while it solves, then says how it ended.
       noteCaptchaAttempt(event);
+      break;
+    case "run.finished":
+      // The run's closed trail takes over from its live verification card.
+      noteCaptchaRunFinished(event);
       break;
     case "machine.task":
       if (event.task.threadId) void qc.invalidateQueries({ queryKey: keys.threadTasks(orgId, event.task.threadId) });

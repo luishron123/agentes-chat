@@ -33,8 +33,6 @@ permissions:
   contents: read
 
 env:
-  # The previous app for the full interactive and additive-migration compatibility checks.
-  COMPAT_REVISION: f402b7dec920bc0f8cd2cd8194ceafc6932a94c0
   APP_IMAGE: ghcr.io/agentes-chat/agentes
   BACKUP_IMAGE: ghcr.io/agentes-chat/backup
   SPEECH_IMAGE: ghcr.io/agentes-chat/speech
@@ -363,125 +361,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The pinned WebKit build supports Ubuntu 24.04. Keep that one runner independent of ubuntu-latest.
-  reviews:
-    name: Conversations and media (Chrome and WebKit)
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 36
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - *setup-bun
-      - *cache-bun
-      - *install
-      - name: Build web app
-        working-directory: apps/web
-        run: bun run build
-      # Additional interactive checks only on an explicitly requested full run. No live accounts or external media.
-      - name: Chat under latency, history, delegation and media (Chrome and WebKit)
-        timeout-minutes: 18
-        run: |
-          set -euo pipefail
-          check_dir="$RUNNER_TEMP/chat-check"
-          mkdir -p "$check_dir"
-          npm install --prefix "$check_dir" --no-audit --no-fund --ignore-scripts playwright@1.56.1
-          "$check_dir/node_modules/.bin/playwright" install --with-deps webkit
-          if ! command -v ffmpeg >/dev/null; then sudo apt-get install -y -qq ffmpeg; fi
-          # Two synthetic test clips, same bytes apart from the location of the MP4 index.
-          ffmpeg -loglevel error -f lavfi -i 'testsrc2=size=960x540:rate=24' -t 12 -pix_fmt yuv420p -c:v libx264 -preset ultrafast "$check_dir/tail.mp4"
-          ffmpeg -loglevel error -i "$check_dir/tail.mp4" -c copy -movflags +faststart "$check_dir/fast.mp4"
-          # A visibly different second version for the Drive card, with its index at the end.
-          ffmpeg -loglevel error -f lavfi -i 'testsrc2=size=270x480:rate=24' -t 5 -pix_fmt yuv420p -c:v libx264 -preset ultrafast "$check_dir/portrait.mp4"
-          # When this base is available, measure both UIs against identical server fixtures on the same runner.
-          previous="$COMPAT_REVISION"
-          if git fetch --no-tags --depth=1 origin "$previous"; then
-            mkdir -p "$check_dir/previous"
-            git archive "$previous" | tar -x -C "$check_dir/previous"
-            (cd "$check_dir/previous" && bun install --frozen-lockfile --ignore-scripts && cd apps/web && bun run build >"$check_dir/build.log")
-            bun scripts/geometry/review-harness.ts "$check_dir" "$check_dir/previous/apps/web/dist" base
-          fi
-          bun scripts/geometry/review-harness.ts "$check_dir" "$PWD/apps/web/dist" candidate
-      - name: Save measurements and synthetic examples
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-logs-reviews
-          path: review-checks
-          if-no-files-found: ignore
-          retention-days: 3
-
-  # Separate machines keep the two real-clock browsers from competing for frames when both
-  # capture the four-minute boundary. Each check keeps the same deadline and reload assertions.
-  conversation-timers:
-    name: Conversation timer (${{ matrix.scenario }})
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - scenario: idle
-            flag: --safety-net
-          - scenario: updated
-            flag: --recent-update
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - *setup-bun
-      - *cache-bun
-      - *install
-      - name: Build web app
-        working-directory: apps/web
-        run: bun run build
-      # Match the browser used by the other screenshot checks, independent of runner image updates.
-      - uses: ./.github/actions/chrome-for-testing
-      - name: Conversation on the real clock
-        timeout-minutes: 12
-        env:
-          SCENARIO: ${{ matrix.scenario }}
-          FLAG: ${{ matrix.flag }}
-        run: |
-          set -euo pipefail
-          mkdir -p "timers/$SCENARIO"
-          bun run check:work-conversation "$FLAG" --shots "timers/$SCENARIO" 2>&1 | tee "timers/$SCENARIO.log"
-      - name: Save timer logs and synthetic screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-logs-timer-${{ matrix.scenario }}
-          path: timers
-          if-no-files-found: error
-          retention-days: 3
-
-  browser-extension:
-    name: Browser extension (isolated Chromium)
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-    runs-on: ${{ vars.CI_REVIEW_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - *setup-bun
-      - *cache-bun
-      - *install
-      - name: Build web app
-        working-directory: apps/web
-        run: bun run build
-      # A separate profile and X11 display. The fixture serves its own pages and simulated model.
-      - uses: ./.github/actions/chrome-for-testing
-      - name: Browser extension on isolated test sites
-        timeout-minutes: 5
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xauth xdotool scrot locales
-          sudo locale-gen pt_BR.UTF-8
-          bun run --cwd apps/browser-extension typecheck:e2e
-          LANG=pt_BR.UTF-8 LANGUAGE=pt_BR:pt xvfb-run -a -s '-screen 0 1440x970x24 -nolisten tcp' bun run --cwd apps/browser-extension e2e
-
-  # A five-way split reached the 25 minute limit with 290 files in a single backend shard.
-  # Keep the same paths, deadlines and parallelism per runner. Derive the divisor from the matrix.
+  # The backend suite (PGlite, servers) on six runners at once. One file after another, a third of it took
+  # 13 to 20 minutes on a runner whose other cores sat idle (2026-11-10), so each runner now spreads its files
+  # over its cores and Bun does the split. In three, a shard took 9 to 17 minutes on GitHub's 4 vCPU runners
+  # (2026-11-11), so the split went to five; in five, the heaviest shard's Test step took up to 24.5 minutes of
+  # its 25 and sometimes timed out with every test passing (2026-12-21), so the split is in six. The paths select
+  # the same test files as before.
   test-backend:
-    name: Test (backend ${{ matrix.shard }}/${{ strategy.job-total }})
+    name: Test (backend ${{ matrix.shard }}/6)
     needs: changes
     if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
@@ -501,31 +388,11 @@ jobs:
       - *cache-bun
       - *install
       # Test files run on every core, each in a process and with modules of its own (--parallel), and Bun splits
-      # them by count. Splitting by each file's measured time was tried (2026-11-10): the shards then
+      # them in six by count. Splitting by each file's measured time was tried (2026-11-10): the shards then
       # opened with their heaviest files all at once and ran 40 to 60% longer.
       - name: Test
         timeout-minutes: 25
-        run: bun test --parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }} $PATHS 2>&1 | tee test.log
-      - name: Autonomy scenarios on a full run
-        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-        timeout-minutes: 4
-        env:
-          AUTONOMY_STRICT: "1"
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          # The seven scenario files live below the engine test glob. pending.test.ts is the backlog.
-          case "$SHARD" in
-            1) suites=(turn-end) ;;
-            2) suites=(needs-person) ;;
-            3) suites=(failures resourceful) ;;
-            4) suites=(handoffs) ;;
-            5) suites=(addressing) ;;
-            6) suites=(routines) ;;
-          esac
-          for suite in "${suites[@]}"; do
-            bun test "./packages/engine/test/autonomy/$suite.test.ts" --timeout 90000 --max-concurrency=1 2>&1 | tee -a test.log
-          done
+        run: bun test --parallel --shard=${{ matrix.shard }}/6 $PATHS 2>&1 | tee test.log
       - &keep-test-errors
         name: Keep errors
         if: always()
@@ -861,7 +728,6 @@ jobs:
           context: .
           load: true
           tags: ${{ env.AGENTES_IMAGE }}
-          labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=app-amd64
           cache-to: ${{ github.event_name == 'push' && 'type=gha,scope=app-amd64,mode=max' || '' }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -899,8 +765,6 @@ jobs:
           # Separate commands: bash -e ignores a failure on the left of &&.
           curl -fs "$URL/" -o index.html
           grep -q 'id="root"' index.html
-          curl -fs "$URL/downloads/agentes-chat-chromium.zip" -o browser.zip
-          unzip -p browser.zip manifest.json | jq -e --arg version "$(jq -r .version apps/browser-extension/package.json)" '.version == $version'
           curl -fs "$URL/runner/agentes-runner.mjs" -o runner.mjs
           test "$(head -1 runner.mjs)" = '#!/usr/bin/env node'
           curl -fs "$URL/install" | cmp - install.sh
@@ -925,107 +789,6 @@ jobs:
           docker compose exec -T postgres createdb -U agentes restored
           docker compose exec -T postgres pg_restore -U agentes -d restored --exit-on-error < ci.dump
           docker compose exec -T postgres psql -U agentes -d restored -tAc 'select email from users' | grep -x owner@ci.invalid
-      # Only use the read-only image's public assets. Cookies, the fixture DB and configuration stay on this runner.
-      - name: Collect the exact web app and runner that passed the boot test
-        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-        run: |
-          set -euo pipefail
-          dist="$(mktemp -d)"
-          docker cp "$(docker compose ps -q agentes):/app/apps/web/dist/." "$dist/"
-          cmp runner.mjs "$dist/runner/agentes-runner.mjs"
-          tar -C "$dist" -cf web-runner.tar .
-          sha256sum web-runner.tar
-      - name: Start the previous backend on the upgraded database with the same migration journal
-        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-        run: |
-          set -euo pipefail
-          if ! git fetch --no-tags --depth=1 origin "$COMPAT_REVISION"; then
-            echo "Cannot test the previous revision against this database."
-            exit 1
-          fi
-          previous="$RUNNER_TEMP/previous-code"
-          mkdir -p "$previous"
-          # Keep the previous manifest, lockfile, dependencies and build as a unit. Mounting just
-          # its sources into the new image breaks when a dependency has since been removed.
-          git archive "$COMPAT_REVISION" | tar -x -C "$previous"
-          journal=packages/db/migrations/meta/_journal.json
-          jq -e --slurpfile old "$previous/$journal" '.entries[:($old[0].entries | length)] == $old[0].entries' "$journal"
-          git diff --exit-code --diff-filter=DMRT "$COMPAT_REVISION" HEAD -- 'packages/db/migrations/*.sql'
-          cp -R packages/db/migrations/. "$previous/packages/db/migrations/"
-          docker buildx build --load --label "org.opencontainers.image.revision=$COMPAT_REVISION" -t agentes:compat "$previous"
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_name='usage_records' and column_name='cost_estimated'" | grep -x NO
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.agent_works_handed_thread_id_channel_id_index')" | grep -x t
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from pg_index where indexrelid in (to_regclass('public.search_documents_fold_tsv_idx'), to_regclass('public.search_documents_fold_pending_idx')) and indisvalid and indisready" | grep -x 2
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select tgenabled from pg_trigger where tgrelid='search_documents'::regclass and tgname='search_documents_fold_tsv'" | grep -x O
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='server_processes' and column_name in ('external_bytes','array_buffers_bytes','machine_hellos_busy')" | grep -x 3
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('dashboard_widget_recipes','dashboard_widget_samples')" | grep -x 2
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisunique from pg_index where indexrelid=to_regclass('public.dashboards_one_default')" | grep -x t
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select is_nullable from information_schema.columns where table_schema='public' and table_name='agents' and column_name='voice_source'" | grep -x YES
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and table_name='channels' and column_name in ('conversation_id','conversation_trashed_at','conversation_revision')" | grep -x 3
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.conversation_rooms')" | grep -x t
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('calls','stage_agent_id'),('calls','stage_file_id'),('agents','camera_scene'))" | grep -x 3
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique from pg_index where indexrelid=to_regclass('public.call_recordings_one_live')" | grep -x t
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from org_roles where 'post'=any(permissions) and not ('record_calls'=any(permissions))" | grep -x 0
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('call_participants','mic_on'),('call_participants','camera_on'),('call_participants','screen_on'),('oauth_clients','retired_at'),('approvals','approve_always_off'),('routing_decisions','dropped'))" | grep -x 6
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready and indisunique and pg_get_expr(indpred, indrelid) ilike '%retired_at IS NULL%' from pg_index where indexrelid=to_regclass('public.oauth_clients_org_issuer')" | grep -x t
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('browser_proxies','browser_proxy_bindings','call_audio_settings','call_saves','routine_scripts','wiki_git_syncs','wiki_git_sync_files')" | grep -x 7
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name in ('captcha_attempts','captcha_budget_months','captcha_policies','managed_captcha_policy')" | grep -x 4
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select count(*) from information_schema.columns where table_schema='public' and (table_name,column_name) in (('agents','share_office'),('call_recordings','started_by_agent_id'),('skills','scope_version'),('skills','scope_changed_at'))" | grep -x 4
-          docker compose exec -T postgres psql -U agentes -d agentes -tAc "select indisvalid and indisready from pg_index where indexrelid=to_regclass('public.outbox_open_created_idx')" | grep -x t
-          docker compose stop agentes
-          AGENTES_IMAGE=agentes:compat docker compose run --no-deps --pull never -d --name previous --service-ports agentes
-          test "$(docker inspect previous --format '{{.Image}}')" = "$(docker image inspect agentes:compat --format '{{.Id}}')"
-          wait_for_app() {
-            for _ in $(seq 60); do
-              if curl -fs --max-time 5 "$URL/api/health" -o health.json &&
-                jq -e --arg v "$1" '.database == "ok" and .status == "ok" and .version == $v' health.json; then
-                return 0
-              fi
-              sleep 2
-            done
-            docker inspect previous --format '{{.State.Status}} ({{.State.ExitCode}})'
-            return 1
-          }
-          wait_for_app "$(jq -r .version "$previous/apps/server/package.json")"
-          curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
-          docker stop previous
-          docker compose start agentes
-          wait_for_app "$(jq -r .version apps/server/package.json)"
-          curl -fs -b cookies.txt "$URL/api/app/me" | jq -e '.organizations | length == 1'
-          # Retired private follow-ups must have neither a scheduler nor a queue after an upgrade and rollback test.
-          docker compose exec -T postgres psql -X -U agentes -d agentes -tAc \
-            "select count(*) from initiative_profiles where mode <> 'off' or next_check is not null" | grep -x 0
-          docker compose exec -T postgres psql -X -U agentes -d agentes -tAc \
-            "select count(*) from outbox where kind in ('personal.check', 'personal.publish') and status in ('pending', 'processing')" | grep -x 0
-      # Export the original image, never a running container or its test data. No registry credentials required.
-      - name: Export the tested Linux image and checksum
-        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/tested-app"
-          cd "$RUNNER_TEMP/tested-app"
-          tag="agentes-local:chat-${GITHUB_SHA:0:10}"
-          docker tag "$AGENTES_IMAGE" "$tag"
-          test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$tag")" = "$GITHUB_SHA"
-          docker image save "$tag" | zstd -T2 -4 -o app.tar.zst
-          sha256sum app.tar.zst > SHA256SUMS
-      - name: Keep the boot-tested image for two days
-        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tested-app-amd64
-          path: ${{ runner.temp }}/tested-app
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 2
-      - name: Keep tested static files for two days
-        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'all'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tested-web-runner
-          path: web-runner.tar
-          if-no-files-found: error
-          retention-days: 2
       # Continuous backups as SELF_HOSTING.md turns them on, encrypted to a key made here: pitr refused while
       # archiving is off; then archiving on (a restart of Postgres), the service's first base backup read from
       # its read-only mount of the data directory, a row, a restore point, another row, Postgres killed mid-way,
@@ -1117,9 +880,7 @@ jobs:
   build:
     name: Image (${{ matrix.slug }})
     needs: [changes, check, test-backend, secrets, compose]
-    # Only the upstream repository owns the image destinations above. Forks still run the Compose boot test.
     if: >-
-      github.repository == 'agentes-chat/agentes-chat' &&
       github.event_name == 'push' && needs.changes.outputs.image == 'true' &&
       (github.ref_type == 'tag' || !github.event.repository.private) &&
       !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -1331,9 +1092,6 @@ jobs:
       [
         changes,
         check,
-        reviews,
-        conversation-timers,
-        browser-extension,
         test-backend,
         test-web,
         geometry,

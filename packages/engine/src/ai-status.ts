@@ -226,7 +226,11 @@ export async function agentAiState(
   if (isRightHand(agent) && !backSoon) {
     const stood = await standIn(unavailable.code);
     if (stood) return stood;
-    if (background) return { state: "no_ai", reason: rightHandNoAiReason(unavailable.code) as NoAiReason };
+    // With nothing to stand in, its run waits for a computer away for what we do to it (a restart, a move, its server's
+    // maintenance) and for the workspace's own computer, which only our own work takes away and which comes back by
+    // itself: as the executor's run does (`waitsQuietly`).
+    const ours = unavailable.code === "machine_offline" && (status?.moving === true || status?.kind === "managed");
+    if (background && !ours) return { state: "no_ai", reason: rightHandNoAiReason(unavailable.code) as NoAiReason };
   }
   return { state: "waiting" };
 }

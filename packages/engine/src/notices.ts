@@ -169,6 +169,11 @@ export const quietNoticeSql = (meta: SQL): SQL =>
     sql`, `,
   )}))`;
 
+/** A reply that keeps a thread in the list. Quiet notices are invisible and a trailing GIF or
+ * sticker is part of its agent's previous reply (ADR 0091). */
+export const threadActivitySql = (meta: SQL): SQL =>
+  sql`(not ${quietNoticeSql(meta)} and ${meta}->>'mediaAfter' is null)`;
+
 /** What a helper posts for the person: its own row in the apps (mirrors `FOR_PEOPLE` in the client's consult-group.ts). */
 const FOR_PEOPLE = ["approvalId", "question", "secretRequest", "files", "artifacts", "media", "actionCard"];
 

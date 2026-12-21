@@ -121,6 +121,7 @@ import type {
   TeamConsultation,
   TeamProposalCard,
   TeamTemplate,
+  ThreadAfterReturn,
   UnreadTask,
   UsageOutlook,
   UsageOverview,
@@ -829,7 +830,7 @@ export interface FakeState {
   actionErrors?: Record<string, ApiError>;
   /** Set by `createFakeApi`: `chat.post` with `openThread` marks the thread (the threads fake). */
   openThread?: (orgId: string, threadId: string, at: string) => Promise<void>;
-  syncWorkThread?: (orgId: string, threadId: string, inThread: boolean) => Promise<void>;
+  syncWorkThread?: (orgId: string, threadId: string, inThread: boolean) => Promise<ThreadAfterReturn | undefined>;
   /** Set by `createFakeApi`: the server closing a thread by itself (the threads fake). */
   closeThreadByItself?: (orgId: string, threadId: string) => Promise<void>;
   /** Set by `createFakeApi`: the Drive an import copies the agents' files into (the artifacts fake). */
@@ -4155,8 +4156,8 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
             if (question) question.threadId = threadId;
           }
         }
-        await state.syncWorkThread?.(orgId, anchor.id, inThread);
-        return { work: fresh, messageIds };
+        const threadAfterReturn = await state.syncWorkThread?.(orgId, anchor.id, inThread);
+        return { work: fresh, messageIds, ...(threadAfterReturn !== undefined ? { threadAfterReturn } : {}) };
       },
       activeRuns: async (_orgId, channelId) => {
         log("agents.activeRuns", channelId);

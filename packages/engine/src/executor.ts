@@ -133,6 +133,7 @@ import {
   isComputerBrain,
   type ToolResult,
 } from "./brains/types";
+import { splitLastQuestion } from "./brakes";
 import { takeBrowserRun } from "./browser/pictures";
 import { agentBrowserProfiles } from "./browser/profiles";
 import { browserPlacePrompt, browsersPrompt } from "./browser/tools";
@@ -308,7 +309,7 @@ import type { PendingFeedbackOffer } from "./feedback-offers";
 import type { ContactOffer } from "./feedback-tools";
 import { deliverySummary } from "./first-delivery";
 import { cancelRunReturns, comesBackHere, FOLLOW_UP_TOOL, runReturns, wakesLater } from "./follow-through";
-import { cutText, dropRestated, hasQuestionMark, withoutShown } from "./format";
+import { cutMarked, cutText, dropRestated, hasQuestionMark, withoutShown } from "./format";
 import type { ModelGateway } from "./gateway";
 import { type CodeSetup, codeStart } from "./git/machine";
 import { agentRepositoryList, repositoriesPrompt } from "./git/repos";
@@ -347,6 +348,7 @@ import {
   MAX_MESSAGE_LENGTH,
   type Message,
   messageView,
+  parseMentionHandles,
   unreachedAgents,
   unreachedNote,
   unreachedPeople,
@@ -989,6 +991,8 @@ export interface Transcript {
     quiet?: boolean;
     /** Its computer is away moving to another server (`shownMoving`): the apps say so, not that it is offline. */
     moving?: boolean;
+    /** Its turn dropped because our own server stopped (`serverStop`): the apps say reconnecting, not that it is away. */
+    restart?: true;
     /** A plan wait with every account of the order at its limit: how many (`resetsAt` is the first of them to reset). */
     chain?: number;
     /** Waiting for room: which gate held it this time (`roomGate`'s cause, or the computer's own memory). */
@@ -1270,21 +1274,31 @@ export const PERSON_ROOM_RETRY_MS = 3_000;
  */
 export const COMPUTER_QUEUE_NOTE_MS = 10 * 60_000;
 
-/** What a computer brain is asked again after its computer dropped mid-turn. */
+/**
+ * What a computer brain is asked again after its turn was cut. `cut`: what the cut turn left (`cutTurnContext`), read
+ * again because the session it comes back in may have kept none of it.
+ */
 export function interruptedTurnPrompt(
   t: NonNullable<Transcript["interruptedTurn"]>,
   extra: string | null = null,
+  cut: CutTurnContext | null = null,
 ): string {
   const done = t.executed.length > 0 ? ` Already done in it, do not repeat: ${t.executed.join(", ")}.` : "";
   const why =
     t.cause === "restart"
-      ? "the server restarted"
+      ? "the server restarted (a restart on our side, not your computer)"
       : t.cause === "plan_limit"
         ? "the plan's usage limit was reached"
         : "the computer disconnected";
+  const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
   return [
     `Your previous turn was cut off because ${why}.${done} Pick up where you left off and finish it. What you were asked:`,
     t.prompt,
+    cut?.heard.length ? `What they wrote while you worked on it, still to answer:\n\n${cut.heard.join("\n\n")}` : null,
+    cut?.said.length
+      ? `What you told them on the way, still owed: do it now and report it in your reply.\n${list(cut.said)}`
+      : null,
+    cut?.results.length ? `What your calls returned before the cut:\n${list(cut.results)}` : null,
     extra,
   ]
     .filter(Boolean)
@@ -1922,7 +1936,12 @@ async function executeRunInner(
     }
     // The turn's bridge tokens die with it (a resumed turn gets a new one). Not on a dropped computer: the runner
     // holds that turn and takes it over when the run is claimed again, still calling with the token it started with.
-    if (brainPlan && brainPlan.kind !== "model" && computer !== "away") {
+    if (
+      brainPlan &&
+      brainPlan.kind !== "model" &&
+      computer !== "away" &&
+      transcript?.waitingForBrain?.code !== "machine_dropped"
+    ) {
       await revokeRunToolTokens(db, { runId: run.id }).catch(() => {});
     }
     if (status === "done" || status === "failed" || status === "canceled") {
@@ -4570,7 +4589,7 @@ async function executeRunInner(
   let nextPrompt: string | null = transcript.continued?.prompt
     ? [transcript.continued.prompt, resumeText].filter(Boolean).join("\n\n")
     : transcript.interruptedTurn
-      ? interruptedTurnPrompt(transcript.interruptedTurn, resumeText)
+      ? interruptedTurnPrompt(transcript.interruptedTurn, resumeText, await cutTurnContext(db, run).catch(() => null))
       : resumeText;
   /** What the next turn must still read if this claim parks before one runs (messages that joined it). */
   let carried = transcript.continued?.prompt ?? null;
@@ -4760,8 +4779,9 @@ async function executeRunInner(
   /**
    * Told to ask and still describing what it needs (ADR 0097): its reply becomes the question, as `ask_user` would
    * post it. The run waits on the card, the accountable person hears it, and the answer resumes the run as text.
+   * `lead`: what leads to a question lifted from a longer reply, posted above its card as `ask_user`'s text would be.
    */
-  const askWithCard = async (text: string) => {
+  const askWithCard = async (text: string, lead = "") => {
     await deferred;
     const t = transcript as Transcript;
     const questionId = Bun.randomUUIDv7();
@@ -4771,19 +4791,30 @@ async function executeRunInner(
     delete t.held;
     delete t.heldMeanwhile;
     delete t.heldWording;
+    let leadMessage: Message | null = null;
     const pause = await db.transaction(async (tx) => {
+      leadMessage = lead ? await post(tx, replyThreadId, lead, withFallback(t, takeMemoryUpdates(t))) : null;
+      if (leadMessage) await addRunStep(tx, run, "message", { messageId: leadMessage.id });
       const posted = await postPauseCards(tx, run, {
         approvals: [],
         questions: [{ id: questionId, toolUseId, text, choices: null }],
         secretRequestIds: [],
       });
       t.postedUpTo = t.messages.length;
-      t.postedCount += posted.messages.length;
+      t.postedCount += (leadMessage ? 1 : 0) + posted.messages.length;
       await saveTranscript(tx, t);
       if (!(await transitionRun(tx, run.id, "running", "waiting_input")))
         throw new PermanentJobError("run changed state while executing");
       return posted;
     });
+    const leadPosted = leadMessage as Message | null;
+    if (leadPosted) {
+      const [view] = await withWikiLinks(db, run.orgId, [messageView(leadPosted)]);
+      if (view) await publishMessageCreated(deps.pubsub, view);
+      // As a done reply would be: nothing of a confidential thread is copied onto its task (ADR 0190).
+      if (typeof issueId === "string" && !isConfidential(leadPosted.meta))
+        await mirrorReplyToIssue({ db, pubsub: deps.pubsub }, run, issueId, leadPosted.body).catch(() => {});
+    }
     await publishPauseCards(deps, run, pause);
     await publishChannelEvent(deps.pubsub, event("waiting_input"));
     await finished("waiting_input");
@@ -5089,7 +5120,15 @@ async function executeRunInner(
       const until = t.standbyWaitSince + TASK_OFFLINE_GRACE_MS;
       if (Date.now() < until) quietUntil = until;
     } else if (status && !status.online && Date.now() < reconnectEnds(status)) quietUntil = reconnectEnds(status);
-    return { quietUntil, moving };
+    return { quietUntil, moving, managed: status?.kind === "managed" };
+  };
+  /**
+   * Just gone, waking, or away for what we do to it (`quietWait`): the right hand waits for it too, never "no AI". So
+   * does the workspace's own computer, which only our own work takes away and which comes back by itself.
+   */
+  const waitsQuietly = async (machineId: string) => {
+    const away = await quietWait(machineId);
+    return away.quietUntil !== null || away.moving || away.managed;
   };
 
   /**
@@ -5231,7 +5270,9 @@ async function executeRunInner(
       !plan.missionId &&
       (await planKeyFallbackOn(db, run.orgId));
     // Just gone or waking from standby, the right hand waits without a word as any agent does: a standby the person
-    // never sees must not read as its computer away (ADR 0161).
+    // never sees must not read as its computer away (ADR 0161). The workspace's own computer away is our doing (its
+    // host's reboot, a restart, a wake its host holds up) and comes back by itself: the right hand waits for it as any
+    // agent does, however long it takes, and goes on when it is back (`resumeRunsWaitingForMachine`).
     // No internet waits like any agent's run (the message is kept): no plan could think there either.
     if (
       !goOnOnly &&
@@ -5240,7 +5281,7 @@ async function executeRunInner(
       !u.queued &&
       !rightHandKey &&
       !NO_INTERNET_CODES.has(u.code) &&
-      !(u.code === "machine_offline" && machineId && (await quietWait(machineId)).quietUntil !== null)
+      !(u.code === "machine_offline" && machineId && (await waitsQuietly(machineId)))
     ) {
       const ownModel = u.scope ? ownLimitsModel(plan.account?.provider, plan.model) : null;
       const line = rightHandNoAiReason(u.code, ownModel ? u.scope : undefined);
@@ -5528,8 +5569,9 @@ async function executeRunInner(
     if (!moved) throw new PermanentJobError("run changed state while executing");
     // A routine's run waits for its own computer, never the API (ADR 0053 §6.4): its people hear it once.
     // Waiting for room is no outage: it ends when a turn there does, and the routine's ledger tells.
+    // Away for what we do to it (a restart, a move, its server's maintenance), nobody hears it waits: it runs when back.
     if (run.background && !busy && quietUntil === null) {
-      await routineRunWaitingForComputer({ db, pubsub: deps.pubsub }, run, machineId).catch(() => {});
+      if (!moving) await routineRunWaitingForComputer({ db, pubsub: deps.pubsub }, run, machineId).catch(() => {});
       await widgetRunWaitChanged({ db, pubsub: deps.pubsub }, run).catch(() => {});
     }
     if (note) {
@@ -5837,7 +5879,14 @@ async function executeRunInner(
       ...(serverStop ? { cause: "restart" as const } : {}),
     };
     const waitId = Bun.randomUUIDv7();
-    t.waitingForBrain = { kind: from, machineId, code: "machine_dropped", waitId, at: Date.now() };
+    t.waitingForBrain = {
+      kind: from,
+      machineId,
+      code: "machine_dropped",
+      waitId,
+      at: Date.now(),
+      ...(serverStop ? { restart: true as const } : {}),
+    };
     await addRunStep(db, run, "error", {
       reason: "brain_dropped",
       code: "machine_offline",
@@ -5863,8 +5912,9 @@ async function executeRunInner(
     // connected while the platform recovers it, it fails the turn again: the grace's job tries it.
     const back = recoveringNow ? null : await deps.machines?.status(machineId).catch(() => null);
     if (back?.online) await job("brain_back");
-    await publishChannelEvent(deps.pubsub, event("waiting_input", undefined, undefined, "away"));
-    await finished("waiting_input", undefined, undefined, "away");
+    const computer = serverStop ? ("reconnecting" as const) : ("away" as const);
+    await publishChannelEvent(deps.pubsub, event("waiting_input", undefined, undefined, computer));
+    await finished("waiting_input", undefined, undefined, computer);
   };
 
   /**
@@ -8478,20 +8528,29 @@ async function executeRunInner(
       // On its way to asking a person, by the verdict `ask` or by repeating a promise (`continue`), yet asking them for
       // nothing it needs (a status note, an optional offer, a question it already asked): it is its answer, never a
       // nudge to ask nor a question card the run would wait on. On a judge error the rule stands.
-      if (checker && (decision.rule === "ask" || decision.rule === "ask_card")) {
-        const asks = (await repeatedAsk(db, run, judged))
-          ? "none"
-          : await askVerdict(checker, {
+      const askedFor = async (
+        judge: NonNullable<typeof checker>,
+        question = judged,
+        reply?: string,
+        onError?: "none",
+      ) =>
+        (await repeatedAsk(db, run, question))
+          ? ("none" as const)
+          : await askVerdict(judge, {
               orgId: run.orgId,
               agentId: run.agentId,
               runId: run.id,
-              question: judged,
+              question,
               request,
+              ...(reply ? { reply } : {}),
               ...judging.evidence,
-            }).catch(() => (saysNeedsNothing(judged) ? ("none" as const) : ("person" as const)));
+            }).catch(() => onError ?? (saysNeedsNothing(question) ? ("none" as const) : ("person" as const)));
+      let asks: Awaited<ReturnType<typeof askedFor>> | null = null;
+      if (checker && (decision.rule === "ask" || decision.rule === "ask_card")) {
+        asks = await askedFor(checker);
         if (asks === "none") decision = { outcome: "done", rule: "asks_nothing", verdict: "done" };
       }
-      // A card holds one short question: a longer reply is posted whole, and the person's answer wakes it all the same.
+      // A card holds one short question: a longer reply is never one (its closing question may be, below).
       if (decision.outcome === "ask_card" && (text || judged).length > QUESTION_MAX_CHARS)
         decision = { outcome: "done", rule: "ask_long", verdict: decision.verdict };
       // If the rewrite repeats the claim or no turn fits, never turn it into an
@@ -8505,6 +8564,30 @@ async function executeRunInner(
         text = staleCard.fallback;
         decision = { outcome: "done", rule: "card_not_available" };
       }
+      // A long reply that ends asking a person for what only they can give (a decision, a go), judged done or too long
+      // for a card, still waits on them where they look: its last question becomes the card (inbox, the waiting mark, a
+      // push) and the rest is posted above it. Otherwise the run reads as done and the question, under all that text,
+      // is tracked by nothing. A short reply is its question already; one for someone it names is a hand-off.
+      const endWords = text || judged;
+      const lifted =
+        checker &&
+        decision.outcome === "done" &&
+        LIFTS_QUESTION.has(decision.rule) &&
+        endWords.length > QUESTION_MAX_CHARS &&
+        !code &&
+        !betweenAgents &&
+        !relayed &&
+        !plan.missionId
+          ? splitLastQuestion(endWords)
+          : null;
+      const lift =
+        lifted && lifted.question.length <= QUESTION_MAX_CHARS && parseMentionHandles(lifted.question).length === 0
+          ? lifted
+          : null;
+      // The ask check reads the lifted question itself (it keeps only the start of a long text) with the rest as what
+      // led to it; a judge error leaves the turn done.
+      if (lift && checker && (asks ?? (await askedFor(checker, lift.question, lift.lead, "none"))) === "person")
+        decision = { outcome: "ask_card", rule: "ask_lifted", verdict: decision.verdict };
       turnEnd = decision;
       // From the model's answer to the turn's decision (its judgments included): where a run's end waits shows apart.
       prof.mark(`turn_end#${run.turns}`);
@@ -8539,7 +8622,10 @@ async function executeRunInner(
         }),
       );
       if (decision.outcome !== "continue") learnLater(decision);
-      if (decision.outcome === "ask_card") return askWithCard(text || judged);
+      if (decision.outcome === "ask_card")
+        return decision.rule === "ask_lifted" && lift
+          ? askWithCard(lift.question, lift.lead)
+          : askWithCard(text || judged);
       let keep: string | null = null;
       let addsTo: Transcript["addsTo"];
       if (decision.outcome === "continue" && decision.nudge) {
@@ -9410,6 +9496,73 @@ function executedLabel(name: string, input: unknown): string {
   return head ? `${name} (${head.length > 120 ? `${cutText(head, 119)}…` : head})` : name;
 }
 
+/** What a cut-off computer turn said, heard and got back (`cutTurnContext`): its resumed turn reads it again. */
+export interface CutTurnContext {
+  said: string[];
+  heard: string[];
+  results: string[];
+}
+
+/** The most call results a resumed turn reads again, each cut to `CUT_RESULT_CHARS`: its prompt stays short. */
+const CUT_RESULTS_MAX = 8;
+const CUT_RESULT_CHARS = 300;
+
+/**
+ * What the turns cut since the run's last finished one left, from its steps (a finished turn writes a `model_call`
+ * step, a cut one never does): its lines on the way (`say_now`, the ones posted), the messages people sent that it
+ * read mid-turn (live steering) and what its calls through the bridge returned. The session the turn comes back in
+ * may have kept none of it (its CLI died with the turn), and a posted line is a promise people still wait on. A
+ * result from outside (a page, a mail) or of a confidential thread is never written back into the prompt.
+ */
+async function cutTurnContext(db: Executor, run: Pick<AgentRun, "id" | "orgId" | "workId">): Promise<CutTurnContext> {
+  const steps = schema.agentRunSteps;
+  const [last] = await db
+    .select({ seq: sql<number | null>`max(${steps.seq})` })
+    .from(steps)
+    .where(and(eq(steps.runId, run.id), eq(steps.kind, "model_call")));
+  const rows = await db
+    .select({ kind: steps.kind, data: steps.data })
+    .from(steps)
+    .where(
+      and(
+        eq(steps.runId, run.id),
+        inArray(steps.kind, ["tool_call", "tool_result", "context"]),
+        sql`${steps.seq} > ${Number(last?.seq ?? 0)}`,
+      ),
+    )
+    .orderBy(steps.seq);
+  const inputs = new Map<string, unknown>();
+  const said: string[] = [];
+  const heardIds = new Set<string>();
+  const results: string[] = [];
+  for (const { kind, data } of rows) {
+    const id = typeof data.toolUseId === "string" ? data.toolUseId : null;
+    if (kind === "tool_call") {
+      if (id) inputs.set(id, data.input);
+      continue;
+    }
+    if (kind === "context") {
+      if (data.live === true && Array.isArray(data.steeredMessageIds))
+        for (const m of data.steeredMessageIds) if (typeof m === "string") heardIds.add(m);
+      continue;
+    }
+    if (data.isError === true || typeof data.name !== "string") continue;
+    const extra = (data.data ?? {}) as { saidNow?: { text?: unknown }; outside?: unknown; confidential?: unknown };
+    if (isSayNow(data.name)) {
+      if (typeof extra.saidNow?.text === "string") said.push(extra.saidNow.text);
+      continue;
+    }
+    if (data.external === true || extra.outside === true || extra.confidential === true) continue;
+    if (results.length < CUT_RESULTS_MAX && typeof data.content === "string") {
+      const text = cutMarked(data.content.replace(/\s+/g, " ").trim(), CUT_RESULT_CHARS);
+      results.push(`${executedLabel(data.name, id ? inputs.get(id) : undefined)}: ${text}`);
+    }
+  }
+  const heard =
+    heardIds.size > 0 ? await renderSteered(db, run.orgId, [...heardIds], { workId: run.workId ?? null }) : [];
+  return { said, heard: heard.map((m) => m.text), results };
+}
+
 /** Identity of a run for tool access from outside the model loop (the runner MCP bridge). */
 export interface RunIdentity {
   orgId: string;
@@ -9810,6 +9963,9 @@ function noReplyLine(stop: StopReason | undefined) {
 
 const withCode = (meta: Record<string, unknown> | undefined, code: ReturnType<typeof bodyCode> | undefined) =>
   code ? { ...(meta ?? {}), ...code } : meta;
+
+/** Turn ends that leave a reply's closing question to a person as bare text, which `splitLastQuestion` makes a card. */
+const LIFTS_QUESTION = new Set(["asked", "judged", "ask_long"]);
 
 /**
  * The quiet notes on a reply: Fast was refused and it came at standard speed (`meta.speedFallback`, the apps say so

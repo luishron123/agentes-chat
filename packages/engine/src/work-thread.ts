@@ -14,6 +14,7 @@ import { syncQuestionMessage } from "./questions";
 import { type AgentRun, isTerminal, replyThreadOf } from "./runs";
 import { syncSecretMessage } from "./secrets";
 import { closedRefusal } from "./standing";
+import { threadAfterReturn } from "./threads";
 import { announceWork, workTopic, workView } from "./works";
 
 const {
@@ -294,6 +295,7 @@ export async function setWorkThread(
       .update(agentWorks)
       .set({ homeThreadId: to, updatedAt: now })
       .where(and(eq(agentWorks.orgId, orgId), eq(agentWorks.id, workId)));
+    const after = to ? undefined : await threadAfterReturn(tx, orgId, channelId, root, Boolean(thread));
     await recordAudit(tx, {
       orgId,
       actor: { type: "person", id: userId },
@@ -301,7 +303,7 @@ export async function setWorkThread(
       target: { type: "agent_work", id: workId },
       details: { runId, channelId, from, to },
     });
-    return { root, ids, notices, state: thread?.state ?? "open", visitedAt: anchor.visitedAt };
+    return { root, ids, notices, state: thread?.state ?? "open", visitedAt: anchor.visitedAt, after };
   });
   if (moved) {
     await pubsub?.publish(workTopic(runId), { type: "run.moved", runId }).catch(() => {});
@@ -311,6 +313,7 @@ export async function setWorkThread(
       threadId: moved.root,
       change: inThread ? "moved" : "returned",
       state: moved.state,
+      ...(moved.after !== undefined ? { threadAfterReturn: moved.after } : {}),
       ...(moved.ids.length <= 50 ? { messageIds: moved.ids } : {}),
     });
     // The asker's other devices can be on Home, with no channel subscription. Refresh the
@@ -328,5 +331,9 @@ export async function setWorkThread(
   }
   const work = await workView(db, orgId, workId);
   if (!work) throw new NotFoundError("Work not found");
-  return { work, messageIds: moved?.ids ?? [] };
+  return {
+    work,
+    messageIds: moved?.ids ?? [],
+    ...(moved?.after !== undefined ? { threadAfterReturn: moved.after } : {}),
+  };
 }

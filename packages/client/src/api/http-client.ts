@@ -349,7 +349,7 @@ import type {
   WorkspaceActionCardView,
   WorkspaceBoot,
   WorkspaceLimits,
-  WorkView,
+  WorkThreadResult,
   XcodeFixView,
 } from "./types";
 
@@ -1271,7 +1271,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       continueRun: (orgId, runId) =>
         request<{ runId: string }>(`${org(orgId)}/runs/${enc(runId)}/continue`, { json: {} }),
       setWorkThread: (orgId, runId, inThread) =>
-        request<{ work: WorkView; messageIds: string[] }>(`${org(orgId)}/runs/${enc(runId)}/work-thread`, {
+        request<WorkThreadResult>(`${org(orgId)}/runs/${enc(runId)}/work-thread`, {
           json: { inThread },
         }),
       activeRuns: async (orgId, channelId) => {

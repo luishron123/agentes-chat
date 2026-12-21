@@ -774,3 +774,17 @@ It holds for the whole conversation, not only one message, since the chip sits o
 was made and the line under the run's last message here (`linedTasksOf` and `chippedTasksOf`,
 `packages/client/src/lib/issues.ts`; `HandedTaskChips` on the web, `useChatRows` and `MessageRow` on the phone). A task
 with no line here keeps its chip. Its `issue.created` receipt stays left out either way.
+
+## Amendment (2026-12-21): it waits for a computer away for our own work (§7)
+
+§7 fails the right hand's run at once when its plan's computer is away (`computer_away`), past a blip or a standby's
+wake. Two kinds of away are our own doing and end by themselves, often after both graces are over: the workspace's own
+computer (`managed`), which only our work takes away (its host rebooting, a restart, a wake its host holds up), and any
+computer we say is away for our work (`moving`: a move, a restart, an update, its server's maintenance). Failing then
+showed a person "the computer is down" for something they could not fix and that fixed itself minutes later, and
+dropped routine firings and widget refreshes. Now a stand-in is still tried first, as before (`agentAiState`'s
+`backSoon` is unchanged, so its status and the run's `resolveBrain` agree). With nothing to stand in, the background
+status is `waiting`, not `no_ai` (`agentAiState`), and the run waits for the computer as any agent's does (the
+executor's `waitsQuietly` in `brainUnavailable`) and goes on when the computer's hello resumes it
+(`resumeRunsWaitingForMachine`). A computer a person connected, away for no work of ours, still fails at once with its
+line, as §7 says.

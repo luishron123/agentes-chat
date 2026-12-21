@@ -71,6 +71,13 @@ const { agentRuns, agentSkills, agents, channelMembers, channels, messages, skil
  * (`createChannel`, `createAgent`, `addChannelMember`, `createRoutine`, skills), all in one transaction: a step that
  * fails creates nothing, and the card says which step it was.
  */
+
+/**
+ * What waits for a person is the agent's approvals level, never its instructions: at "Nunca perguntar" a drafted
+ * "wait for confirmation" would bring the asking back as text nobody tracks.
+ */
+export const NO_DRAFTED_GATES =
+  'Never write a step to wait for a confirmation, an ok or an approval before an action ("show me before sending", "never do it without my ok") unless the person asked for that step in their own words: what waits for a person is set by the agent\'s approvals level, not its instructions. Nor tell them it will check with them first.';
 export const TEAM_PROPOSAL_CARD = "team_proposal";
 export const PROPOSE_TEAM_TOOL = "propose_team";
 /** A question with answers to tap under it (ADR 0137 §10): each tap is the person's own message. */
@@ -961,7 +968,11 @@ function teamSchema(personal: boolean): JsonSchema {
               maxLength: 300,
               description: "What it does, one line in their language.",
             },
-            instructions: { type: "string", maxLength: 50_000, description: "Its standing instructions." },
+            instructions: {
+              type: "string",
+              maxLength: 50_000,
+              description: `Its standing instructions. ${NO_DRAFTED_GATES}`,
+            },
             look: LOOK_SCHEMA,
             channel,
             routines: {

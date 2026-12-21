@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { type RealtimeEvent, userTopic } from "@agenteschat/adapters";
+import { channelTopic, type RealtimeEvent, userTopic } from "@agenteschat/adapters";
 import { eq, schema } from "@agenteschat/db";
 import { notify } from "@agenteschat/engine";
 import { joinByInvitation, ORIGIN } from "./harness";
@@ -20,6 +20,7 @@ const move = (runId: string, inThread = true) => f.api(path(runId), { json: { in
 const place = (runId: string, inThread = true) =>
   f.read<{
     messageIds: string[];
+    threadAfterReturn?: { replyCount: number; idle: boolean } | null;
     work: {
       threadId: string | null;
       homeThreadId: string | null;
@@ -156,20 +157,32 @@ test("moving identical questions in two named chats never takes the primary DM o
 
 test("bringing back the only question leaves no empty thread and never removes a named discussion", async () => {
   const { root, run } = await asking(f.dm);
+  const returns: RealtimeEvent[] = [];
+  await f.t.adapters.pubsub.subscribe(channelTopic(f.dm), (event) => {
+    if (event.type === "thread.updated" && event.change === "returned") returns.push(event);
+  });
   await place(run.id);
   expect(await listed()).toMatchObject([{ id: root, title: "A campanha" }]);
-  await place(run.id, false);
+  expect((await place(run.id, false)).threadAfterReturn).toBeNull();
+  expect(returns).toMatchObject([{ threadId: root, threadAfterReturn: null }]);
   expect(await listed()).toEqual([]);
   expect(await f.threadRoots(f.dm)).toEqual([]);
   await f.t.db.insert(threads).values({ orgId: f.orgId, channelId: f.dm, rootMessageId: root, title: "Plano do time" });
   await place(run.id);
-  await place(run.id, false);
+  expect((await place(run.id, false)).threadAfterReturn).toEqual({ replyCount: 0, idle: true });
+  expect(returns).toHaveLength(2);
+  expect(returns[1]).toMatchObject({ threadAfterReturn: { replyCount: 0, idle: true } });
   expect(await listed()).toMatchObject([{ id: root, title: "Plano do time" }]);
 });
 
 async function recentThreads(channelId: string) {
   const { places } = await f.read<{ places: { channelId: string; threadId: string | null }[] }>("/recents");
   return places.filter((p) => p.channelId === channelId).map((p) => p.threadId);
+}
+
+async function recentTitle(root: string) {
+  const { places } = await f.read<{ places: { threadId: string | null; title: string | null }[] }>("/recents");
+  return places.find((p) => p.threadId === root)?.title;
 }
 
 test("recents follows the job back even after a late read, but keeps a named thread", async () => {
@@ -185,6 +198,7 @@ test("recents follows the job back even after a late read, but keeps a named thr
   await visit();
   expect(visits).toHaveLength(1);
   expect(await recentThreads(f.dm)).toEqual([root]);
+  expect(await recentTitle(root)).toBe("A campanha");
   await place(run.id, false);
   await place(run.id, false);
   // Home has only the user's subscription. Re-announce the actual visit once, at the same time.
@@ -200,6 +214,25 @@ test("recents follows the job back even after a late read, but keeps a named thr
   await f.t.db.insert(threads).values({ orgId: f.orgId, channelId: f.dm, rootMessageId: root, title: "Plano do time" });
   await place(run.id, false);
   expect(await recentThreads(f.dm)).toEqual([root]);
+  expect(await recentTitle(root)).toBe("Plano do time");
+});
+
+test("agent-only notices do not keep a returned job in open threads or recent conversations", async () => {
+  const { root, run } = await asking(f.dm);
+  await place(run.id);
+  expect((await f.api(`/threads/${root}/read`, { json: {} })).status).toBe(204);
+  await f.t.db.insert(messages).values({
+    orgId: f.orgId,
+    channelId: f.dm,
+    threadId: root,
+    authorType: "agent",
+    authorAgentId: f.agentId,
+    body: "Internal note",
+    meta: { notice: { kind: "agent_note" } },
+  });
+  expect((await place(run.id, false)).threadAfterReturn).toBeNull();
+  expect(await listed()).toEqual([]);
+  expect(await recentThreads(f.dm)).toEqual([null]);
 });
 
 test("a channel job can return with its next question, preserving the answered one in the thread", async () => {
@@ -213,10 +246,14 @@ test("a channel job can return with its next question, preserving the answered o
   expect(next.threadId).toBe(root);
   expect((await f.api(`/threads/${root}/read`, { json: {} })).status).toBe(204);
   expect(await pending(next.messageId)).toMatchObject([{ source: { threadId: root } }]);
-  for (const result of await Promise.all([place(run.id, false), place(run.id, false)])) {
+  const results = await Promise.all([place(run.id, false), place(run.id, false)]);
+  expect(results.find((r) => r.messageIds.length)?.threadAfterReturn).toEqual({ replyCount: 1, idle: true });
+  expect(await listed()).toMatchObject([{ id: root, title: "A campanha", replyCount: 1, needsYou: false }]);
+  for (const result of results) {
     expect(result.work).toMatchObject({ threadId: null, homeThreadId: null, question: { messageId: next.messageId } });
   }
   expect(await recentThreads(f.channelId)).toEqual([root]);
+  expect(await recentTitle(root)).toBe("A campanha");
   const notices = await pending(next.messageId);
   expect(notices.length).toBe(1);
   expect(notices[0]?.source.threadId).toBeUndefined();
@@ -228,6 +265,42 @@ test("a channel job can return with its next question, preserving the answered o
   await f.drain();
   expect((await f.rows(f.channelId)).filter((m) => m.meta.workEnd)).toMatchObject([{ threadId: null }]);
   expect(await f.threadRoots(f.channelId)).toEqual([root]);
+  expect(await listed()).toMatchObject([{ id: root, title: "A campanha" }]);
+});
+
+test("returning one job does not clear a second pending question in its thread", async () => {
+  const { root, run, q } = await asking(f.channelId);
+  await place(run.id);
+  f.script(begin("A compra"), ask("Quantos ingressos?", ["Um", "Dois"]));
+  const request = await f.send(f.channelId, "@dev prepara também a compra dos ingressos", root);
+  await f.drain();
+  expect((await f.rows(f.channelId)).find((m) => m.id === request.id)?.meta.answersQuestionId).toBeUndefined();
+  expect((await questions()).find((a) => a.id === q.id)).toMatchObject({ threadId: root, status: "open" });
+  const other = (await questions()).find((a) => a.id !== q.id);
+  expect(other).toMatchObject({ threadId: root, status: "open" });
+  const result = await place(run.id, false);
+  expect(result.messageIds).toEqual([q.messageId]);
+  expect(result.threadAfterReturn?.idle).toBe(false);
+  const [thread] = await listed();
+  expect(thread).toMatchObject({ id: root, needsYou: true, replyCount: result.threadAfterReturn?.replyCount });
+  expect((await questions()).find((a) => a.id === other?.id)).toMatchObject({ threadId: root, status: "open" });
+});
+
+test("a moved question still accepts its typed option and a direct reply to the next question", async () => {
+  const { root, run, q } = await asking(f.dm);
+  await place(run.id);
+  f.script(ask("Qual é o objetivo da campanha?", []));
+  await f.send(f.dm, "aZuL", root);
+  await f.drain();
+  expect((await questions()).find((a) => a.id === q.id)).toMatchObject({ status: "answered", answer: "aZuL" });
+  const next = (await questions()).find((a) => a.id !== q.id);
+  if (!next?.messageId) throw new Error("No second question");
+  f.script(say("A campanha da feira está pronta."));
+  const answer = "Divulgar a feira.";
+  await f.read(`/channels/${f.dm}/messages`, { json: { threadId: root, body: answer, replyTo: next.messageId } });
+  await f.drain();
+  expect((await questions()).find((a) => a.id === next.id)).toMatchObject({ status: "answered", answer });
+  expect((await f.rows(f.dm)).filter((m) => m.meta.workEnd)).toMatchObject([{ threadId: root, agentRunId: run.id }]);
 });
 
 test("an approval moves without approving anything or posting another request", async () => {
@@ -357,6 +430,9 @@ test("choosing a destination while queued never starts a fourth job or changes i
     queuePosition: 1,
   });
   expect((await f.rows(f.dm)).some((m) => m.threadId === root)).toBe(false);
+  expect(await place(run.id, false)).toMatchObject({ threadAfterReturn: null, messageIds: [] });
+  expect((await listed()).some((entry) => entry.id === root)).toBe(false);
+  expect((await place(run.id)).work).toMatchObject({ threadId: root, state: "queued", queuePosition: 1 });
   const first = await current("Revisão 1");
   f.script(say("A campanha estava na fila e agora está pronta."));
   await f.read(`/runs/${first.run.id}/cancel`, { json: {} });

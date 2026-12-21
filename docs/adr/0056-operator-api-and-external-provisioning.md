@@ -611,3 +611,9 @@ The reveal door read one field of one record a call. Investigating a problem in 
 - **Self-hosted servers** get the same reads with their own reveal token: nothing here is Cloud-only.
 
 The reads are in `packages/engine/src/operator-content-reads.ts`, the routes in `apps/server/src/operator/reveal.ts`, the tests in `apps/server/test/operator-content-reads.test.ts`.
+
+## Addendum (2026-12-21): background tasks
+
+Whether a task on a computer crashed took a database shell too. `GET /orgs/{orgId}/tasks?agentId&from&limit&cursor` answers it: the workspace's background tasks, newest first, in keyset pages of up to 200. Each: `id, agentId, machineId, runId, missionId`, the conversation it reports to (`channelId, threadRootId`), `executor` (`claude`, `codex`, `shell`), `status` as stored, `exitCode`, `signal` (a signal's name only), `seconds` (what its computer said, else from its times), `session` (`resumed`: it went on with a session an earlier task of its agent had under the same id, or resumed one after an interruption; `cold`: a new one; null: no session), `resumedFromId, resumeCount`, `resultChars` (how long its result is) and its created, started and ended times.
+
+Never its title, command, prompt, output lines, files or result: those are what the agent and the people wrote, read only through the reveal door.

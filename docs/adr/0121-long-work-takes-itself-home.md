@@ -219,6 +219,10 @@ thread and hand-offs between agents. No history is copied or rewritten.
   A card with replies or an approval shared with another run prevents the move. Answered cards, earlier
   updates and other jobs stay where they were. A live job appears in Threads before its first reply.
   Returning to the chat leaves no empty entry behind. Existing replies, titles and thread state survive.
+  On return the server tells every open client whether a thread remains, its reply count and whether
+  it is idle. The sidebar and the link below the card stop asking for a reply there before the list
+  refreshes. A different job can still be waiting there. Each reader's personal status stays private.
+  A discussion under the card keeps the work's title in Threads and Recents unless it has its own name.
 - **A move during generation.** The worker and the move lock the same run before posting a card or
   report. A delayed worker reads the current destination in that transaction. A delayed notification
   reads the card's current location. The apps remove moved messages from the old list before refreshing
@@ -243,7 +247,8 @@ thread and hand-offs between agents. No history is copied or rewritten.
   matching typed option when a single asking run has one visible question offering it. A bare reply with
   two asking runs settles neither. A quote of a live progress card narrows the choice to that job. Two
   questions on the same job offering that option still need a specific question. A removed, moved or
-  expired card cannot take an option. Foreground questions and a single open-ended question inside a
+  expired card cannot take an option. These rules follow the job into its card’s thread and back.
+  Foreground questions and a single open-ended question inside a
   thread still accept free text. A check-in in a thread leaves a background choice open. A direct
   reply to the question can qualify the answer, and a single leading mention can address a typed option.
   An answer resumes the asking agent once. Other agents explicitly mentioned still receive their turns.
@@ -287,8 +292,7 @@ reports, old cards and a channel that changes preferences. Run `bun run --cwd ap
 for DM and channel moves, reload, approval and final delivery. Run `bun run check:work-conversation --safety-net`
 separately to exercise the real four-minute timer.
 
-
-## Addendum 2026-12-20: what goes on in the work's thread after its report closes home
+## Addendum 2026-12-20. Follow-ups in a legacy progress thread
 
 After a work reported home, its agent could keep going in the work's own thread: a timer a turn set there
 (`follow_up`), an answer a turn there waited on. Each result landed under the anchor, where nobody looks once the
@@ -298,5 +302,7 @@ report says the work ended.
   the own thread of an ended work of its agent (`endedWorkThread`), posts that message where the report went
   (`workThread` in the executor). What it says on the way, its cards and lines stay in the thread.
 - **A person in the thread is answered there.** A run a person's message started keeps answering where they wrote.
-- Tests: `works.test.ts` (in the thread while the work is on; home once it ended; a person's question in the thread
-  answered there).
+- **A thread the requester chose stays the destination.** The work reports there, so a later timer's answer
+  stays there too. The rule for an automatic progress thread applies only to older work with `ownThread`.
+  If the requester moves the work while a timer or another agent's answer is arriving, the notice and the
+  turn it wakes use the destination on the locked run, even if the work finished during delivery.

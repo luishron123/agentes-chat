@@ -158,8 +158,8 @@ async function progressOnAnchor(db: Executor, w: WorkRow) {
 }
 
 /**
- * Whether `threadId` is the anchor's own thread of an ended work of `run`'s agent: its report went to the main
- * timeline, and nobody looks under the anchor once the work says it ended.
+ * Only a legacy work's automatic progress thread closed with a report in the main conversation.
+ * A thread the requester chose is the work's home and keeps its follow-ups.
  */
 export async function endedWorkThread(db: Executor, run: Pick<AgentRun, "orgId" | "agentId">, threadId: string) {
   const [work] = await db

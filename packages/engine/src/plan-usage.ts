@@ -350,9 +350,30 @@ async function loadContext(db: Database, orgId: string): Promise<Context> {
   };
 }
 
+/**
+ * What thinks for one person where it differs from the agent's row: the right hand thinks with a person's own AI, or
+ * a plan that serves them (`thinkingAgent`), while its row keeps the workspace's.
+ */
+export interface UsageThinker {
+  brain: string;
+  machineId: string | null;
+  brainAccountId: string | null;
+  ownerUserId: string | null;
+}
+
 /** The account an agent thinks with today; null on the API, or on a computer's own sign-in that isn't its owner's. */
-function currentKey(ctx: Context, agentId: string): string | null {
-  const a = ctx.agents.get(agentId);
+function currentKey(ctx: Context, agentId: string, thinker?: UsageThinker): string | null {
+  const stored = ctx.agents.get(agentId);
+  const a =
+    stored && thinker
+      ? {
+          ...stored,
+          brain: thinker.brain,
+          machineId: thinker.machineId,
+          accountId: thinker.brainAccountId,
+          ownerId: thinker.ownerUserId,
+        }
+      : stored;
   if (!a || a.archived || !a.machineId || !isAccountKind(a.brain)) return null;
   // A computer's own sign-in thinks only for the agents of the person who connected it (ADR 0059 §3).
   const pairer = ctx.machines.get(a.machineId)?.pairer;
@@ -769,7 +790,8 @@ export async function agentPlanUsage(
 
 /**
  * The agent's "Uso" tab as `viewer` sees it (null: nobody, so no money), with the brain it thinks with and its API
- * month against its budget (null: an archived agent has none). The caller checks the viewer may read.
+ * month against its budget (null: an archived agent has none). The caller checks the viewer may read. `thinker`: what
+ * thinks for the person a run answers, when it isn't the agent's row (`UsageThinker`).
  */
 export async function agentUsageFor(
   db: Database,
@@ -777,6 +799,7 @@ export async function agentUsageFor(
   orgId: string,
   agentId: string,
   now = new Date(),
+  thinker?: UsageThinker,
 ): Promise<{ view: AgentPlanUsageView; brain: string; api: ApiAgentUsage | null }> {
   const since = monthStartUtc(now);
   const [ctx, money, rows, budgets] = await Promise.all([
@@ -788,7 +811,7 @@ export async function agentUsageFor(
   if (!ctx.agents.has(agentId)) throw new NotFoundError("Agent not found");
 
   const total = rows.reduce((s, r) => s + tokensOf(r), 0);
-  const curKey = currentKey(ctx, agentId);
+  const curKey = currentKey(ctx, agentId, thinker);
   const groups = new Map<string, UsageRow[]>();
   for (const r of rows) groups.set(r.key, [...(groups.get(r.key) ?? []), r]);
   if (curKey && !groups.has(curKey)) groups.set(curKey, []);
@@ -876,7 +899,7 @@ export async function agentUsageFor(
   const apiTokens = sources.find((s) => s.type === "api")?.tokens ?? 0;
   return {
     view,
-    brain: agent?.brain ?? "model",
+    brain: thinker?.brain ?? agent?.brain ?? "model",
     api: budget ? apiUsageOf(agentId, agent?.name ?? "", apiTokens, budget, money) : null,
   };
 }

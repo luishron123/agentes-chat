@@ -30,6 +30,7 @@ import {
   setMemberRoles,
   signatureOf,
   speakerFor,
+  splitLastQuestion,
   type ToolDefinition,
   teammatesFor,
   UNREQUESTED_OPEN_PER_SLOT,
@@ -182,6 +183,17 @@ describe("asking means waiting (§1)", () => {
     expect(endsAsking("Shall I open the PR? 🙂")).toBe(true);
     expect(endsAsking("Feito: abri o PR #12.")).toBe(false);
     expect(endsAsking("Rodei isto:\n```\nwhy?\n```\nTudo certo.")).toBe(false);
+  });
+
+  test("a reply's closing question is lifted from it whole: its last sentence, without the emphasis around it", () => {
+    expect(splitLastQuestion("Conferi tudo.\n\nValores batem. **Posso enviar assim?**")).toEqual({
+      lead: "Conferi tudo.\n\nValores batem.",
+      question: "Posso enviar assim?",
+    });
+    expect(splitLastQuestion("Posso enviar?")).toEqual({ lead: "", question: "Posso enviar?" });
+    expect(splitLastQuestion("Feito: abri o PR #12.")).toBeNull();
+    // A question before a closing code block has no sentence of its own to lift.
+    expect(splitLastQuestion("Rodo isto?\n```\nbun test\n```")).toBeNull();
   });
 
   test("the controller ends the turn there: a judged promise never pushes it to go ahead", async () => {

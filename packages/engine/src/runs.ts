@@ -58,7 +58,8 @@ export const computerWaitSql = sql<
 >`(case when ${agentRuns.status} = 'waiting_input'
   and ${agentRuns.waitingMachineId} is not null then (case when ${runState}->'waitingForBrain'->>'code' = 'busy'
   then 'queued' when ${runState}->'waitingForBrain'->'noInternet'->>'cause' = 'ours' then 'reconnecting'
-  when ${runState}->'waitingForBrain' ? 'noInternet' then 'offline' else 'away' end)
+  when ${runState}->'waitingForBrain' ? 'noInternet' then 'offline'
+  when ${runState}->'waitingForBrain'->>'restart' = 'true' then 'reconnecting' else 'away' end)
   when ${agentRuns.status} = 'running' and ${agentRuns.waitingMachineId} is not null then 'queued'
   when ${agentRuns.status} = 'waiting_input' and ${runState}->'waitingForBrain'->>'code' = 'work_queue' then 'line' end)`;
 
@@ -71,11 +72,15 @@ export function computerWaitOf(run: Pick<AgentRun, "status" | "waitingMachineId"
   if (!run.waitingMachineId) return null;
   if (run.status === "running") return "queued" as const;
   if (run.status !== "waiting_input") return null;
-  const wait = (run.transcript as { waitingForBrain?: { code?: string; noInternet?: { cause?: string } } } | null)
-    ?.waitingForBrain;
+  const wait = (
+    run.transcript as {
+      waitingForBrain?: { code?: string; noInternet?: { cause?: string }; restart?: boolean };
+    } | null
+  )?.waitingForBrain;
   if (wait?.code === "busy") return "queued" as const;
   if (wait?.noInternet) return wait.noInternet.cause === "ours" ? ("reconnecting" as const) : ("offline" as const);
-  return "away" as const;
+  // Dropped by our own server stopping: it is us reconnecting, not the computer gone.
+  return wait?.restart ? ("reconnecting" as const) : ("away" as const);
 }
 
 /** `r.status` as people read it (`computerWaitOf`), for a raw select over `agent_runs r`. */

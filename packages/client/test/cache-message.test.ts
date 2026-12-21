@@ -40,7 +40,7 @@ test("a move evicts only the old copy of each pending card before a refetch or a
   const pending = [anchor, request, msg({ id: "secret" })];
   qc.setQueryData(main, pending);
   qc.setQueryData(other, pending);
-  cacheMovedMessages(qc, "org", "c1", "anchor", true, ["request", "secret"]);
+  cacheMovedMessages(qc, "org", "c1", "anchor", true, { messageIds: ["request", "secret"] });
   expect(qc.getQueryData(main)).toEqual([anchor]);
   expect(qc.getQueryData(other)).toBe(pending);
   expect(qc.getQueryData(thread)).toBeUndefined();
@@ -48,8 +48,8 @@ test("a move evicts only the old copy of each pending card before a refetch or a
   const answered = msg({ id: "answered", threadId: "anchor" });
   qc.setQueryData(thread, [anchor, answered, inThread]);
   qc.setQueryData(main, [anchor, request]);
-  cacheMovedMessages(qc, "org", "c1", "anchor", false, ["request"]);
-  cacheMovedMessages(qc, "org", "c1", "anchor", false, ["request"]);
+  cacheMovedMessages(qc, "org", "c1", "anchor", false, { messageIds: ["request"] });
+  cacheMovedMessages(qc, "org", "c1", "anchor", false, { messageIds: ["request"] });
   expect(qc.getQueryData(thread)).toEqual([anchor, answered]);
   expect(qc.getQueryData(main)).toEqual([anchor, request]);
   qc.clear();
@@ -59,11 +59,72 @@ test("returning before the first reply refreshes a visit to that thread only", (
   const qc = new QueryClient();
   const recent = keys.recents("org");
   qc.setQueryData(recent, [{ channelId: "c1", threadId: "root" }]);
-  cacheMovedMessages(qc, "org", "c1", "another", false, []);
-  cacheMovedMessages(qc, "org", "c1", "root", true, []);
+  cacheMovedMessages(qc, "org", "c1", "another", false, { messageIds: [] });
+  cacheMovedMessages(qc, "org", "c1", "root", true, { messageIds: [] });
   expect(qc.getQueryState(recent)?.isInvalidated).toBe(false);
-  cacheMovedMessages(qc, "org", "c1", "root", false, []);
+  cacheMovedMessages(qc, "org", "c1", "root", false, { messageIds: [] });
   expect(qc.getQueryState(recent)?.isInvalidated).toBe(true);
+  qc.clear();
+});
+
+test("a confirmed empty work thread leaves the sidebar and every page, even before a first reply", () => {
+  const qc = new QueryClient();
+  const index = keys.channelThreads("org", "c1", "all");
+  const list = keys.threadList("org", { channelId: "c1", tab: "open" });
+  const other = keys.channelThreads("other", "c1", "all");
+  const kept = { id: "kept", title: "Campanha", channelId: "c1" } as ThreadInfo;
+  const root = { ...kept, id: "root", needsYou: true, replyCount: 1 };
+  const page = { threads: [root, kept], nextCursor: "next" };
+  const first = { threads: [kept], nextCursor: "first" };
+  const pageParams = ["", "first"];
+  for (const ids of [[], ["question"], undefined]) {
+    qc.setQueryData(index, page);
+    qc.setQueryData(other, page);
+    qc.setQueryData(list, { pages: [first, page], pageParams });
+    // Either client may get the event before the HTTP response. The conversation need not be loaded.
+    cacheMovedMessages(qc, "org", "c1", root.id, false, { messageIds: ids, threadAfterReturn: null });
+    cacheMovedMessages(qc, "org", "c1", root.id, false, { messageIds: ids, threadAfterReturn: null });
+    const rest = { ...page, threads: [kept] };
+    expect(qc.getQueryData(index)).toEqual(rest);
+    expect(qc.getQueryData(list)).toEqual({ pages: [first, rest], pageParams });
+    expect(qc.getQueryData(other)).toEqual(page);
+  }
+  qc.clear();
+});
+
+test("a previous discussion keeps its replies and only loses the moved job's wait when nothing else is pending", () => {
+  const qc = new QueryClient();
+  const index = keys.channelThreads("org", "c1", "all");
+  const info = {
+    id: "root",
+    channelId: "c1",
+    title: "Folhetos",
+    replyCount: 2,
+    working: true,
+    needsYou: true,
+    wait: "input",
+    worker: "agent",
+    since: "2026-01-01",
+    lastMessage: { excerpt: "Qual papel?" },
+  } as ThreadInfo;
+  for (const idle of [true, false]) {
+    qc.setQueryData(index, { threads: [info], nextCursor: null });
+    qc.setQueryData(keys.threadInfo("org", info.id), info);
+    const patch = { messageIds: ["paper"], threadAfterReturn: { replyCount: 1, idle } };
+    cacheMovedMessages(qc, "org", "c1", info.id, false, patch);
+    cacheMovedMessages(qc, "org", "c1", info.id, false, patch);
+    const expected = {
+      title: "Folhetos",
+      replyCount: 1,
+      lastMessage: null,
+      needsYou: !idle,
+      working: !idle,
+      wait: idle ? null : "input",
+      worker: idle ? null : "agent",
+    };
+    expect(qc.getQueryData<ThreadPage>(index)?.threads[0]).toMatchObject(expected);
+    expect(qc.getQueryData(keys.threadInfo("org", info.id))).toMatchObject(expected);
+  }
   qc.clear();
 });
 
@@ -80,8 +141,8 @@ test("returning the only card clears its old waiting link while preserving discu
     qc.removeQueries({ queryKey: thread });
     if (cached) qc.setQueryData(thread, cached);
     qc.setQueryData<ThreadPage>(index, { threads: [summary], nextCursor: null });
-    cacheMovedMessages(qc, "org", "c1", anchor.id, false, [request.id]);
-    cacheMovedMessages(qc, "org", "c1", anchor.id, false, [request.id]);
+    cacheMovedMessages(qc, "org", "c1", anchor.id, false, { messageIds: [request.id] });
+    cacheMovedMessages(qc, "org", "c1", anchor.id, false, { messageIds: [request.id] });
     return qc.getQueryData<ThreadPage>(index)?.threads[0];
   };
   expect(back([anchor, request], info)).toMatchObject({ title: "Cartazes", needsYou: false, replyCount: 0 });
@@ -118,7 +179,7 @@ test("a move retargets the composer's links immediately, including a pending app
   qc.setQueryData<WaitingList>(waiting, { count: 2, items: [item, other] });
   qc.setQueryData<Approval[]>(approvals, [approval, decided]);
   for (const inThread of [true, true, false, false]) {
-    cacheMovedMessages(qc, "org", "c1", "anchor", inThread, ["request", "decision"]);
+    cacheMovedMessages(qc, "org", "c1", "anchor", inThread, { messageIds: ["request", "decision"] });
     expect(qc.getQueryData<WaitingList>(waiting)?.items[0]?.source.threadId).toBe(inThread ? "anchor" : undefined);
     expect(qc.getQueryData<WaitingList>(waiting)?.items[1]).toBe(other);
     expect(qc.getQueryData<Approval[]>(approvals)?.[0]?.threadId).toBe(inThread ? "anchor" : null);

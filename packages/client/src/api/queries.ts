@@ -283,6 +283,7 @@ import type {
   Team,
   TeamProposalCard,
   ThreadAction,
+  ThreadAfterReturn,
   ThreadFilters,
   ThreadInfo,
   ThreadPage,
@@ -5995,11 +5996,26 @@ export function cacheMovedMessages(
   channelId: string,
   root: string,
   inThread: boolean,
-  ids?: string[],
+  { messageIds: ids, threadAfterReturn: after }: { messageIds?: string[]; threadAfterReturn?: ThreadAfterReturn },
 ) {
   if (!inThread) {
+    // The server can tell an empty work thread from a named one, and a previous discussion
+    // from another pending job. Apply its counts once even when both HTTP and the event arrive.
+    if (after !== undefined)
+      applyEdits(
+        qc,
+        threadEdits(orgId, root, (t) => {
+          if (t.channelId !== channelId) return t;
+          if (after === null) return null;
+          return {
+            ...t,
+            replyCount: after.replyCount,
+            lastMessage: after.replyCount === t.replyCount ? t.lastMessage : null,
+            ...(after.idle ? { working: false, needsYou: false, wait: null, since: null, worker: null } : {}),
+          };
+        }),
+      );
     // A visit can outlive an empty work thread even if the job moved before its first request.
-    // The server knows whether the old thread still has a name or a conversation of its own.
     const recent = keys.recents(orgId);
     if (qc.getQueryData<RecentPlace[]>(recent)?.some((p) => p.channelId === channelId && p.threadId === root))
       void qc.invalidateQueries({ queryKey: recent });
@@ -6007,8 +6023,8 @@ export function cacheMovedMessages(
   if (!ids?.length) return;
   const key = inThread ? keys.messages(orgId, channelId) : keys.thread(orgId, channelId, root);
   const moved = new Set(ids);
-  if (!inThread) {
-    // The link under the card comes from a separate read. Don't offer "1 reply · waiting for you"
+  if (!inThread && after === undefined) {
+    // Older servers: the link under the card comes from a separate read. Don't offer a waiting link
     // beside the very request that just came back. Keep a real discussion and its title intact.
     const rows = qc.getQueryData<Message[]>(key);
     const anchor =
@@ -6061,9 +6077,9 @@ export function useSetWorkThread(orgId: string, channelId: string) {
   return useMutation({
     mutationFn: ({ runId, inThread }: { runId: string; inThread: boolean }) =>
       api.agents.setWorkThread(orgId, runId, inThread),
-    onSuccess: ({ work, messageIds }, { inThread }) => {
-      cacheMovedMessages(qc, orgId, channelId, work.anchorMessageId, inThread, messageIds);
-      cacheMessageWork(qc, orgId, channelId, work);
+    onSuccess: (result, { inThread }) => {
+      cacheMovedMessages(qc, orgId, channelId, result.work.anchorMessageId, inThread, result);
+      cacheMessageWork(qc, orgId, channelId, result.work);
     },
     onSettled: () => {
       // A stale button can also mean that a different device already moved or finished this job.

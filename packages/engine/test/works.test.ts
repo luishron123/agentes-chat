@@ -587,6 +587,12 @@ test("a work parked on usage: the brief and steer_work say until when, never tha
   expect(brief).toContain(`"Migrar a cobrança" (paused at its plan's limit ${until})`);
   expect(brief).toContain(`stop that work with ${STOP_WORK_TOOL}`);
   const passed = await steer(other);
+  // The delivery record still identifies the work even though the agent hears that it must wait.
+  const steps = await f.db.select().from(schema.agentRunSteps).where(eq(schema.agentRunSteps.runId, other.id));
+  expect(steps.find((s) => s.kind === "tool_result")?.data).toMatchObject({
+    name: STEER_WORK_TOOL,
+    data: { steeredWork: work.id },
+  });
   expect(passed.result.content).not.toContain("reads it now");
   expect(passed.result.content).toContain(`paused at its plan's limit ${until}`);
   expect(passed.result.content).toContain(`do it here in this run and stop that work with ${STOP_WORK_TOOL}`);
@@ -2640,6 +2646,44 @@ test("a work sent on to a channel she isn't in: her follow-up comes where she as
   // Its job again finds it there.
   expect(await followUpWork(deps(), f.org.id, await jobInput())).toEqual([]);
 });
+
+test.each(["thread", "main chat"])(
+  "a late answer and a timer read before the move follow the work to the %s",
+  async (to) => {
+    const inThread = to === "thread";
+    const result = "Revisei o total do catálogo.";
+    f = await setup({ reply: () => ({ chunks: [result] }) });
+    const run = await working("@dev confere o catálogo");
+    const { anchor } = await moved(run);
+    const move = (intoThread: boolean) => setWorkThread(deps(), f.owner.id, f.org.id, run.id, intoThread);
+    if (!inThread) await move(true);
+    // The agents and the timer saw the old destination before the person moved the work.
+    const before = (await runs()).find((r) => r.id === run.id);
+    if (!before) throw new Error("missing work run");
+    await move(inThread);
+    const destination = inThread ? anchor.id : null;
+    // Only the last answer in a batch wakes the agent. Both belong beside the ongoing job.
+    const replies = await f.db.transaction(async (tx) => [
+      await deliverNoticeToRun(
+        tx,
+        before,
+        { kind: "consult_reply", text: "CSV pronto.", from: "@ops" },
+        { wake: false },
+      ),
+      await deliverNoticeToRun(tx, before, { kind: "consult_reply", text: "Os totais conferem.", from: "@dados" }),
+    ]);
+    expect(replies.map((r) => r.message.threadId)).toEqual([destination, destination]);
+    expect(replies.flatMap((r) => r.runs)).toHaveLength(0);
+    // The work finished before the timer got the lock. Only its new turn should post an answer.
+    await endWork(deps(), await finishRun(run.id), "done");
+    const { message } = await f.db.transaction((tx) =>
+      deliverNoticeToRun(tx, before, { kind: "follow_up", text: "Conferir a importação.", refs: { wake: "1" } }),
+    );
+    expect(message.threadId).toBe(destination);
+    await drainOutbox(f.db, f.handlers);
+    expect((await messages()).filter((m) => m.body === result).map((m) => m.threadId)).toEqual([destination]);
+  },
+);
 
 test("a late answer to a legacy work is read and answered home", async () => {
   f = await setup({ reply: () => ({ chunks: ["Chegou: aqui está o resultado."] }) });

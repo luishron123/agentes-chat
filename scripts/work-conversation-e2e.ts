@@ -148,7 +148,7 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
   };
 
   const transfer = async () => {
-    step("DM · move a live question to a thread, then bring it back without restarting the job", 65_000);
+    step("DM · open the main conversation and start a live question");
     await f.read("/me/start", { method: "PUT", json: { page: "last" } });
     await open();
     const question = "Qual o destino do material impresso?";
@@ -168,6 +168,7 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
     assert.equal(await cardPlace(), null);
     await assertSingle(card.id);
     await shot("15-move-offer");
+    step("DM · open the same live question on the other screen");
     const observer = await openTab(browser, size === "desktop" ? SIZES[1] : SIZES[0], { origin, cookies: f.cookie });
     try {
       await observer.navigate(url);
@@ -181,6 +182,7 @@ async function exercise(f: Fixture, tab: Tab, size: string, delay: ReturnType<ty
         );
       };
       await checkOther(false);
+      step("DM · move a live question to a thread, then bring it back without restarting the job", 65_000);
       // Hold the actual reply request while the new composer is on screen. The inbox can still
       // have the DM link, but the question is about to appear in this thread.
       delay.pause((url) => url.pathname.endsWith("/messages") && url.searchParams.get("threadId") === anchor);

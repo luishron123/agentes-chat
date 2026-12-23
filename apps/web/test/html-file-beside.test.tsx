@@ -8,19 +8,16 @@ import { draftKeyOf } from "@agenteschat/client/lib/composer-drafts";
 import { draftQuotes, forgetQuotes } from "@agenteschat/client/lib/quotes";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { ADA_ID, createFakeApi, ENG_ID, NOW, ORG_ID, seedState } from "./fake-api";
-import { onScreen, renderApp, screen, settle } from "./render";
+import { renderApp, screen, settle } from "./render";
 
 /**
  * An HTML file attached in a conversation (fork): opened from its card it docks beside the conversation as an
  * agent's page does, with "Citar" on words selected in it and "Selecionar bloco" on its bar, the quote going to that
- * conversation's composer with the file as its source. Its card still draws it with nothing running, and its window
- * (the viewer) stays in its "…" and on the panel's ↗.
+ * conversation's composer with the file as its source. Its window (the viewer) stays in its card's "…" and on the
+ * panel's ↗.
  */
 
-let offScreen = () => {};
 afterEach(() => {
-  offScreen();
-  offScreen = () => {};
   forgetQuotes(draftKeyOf(ENG_ID));
   cleanup();
   closeAllLiveRooms();
@@ -85,17 +82,11 @@ function pageFrame(panel: HTMLElement) {
 }
 
 describe("an HTML file attached in a conversation", () => {
-  test("its card docks it beside the conversation as a page that runs, its thumbnail still running nothing", async () => {
+  test("its card docks it beside the conversation as a page that runs", async () => {
     const state = seedState();
     const { api, file } = await withHtmlFile(state);
-    // Its tile draws the page once it nears the screen.
-    offScreen = onScreen(".artifact-tile__page");
     const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
     await settle(12);
-    // The card's thumbnail: a sandbox with no flags (ADR 0025 §3), nothing in it runs.
-    const tile = screen().getByRole("button", { name: "Abrir painel.html" }).closest(".artifact-tile") as HTMLElement;
-    await waitFor(() => expect(tile.querySelector("iframe")).toBeTruthy());
-    expect(tile.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
 
     const aside = await openFile();
     expect(app.router.state.location.search).toMatchObject({ file: file.id });

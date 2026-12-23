@@ -23,6 +23,7 @@ const groups = [
   "common",
   "computerSetup",
   "connectAi",
+  "conversation",
   "dashboards",
   "database",
   "devices",

@@ -31,11 +31,19 @@ const step = (request: MediaInput["request"]): MediaInput => ({
   request,
 });
 
-test("an sfu join keeps its ICE servers; any other join is refused", async () => {
-  const room = service(() =>
-    Response.json({ url: "wss://media.example.com", token: "t", expiresAt: "2026-12-15T00:00:00Z" }),
-  );
-  await expect(room.voice.token("o", "c", person)).rejects.toBeInstanceOf(VoiceServiceError);
+test("a room's join keeps its address and token, named or not; any other join is refused", async () => {
+  const at = { url: "wss://media.example.com", token: "t", expiresAt: "2026-12-15T00:00:00Z" };
+  for (const kind of [{}, { kind: "room" }]) {
+    const room = service(() => Response.json({ ...kind, ...at }));
+    expect(await room.voice.token("o", "c", person)).toEqual({ kind: "room", ...at });
+  }
+  for (const other of [{}, { kind: "other", ...at }, { kind: "room", url: at.url }]) {
+    const odd = service(() => Response.json(other));
+    await expect(odd.voice.token("o", "c", person)).rejects.toBeInstanceOf(VoiceServiceError);
+  }
+});
+
+test("an sfu join keeps its ICE servers", async () => {
   const iceServers = [{ urls: ["turns:turn.example.com:443?transport=tcp"], username: "u", credential: "p" }];
   const sfu = service(() => Response.json({ kind: "sfu", iceServers, expiresAt: "2026-12-15T00:00:00Z" }));
   expect(await sfu.voice.token("o", "c", person)).toEqual({

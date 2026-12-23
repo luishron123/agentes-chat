@@ -1530,6 +1530,13 @@ export const envVars = {
     section: "Chat",
     example: "http://voice.internal:7890",
   },
+  VOICE_SERVICE_TRANSPORT: {
+    schema: z.enum(["sfu", "livekit"]).default("sfu"),
+    description:
+      "How the voice service hosts the calls' media: `sfu` (default), the forwarding unit every app joins, or `livekit`, a LiveKit room per call joined with a URL and a token, which the web and desktop apps join and phone apps from 0.1.33 can't, so calls never show or ring there. It only says what the service answers: it changes neither the service nor whether calls are on. Only with `VOICE_SERVICE_URL`.",
+    section: "Chat",
+    example: "sfu",
+  },
   VOICE_SERVICE_TOKEN: {
     schema: z
       .string()

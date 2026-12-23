@@ -235,6 +235,26 @@ test("a phone app from before the forwarding unit's call client hears of no call
   expect(await registered()).toEqual(["0.1.31"]);
 });
 
+test("calls in a media room are the web's: a phone app that can't join one hears of none, and isn't told to update", async () => {
+  const { server, owner, orgId, channelId } = await start();
+  server.config.VOICE_SERVICE_TRANSPORT = "livekit";
+  const phone = (version: string) => ({
+    origin: null,
+    headers: { "x-agentes-client": "mobile", "x-agentes-app-version": version },
+  });
+  const available = `/api/app/organizations/${orgId}/calls/available`;
+  const call = `/api/app/organizations/${orgId}/channels/${channelId}/call`;
+  for (const joins of [{}, phone("0.1.28"), phone("0.1.32")])
+    expect(await (await owner(available, joins)).json()).toEqual({ available: true, recording: true });
+  for (const never of [phone("0.1.27"), phone("0.1.33"), phone("0.1.100"), phone("1.0.0")]) {
+    expect(await (await owner(available, never)).json()).toEqual({ available: false, recording: false });
+    const refused = await owner(call, { ...never, json: { clientId: crypto.randomUUID() } });
+    expect(refused.status).toBe(409);
+    expect(await errorCode(refused)).toBe("call.unavailable");
+  }
+  expect((await owner(call, { json: { clientId: crypto.randomUUID() } })).status).toBe(200);
+});
+
 test("CSRF: a write from another site is refused", async () => {
   const { owner, orgId, channelId } = await start();
   const res = await owner(`/api/app/organizations/${orgId}/channels/${channelId}/call`, {

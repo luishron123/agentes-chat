@@ -18,6 +18,7 @@ import { unplainLeaves } from "../../i18n/test/plain-marks";
 import {
   addChannelMember,
   approvalIsHighRisk,
+  type CallTransport,
   createJobHandlers,
   createLocalKeyWrapper,
   deliverPush,
@@ -866,7 +867,7 @@ describe("Android push (FCM)", () => {
     });
     await registerPushDevice(f.db, bia.id, { token: `${FCM_BIA}-old`, platform: "android", locale: "en" });
     const push = createFakePushSender();
-    const ringing = async (kind: "call_incoming" | "call_missed") => {
+    const ringing = async (kind: "call_incoming" | "call_missed", callTransport?: CallTransport) => {
       const [n] = await notify(deps(), {
         orgId: f.org.id,
         userIds: [bia.id],
@@ -877,7 +878,7 @@ describe("Android push (FCM)", () => {
         source: { callId: crypto.randomUUID(), channelId: f.general.id },
       });
       push.sent.length = 0;
-      await deliverPush({ db: f.db, push }, n?.id ?? "");
+      await deliverPush({ db: f.db, push, callTransport }, n?.id ?? "");
       return Object.fromEntries(push.sent.map((m) => [m.platform, m]));
     };
     const rung = await ringing("call_incoming");
@@ -889,6 +890,9 @@ describe("Android push (FCM)", () => {
     expect(push.sent).toHaveLength(4);
     expect(missed.android).not.toHaveProperty("ring");
     expect(missed.ios).not.toHaveProperty("category");
+    // In a media room only the releases that join one ring.
+    await ringing("call_incoming", "livekit");
+    expect(push.sent.map((m) => m.to).sort()).toEqual([FCM_BIA, TOKEN_BIA_EN].sort());
 
     // Her phone app, updated since it last registered, asks something: every phone of hers rings again.
     await notePhoneJoinsCalls(f.db, bia.id, "0.1.34");

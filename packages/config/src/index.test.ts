@@ -223,6 +223,11 @@ describe("loadConfig", () => {
     const on = loadConfig({ ...valid, ...voice });
     expect(redactConfig(on).VOICE_SERVICE_TOKEN).toBe("********");
     expect(redactConfig(on).VOICE_BRIDGE_TOKEN).toBe("********");
+    expect(on.VOICE_SERVICE_TRANSPORT).toBe("sfu");
+    expect(loadConfig({ ...valid, ...voice, VOICE_SERVICE_TRANSPORT: "livekit" }).VOICE_SERVICE_TRANSPORT).toBe(
+      "livekit",
+    );
+    expect(() => loadConfig({ ...valid, ...voice, VOICE_SERVICE_TRANSPORT: "other" })).toThrow();
     expect(loadConfig(valid).VOICE_SERVICE_URL).toBeUndefined();
     expect(() => loadConfig({ ...valid, VOICE_SERVICE_URL: voice.VOICE_SERVICE_URL })).toThrow(/go together/);
     expect(() => loadConfig({ ...valid, ...voice, VOICE_BRIDGE_TOKEN: undefined })).toThrow(/go together/);

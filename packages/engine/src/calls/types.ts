@@ -284,6 +284,17 @@ export const RING_MS = 45_000;
 /** The phone app's first release that joins calls through the forwarding unit (`room-sfu.ts`): older ones can't join. */
 const PHONE_CALLS_SINCE = "0.1.30";
 
+/** The phone releases that join a media room (`VOICE_SERVICE_TRANSPORT=livekit`), first and last: later ones can't. */
+const PHONE_ROOM_CALLS = ["0.1.28", "0.1.32"] as const;
+
+/** How the calls' media reaches a device: the forwarding unit, or a LiveKit room (`VOICE_SERVICE_TRANSPORT`). */
+export type CallTransport = "sfu" | "livekit";
+
 /** A phone app at `version` (its `X-Agentes-App-Version`; null: a build from before the header) can join calls. */
-export const phoneJoinsCalls = (version: string | null) =>
-  version !== null && version.localeCompare(PHONE_CALLS_SINCE, "en", { numeric: true }) >= 0;
+export const phoneJoinsCalls = (version: string | null, transport: CallTransport = "sfu") => {
+  if (version === null) return false;
+  const from = (other: string) => version.localeCompare(other, "en", { numeric: true });
+  return transport === "livekit"
+    ? from(PHONE_ROOM_CALLS[0]) >= 0 && from(PHONE_ROOM_CALLS[1]) <= 0
+    : from(PHONE_CALLS_SINCE) >= 0;
+};

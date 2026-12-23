@@ -155,7 +155,7 @@ import {
   sendProductDelete,
   sendProductEvents,
 } from "./product-events";
-import { deliverPush } from "./push";
+import { deliverPush, type PushDeps } from "./push";
 import { reachOf, settleReach } from "./reach";
 import { routineCreatorOf } from "./requester";
 import { considerCard, RIGHT_HAND_DECIDE_JOB } from "./right-hand-approvals";
@@ -261,6 +261,8 @@ export interface JobDeps extends RunExecutorDeps {
   presence?: Presence | null;
   /** This server's address, sent with phone pushes (`PushDeps.server`, ADR 0154). */
   pushServer?: string | null;
+  /** How the calls' media reaches a device (`VOICE_SERVICE_TRANSPORT`): only phones that join it ring. */
+  callTransport?: PushDeps["callTransport"];
   /** GIF search (ADR 0091): an agent's GIF after its reply (job `agents.media`); absent = its own stickers only. */
   gifs?: GifProvider | null;
   /** Org storage (job `storage.migrate`). */
@@ -1553,7 +1555,14 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
     // A notification for a person's phones and browsers (ADR 0035, 0071): skipped if read, done or snoozed meanwhile.
     "push.send": async (job) => {
       await deliverPush(
-        { db: deps.db, push: deps.push, webPush: deps.webPush, presence: deps.presence, server: deps.pushServer },
+        {
+          db: deps.db,
+          push: deps.push,
+          webPush: deps.webPush,
+          presence: deps.presence,
+          server: deps.pushServer,
+          callTransport: deps.callTransport,
+        },
         String(job.payload.notificationId),
         { held: job.payload.held === true, ring: Number(job.payload.ring) || 0 },
       );

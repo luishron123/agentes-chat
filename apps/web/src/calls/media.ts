@@ -15,9 +15,9 @@ import { mediaViews } from "@agenteschat/client/lib/call-views";
 import { createContext } from "react";
 
 /**
- * The media side of a call on this device (ADR 0297): a forwarding unit signaled through core (`media-sfu.ts`), loaded
- * only when a call starts, so the first page load carries none of it; tests and stories pass their own through
- * `CallProvider`'s `connect`.
+ * The media side of a call on this device (ADR 0297), of the kind core's join names: a forwarding unit signaled through
+ * core (`media-sfu.ts`), or a LiveKit room (`media-room.ts`). Either is loaded only when a call starts, so the first
+ * page load carries none of it; tests and stories pass their own through `CallProvider`'s `connect`.
  */
 
 export type CallMediaStatus = "reconnecting" | "connected" | "lost" | "gone" | "ended" | "removed" | "moved";
@@ -183,6 +183,10 @@ export const micListKey = (devices: MediaDeviceInfo[]) =>
 
 export const connectRoomMedia: ConnectCallMedia = async (join, options) => {
   if (webrtcMissing()) throw new CallMediaError("no_webrtc");
+  if (join.kind === "room") {
+    const { connectRoom } = await import("./media-room");
+    return connectRoom(join, options);
+  }
   const { connectSfu } = await import("./media-sfu");
   return connectSfu(join, options);
 };

@@ -886,5 +886,6 @@ export async function connectSfu(join: CallJoinSfu, options: CallMediaOptions): 
 /** A new join's ICE servers. */
 async function freshIce(refresh: NonNullable<CallMediaOptions["refresh"]>) {
   const join = await refresh();
+  if (join.kind !== "sfu") throw new CallMediaError("connect");
   return { iceServers: join.iceServers, expiresAt: join.expiresAt };
 }

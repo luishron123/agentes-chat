@@ -111,8 +111,16 @@ export interface CallJoinSfu {
   expiresAt: string;
 }
 
+/** Joining a LiveKit room on a voice service that hosts the media itself (`VOICE_SERVICE_TRANSPORT=livekit`). */
+export interface CallJoinRoom {
+  kind: "room";
+  url: string;
+  token: string;
+  expiresAt: string;
+}
+
 /** Where and how this device joins the call's media. */
-export type CallJoin = CallJoinSfu;
+export type CallJoin = CallJoinSfu | CallJoinRoom;
 
 export type TrackName = "mic" | "camera" | "screen";
 /** A simulcast layer: full, half and quarter size. */

@@ -59,10 +59,13 @@ export type VoiceRecordingStart = { recordingId: string; viewUrl: string; token:
 export type IceServer = { urls: string | string[]; username?: string; credential?: string };
 
 /**
- * What an app needs to join a call: a forwarding media server reached with standard WebRTC, offers and answers going
- * through `POST /calls/{callId}/media`. `expiresAt` is ISO time.
+ * What an app needs to join a call, by the media the voice service hosts it on. `sfu`: a forwarding media server
+ * reached with standard WebRTC, offers and answers going through `POST /calls/{callId}/media`. `room`: a LiveKit room
+ * it connects to with `url` and `token` (`VOICE_SERVICE_TRANSPORT=livekit`). `expiresAt` is ISO time.
  */
-export type CallJoin = { kind: "sfu"; iceServers: IceServer[]; expiresAt: string };
+export type CallJoin =
+  | { kind: "sfu"; iceServers: IceServer[]; expiresAt: string }
+  | { kind: "room"; url: string; token: string; expiresAt: string };
 
 export type TrackName = "mic" | "camera" | "screen";
 /** A camera's simulcast layer: full, half and quarter size. */
@@ -465,9 +468,13 @@ export function createVoiceService(options: {
   };
 }
 
+/** The service's join as core hands it on. A room's service may send no `kind`, only its `url` and `token`. */
 function asJoin(raw: Record<string, unknown>): CallJoin {
-  if (raw.kind !== "sfu") throw new VoiceServiceError(`voice service join: unsupported kind ${String(raw.kind)}`, 502);
-  return { kind: "sfu", iceServers: (raw.iceServers ?? []) as IceServer[], expiresAt: String(raw.expiresAt ?? "") };
+  const expiresAt = String(raw.expiresAt ?? "");
+  if (raw.kind === "sfu") return { kind: "sfu", iceServers: (raw.iceServers ?? []) as IceServer[], expiresAt };
+  if ((raw.kind === undefined || raw.kind === "room") && typeof raw.url === "string" && typeof raw.token === "string")
+    return { kind: "room", url: raw.url, token: raw.token, expiresAt };
+  throw new VoiceServiceError(`voice service join: unsupported kind ${String(raw.kind)}`, 502);
 }
 
 function jitter() {

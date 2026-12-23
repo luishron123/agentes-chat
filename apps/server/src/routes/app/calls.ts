@@ -100,8 +100,11 @@ export function callRoutes(deps: AppDeps) {
   };
   // A phone app from before the forwarding unit's call client hears of no calls, and is told to update if it asks.
   const updateFirst = (headers: Headers) => {
-    if (!joinsCalls(headers))
-      throw new ConflictError("Update the agentes.chat app on this phone to join calls", "app.update_required");
+    if (joinsCalls(headers, deps.config.VOICE_SERVICE_TRANSPORT)) return;
+    // Phone apps dropped the media room for good: an update brings nothing there.
+    if (deps.config.VOICE_SERVICE_TRANSPORT === "livekit")
+      throw new ConflictError("Calls here can't be joined from the phone app", "call.unavailable");
+    throw new ConflictError("Update the agentes.chat app on this phone to join calls", "app.update_required");
   };
   const allowed = async (key: string, userId: string, limit: { limit: number; windowMs: number }) =>
     (await deps.adapters.rateLimiter.consume(`calls:${key}:${userId}`, limit)).allowed;
@@ -127,10 +130,10 @@ export function callRoutes(deps: AppDeps) {
       if (!(await allowed("read", user.id, READS))) return slow(c);
       const calls = deps.extras?.calls;
       const none = { available: false, recording: false };
-      if (!calls || !joinsCalls(c.req.raw.headers)) return c.json(none, 200);
+      if (!calls || !joinsCalls(c.req.raw.headers, deps.config.VOICE_SERVICE_TRANSPORT)) return c.json(none, 200);
       // Each app asks this when it opens: a phone updated since it last registered its push rings from now on.
       const version = c.req.header(APP_CLIENT_HEADER) === MOBILE_CLIENT ? appVersionOf(c.req.raw.headers) : null;
-      if (version) await notePhoneJoinsCalls(deps.db, user.id, version);
+      if (version) await notePhoneJoinsCalls(deps.db, user.id, version, deps.config.VOICE_SERVICE_TRANSPORT);
       if (!(await getMembership(deps.db, user.id, orgId))) return c.json(none, 200);
       const available = await callsAvailable(calls, orgId);
       return c.json({ available, recording: available && (await recordingAvailable(calls)) }, 200);

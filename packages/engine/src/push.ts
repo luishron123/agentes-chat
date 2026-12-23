@@ -28,7 +28,7 @@ import {
   sql,
 } from "@agenteschat/db";
 import { approvalTitleIn, approvalWordingOn } from "./approval-wording";
-import { phoneJoinsCalls, RING_MS } from "./calls/types";
+import { type CallTransport, phoneJoinsCalls, RING_MS } from "./calls/types";
 import { errorNumber } from "./errors";
 import { machineNameIn } from "./machine-names";
 import { mediaOf } from "./media";
@@ -291,12 +291,12 @@ export async function unregisterPushDevice(db: Database, userId: string, token: 
  * take its version, so their calls ring there. The app registers again at most once a day, so its row may still name
  * the build it was updated from. A second phone of theirs that really is that old rings too until it registers again.
  */
-export async function notePhoneJoinsCalls(db: Database, userId: string, version: string) {
+export async function notePhoneJoinsCalls(db: Database, userId: string, version: string, transport?: CallTransport) {
   const phones = await db
     .select({ id: pushDevices.id, appVersion: pushDevices.appVersion })
     .from(pushDevices)
     .where(and(eq(pushDevices.userId, userId), ne(pushDevices.platform, "web")));
-  const behind = phones.filter((d) => !phoneJoinsCalls(d.appVersion)).map((d) => d.id);
+  const behind = phones.filter((d) => !phoneJoinsCalls(d.appVersion, transport)).map((d) => d.id);
   if (behind.length > 0)
     await db.update(pushDevices).set({ appVersion: version }).where(inArray(pushDevices.id, behind));
 }
@@ -347,6 +347,8 @@ export interface PushDeps {
    * several servers opens the workspace on the one the push came from (ADR 0154).
    */
   server?: string | null;
+  /** How the calls' media reaches a device: a phone that can't join it never rings. */
+  callTransport?: CallTransport;
   now?: () => Date;
 }
 
@@ -674,7 +676,7 @@ export async function deliverPush(
   }
   // A ring on a phone too old to join the call would open a call it can't answer: its other devices ring instead.
   const phones = deps.push
-    ? targets.phones.filter((d) => row.kind !== "call_incoming" || phoneJoinsCalls(d.appVersion))
+    ? targets.phones.filter((d) => row.kind !== "call_incoming" || phoneJoinsCalls(d.appVersion, deps.callTransport))
     : [];
   const browsers = deps.webPush && !options.ring ? targets.browsers : [];
   if (phones.length === 0 && browsers.length === 0) return none;

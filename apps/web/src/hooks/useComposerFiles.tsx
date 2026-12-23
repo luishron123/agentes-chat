@@ -56,6 +56,12 @@ function localLooks(file: File): Pick<PendingFile, "preview" | "media"> {
   return shown === "image" ? { preview: url } : { media: { kind: shown, url } };
 }
 
+/**
+ * What is on its way, by its file's key: one taken out of the box stops going up. Kept outside the box, since a chat's
+ * waiting files outlive it (`useFileDraft`): taken out after coming back, a file still stops.
+ */
+const sending = new Map<string, AbortController>();
+
 const localUrls = (f: PendingFile) => [f.preview, f.media?.url].filter((url): url is string => Boolean(url));
 
 /**
@@ -80,15 +86,14 @@ export function useComposerFiles(
   // Thumbnails and the files behind stills and first pages are object URLs: freed when a file leaves the box and when
   // the box goes.
   const urls = useRef(new Set<string>());
-  // What is on its way, by its key: a file taken out of the box stops going up.
-  const sending = useRef(new Map<string, AbortController>());
   // A large file takes a while, and closing the page stops it: ask first.
   useLeaveGuard(files.some((f) => f.status === "uploading" && f.file && goesInParts(f.file)));
   const drop = (keep: (f: PendingFile) => boolean) => {
-    if (draft) return setFiles((prev) => prev.filter(keep));
     for (const f of files) {
       if (keep(f)) continue;
-      sending.current.get(f.key)?.abort();
+      sending.get(f.key)?.abort();
+      // A chat draft frees its own thumbnails as a file leaves it.
+      if (draft) continue;
       for (const url of localUrls(f)) {
         objectUrls.revoke(url);
         urls.current.delete(url);
@@ -107,7 +112,7 @@ export function useComposerFiles(
     const update = (patch: Partial<PendingFile>) =>
       setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, ...patch } : f)));
     const stop = new AbortController();
-    sending.current.set(key, stop);
+    sending.set(key, stop);
     // A failure of the server's own (a 5xx, its busy limit) goes again by itself before the card says it failed.
     withServerTries(() =>
       api.artifacts.upload(org.id, file, channelId ? { channelId } : {}, {
@@ -123,7 +128,7 @@ export function useComposerFiles(
         update({ status: "failed" });
         failed(error);
       })
-      .finally(() => sending.current.delete(key));
+      .finally(() => sending.delete(key));
   };
   const retry = (key: string, file: File) => {
     setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, status: "uploading", progress: undefined } : f)));

@@ -114,3 +114,21 @@ test("a file taken out of the message stops going up", async () => {
   expect(leaving()).toBe(false);
   expect(screen().queryByRole("alert")).toBeNull();
 });
+
+test("a file still going up after a visit to another chat stops when it is taken out there", async () => {
+  const { api, sent } = slowUploads();
+  const app = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+  await settle(8);
+  await pick(document.querySelector('.ac-composer input[type="file"]'), [sized("show.mp4", GB)]);
+  await settle(2);
+  await act(() => app.router.navigate({ to: "/org/$orgId/drive", params: { orgId: ORG_ID } }));
+  await settle(8);
+  expect(sent[0]?.options.signal?.aborted).toBe(false);
+  await act(() =>
+    app.router.navigate({ to: "/org/$orgId/c/$channelId", params: { orgId: ORG_ID, channelId: ENG_ID } }),
+  );
+  await settle(8);
+  await click(screen().getByRole("button", { name: "Remover show.mp4" }));
+  await settle(2);
+  expect(sent[0]?.options.signal?.aborted).toBe(true);
+});

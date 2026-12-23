@@ -32,10 +32,13 @@ import {
   CALL_SAY_JOB,
   CALL_SCREEN_OFF_JOB,
   CALL_SWEEP_JOB,
+  CALL_WAIT_JOB,
   endChannelCalls,
   ringTimedOut,
   sweepCalls,
 } from "./calls/calls";
+import { MEETING_INVITES_JOB, runMeetingInvites } from "./calls/meeting-invites";
+import { sweepMeetings } from "./calls/meetings";
 import { failCallRecap, postCallRecap } from "./calls/recap";
 import {
   CALL_RECORDING_LIMIT_JOB,
@@ -47,6 +50,7 @@ import { callScreenIdle } from "./calls/tools";
 import { CHANNEL_DELETE_JOB, CONVERSATION_DELETE_JOB, purgeChannel } from "./channel-deletion";
 import { announceJoins, CHANNEL_JOINED_JOB } from "./channel-joins";
 import { tellChannelLead } from "./channel-lead";
+import { CLI_RELEASES_JOB, type CliReleaseDeps, checkCliReleases } from "./cli-releases";
 import { CODING_POLL, pollCodingTask } from "./coding/tasks";
 import { COMPUTER_DOWN_JOB, noticeComputerDown } from "./computer-down";
 import { crowdedAgents, publishQueueChanged } from "./computer-queue";
@@ -99,6 +103,7 @@ import {
   relayQueuedFeedback,
   sendQueuedFeedback,
 } from "./feedback";
+import { FILE_HASH_JOB, hashStoredFile } from "./file-uploads";
 import { fireFirstDeliveries } from "./first-delivery";
 import { FOLLOW_UP_JOB, wakeFollowUp } from "./follow-through";
 import { cutText } from "./format";
@@ -117,6 +122,7 @@ import { liveJobHandlers } from "./live/jobs";
 import { runLiveActivityJob } from "./live-activity";
 import { LIVE_ACTIVITY_JOB } from "./live-activity-queue";
 import { wakeForAccessDecision } from "./machine-access";
+import { AUDIENCE_NARROWED_JOB } from "./machine-accounts";
 import type { MachineCaller } from "./machine-hub";
 import {
   checkCutTaskStart,
@@ -134,7 +140,7 @@ import { afterMachineTaskEnded, afterMissionRunEnded, startQueuedMissionTasks } 
 import { type MissionDeps, missionOfThread, missionRole, reactivateMission } from "./missions";
 import { KEEP_GOING_JOB, keepMissionGoing, type MissionEngine } from "./missions-engine";
 import { NO_INTERNET_NOTICE_JOB, noticeAgentsNoInternet } from "./no-internet-notice";
-import { notifyMessage } from "./notification-producers";
+import { notifyAudienceNarrowed, notifyMessage } from "./notification-producers";
 import { ORG_FILES_PURGE_ATTEMPTS, ORG_FILES_PURGE_JOB, USER_FILES_PURGE_JOB } from "./organizations";
 import { outOfOfficeIds } from "./out-of-office";
 import { enqueue, type JobHandlers, type OutboxJob, PermanentJobError } from "./outbox";
@@ -176,7 +182,6 @@ import type { SkillDeps } from "./skills";
 import { FIRST_DELIVERY_JOB, SURFACE_PLAN_JOB, TEAM_HELLO_JOB } from "./standing";
 import { ROUTE_RELEASED_JOB } from "./steering";
 import { purgeOrgFiles, purgeUserFiles, runMigration, type StorageDeps } from "./storage";
-import { postStretchCard, STRETCH_JOB, type StretchHold } from "./stretch";
 import { forgetReplyWords } from "./support-requests";
 import {
   fallBack,
@@ -274,6 +279,8 @@ export interface JobDeps extends RunExecutorDeps {
   mail?: MailAdapters | null;
   /** Websites' icons (ADR 0278 §9): the sites a new message names; absent: none are fetched. */
   siteIcons?: SiteIcons;
+  /** The coding CLIs follow their vendors' releases (job `clis.releases`, ADR 0327); absent: never read. */
+  cliReleases?: Omit<CliReleaseDeps, "db" | "pubsub">;
   /** What a deleted workspace leaves in the server's log (job `org.delete`). */
   log?: {
     info(message: string, data?: Record<string, unknown>): void;
@@ -799,7 +806,7 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
         // started their runs in the same statement as the message (postPersonMessage).
         const [outside, refused] = await Promise.all([outsideAgents(message), refusedReach(message)]);
         if (message.mentionedAgentIds.length > 0) {
-          // No cap on hand-offs between agents: the stretch's limits hold a run agents start (`startOrJoinRun`).
+          // No cap on hand-offs between agents but the silent depth backstop (`maxHops`) and the budgets.
           const handed = await delegatedAgents(message, outside, { wakeAll: Boolean(actingRoutine) });
           // An agent the run already asked or handed this to (ask_agent, tell_agent) has it: the mention doesn't wake it
           // again, or it would answer the person here too, besides the agent that asked.
@@ -966,10 +973,6 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
       const p = job.payload as { replyId: string; triggerId: string; agentId: string; look: number };
       await reportMentionReplies(deps.db, orgOf(job), p, { maxHops: deps.maxHops });
     },
-    // A stretch's limit held a wake-up: its pause card, with Continuar (ADR 0089).
-    [STRETCH_JOB]: async (job) => {
-      await postStretchCard({ db: deps.db, pubsub: deps.pubsub }, orgOf(job), job.payload as unknown as StretchHold);
-    },
     // A vote's time came: it closes and the agent hears the result (ADR 0113).
     [POLL_CLOSE_JOB]: async (job) => {
       if (!deps.artifacts) throw new Error("Files are unavailable");
@@ -1128,11 +1131,24 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
       }
     },
     [CALL_SWEEP_JOB]: async () => {
-      if (deps.calls) await sweepCalls(deps.calls);
+      if (!deps.calls) return;
+      // First: it keeps a quiet meeting's call, which the calls' own rules would end.
+      try {
+        await sweepMeetings(deps.calls);
+      } finally {
+        await sweepCalls(deps.calls);
+      }
+    },
+    [MEETING_INVITES_JOB]: async (job) => {
+      const { inviteId } = job.payload;
+      if (deps.calls) await runMeetingInvites(deps.calls, typeof inviteId === "string" ? inviteId : undefined);
+    },
+    [CLI_RELEASES_JOB]: async () => {
+      if (deps.cliReleases) await checkCliReleases({ db: deps.db, pubsub: deps.pubsub, ...deps.cliReleases });
     },
     [CALL_SAY_JOB]: async (job) => {
       if (!deps.calls) return;
-      const { callId, agentId, runId, status, personId, text } = job.payload;
+      const { callId, agentId, runId, status, personId, text, handBack } = job.payload;
       await sayRunAnswer(deps.calls, {
         callId: String(callId),
         agentId: String(agentId),
@@ -1142,6 +1158,18 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
           : {}),
         ...(typeof personId === "string" ? { personId } : {}),
         ...(typeof text === "string" ? { text } : {}),
+        ...(handBack === true ? { handBack } : {}),
+      });
+    },
+    [CALL_WAIT_JOB]: async (job) => {
+      if (!deps.calls) return;
+      const { callId, agentId, runId, personId } = job.payload;
+      await sayRunAnswer(deps.calls, {
+        callId: String(callId),
+        agentId: String(agentId),
+        runId: String(runId),
+        status: "parked",
+        ...(typeof personId === "string" ? { personId } : {}),
       });
     },
     [CALL_SCREEN_OFF_JOB]: async (job) => {
@@ -1169,6 +1197,10 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
     [VOICE_JOB]: async (job, ctx) => {
       if (!deps.voice) throw new PermanentJobError("no voice engine configured");
       await transcribeVoiceClip(deps.voice, String(job.payload.clipId), { finalAttempt: ctx.finalAttempt });
+    },
+    [FILE_HASH_JOB]: async (job) => {
+      if (!deps.artifacts) throw new PermanentJobError("no file storage configured");
+      await hashStoredFile(deps.artifacts, String(job.payload.artifactId), Number(job.payload.version));
     },
     "storage.migrate": async (job) => {
       if (!deps.storage) throw new PermanentJobError("no storage configured");
@@ -1313,6 +1345,23 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
       // No address for the email's link: a server without emailArt sends no email anyway.
       if (!deps.emailArt) return;
       await queuePlanOpenedEmail(deps.db, deps.emailArt.home, orgOf(job), job.id, job.payload);
+    },
+    // Someone else's plan left an agent and only its owner talks to it now (ADR 0059 §3): its owner hears it, unless
+    // it was opened again meanwhile.
+    [AUDIENCE_NARROWED_JOB]: async (job) => {
+      const orgId = orgOf(job);
+      const [a] = await deps.db
+        .select({ id: schema.agents.id, name: schema.agents.name })
+        .from(schema.agents)
+        .where(
+          and(
+            eq(schema.agents.orgId, orgId),
+            eq(schema.agents.id, String(job.payload.agentId)),
+            eq(schema.agents.audienceMode, "owner"),
+          ),
+        );
+      if (a)
+        await notifyAudienceNarrowed({ db: deps.db, pubsub: deps.pubsub }, { orgId, agentId: a.id, agentName: a.name });
     },
     "waitlist.contact": async (job) => {
       if (!deps.email) throw new PermanentJobError("no email sender configured");
@@ -1506,7 +1555,7 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
       await deliverPush(
         { db: deps.db, push: deps.push, webPush: deps.webPush, presence: deps.presence, server: deps.pushServer },
         String(job.payload.notificationId),
-        { held: job.payload.held === true },
+        { held: job.payload.held === true, ring: Number(job.payload.ring) || 0 },
       );
     },
     // The Live Activity of a person's agents at work, on their iPhones (ADR 0210): sent when what it shows changed.

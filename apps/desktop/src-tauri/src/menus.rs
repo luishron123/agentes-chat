@@ -362,7 +362,7 @@ pub fn here_state(phase: crate::local_server::Phase) -> (&'static str, bool) {
     match phase {
         Phase::Running => ("serverRunning", true),
         Phase::Starting | Phase::Updating | Phase::Restarting => ("serverStarting", true),
-        Phase::Failing => ("serverFailing", false),
+        Phase::Failing | Phase::Foreign => ("serverFailing", false),
         Phase::Stopped | Phase::Off => ("serverStopped", false),
     }
 }

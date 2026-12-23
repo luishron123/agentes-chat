@@ -32,11 +32,13 @@ import {
   type SocketFactory,
 } from "@agenteschat/client";
 import { icons, isApple } from "@agenteschat/ui";
+import { applyStyles, hover, styleOf } from "@agenteschat/ui/testing";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { useState } from "react";
 import { BrowserCard, titleKind } from "@/components/browser/BrowserCard";
 import { BrowserHandoffCard } from "@/components/browser/BrowserHandoffCard";
 import { HandBackFoot } from "@/components/computer/control";
+import { appCss } from "./app-css";
 import { ADA_ID, createFakeApi, ENG_ID, fakeBrowserOf, ORG_ID, seedState } from "./fake-api";
 import { fakeSockets } from "./fake-socket";
 import { onScreen, renderApp, renderPage, screen, settle } from "./render";
@@ -879,7 +881,8 @@ describe("the card in the message", () => {
 });
 
 describe("the frame's stop", () => {
-  test("asks 'Parar a Ada?' with her name, its words off the toolbar's edge; the frame's top is a dark surface", async () => {
+  /** Ada works in her browser; its card in #eng, with a step in its list. */
+  const working = async () => {
     const api = createFakeApi(seedState());
     const r = await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
     await settle(5);
@@ -892,13 +895,51 @@ describe("the frame's stop", () => {
     );
     await settle(3);
     const card = document.querySelector(".brw-ac") as HTMLElement;
+    return { card, over: card.querySelector(".brw-mf__over") as HTMLElement };
+  };
+
+  test("asks 'Parar a Ada?' with her name, its words off the toolbar's edge; the frame's top is a dark surface", async () => {
+    const { card, over } = await working();
     expect(card.querySelector(".brw-mf__top")?.classList.contains("ac-on-dark")).toBe(true);
-    const over = card.querySelector(".brw-mf__over") as HTMLElement;
     await act(async () => fireEvent.click(within(over).getByRole("button", { name: "Parar" })));
     await settle(2);
     const ask = over.querySelector(".brw-stopask") as HTMLElement;
     expect(ask.textContent).toBe("Parar a Ada?");
     expect(within(over).getByRole("button", { name: "Não" })).toBeTruthy();
+  });
+
+  test("the steps list and the toolbar never open together: held open, the toolbar wins; on touch, a tapped chip wins", async () => {
+    const { card, over } = await working();
+    const stop = within(over).getByRole("button", { name: "Parar" });
+    const css = await appCss("components/browser/browser.css");
+    let unstyle = applyStyles(css);
+    const chip = card.querySelector(".brw-mf__now") as HTMLElement;
+    const steps = chip.querySelector(".brw-mf__hist") as HTMLElement;
+    const isOpen = (el: Element) => styleOf(el, "opacity") === "1" && styleOf(el, "visibility") !== "hidden";
+    const open = () => ({ steps: isOpen(steps), toolbar: isOpen(over) });
+    try {
+      let leave = hover(chip);
+      expect(open()).toEqual({ steps: true, toolbar: false });
+      act(() => stop.focus());
+      expect(open()).toEqual({ steps: false, toolbar: true });
+      act(() => (document.activeElement as HTMLElement).blur());
+      leave();
+
+      unstyle();
+      unstyle = applyStyles(css, { touch: true });
+      expect(open()).toEqual({ steps: false, toolbar: true });
+      leave = hover(chip);
+      expect(open()).toEqual({ steps: true, toolbar: false });
+      leave();
+      // The stop question holds the toolbar open.
+      await act(async () => fireEvent.click(stop));
+      await settle(2);
+      leave = hover(chip);
+      expect(open()).toEqual({ steps: false, toolbar: true });
+      leave();
+    } finally {
+      unstyle();
+    }
   });
 });
 

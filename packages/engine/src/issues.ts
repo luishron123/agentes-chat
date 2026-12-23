@@ -60,6 +60,7 @@ import { can, getMembership, requireActiveMembership } from "./organizations";
 import { enqueue } from "./outbox";
 import { runReadOutsideById } from "./outside";
 import { membersWhoMaySql } from "./permissions";
+import { routineCreatorReader } from "./right-hand";
 import { queueTaskCheck, queueTaskEnd, tellTaskEnd } from "./right-hand-follow";
 import { fireRoutineEvent } from "./routines";
 import { agentSearchChannels, enqueueIndex, registerDocumentBuilder } from "./search";
@@ -449,6 +450,17 @@ async function agentReaches(db: Database, actor: AgentActor, orgId: string, t: T
   return row?.yes === true || row?.yes === "t";
 }
 
+/**
+ * The person an agent's run reads tasks for (ADR 0151): the one behind it, else the creator of a routine that reports
+ * to their own DM with this agent alone (`routineCreatorReader`), while they are still a member.
+ */
+async function runReader(db: Database, orgId: string, actor: AgentActor) {
+  const person = await runPerson(db, orgId, actor.runId);
+  if (person) return person;
+  const creator = await routineCreatorReader(db, orgId, actor.agentId, actor.runId);
+  return creator && (await getMembership(db, creator, orgId)) ? creator : null;
+}
+
 /** By id, an agent working for a person also reaches what that person reaches (ADR 0151). */
 export async function canSee(db: Database, actor: IssueActor, orgId: string, t: TaskRef) {
   if (actor.type === "person") return personSees(db, actor.userId, orgId, t);
@@ -459,7 +471,7 @@ export async function canSee(db: Database, actor: IssueActor, orgId: string, t: 
     if (there !== here) return false;
   } else if (here && t.restricted) return false;
   if (await agentReaches(db, actor, orgId, t)) return true;
-  const person = await runPerson(db, orgId, actor.runId);
+  const person = await runReader(db, orgId, actor);
   return person !== null && personSees(db, person, orgId, t);
 }
 
@@ -1224,7 +1236,7 @@ export async function listIssues(
     .orderBy(sql`${issues.status} in ('done', 'canceled')`, desc(issues.updatedAt))
     .limit(Math.min(500, filters.limit ?? 200));
   if (actor.type === "person") return views(db, rows, actor.userId);
-  const person = await runPerson(db, orgId, actor.runId);
+  const person = await runReader(db, orgId, actor);
   const shared = person
     ? await seenByConversation(
         db,

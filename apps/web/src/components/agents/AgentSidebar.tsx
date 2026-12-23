@@ -27,7 +27,7 @@ import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import { hasFired } from "@agenteschat/client/lib/routine-view";
 import { siteHost } from "@agenteschat/client/lib/secret-requests";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
-import { Button, type ComputerKind, ComputerPortrait, cx, Meter, Switch } from "@agenteschat/ui";
+import { Button, ComputerPortrait, type ComputerShape, cx, Meter, Switch } from "@agenteschat/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -445,7 +445,7 @@ function ComputerCover({
   actions,
 }: {
   agent: Agent;
-  kind: ComputerKind;
+  kind: ComputerShape;
   dimmed?: boolean;
   line: ReactNode;
   actions?: ReactNode;

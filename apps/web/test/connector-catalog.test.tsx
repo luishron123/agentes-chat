@@ -190,11 +190,12 @@ describe("coding apps in the store", () => {
     expect(within(detail).getByText("Depois de conectar")).toBeTruthy();
   }
 
-  test("Development lists both logos and T3 Code starts a team connection that returns to the store", async () => {
+  test("Development lists all coding logos and T3 Code starts a team connection that returns to the store", async () => {
     const { store, state } = await open();
     await click(tab(store, "Desenvolvimento"));
     expect(line(store, "T3 Code").querySelector(".connector-icon__mark")).toBeTruthy();
     expect(line(store, "Orca").querySelector(".connector-icon__mark")).toBeTruthy();
+    expect(line(store, "Maestri").querySelector("img")?.getAttribute("src")).toBe("/brands/maestri.png");
     await searchStore(store, "t3code");
     expect(names(store)).toContain("T3 Code");
     const detail = await openService(store, "T3 Code");
@@ -233,6 +234,99 @@ describe("coding apps in the store", () => {
     expect(flow().textContent).toContain("Orchestration");
     expect(flow().querySelector("#dv-ch-computers")).toBeTruthy();
     expect(flow().querySelector("#dv-ch-phones")).toBeNull();
+  });
+
+  test("Maestri opens computer pairing when the person has no eligible computer", async () => {
+    const { store } = await open();
+    const detail = await openService(store, "Maestri");
+    expect(detail.textContent).toContain("Listar espaços de trabalho do Maestri");
+    await click(within(detail).getByRole("button", { name: "Conectar Maestri" }));
+    await settle(8);
+    expect(flow().querySelector("#dv-ch-computers")).toBeTruthy();
+    expect(flow().textContent).toContain("execução de comandos");
+  });
+
+  test("Maestri pairs by Wire on the chosen computer, then disconnects the link without unpairing the computer", async () => {
+    const state = seedState({ connections: [] });
+    const api = createFakeApi(state);
+    const computers = [{ id: MAC, label: "Studio" }];
+    const link = { id: "wire", machineId: MAC, label: "Studio" };
+    const writes: unknown[] = [];
+    let connected = false;
+    api.code.maestri = async () => ({ computers, links: connected ? [link] : [] });
+    api.code.pairMaestri = async (_org, data) => {
+      writes.push(data);
+      connected = true;
+    };
+    api.code.forgetMaestri = async (_org, id) => {
+      writes.push(id);
+      connected = false;
+    };
+    const { store } = await open(state, api);
+    const detail = await openService(store, "Maestri");
+    await click(within(detail).getByRole("button", { name: "Conectar Maestri" }));
+    await settle(5);
+    expect(flow().textContent).toContain("Studio");
+    expect(flow().textContent).toContain("Settings → Wire");
+    const code = within(flow()).getByRole("group", { name: "Código de pareamento" });
+    const connect = () => within(flow()).getByRole("button", { name: "Conectar" });
+    expect(connect().hasAttribute("disabled")).toBe(true);
+    await type(within(code).getByRole("textbox", { name: "Dígito 1 de 6" }), "010203");
+    await click(connect());
+    await settle(6);
+    expect(writes).toEqual([{ machineId: MAC, code: "010203", port: 7434 }]);
+    const linked = await openService(store, "Maestri");
+    expect(linked.textContent).toContain("Studio");
+    expect(linked.textContent).toContain("Use o Maestri");
+    await click(within(linked).getByRole("button", { name: "Gerenciar conexão" }));
+    await settle(4);
+    expect(flow().textContent).toContain("Desconectar o Maestri em Studio?");
+    await click(within(flow()).getByRole("button", { name: "Cancelar" }));
+    await settle(5);
+    await toSettings();
+    await click(within(connectionLine("Maestri")).getByRole("button"));
+    await settle(5);
+    await click(within(flow()).getByRole("button", { name: "Desconectar" }));
+    await settle(6);
+    expect(writes[1]).toBe(link.id);
+    expect(connectedNames()).not.toContain("Maestri");
+  });
+
+  test("Maestri requires the Tailscale key and never echoes a rejected pairing code", async () => {
+    const state = seedState({ connections: [] });
+    const api = createFakeApi(state);
+    const writes: unknown[] = [];
+    api.code.maestri = async () => ({ computers: [{ id: MAC, label: "Studio" }], links: [] });
+    api.code.pairMaestri = async (_org, data) => {
+      writes.push(data);
+      throw new ApiError(400, "maestri.invalid_code", "Private Wire response");
+    };
+    const { store } = await open(state, api);
+    const detail = await openService(store, "Maestri");
+    await click(within(detail).getByRole("button", { name: "Conectar Maestri" }));
+    await settle(5);
+    const form = within(flow());
+    const connect = () => form.getByRole("button", { name: "Conectar" });
+    const firstDigit = () => form.getByRole("textbox", { name: "Dígito 1 de 6" }) as HTMLInputElement;
+    await type(firstDigit(), "010203");
+    await click(form.getByText("Configurações avançadas"));
+    await settle(2);
+    await type(form.getByLabelText("Endereço IPv4 do Tailscale (opcional)"), "100.65.0.42");
+    await type(form.getByLabelText("Porta"), "8456");
+    await click(connect());
+    expect(writes).toHaveLength(0);
+    expect(flow().textContent).toContain("Confira o IP do Tailscale");
+    const securityKey = Array(32).fill("AB").join(":");
+    const keyField = form.getByLabelText("Chave de segurança");
+    expect(keyField.getAttribute("type")).toBe("password");
+    expect(keyField.getAttribute("data-1p-ignore")).not.toBeNull();
+    await type(keyField, securityKey);
+    await click(connect());
+    await settle(5);
+    expect(writes).toEqual([{ machineId: MAC, code: "010203", port: 8456, host: "100.65.0.42", securityKey }]);
+    expect(flow().textContent).toContain("Confira os seis números");
+    expect(flow().textContent).not.toContain("Private Wire response");
+    expect(firstDigit().value).toBe("");
   });
 
   test("a renamed T3 Code account opens in place and an expired one has no connected check", async () => {
@@ -805,10 +899,12 @@ describe("the app store: a dialog", () => {
       "Google Drive",
       "Stripe",
     ]);
+    expect(line(store, "Zapier").querySelector(".store-state")?.textContent).toBe("Conectado");
+    // A growing Development shelf only shows four apps on the front page.
+    await click(tab(store, "Desenvolvimento"));
     const github = line(store, "GitHub");
     expect(within(github).getByRole("button", { name: "GitHub, conectado" })).toBeTruthy();
     expect(github.querySelector(".store-state")?.textContent).toBe("Conectado");
-    expect(line(store, "Zapier").querySelector(".store-state")?.textContent).toBe("Conectado");
     const detail = await openService(store, "GitHub");
     expect(detail.querySelector(".ac-dialog__desc .store-state")?.textContent).toBe("Conectado");
     // A catalog connector has one account: connected, it signs in again.

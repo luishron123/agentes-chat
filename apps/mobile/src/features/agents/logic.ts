@@ -24,7 +24,7 @@ import { can } from "@agenteschat/client/lib/permissions";
 import { planMeterText, usageShown } from "@agenteschat/client/lib/plan-usage";
 import { isOutOfOffice } from "@agenteschat/client/lib/presence";
 import { type ChangeState, changeState, removalOf, reviewWords } from "@agenteschat/client/lib/proposals";
-import { isAuto, providerLabel } from "@agenteschat/client/lib/providers";
+import { isAuto, makerName } from "@agenteschat/client/lib/providers";
 import { splitPinned } from "@agenteschat/client/lib/sidebar-view";
 import { breaksAfterAt } from "@agenteschat/client/lib/text";
 import { type WorkItem, workByAgent } from "@agenteschat/client/lib/working";
@@ -595,8 +595,8 @@ export const othersPersonalOf = (access: AgentAccess | null | undefined, me: str
 export function modelRow(t: TFunction, brain: AgentBrainLine | undefined, apiModel: string) {
   // Only Automático carries a maker. `apiModel` may already be that maker's name (`apiModelName`): the note says
   // Automático itself, never "Claude · Claude".
-  if (brain?.kind === "model" && brain.maker)
-    return { value: providerLabel(brain.maker), valueNote: t("brain.auto.label") };
+  const maker = brain?.kind === "model" ? makerName(brain.maker) : null;
+  if (maker) return { value: maker, valueNote: t("brain.auto.label") };
   if (!brain || brain.kind === "model") return { value: apiModel, valueNote: t("brain.foot.api") };
   return {
     value: isAuto(brain.model) ? t("brain.auto.label") : (brain.model ?? apiModel),

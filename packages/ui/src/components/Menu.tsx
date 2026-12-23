@@ -6,6 +6,7 @@ import { PHONE_QUERY, useMatchMedia, useSideWithRoom } from "../hooks/useMatchMe
 import { useOpenFrom } from "../hooks/useOpenFrom";
 import { usePullToFit } from "../hooks/usePullToFit";
 import { Icon, type IconName } from "../icons/Icon";
+import { pointIn } from "../rect";
 import { Button } from "./Button";
 import { useKitWords } from "./KitWords";
 import { ScrollArea } from "./ScrollArea";
@@ -579,7 +580,7 @@ export function MenuAt({
   align = "start",
   children,
 }: {
-  at: { x: number; y: number; width?: number; height?: number; owner?: Element };
+  at: { x: number; y: number; width?: number; height?: number };
   onClose: () => void;
   follows?: boolean;
   label?: string;
@@ -594,10 +595,13 @@ export function MenuAt({
   useEffect(() => {
     const close = () => onClose();
     const onScroll = (e: Event) => {
-      // Scrolling a long menu itself keeps it open.
-      if (e.target instanceof Element && e.target.closest(".ac-menu--at")) return;
-      // A sidebar, preview or background chat can scroll while this menu takes focus.
-      if (at.owner && e.target instanceof Element && !e.target.contains(at.owner)) return;
+      // Scrolling a long menu itself keeps it open, and so does a box scrolling elsewhere (a call's captions or a chat
+      // following its newest line): only what moves the point it was opened at takes it away.
+      if (
+        e.target instanceof Element &&
+        (e.target.closest(".ac-menu--at") || !pointIn(e.target.getBoundingClientRect(), at.x, at.y))
+      )
+        return;
       onClose();
     };
     window.addEventListener("blur", close);
@@ -610,7 +614,7 @@ export function MenuAt({
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [onClose, follows, at.owner]);
+  }, [onClose, follows, at]);
   return (
     <DropdownMenu.Root open onOpenChange={(open) => !open && onClose()} modal={false}>
       <DropdownMenu.Trigger asChild>

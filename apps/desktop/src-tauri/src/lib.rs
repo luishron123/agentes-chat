@@ -36,6 +36,8 @@ mod runners;
 #[cfg(target_os = "windows")]
 mod seen;
 mod servers;
+#[cfg(target_os = "macos")]
+mod sign_in_sheet;
 #[cfg(target_os = "windows")]
 mod snap;
 mod tailscale;
@@ -894,6 +896,7 @@ pub fn run() {
             local_server::local_server_backups_set,
             local_server::local_server_restore,
             local_server::local_server_erase,
+            local_server::local_server_new_folder,
             local_server::keep_running,
             local_server::open_system_settings,
             local_server::local_server_diagnostics,
@@ -936,6 +939,7 @@ pub fn run() {
             prepare::screen_access,
             prepare::screen_request,
             prepare::disk_access,
+            prepare::accessibility_access,
             prepare::network_ask,
             prepare::privacy_open,
             prepare::setup_state_get,

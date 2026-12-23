@@ -279,7 +279,7 @@ export function fakeSteps(
 export function fakeUsageOverview(money: boolean, period: UsageOverview["period"] = "month"): UsageOverview {
   const { usage, agents: _a, monthTokens: _m, equivalentUsd: _e, ...account } = fakePlanAccount(money);
   const now = Date.now();
-  // The phone pictures use this server too. Only the current month has days left to project.
+  // Only the current month has days left to project.
   const dayMs = 86_400_000;
   const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   const at = new Date(now);
@@ -687,7 +687,7 @@ export interface FakeState {
   /** Its `params`: the provider's name and words. */
   keyRefusalParams?: Record<string, unknown>;
   /** What an endpoint lists (ADR 0146); absent: nothing. */
-  endpointList?: { baseURL: string; models: { id: string }[]; error?: string };
+  endpointList?: { baseURL: string; models: { id: string; images?: boolean }[]; error?: string };
   /** The coding plans' models as the server read them from their makers' lists; absent: an older server. */
   planModels?: Partial<Record<string, readonly PlanModel[]>>;
   /** Each model's test result when an endpoint is saved; absent: `ok`. */
@@ -947,6 +947,8 @@ export interface FakeState {
   deletionError?: ApiError;
   /** Make `orgs.deletionCode` and `account.deletionCode` fail with this error (`reauth.code_wait`…). */
   codeError?: ApiError;
+  /** Make `account.addPassword` fail with this error (`reauth.sign_in`…). */
+  addPasswordError?: ApiError;
   /** What `account.changeEmail` answers without a code; unset: a code goes to my address first (`code`). */
   emailChange?: EmailChange;
   /** Make `account.changeEmail` fail with this error (`email.held`, `reauth.code_wrong`…). */
@@ -2226,6 +2228,7 @@ export function createFakeHttpApi(state: FakeState): Omit<HttpApi, FakedParts> {
       },
       addPassword: async (password) => {
         log("account.addPassword", { password });
+        if (state.addPasswordError) throw state.addPasswordError;
         if (state.me) state.me.user.hasPassword = true;
       },
       signIns: async () => ({ providers: state.signIns ?? [] }),
@@ -5745,6 +5748,10 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
       },
     },
     missions,
+    threadFollows: {
+      follow: (orgId, threadId) => threads.setFollowing(orgId, threadId, true),
+      unfollow: (orgId, threadId) => threads.setFollowing(orgId, threadId, false),
+    },
     skills: createFakeSkills(
       ctx,
       (method, ...args) => state.calls.push({ method, args }),
@@ -6027,6 +6034,9 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
     calls: createFakeCalls(state, (method, ...args) => state.calls.push({ method, args })),
     // Code sessions (ADR 0215): none in these tests.
     code: {
+      maestri: async () => ({ computers: [], links: [] }),
+      pairMaestri: async () => {},
+      forgetMaestri: async () => {},
       conversationTasks: async () => [],
       task: async () => {
         throw new Error("no external coding task");
@@ -6185,6 +6195,24 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
   // unless a test's `setAiAccounts` gave one. Permissions start at their defaults (Gerenciar: its owner and admins,
   // Usar em agentes: as "Quem usa" was, Atender todos: the agent's owner) and keep what a test saved.
   const permissionsSaved = new Map<string, AccountPermissions>();
+  // Who thinks with each account, as the server lists it from then on.
+  const putOn = (agentId: string, accountId: string | null | undefined) =>
+    machines.putOn({ id: agentId, name: state.agents.find((a) => a.id === agentId)?.name ?? "" }, accountId ?? null);
+  const seededBrain = client.agents.setBrain;
+  client.agents.setBrain = async (...args) => {
+    const next = await seededBrain(...args);
+    putOn(args[1], next.brain === "model" ? null : next.account);
+    return next;
+  };
+  const seededSetup = client.agents.applySetup;
+  client.agents.applySetup = async (orgId, input) => {
+    const results = await seededSetup(orgId, input);
+    if (input.preview) return results;
+    const { setup } = input;
+    for (const r of results)
+      if (r.status === "applied" && !r.keeps) putOn(r.agentId, setup.brain === "model" ? null : setup.account);
+    return results;
+  };
   const seededPermissions = client.machines.setAccountPermissions;
   client.machines.setAccountPermissions = async (orgId, accountId, input) => {
     const saved = await seededPermissions(orgId, accountId, input);
@@ -6194,8 +6222,12 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
   };
   const seededAi = client.machines.aiAccounts;
   client.machines.aiAccounts = async (...args) => {
-    const view = await seededAi(...args);
-    if (view.hub) return view;
+    const answer = await seededAi(...args);
+    if (answer.hub) return answer;
+    // As the server's, who uses each account by id too (a test names them).
+    const idOf = (name: string) => state.agents.find((x) => x.name === name)?.id ?? [];
+    const accounts = answer.accounts.map((a) => ({ ...a, usedByIds: a.usedByIds ?? a.usedBy.flatMap(idOf) }));
+    const view = { ...answer, accounts };
     const nobody = { userIds: [], roleIds: [] };
     const { groups, keyFallback, canConfigure } = await client.machines.accountOrder(args[0]);
     return {
@@ -6237,6 +6269,7 @@ export function createFakeApi(state: FakeState = seedState(), options: { seed?: 
             label: c.label,
             keyHint: c.keyHint,
             isDefault: c.id === (state.defaultCredentialId ?? null),
+            ...(c.usedBy ? { usedBy: c.usedBy } : {}),
             ...(c.endpoint ? { endpoint: c.endpoint } : {}),
           })),
         order: groups,

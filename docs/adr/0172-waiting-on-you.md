@@ -78,6 +78,12 @@ the work it belongs to.
   anywhere else, and on the phone, a request whose card is a message opens at that message, in its thread or its
   conversation (`waitingOpen`), never on its kind's own page.
 
+## Addendum (2026-12-16). Help on a screen lights a thread
+
+A thread whose reply is the card of an agent's pending request for help on its screen (`browser_ask_person`, nobody
+in control yet) needs whom it asked (whom its inbox item went to: who may drive that screen), as a question or an
+approval there does. Its line under the root, its chip and the Threads page's "Esperando você" say so.
+
 ## Addendum (2026-12-18). Finding an agent's request from another conversation
 
 An agent can keep working while a step waits for approval inside a thread. The request appears above the composer

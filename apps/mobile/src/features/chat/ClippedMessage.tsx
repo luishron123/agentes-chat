@@ -116,8 +116,16 @@ export interface OpenedMessages {
   open: (id: string) => void;
   /** The newest message, the reader's answer (`answerIds`) and the ones that mention them: whole however long. */
   answer: (id: string) => boolean;
+  /**
+   * A press opens (or closes) something long in a row, starting where it was pressed. The list, at its end, would push
+   * the row up as it grows, its start off the screen: it stops following, so the row grows down.
+   */
+  grows: (open: boolean) => void;
 }
 export const OpenedMessagesContext = createContext<OpenedMessages | null>(null);
+
+/** `grows` of the conversation this is drawn in; nothing to tell outside one. */
+export const useRowGrows = () => useContext(OpenedMessagesContext)?.grows;
 
 /** The message whose "See more" was just tapped: its words take the screen reader's focus once they show open. */
 let focusOnOpen: string | null = null;

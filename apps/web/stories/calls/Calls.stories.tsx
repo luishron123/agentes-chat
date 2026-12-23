@@ -340,6 +340,26 @@ export const CaptionsLong: StoryObj = screen(ENG, {
   },
 });
 
+/** The captions dragged as tall as they go (End on their top edge), Maya and Walter talking at once: each their own run. */
+export const CaptionsTall: StoryObj = screen(ENG, {
+  state: standup({
+    ...speaking,
+    captions: longTalk.map((text, i) => ({
+      id: `tall-${i}`,
+      speaker: i < longTalk.length / 2 ? "u:u-maya" : "u:u-walter",
+      text,
+      final: i < longTalk.length - 1,
+      lang: "en",
+    })),
+  }),
+  play: async () => {
+    await press("Join");
+    await press("Captions");
+    (await onPage(".call-captions-grip")).focus();
+    await userEvent.keyboard("{End}");
+  },
+});
+
 /** The month's voice time is used up: the muted mark on each agent, with why and when it comes back. */
 export const VoiceCapped: StoryObj = screen(ENG, {
   state: standup({ capped: true }),
@@ -499,6 +519,13 @@ const joao: CallView["participants"] = [{ kind: "person", id: "u-joao", state: "
 /** In the call, and on a phone the sidebar's drawer open: the tree under #eng hangs from the taller row's icon there too. */
 const joinWithDrawer = async () => {
   await press("Join");
+  await openNav();
+};
+
+/** Joins (which opens the call's page, whose bar has every control), then reads #general: the sidebar's card shows. */
+const joinAwayWithDrawer = async (context: unknown) => {
+  await press("Join");
+  await goTo(context as never, `/org/${ORG_ID}/c/${GENERAL_ID}`);
   await openNav();
 };
 
@@ -769,6 +796,22 @@ export const CallPagePeople: StoryObj = screen(ENG, {
   play: async () => {
     await press("Join");
     await press("People");
+  },
+});
+
+/** Five in the call: two rows, the last one's tiles centred under the first's. */
+export const CallPageFive: StoryObj = screen(ENG, {
+  state: standup({}, [{ kind: "person", id: "u-joao", state: "in", voice: null }]),
+  play: async () => press("Join"),
+});
+
+/** View profile on Ada's tile: her page in the column beside the call, mute and leave still in reach. */
+export const CallPageProfile: StoryObj = screen(ENG, {
+  state: standup(),
+  play: async () => {
+    await press("Join");
+    await openMenu("Actions for Ada");
+    await press("View profile", "menuitem");
   },
 });
 
@@ -1207,8 +1250,8 @@ export const VoicePanel: StoryObj = screen(ENG, {
 /** In the call, the microphone's chevron: its devices, the system's first. */
 export const VoicePanelDevices: StoryObj = screen(ENG, {
   state: standup(),
-  play: async () => {
-    await joinWithDrawer();
+  play: async (context) => {
+    await joinAwayWithDrawer(context);
     await openMenu("Microphone options");
   },
 });
@@ -1216,21 +1259,21 @@ export const VoicePanelDevices: StoryObj = screen(ENG, {
 /** Joining: Connecting… over the person, its bars unlit, the camera and the screen waiting. */
 export const VoicePanelConnecting: StoryObj = screen(ENG, {
   state: standup({ hang: true }),
-  play: joinWithDrawer,
+  play: joinAwayWithDrawer,
 });
 
 /** In the call: Connected with three bars (42 ms round trip), the channel's name that opens it, Leave, the camera and the
  * screen; "In a call" under the person's name. */
 export const VoicePanelConnected: StoryObj = screen(ENG, {
   state: standup(speaking),
-  play: joinWithDrawer,
+  play: joinAwayWithDrawer,
 });
 
 /** Deafened in the call: the headphones and the microphone struck through in red; a slow connection's two bars. */
 export const VoicePanelDeafened: StoryObj = screen(ENG, {
   state: standup({ ...speaking, rtt: 220 }),
-  play: async () => {
-    await joinWithDrawer();
+  play: async (context) => {
+    await joinAwayWithDrawer(context);
     await press("Mute what you hear");
   },
 });
@@ -1243,5 +1286,5 @@ export const VoicePanelLongNames: StoryObj = screen(ENG, {
     if (eng) eng.name = "engineering-platform-reliability-and-incident-review";
     return standup(speaking)(s);
   },
-  play: joinWithDrawer,
+  play: joinAwayWithDrawer,
 });

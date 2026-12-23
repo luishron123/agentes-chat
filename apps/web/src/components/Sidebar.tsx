@@ -188,6 +188,7 @@ import { SidebarGrip } from "./SidebarGrip";
 import { ListLines, RowLabel, RowName } from "./SidebarLines";
 import { sectionName, useSectionOrder } from "./SidebarOrder";
 import { SIDEBAR_TOOLS, SidebarSetupDialog, ToolList } from "./SidebarSetup";
+import { SidebarUnreadHint } from "./SidebarUnreadHint";
 import { MenuSky, SidebarHorizon, WorkspaceSky } from "./Sky";
 import { SetStatusDialog, useSaveStatus } from "./StatusDialog";
 import { closeTabletSidebar, NEW_CHANNEL_EVENT, TABLET_QUERY, useSidebarCollapsed } from "./sidebar-state";
@@ -1067,6 +1068,7 @@ export const Sidebar = memo(function Sidebar() {
               .map((id) => sectionOrder.block(id, personalBlocks[id], !rail))
           : teamList}
       </div>
+      <SidebarUnreadHint listRef={navRef} />
 
       {/* A personal workspace's end (ADR 0159): one More, holding Início, Go to and every tool not in sight; on the rail,
           Help under it. */}
@@ -1573,8 +1575,9 @@ function useChannelSections({
   };
 
   const row = (c: Channel, opts: { top?: boolean; favorite?: HTMLAttributes<HTMLAnchorElement> } = {}) => {
-    // The usual marks: something new makes the row bold (a pill on its left edge) with no count; only a mention of me
-    // gets the red one. Muted, it rests dim whatever comes, but a mention still shows.
+    // The usual marks: something new makes the row bold (a pill on its left edge) with no count; only what is for me
+    // (a mention of me, a reply in a thread I follow: `mentionCount`) gets the red one. Muted, it rests dim whatever
+    // comes, but what is for me still shows.
     const unread = looksUnread(c);
     const mentions = c.mentionCount ?? 0;
     const outer = { "data-channel-row": c.id, ...arrivalProps(arrived, c.id) };
@@ -2433,8 +2436,8 @@ function useFaceCount(count: number) {
 }
 
 /**
- * The number on a row: in red what calls on me (a DM's unread messages, mentions of me in a channel), as Discord
- * counts; a channel's other unread messages in the kit's neutral count (`quiet`).
+ * The number on a row: in red what calls on me (a DM's unread messages; in a channel, mentions of me and replies in
+ * threads I follow), as Discord counts; elsewhere other unread in the kit's neutral count (`quiet`).
  */
 export function UnreadCount({
   count,
@@ -2448,7 +2451,7 @@ export function UnreadCount({
   const { t } = useTranslation();
   const props = {
     role: "img",
-    "aria-label": t(mentions ? "shell.unreadMentions" : "shell.unread", { count }),
+    "aria-label": t(mentions ? "shell.unreadForYou" : "shell.unread", { count }),
     children: badgeCount(count),
   };
   return quiet ? (

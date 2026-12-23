@@ -198,7 +198,7 @@ export const codingDestinations = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     agentId: uuid().notNull(),
     provider: text().$type<CodingAppId>().notNull(),
-    /** An authorized workspace MCP connection or a computer. */
+    /** An authorized workspace MCP connection, computer or coding app pairing. */
     targetId: uuid().notNull(),
     projectId: text(),
   },

@@ -23,6 +23,7 @@ import { registerOperatorAccess } from "./access";
 import { registerOperatorAnalytics } from "./analytics";
 import { registerOperatorCaptcha } from "./captcha";
 import { registerOperatorClaudeAuth } from "./claude-auth";
+import { registerOperatorClis } from "./clis";
 import { registerOperatorDbHealth } from "./db-health";
 import { registerOperatorEvents } from "./events";
 import { registerOperatorHosts } from "./hosts";
@@ -135,6 +136,7 @@ export function createOperatorApp(deps: OperatorDeps, token: string, readToken?:
   registerOperatorReveal(api, deps);
   registerOperatorHosts(api, deps);
   registerOperatorDbHealth(api, deps);
+  registerOperatorClis(api, deps);
   api.doc31("/openapi.json", {
     openapi: "3.1.0",
     info: {

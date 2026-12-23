@@ -1,4 +1,17 @@
-import { and, count, type Database, type Executor, eq, gt, gte, isNotNull, isNull, schema, sql } from "@agenteschat/db";
+import {
+  and,
+  count,
+  type Database,
+  type Executor,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  isNull,
+  ne,
+  schema,
+  sql,
+} from "@agenteschat/db";
 import { enqueueMemberContacts } from "./account-contacts";
 import { caches } from "./cache";
 import { ConflictError } from "./errors";
@@ -54,6 +67,7 @@ const {
   organizations,
   organizationMembers,
   artifactVersions,
+  fileUploads,
   skillFiles,
   usageRecords,
   liveAssets,
@@ -256,19 +270,30 @@ export async function storageUsage(
   return { usedBytes: stored.platformBytes, uploadBytes24h: day };
 }
 
+/** What files on their way in parts will take of this server's storage (ADR 0328): their room is theirs already. */
+async function uploadsUnderWay(db: Executor, orgId: string) {
+  const [row] = await db
+    .select({ bytes: sql<string>`coalesce(sum(${fileUploads.size}), 0)` })
+    .from(fileUploads)
+    .where(and(eq(fileUploads.orgId, orgId), ne(fileUploads.status, "done"), isNull(fileUploads.storageConfigId)));
+  return Number(row?.bytes ?? 0);
+}
+
 /**
  * Refuses writing `incoming` more bytes to this server's storage past the workspace's limits, before anything is
  * written: `storage.full` or `storage.daily_full` (409), in words an agent can pass on. Its callers skip it for a
  * workspace's own bucket. `daily: false` for files that come back rather than arrive (out of the trash, or copied
  * back from the workspace's own bucket): they keep the day they were first written, so the day never counts them.
  * ponytail: the sums are read without a lock, so uploads at the same moment can pass the line together by at most
- * their own sizes (each at most 256 MB); a lock would serialize every upload of a workspace.
+ * their own sizes (each at most 256 MB). An upload in parts, which may be far bigger, takes one (`startFileUpload`).
  */
 export async function assertStorageRoom(db: Executor, orgId: string, incoming: number, { daily = true } = {}) {
   const { storageBytes, uploadBytesPerDay } = await getOrgLimits(db, orgId);
   const perDay = daily ? uploadBytesPerDay : null;
   if (storageBytes === null && perDay === null) return;
-  const { usedBytes, uploadBytes24h } = await storageUsage(db, orgId);
+  const [usage, coming] = await Promise.all([storageUsage(db, orgId), uploadsUnderWay(db, orgId)]);
+  const usedBytes = usage.usedBytes + coming;
+  const uploadBytes24h = usage.uploadBytes24h + coming;
   if (storageBytes !== null && usedBytes + incoming > storageBytes) {
     throw new ConflictError(
       `The workspace's file storage is full (${formatBytes(usedBytes)} of ${formatBytes(storageBytes)}): nothing was saved. Tell the person who asked: an admin can free space or raise the limit.`,

@@ -184,7 +184,7 @@ export const agentRuns = pgTable(
      * analytics read it without decompressing the transcript; null on runs that ended before it existed.
      */
     profiles: jsonb().$type<unknown[]>(),
-    /** Model calls made so far (capped by AGENT_MAX_TOOL_TURNS, raised by it each time the run went on by itself). */
+    /** Model calls made so far (no cap: a run found stuck ends at its `stuck.endAt`). */
     turns: integer().notNull().default(0),
     /**
      * People's messages for this run that arrived while it was active (one
@@ -211,6 +211,11 @@ export const agentRuns = pgTable(
     browserProfileId: uuid(),
     browserProfileOwn: boolean(),
     browserProfileTurnAt: timestamp({ withTimezone: true }),
+    /**
+     * Another computer whose browser this run uses (`computer` on `browser_open` and `browser_do`), once the device
+     * check let it; null for the agent's own. A computer removed since makes the browser say so.
+     */
+    browserMachineId: uuid(),
     /** Bumped by the worker while it executes the run; a stale one means the worker died (recovered on boot). */
     heartbeatAt: timestamp({ withTimezone: true }),
     /**
@@ -272,7 +277,7 @@ export const agentRuns = pgTable(
     // The operator's work analytics read every workspace's runs in a range of dates.
     index().on(t.createdAt),
     index().on(t.issueId, t.createdAt),
-    // A stretch's runs, counted before an agent starts another (`stretchStop`).
+    // A stretch's runs, read by their stretch (`consultations.ts`).
     index().on(t.orgId, t.stretchId).where(sql`${t.stretchId} is not null`),
     // A computer brain's session's runs (`resolveBrain`, a cut tool call read back from an earlier run).
     index().on(t.orgId, t.brainSessionId).where(sql`${t.brainSessionId} is not null`),
@@ -440,6 +445,11 @@ export const agentRunSteps = pgTable(
     index("agent_run_steps_tool_calls_idx").on(t.orgId, t.createdAt).where(sql`${t.kind} = 'tool_call'`).concurrently(),
     // The task list's count of a run's tool calls and its latest one, without reading the run's other steps.
     index("agent_run_steps_tool_call_run_idx").on(t.runId, t.seq).where(sql`${t.kind} = 'tool_call'`),
+    // A computer brain's own calls by run (`cliWorkSql`), for the search of an agent's past work. Built concurrently.
+    index("agent_run_steps_cli_tool_run_idx")
+      .on(t.runId)
+      .where(sql`${t.kind} = 'context' and ${t.data} ? 'cliTool'`)
+      .concurrently(),
   ],
 );
 
@@ -1393,6 +1403,7 @@ export const machineTasks = pgTable(
     index().on(t.orgId, t.agentId, t.createdAt),
     index().on(t.orgId, t.channelId, t.threadRootId),
     index().on(t.missionId),
+    index().on(t.runId).where(sql`${t.runId} is not null`),
     // One live task per mission session: two resumes of the same session never run at once (ADR 0029).
     uniqueIndex("machine_tasks_live_session")
       .on(t.missionId, t.sessionId)
@@ -1435,6 +1446,7 @@ export const machineHolds = pgTable(
     foreignKey({ columns: [t.orgId, t.agentId], foreignColumns: [agents.orgId, agents.id] }).onDelete("cascade"),
     index().on(t.orgId, t.agentId, t.createdAt),
     index().on(t.machineId).where(sql`${t.endedAt} is null`),
+    index().on(t.runId).where(sql`${t.runId} is not null`),
   ],
 );
 
@@ -1480,6 +1492,7 @@ export const machineAccessRequests = pgTable(
     foreignKey({ columns: [t.orgId, t.agentId], foreignColumns: [agents.orgId, agents.id] }).onDelete("cascade"),
     index().on(t.machineId, t.status),
     index().on(t.orgId, t.agentId, t.createdAt),
+    index().on(t.runId).where(sql`${t.runId} is not null`),
   ],
 );
 

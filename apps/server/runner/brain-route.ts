@@ -67,6 +67,12 @@ export function claudeRouteArgs(o: { systemFile: string; schema: Record<string, 
   ];
 }
 
+/**
+ * `codex exec` ends by sending its usage analytics and exits only once they were answered (two requests one after the
+ * other on codex-cli 0.172.0, up to 25 s): a finished answer would wait for them. Codex's own setting for them, off.
+ */
+export const CODEX_EXEC_NO_ANALYTICS = "analytics.enabled=false";
+
 /** Codex features a route turns off: it reads and answers, nothing else. */
 export const CODEX_ROUTE_OFF = [
   "shell_tool",
@@ -95,6 +101,8 @@ export function codexRouteArgs(o: { model: string; schemaFile: string; lastFile:
     o.model,
     "-c",
     'model_reasoning_effort="low"',
+    "-c",
+    CODEX_EXEC_NO_ANALYTICS,
     ...CODEX_ROUTE_OFF.flatMap((feature) => ["--disable", feature]),
     "--output-schema",
     o.schemaFile,
@@ -263,9 +271,14 @@ export async function reclaimIdleCli(
   claude: IdleClis,
   codex: IdleClis,
   spare?: string,
+  count = 1,
   acp?: IdleClis,
 ): Promise<boolean> {
-  if (claude.idleCandidate(spare)?.spare === false) return claude.reclaimIdle(spare);
+  const closing: Promise<boolean>[] = [];
+  // `reclaimIdle` takes its CLI out before it waits for the exit, so the next look finds another (`count` at most).
+  while (closing.length < count && claude.idleCandidate(spare)?.spare === false)
+    closing.push(claude.reclaimIdle(spare));
+  if (closing.length > 0) return (await Promise.all(closing)).includes(true);
   return (await codex.reclaimIdle()) || (await acp?.reclaimIdle(spare)) || claude.reclaimIdle(spare);
 }
 

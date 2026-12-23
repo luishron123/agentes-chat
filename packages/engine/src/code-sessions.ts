@@ -73,6 +73,7 @@ import { codeRunning } from "./sandbox";
 import { insertOriginRange } from "./threads";
 import { quotedUntrusted } from "./untrusted";
 import { withoutTrailingSlashes } from "./url-text";
+import { within } from "./within";
 
 /*
  * Code sessions (ADR 0215): a request worked on in its own git worktree on the agent's computer. The session's
@@ -2178,19 +2179,6 @@ export const RESUME_GIT_MS = 5_000;
 const RESUME_ANSWER_MS = 4_000;
 /** The agent's own last lines of work it reads there, at most. */
 const RESUME_STEPS = 6;
-
-/** `work`'s answer, or null once `ms` went by (it may still finish: its answer is dropped). */
-async function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms);
-  });
-  try {
-    return await Promise.race([work, late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** The session's git read now for "Where you left off": null when it failed or took past `RESUME_GIT_MS`. */
 function resumeGit(db: Database, hub: Pick<MachineCaller, "call">, row: CodeSessionRow): Promise<CodeGitState | null> {

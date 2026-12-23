@@ -340,6 +340,8 @@ export interface ArtifactDeps {
   db: Database;
   blobs: BlobStoreResolver;
   pubsub?: PubSub;
+  /** The largest file taken (`MAX_FILE_MB`); absent: what one request takes. */
+  maxFileBytes?: number;
   /** Speech to text, for the words of an audio file an agent opens (`fileForModel`); absent: none on this server. */
   speech?: () => SpeechEngine[];
 }
@@ -366,7 +368,7 @@ export const ARTIFACT_LIMITS = {
   tableBytes: 5_000_000,
   diffFiles: 500,
   diffBytes: 2_000_000,
-  /** One `file` version (ADR 0025). */
+  /** One `file` version in one request or whole in memory (ADR 0025); in parts, up to `maxFileBytes` (ADR 0328). */
   fileBytes: DRIVE_FILE_BYTES,
   fileNameChars: 255,
   /** `file` versions whose text `read_artifact` and the app get (UTF-8 text files only). */
@@ -1534,7 +1536,7 @@ async function agentRefusal(
   );
 }
 
-async function readable(deps: ArtifactDeps, actor: ArtifactActor, orgId: string, id: string) {
+async function readable(deps: Pick<ArtifactDeps, "db">, actor: ArtifactActor, orgId: string, id: string) {
   await requireMember(deps.db, actor, orgId);
   const a = await loadArtifact(deps.db, orgId, id);
   if (a && (await canRead(deps.db, actor, orgId, a))) return a;
@@ -1545,7 +1547,7 @@ async function readable(deps: ArtifactDeps, actor: ArtifactActor, orgId: string,
 
 /** Publishing requires the same authority as changing access. An agent must also see it in this run. */
 export async function publicLinkFile(
-  deps: ArtifactDeps,
+  deps: Pick<ArtifactDeps, "db">,
   orgId: string,
   userId: string,
   id: string,
@@ -1601,7 +1603,8 @@ interface Stored {
   fileName?: string | null;
 }
 
-type WrittenBlob = Awaited<ReturnType<typeof writeBlob>>;
+/** An object in the workspace's store, as a version records it. */
+export type WrittenBlob = Awaited<ReturnType<typeof writeBlob>>;
 
 async function writeBlob(deps: ArtifactDeps, orgId: string, artifactId: string, version: number, stored: Stored) {
   const location = await deps.blobs.forOrg(orgId);
@@ -1792,6 +1795,8 @@ export async function insertVersion(
     excerpt: string;
     note?: string | null;
     title?: string;
+    /** Bytes already in the store (uploaded in parts, ADR 0328): nothing is written. */
+    written?: WrittenBlob;
     /** More rows in the same transaction (a live file's checkpoint mark, ADR 0196 §7). */
     inTx?: (tx: Executor) => Promise<void>;
   },
@@ -1799,7 +1804,7 @@ export async function insertVersion(
   const { db } = deps;
   const artifactId = current.id;
   const version = current.currentVersion + 1;
-  const blob = await writeBlob(deps, orgId, artifactId, version, input.stored);
+  const blob = input.written ?? (await writeBlob(deps, orgId, artifactId, version, input.stored));
   const author = authorOf(actor);
   const title = input.title?.trim().slice(0, ARTIFACT_LIMITS.titleChars) || current.title;
   const note = input.note?.trim().slice(0, 500) || null;
@@ -2006,27 +2011,57 @@ export async function updateArtifact(
   return detail(artifact, version, content);
 }
 
+/** Refuses a file over `max` bytes. */
+export function assertFileSize(size: number, max: number) {
+  if (size <= max) return;
+  const maxMb = Math.floor(max / 1024 / 1024);
+  throw new ValidationError(`the file is too large (max ${maxMb} MB)`, "artifact.file_too_large", { maxMb });
+}
+
+/** The type a font is stored as, once read (ADR 0220 §2): one the server can't read never reaches the Drive as a font. */
+export function fontTypeOf(bytes: Uint8Array): string | null {
+  const font = sniffFont(bytes);
+  if (!font) return null;
+  try {
+    readFont(bytes);
+  } catch (error) {
+    throw new ValidationError(
+      `This font can't be used: ${error instanceof FontError ? error.message : "it couldn't be read"}`,
+      "live.font_invalid",
+    );
+  }
+  return fontMediaType(font);
+}
+
+/** A file's bytes: in hand, or already in the workspace's store (uploaded in parts, ADR 0328). */
+export type FileSource = { bytes: Uint8Array; written?: undefined } | { written: WrittenBlob; bytes?: undefined };
+
 /** Checks a file's name and size and describes it (ADR 0025). */
-function fileInput(input: { name: string; bytes: Uint8Array; contentType?: string | null }) {
+function fileInput(deps: ArtifactDeps, input: { name: string; contentType?: string | null } & FileSource) {
   const name = cleanFileName(input.name);
-  if (input.bytes.byteLength > ARTIFACT_LIMITS.fileBytes) {
-    const maxMb = ARTIFACT_LIMITS.fileBytes / 1024 / 1024;
-    throw new ValidationError(`the file is too large (max ${maxMb} MB)`, "artifact.file_too_large", { maxMb });
+  if (input.written) {
+    // Checked where it was put together.
+    const stored: Stored = { body: new Uint8Array(0), contentType: input.written.contentType, fileName: name };
+    return { name, stored, written: input.written };
   }
-  // A font is checked on the way in (ADR 0220 §2): one the server can't read never reaches the Drive as a font.
-  const font = sniffFont(input.bytes);
-  if (font) {
-    try {
-      readFont(input.bytes);
-    } catch (error) {
-      throw new ValidationError(
-        `This font can't be used: ${error instanceof FontError ? error.message : "it couldn't be read"}`,
-        "live.font_invalid",
-      );
-    }
-  }
-  const contentType = font ? fontMediaType(font) : fileContentType(name, input.contentType);
+  assertFileSize(input.bytes.byteLength, Math.min(ARTIFACT_LIMITS.fileBytes, deps.maxFileBytes ?? Infinity));
+  const contentType = fontTypeOf(input.bytes) ?? fileContentType(name, input.contentType);
   return { name, stored: { body: input.bytes, contentType, fileName: name } satisfies Stored };
+}
+
+/** What a `file` version just stored reads as: a small text file's words too, read back when they aren't in hand. */
+async function savedFileContent(
+  deps: ArtifactDeps,
+  orgId: string,
+  name: string,
+  blob: WrittenBlob,
+  source: FileSource,
+) {
+  if (source.bytes) return storedFileContent(name, blob, source.bytes);
+  if (!wantsFileText({ fileName: name, contentType: blob.contentType, size: blob.size }))
+    return storedFileContent(name, blob, new Uint8Array(0));
+  const store = await deps.blobs.forConfig(orgId, blob.storageConfigId);
+  return storedFileContent(name, blob, (await store.get(blob.key))?.body ?? new Uint8Array(0));
 }
 
 /**
@@ -2038,10 +2073,11 @@ export async function createFileArtifact(
   deps: ArtifactDeps,
   actor: ArtifactActor,
   orgId: string,
-  input: {
+  input: FileSource & {
     title: string;
     name: string;
-    bytes: Uint8Array;
+    /** Its id, chosen before its bytes were stored under it. */
+    id?: string;
     contentType?: string | null;
     channelId?: string | null;
     threadId?: string | null;
@@ -2055,18 +2091,20 @@ export async function createFileArtifact(
   },
 ): Promise<ArtifactDetailView> {
   const place = await (input.byProduct ? placeNew : placeFile)(deps.db, actor, orgId, input);
-  const file = fileInput(input);
+  const file = fileInput(deps, input);
   const { artifact, blob } = await insertArtifact(deps, actor, orgId, {
     ...place,
+    id: input.id,
     kind: "file",
     untrusted: true,
     excerpt: file.name,
     stored: file.stored,
+    written: file.written,
     note: input.note,
     author: input.author,
     ...(input.inDrive === false ? { inDrive: false } : {}),
   });
-  return detail(artifact, 1, storedFileContent(file.name, blob, input.bytes));
+  return detail(artifact, 1, await savedFileContent(deps, orgId, file.name, blob, input));
 }
 
 /**
@@ -2094,27 +2132,11 @@ export async function createFileArtifactFromBlob(
   return artifact;
 }
 
-/** A new version of a `file` artifact from bytes (who may: like documents and tables). */
-export async function addFileVersion(
-  deps: ArtifactDeps,
-  actor: ArtifactActor,
-  orgId: string,
-  artifactId: string,
-  input: {
-    name: string;
-    bytes: Uint8Array;
-    contentType?: string | null;
-    note?: string | null;
-    title?: string;
-    baseVersion?: number;
-  },
-): Promise<ArtifactDetailView> {
+/** The `file` a new version of these may go to: one the actor writes, of a kind that keeps versions. */
+export async function versionedFile(deps: ArtifactDeps, actor: ArtifactActor, orgId: string, artifactId: string) {
   const current = await writable(deps, actor, orgId, artifactId);
   if (current.kind !== "file") {
     throw new ValidationError(`this artifact is a ${current.kind}, not an uploaded file`);
-  }
-  if (input.baseVersion !== undefined && input.baseVersion !== current.currentVersion) {
-    throw new ConflictError("Someone saved a newer version. Reload and try again.");
   }
   const latest = await versionRow(deps.db, current);
   if (!keepsVersions(fileContent(latest, null), current.currentVersion)) {
@@ -2123,14 +2145,44 @@ export async function addFileVersion(
       "artifact.not_versioned",
     );
   }
-  const file = fileInput(input);
+  return current;
+}
+
+/** Where a new file of these would go, or why it can't: asked before its bytes are sent (ADR 0328). */
+export const checkFilePlace = (
+  deps: ArtifactDeps,
+  actor: ArtifactActor,
+  orgId: string,
+  input: { title: string; channelId?: string | null; threadId?: string | null; folderId?: string | null },
+) => placeFile(deps.db, actor, orgId, input);
+
+/** A new version of a `file` artifact (who may: like documents and tables). */
+export async function addFileVersion(
+  deps: ArtifactDeps,
+  actor: ArtifactActor,
+  orgId: string,
+  artifactId: string,
+  input: FileSource & {
+    name: string;
+    contentType?: string | null;
+    note?: string | null;
+    title?: string;
+    baseVersion?: number;
+  },
+): Promise<ArtifactDetailView> {
+  const current = await versionedFile(deps, actor, orgId, artifactId);
+  if (input.baseVersion !== undefined && input.baseVersion !== current.currentVersion) {
+    throw new ConflictError("Someone saved a newer version. Reload and try again.");
+  }
+  const file = fileInput(deps, input);
   const { artifact, blob, version } = await insertVersion(deps, actor, orgId, current, {
     stored: file.stored,
+    written: file.written,
     excerpt: file.name,
     note: input.note,
     title: input.title,
   });
-  return detail(artifact, version, storedFileContent(file.name, blob, input.bytes));
+  return detail(artifact, version, await savedFileContent(deps, orgId, file.name, blob, input));
 }
 
 /**
@@ -2330,7 +2382,9 @@ async function versionRow(db: Database, a: ArtifactRow, version?: number) {
   return v;
 }
 
+/** A version's bytes whole: refused past what fits in memory, which only a file uploaded in parts passes. */
 async function readVersion(deps: ArtifactDeps, a: ArtifactRow, v: VersionRow) {
+  assertFileSize(v.size, ARTIFACT_LIMITS.fileBytes);
   const store = await deps.blobs.forConfig(a.orgId, v.storageConfigId);
   const object = await store.get(v.blobKey);
   if (!object) throw new NotFoundError("The stored file is missing");
@@ -2342,7 +2396,15 @@ async function contentOf(deps: ArtifactDeps, a: ArtifactRow, v: VersionRow): Pro
   if (a.kind === "file") return fileContent(v, wantsFileText(v) ? (await readVersion(deps, a, v)).body : null);
   // A live file's version is a snapshot of its document: its preview, as the head's (ADR 0196 §7).
   if (isLiveArtifactKind(a.kind)) return snapshotContent(a.kind, (await readVersion(deps, a, v)).body, v.contentType);
-  return decode(a.kind, (await readVersion(deps, a, v)).body);
+  const body = (await readVersion(deps, a, v)).body;
+  try {
+    return decode(a.kind, body);
+  } catch (err) {
+    // Bytes that no longer parse (a write a crash cut short leaves zeros) read as a missing file: a conversation's cards
+    // leave this one out instead of the whole page failing.
+    if (err instanceof SyntaxError) throw new NotFoundError("The stored file can't be read");
+    throw err;
+  }
 }
 
 /**
@@ -4315,7 +4377,8 @@ export interface StoredDownload {
 /** Uploads download as they were sent (name and type); the other stored kinds as their stored form. */
 async function storedOf(deps: ArtifactDeps, a: ArtifactRow, v: VersionRow): Promise<StoredDownload> {
   const store = await deps.blobs.forConfig(a.orgId, v.storageConfigId);
-  const where = { store, key: v.blobKey, size: v.size, sha256: v.sha256 };
+  // Its hash comes a moment after a file uploaded in parts; until then its own id tells it from any other.
+  const where = { store, key: v.blobKey, size: v.size, sha256: v.sha256 || v.id };
   if (a.kind !== "file") {
     return { ...where, contentType: v.contentType, filename: fileName(a, v.version, EXTENSIONS[a.kind]) };
   }

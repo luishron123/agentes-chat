@@ -828,17 +828,17 @@ async function linkProvenAccount(
  * Moves an active link to another workspace of its account, in place: the row stays, so its nudge settings and the
  * replies already tied to it stand. `who` says whose link it must be: the signed-in account's in the app, the sender's
  * on the surface. From the surface it is also the sender's choice of place: of their linked accounts, this link's
- * becomes the one they talk to. Checked as a new code is: a member there (`surface.no_workspace`) whose right hand may
+ * becomes the one they talk to (on `surface`, the chat surface when not given). Checked as a new code is: a member there (`surface.no_workspace`) whose right hand may
  * talk to them (`surface.no_assistant`). `surface.link_gone` when the link isn't theirs or active.
  */
 export async function switchLinkWorkspace(
   deps: LinkDeps,
-  who: { userId: string } | { externalId: string },
+  who: { userId: string } | { externalId: string; surface?: SurfaceConfig },
   linkId: string,
   orgId: string,
 ): Promise<{ link: SurfaceLinkRow; view: SurfaceLinkView }> {
   // From the surface, its own links alone; in the app, the person's link on any surface the server bridges.
-  const surfaces = "externalId" in who ? [requireSurface().id] : allSurfaces().map((s) => s.id);
+  const surfaces = "externalId" in who ? [(who.surface ?? requireSurface()).id] : allSurfaces().map((s) => s.id);
   if (surfaces.length === 0) requireSurface();
   const gone = () => new NotFoundError("This link is gone", "surface.link_gone");
   const mine = and(

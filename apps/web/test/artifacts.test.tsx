@@ -28,7 +28,7 @@ import { setMermaidRenderer } from "@/components/artifacts/Mermaid";
 import { Markdown, parseMarkdown } from "@/lib/markdown";
 import { ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
 import { hintOf, shownText } from "./hint";
-import { onScreen, renderApp, screen, settle, showIn } from "./render";
+import { renderApp, screen, settle, showIn } from "./render";
 
 const saved: { url: string; name: string }[] = [];
 const copied: string[] = [];
@@ -49,12 +49,8 @@ afterAll(() => {
   setMermaidRenderer(null);
   fileSaver.save = realSave;
 });
-/** Puts the page tiles back off screen (happy-dom's observer never answers). */
-let offScreen = () => {};
 afterEach(() => {
   cleanup();
-  offScreen();
-  offScreen = () => {};
   forgetPageUrls();
   saved.length = 0;
   copied.length = 0;
@@ -135,103 +131,52 @@ async function openChannel(before?: (api: ApiClient, a: Awaited<ReturnType<typeo
 
 const card = (title: string) => {
   const open = screen().getByRole("button", { name: `Abrir ${title}` });
-  return open.closest(".artifact-tile") as HTMLElement;
+  return open.closest(".artifact-tile, .artifact-item") as HTMLElement;
 };
 const openCard = async (title: string) => {
   await click(screen().getByRole("button", { name: `Abrir ${title}` }));
+  // The viewer loads on its first opening: on a busy machine that outlasts any fixed number of ticks.
+  const dialog = await screen().findByRole("dialog", { name: title }, { timeout: 10_000 });
   await settle(6);
-  return screen().getByRole("dialog", { name: title });
+  return dialog;
 };
 
 describe("artifact cards in the chat", () => {
-  test("one tile per kind: what it holds drawn small on top, its name with its kind and size under it", async () => {
-    offScreen = onScreen(".artifact-tile__page");
+  test("one row per kind: its icon, its name and its kind and size, and nothing of what it holds", async () => {
     await openChannel();
-    const meta = (tile: HTMLElement) => tile.querySelector(".artifact-tile__meta")?.textContent;
-    const doc = card("Relatório de incidente: checkout");
-    // A document is a live file (ADR 0200): its first page drawn small, its headings and lists as in the document,
-    // its kind alone under its name (no versions to count); no "made by" (the message says who).
-    expect(doc.querySelector(".lf-doc-mini__h")?.textContent).toBe("Incidente no checkout");
-    expect(doc.querySelector(".lf-doc-mini__p[data-list='bullet']")?.textContent).toBe("142 eventos desde ontem");
-    expect(doc.querySelector(".artifact-tile__title")?.textContent).toBe("Relatório de incidente: checkout");
-    expect(meta(doc)).toBe("Documento");
-    expect(doc.textContent).not.toContain("gerado por");
-
-    const table = card("Pedidos mais comuns nos reviews");
-    expect(meta(table)).toBe("Tabela · 4 linhas");
-    expect(within(table).getAllByRole("row")).toHaveLength(5); // header + its first rows
-    expect(table.textContent).toContain("Modo offline");
-    // A column of numbers lines up on the right; words stay on the left.
-    const [name, mentions] = Array.from(table.querySelectorAll("tbody tr:first-child td"));
-    expect([name?.className ?? "", mentions?.className]).toEqual(["", "is-num"]);
-
-    const diff = card("Corrige o checkout com carrinho vazio");
-    expect(meta(diff)).toMatch(/^2 arquivos · \+\d+ −\d+$/);
-    const first = diff.querySelector(".artifact-tile__files li") as HTMLElement;
-    expect(first.querySelector("code")?.textContent).toBe("api/checkout.ts");
-    expect(first.textContent).toContain("+4");
-    expect(first.textContent).toContain("−1");
-
-    const diagram = card("Organograma do time");
-    const img = within(diagram).getByRole("img", { name: "Diagrama: Organograma do time" });
-    expect(img.getAttribute("src")?.startsWith("data:image/svg+xml")).toBe(true);
-
-    expect(meta(diagram)).toBe("Diagrama");
-
-    const html = card("Painel de erros da semana");
-    expect(meta(html)).toBe("Página HTML");
-    // A live thumbnail: the same sandbox, a picture with no scrollbar, out of the tab order and hidden from screen readers.
-    await settle(3);
-    expect(within(html).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
-    const thumb = html.querySelector("iframe") as HTMLIFrameElement;
-    expect(thumb.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
-    expect(thumb.getAttribute("scrolling")).toBe("no");
-    expect(thumb.getAttribute("tabindex")).toBe("-1");
-    expect(thumb.getAttribute("aria-hidden")).toBe("true");
-    // Until the page says it has drawn itself the tile keeps its loading look, never the frame's blank white.
-    const tile = html.querySelector(".artifact-tile__page") as HTMLElement;
-    expect(tile.getAttribute("aria-busy")).toBe("true");
-    expect(tile.hasAttribute("data-drawn")).toBe(false);
-  });
-
-  test("a page's tile runs its page only once it nears the screen", async () => {
-    await openChannel();
-    await settle(3);
-    // Off screen (the observer hasn't said otherwise): its picture's box, no page running yet.
-    const html = card("Painel de erros da semana");
-    expect(within(html).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
-    expect(html.querySelector("iframe")).toBeNull();
-  });
-
-  test("a page's card opens it at once: the page the card read, not read again first", async () => {
-    const { api, a } = await (async () => {
-      offScreen = onScreen(".artifact-tile__page");
-      return openChannel();
-    })();
-    await settle(3);
-    // From now on reading the page never answers: the window can only show what the card already read.
-    const get = api.artifacts.get;
-    api.artifacts.get = (orgId, id, version) => (id === a.html.id ? new Promise(() => {}) : get(orgId, id, version));
-    // In a conversation it opens beside it.
-    await click(screen().getByRole("button", { name: "Abrir Painel de erros da semana" }));
-    await settle(6);
-    const frame = document.querySelector("aside.lf-side iframe") as HTMLIFrameElement;
-    expect(frame).not.toBeNull();
-    expect(frame.getAttribute("title")).toBe("Página: Painel de erros da semana");
+    const said = (title: string) => {
+      const row = card(title);
+      expect(row.className).toBe("artifact-item");
+      expect(row.querySelector(".artifact-item__name")?.textContent).toBe(title);
+      expect(row.querySelector("table, iframe, img, canvas, pre")).toBeNull();
+      return row.querySelector(".artifact-item__end")?.textContent;
+    };
+    // No versions to count, no "made by": the message says who.
+    expect(said("Relatório de incidente: checkout")).toBe("Documento");
+    expect(said("Pedidos mais comuns nos reviews")).toBe("Tabela · 4 linhas");
+    expect(said("Corrige o checkout com carrinho vazio")).toMatch(/^2 arquivos · \+\d+ −\d+$/);
+    expect(said("Organograma do time")).toBe("Diagrama");
+    expect(said("Painel de erros da semana")).toBe("Página HTML");
+    // A screen reader hears the kind as the button's description.
+    const open = screen().getByRole("button", { name: "Abrir Organograma do time" });
+    expect(document.getElementById(open.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Diagrama");
   });
 });
 
-describe("a tile's actions", () => {
-  test("Open and More sit over the cover: Open does what the cover does, More has Download and the right click's other actions", async () => {
+describe("a row's actions", () => {
+  test("Download and More take the end's place; More has every action of the right click", async () => {
     await openChannel();
     const doc = card("Relatório de incidente: checkout");
-    const acts = doc.querySelector(".artifact-tile__acts") as HTMLElement;
-    expect(within(acts).queryByRole("button", { name: "Baixar" })).toBeNull();
-    expect(within(acts).getByRole("button", { name: "Abrir" })).toBeTruthy();
-    await pick(acts, "Mais ações: Relatório de incidente: checkout", "Baixar");
+    const acts = doc.querySelector(".artifact-item__acts") as HTMLElement;
+    await click(within(acts).getByRole("button", { name: "Baixar" }));
     await settle(2);
     // A document downloads as Word (ADR 0200).
     expect(saved.at(-1)?.name).toMatch(/\.docx$/);
+    const before = saved.length;
+    // On a touch screen Download shows only here.
+    await pick(acts, "Mais ações: Relatório de incidente: checkout", "Baixar");
+    await settle(2);
+    expect(saved).toHaveLength(before + 1);
     await pick(acts, "Mais ações: Relatório de incidente: checkout", "Copiar link interno");
     await settle(2);
     expect(copied.at(-1)).toContain("/drive");
@@ -239,8 +184,7 @@ describe("a tile's actions", () => {
 });
 
 describe("a picture's tile", () => {
-  test("a card with its file's facts shows the picture's small copy as it nears the screen", async () => {
-    offScreen = onScreen(".artifact-tile__picture,.artifact-tile");
+  test("a card with its file's facts shows the picture's small copy, kept by the browser and loaded as it nears the screen", async () => {
     const state = seedState();
     const api = createFakeApi(state);
     const shot = await api.artifacts.upload(ORG_ID, new File(["png"], "tela.png", { type: "image/png" }), {
@@ -329,7 +273,7 @@ describe("a picture's tile", () => {
 });
 
 describe("an HTML file", () => {
-  test("its tile draws the page without running it; opened, it runs as an agent's page, beside the conversation or in the viewer", async () => {
+  test("its row runs nothing of the page; opened, it runs as an agent's page, beside the conversation or in the viewer", async () => {
     const state = seedState();
     const api = createFakeApi(state);
     // Past the text the server keeps with a file (40,000 characters): read from the download.
@@ -348,16 +292,9 @@ describe("an HTML file", () => {
       meta: { artifacts: [{ id: page.id, version: 1 }] },
       createdAt: new Date().toISOString(),
     });
-    // Its tile draws the page once it nears the screen.
-    offScreen = onScreen(".artifact-tile__page");
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
     await settle(8);
-    const tile = card("painel.html");
-    expect(within(tile).getByRole("img", { name: "Página interativa. Abra para ver." })).toBeTruthy();
-    // On its tile the page is drawn and nothing in it runs: a sandbox with no flags.
-    const thumb = tile.querySelector("iframe") as HTMLIFrameElement;
-    expect(thumb.getAttribute("sandbox")).toBe("");
-    expect(thumb.getAttribute("tabindex")).toBe("-1");
+    expect(card("painel.html").querySelector("iframe")).toBeNull();
 
     // Opened from the conversation, it docks beside it as an agent's page does (fork), read from the download.
     await click(screen().getByRole("button", { name: "Abrir painel.html" }));

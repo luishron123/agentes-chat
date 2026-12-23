@@ -23,7 +23,15 @@ import { agentsOnlyIn, waitSinceIn } from "./agent-work";
 import { currentHandles } from "./agents";
 import { planOnlyOwnerNameSql } from "./ai-accounts/reply";
 import { type AiStatusDeps, agentAiState } from "./ai-status";
-import { canTalkTo, isPrivateAgent, knowsPrivateAgent, speakerFor, viaAgent } from "./audience";
+import {
+  canTalkTo,
+  isPrivateAgent,
+  knowsPrivateAgent,
+  onOwnersPlanOnly,
+  speakerFor,
+  unreachableWhy,
+  viaAgent,
+} from "./audience";
 import { messagePrincipal, runAuthorityById, runChain, runPrincipal } from "./authority";
 import { routineBriefOfRun } from "./background";
 import { BRAIN_PLAN_NAMES, isComputerBrain } from "./brains/types";
@@ -69,7 +77,7 @@ import {
   usageWaitSql,
 } from "./runs";
 import { AgentHeldError, OrgDeletingError, OrgPausedError } from "./standing";
-import { MAX_HANDOFF_LINKS, refusedAtLimit, runStretchOf, stretchStop } from "./stretch";
+import { MAX_HANDOFF_LINKS, runStretchOf } from "./stretch";
 import { channelReaderSql } from "./task-access";
 import { noAgentText } from "./team";
 import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
@@ -118,8 +126,8 @@ export const CONSULTATION_KNOWN_WAIT_MS = 24 * 3600_000;
 const RESET_MARGIN_MS = 30 * 60_000;
 /**
  * Agents already in a chain before one more may be asked (a lead → a dev → a reviewer → a specialist → one more).
- * Real teams delegate three and four deep; cycles are refused anyway, and the stretch limits (`stretch.ts`: runs
- * agents start on their own, per stretch and per budget) bound what a deep chain can spend.
+ * Real teams delegate three and four deep; cycles are refused anyway, and the agents' budgets bound what a deep chain
+ * can spend.
  */
 export const MAX_CONSULTATION_CHAIN = 4;
 /**
@@ -218,7 +226,13 @@ async function reachableAgent(ctx: ToolContext, input: unknown, ai?: AiCheck, pu
     if (!routine?.creatorUserId) {
       return {
         refused: refuse(
-          `@${handle} only works with some people and doesn't take questions from other agents for anyone else, and the person you are helping isn't one of them. Tell them @${handle} isn't open to them; its owner or an admin can let them in, or turn on "Other agents can consult" on its page.`,
+          `@${handle} can't be reached: ${unreachableWhy(target, person)}. Say in your reply that @${handle} couldn't be reached and what you needed from it; ${
+            onOwnersPlanOnly(target)
+              ? "only its owner can open it to others, by giving it a plan that serves them or the workspace's AI on its page"
+              : target.consultable
+                ? "its owner or an admin can let that person in on its page"
+                : `its owner or an admin can let that person in, or turn on "Other agents can consult", on its page`
+          }.`,
         ),
       };
     }
@@ -315,9 +329,6 @@ export function createAskAgentToolSource(
           "This is already a consultation between agents: answer with what you know, without asking another agent.",
         );
       }
-      // The answering run is one more that agents start on their own (ADR 0089).
-      const atLimit = await refusedAtLimit(db, reached.run, target.id);
-      if (atLimit) return atLimit;
 
       const waitId = `${ASYNC_WAIT}${Bun.randomUUIDv7()}`;
       const consultationId = Bun.randomUUIDv7();
@@ -476,8 +487,6 @@ function createTellAgentTool(deps: { pubsub?: PubSub; ai?: AiCheck; judge?: Judg
       if (same) return same;
       const lead = await leadAlreadyOn(db, ctx, target.id);
       if (lead) return throughLead(handle, lead, target.id);
-      const atLimit = await refusedAtLimit(db, reached.run, target.id);
-      if (atLimit) return atLimit;
       let waitsForRoom = false;
       // The words this run already handed another agent: one agent does a job, the copies only tell the others.
       const copy = input.heads_up !== true && (await handedThisRun(db, ctx, body, target.id));
@@ -1610,9 +1619,6 @@ async function goOnBetween(deps: Deps, asker: AgentRun) {
         ),
       );
     if (still.length === 0) return null;
-    // Past the stretch's limits the answer goes back as it is: a held wake's card would start a run whose reply
-    // nothing waits for any more.
-    if (await stretchStop(tx, asker.orgId, runStretchOf(asker), asker.agentId)) return null;
     const written = await deliverNotice(tx, {
       orgId: asker.orgId,
       agentId: asker.agentId,
@@ -2070,7 +2076,7 @@ async function senderGoesOn(deps: Deps, asker: AgentRun, rows: AgentConsultation
 
 /**
  * What came of one hand-off, as the judge reads it: its result, why it couldn't finish, a person's stop (it stays
- * stopped), an end the people can resume with Continuar (its provider cut it off, or its step limit), or the same part
+ * stopped), an end the people can resume with Continuar (its provider cut it off), or the same part
  * failing again after it was handed again in this stretch (nothing new to do with it).
  */
 async function resultFor(db: Executor, asker: AgentRun, row: AgentConsultationRow) {
@@ -2083,10 +2089,7 @@ async function resultFor(db: Executor, asker: AgentRun, row: AgentConsultationRo
     : [];
   const stopped = target ? canceledBy(target.error) !== null && !(await stoppedToSend(db, target)) : false;
   // Continuar goes on from its end (`continuableEnd`): redoing it would race the people's own click.
-  const resumable =
-    target !== undefined &&
-    !stopped &&
-    continuableEnd(target, target.replyMessageId ? await getMessage(db, row.orgId, target.replyMessageId) : null);
+  const resumable = target !== undefined && !stopped && continuableEnd(target);
   const short = "it stopped short, and the people can resume it with Continuar where it reported";
   if (row.status === "answered" && row.answer)
     return resumable ? `${cutText(row.answer, 1500)}\n(${short})` : cutText(row.answer, 1500);
@@ -2256,7 +2259,7 @@ export async function onConsultedRunStopped(
  * its reply goes back to the conversation of the run that sent it,
  * as an `agent_note` notice, when the judge reads it as asking the sender something or giving it something to act
  * on, in any language; a bare acknowledgement ("Got it.") doesn't. With no judge, or when it fails, it goes back
- * (the stretch's limits bound what that wakes). A note with a row (`meta.consultation`) never comes here. Returns the
+ * (the depth backstop and the budgets bound what that wakes). A note with a row (`meta.consultation`) never comes here. Returns the
  * notice, if one went.
  */
 async function noteReply(

@@ -1,3 +1,4 @@
+import { NO_AI_REASONS } from "@agenteschat/engine";
 import { z } from "@hono/zod-openapi";
 
 const Iso = z.string().max(40);
@@ -25,6 +26,25 @@ export const CallParticipant = z
       description:
         "Agents only: its office group. Agents of one group whose rooms are offices sit in one office on camera; null keeps its own room.",
     }),
+    screenAsked: z.boolean().optional().openapi({
+      description: "Agents only: someone asked for its screen, so it goes before one its work opened by itself.",
+    }),
+    controlledBy: z.string().max(64).nullable().optional().openapi({
+      description: "Agents only: the person in control of its desktop from this call; null while nobody is.",
+    }),
+    ai: z
+      .object({
+        code: z.enum(["no_ai", "limit", "budget", "not_yours", "getting_ready", "offline", "failing"]),
+        reason: z.enum(NO_AI_REASONS).optional(),
+        resetsAt: Iso.optional(),
+        people: z.array(z.string().max(64)).optional(),
+      })
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "Agents only: why its AI can't answer in the call now; null while it can. `people`: the only ones it can't answer (absent: everyone).",
+      }),
   })
   .extend(CallMedia.shape)
   .openapi("CallParticipant");
@@ -51,6 +71,10 @@ export const CallView = z
       .object({ id: z.uuid(), startedAt: Iso.nullable(), state: z.enum(["starting", "recording"]) })
       .nullable()
       .openapi({ description: "The recording running now (`startedAt`: when filming began); null: none." }),
+    meetingId: z.uuid().nullable().openapi({
+      description:
+        "The call is this outside meeting (`GET /meetings/{meetingId}`), which people only watch; null: none.",
+    }),
   })
   .openapi("Call");
 
@@ -148,6 +172,7 @@ export const CallMediaRequest = z
         .nullable()
         .optional()
         .openapi({ description: "My raised hand: when it went up (ms since the epoch), null while down." }),
+      weak: z.boolean().optional().openapi({ description: "My connection has been poor for a while." }),
     }),
     z.object({ op: z.literal("agent_camera"), sessionId: SessionId, agentId: z.uuid(), on: z.boolean() }).openapi({
       description: "Turns an agent's camera on or off for everyone in the call.",
@@ -166,6 +191,7 @@ const CallTrack = z.object({
 export const CallMarks = z
   .object({
     hand: z.number().nullable().optional().openapi({ description: "When the hand went up (ms), null while down." }),
+    weak: z.boolean().optional().openapi({ description: "A person on a weak connection." }),
     quiet: z.boolean().optional().openapi({ description: "An agent stopped from speaking." }),
     screen: z.boolean().optional().openapi({ description: "An agent showing its computer's screen." }),
     camera: z.boolean().optional().openapi({ description: "An agent's camera: on unless turned off." }),

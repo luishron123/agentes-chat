@@ -293,6 +293,11 @@ describe("an approval's title", () => {
         params: { method: "deploy", owner: "acme", repo: "app" },
       }),
     ).toBe("Rodar deploy em acme/app");
+    const edit = { tool: "github_update_pull_request", title: "GitHub: update_pull_request" };
+    const body = { owner: "acme", repo: "app", pull_number: 128, body: "What changes" };
+    expect(approvalTitle(pt, { ...merge, ...edit, params: body })).toBe("Atualizar a descrição do PR #128");
+    const code = { tool: "run_code", connector: null, title: "Run python code", params: { language: "python" } };
+    expect(approvalTitle(pt, { ...merge, ...code })).toBe("Executar um comando");
   });
 
   test("what the server named in English reads in the person's words", () => {

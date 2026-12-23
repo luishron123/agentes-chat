@@ -31,6 +31,7 @@ import {
   cleanRules,
   fdBase,
   handleMcpMessage,
+  type IpcReply,
   ipcCall,
   MCP_CUT_OFF,
   McpBridge,
@@ -43,7 +44,7 @@ import {
   writePdfForTask,
 } from "../../runner/mcp";
 import { agentWorkspace } from "../../runner/paths";
-import { TaskManager } from "../../runner/tasks";
+import { AGENT_TOOLS_LINE, TaskManager } from "../../runner/tasks";
 import { removeDirs, tempDir, waitFor } from "./helpers";
 
 const dirs: string[] = [];
@@ -842,13 +843,14 @@ test("with a server token the bridge asks the server for the list and relays any
   expect(list).toMatchObject({ type: "mcp.list", taskId: TASK, token: SERVER_TOKEN });
   const tool = { name: "github_get_pr", description: "Read a PR", inputSchema: { type: "object", properties: {} } };
   b.tools({ type: "mcp.tools", callId: list.callId, ok: true, tools: [tool, { name: "bad name!" } as never] });
-  expect(await listing).toEqual({ ok: true, text: "", tools: [tool], memo: true });
+  expect(await listing).toEqual({ ok: true, text: "", tools: [tool], memo: true, rev: expect.any(String) });
   // Asked again for the same run (each MCP process asks every second): answered here, the server isn't asked.
   expect(await b.handle({ taskId: TASK, token: "secret-token-1", tool: "", args: {}, kind: "list" })).toEqual({
     ok: true,
     text: "",
     tools: [tool],
     memo: true,
+    rev: expect.any(String),
   });
   expect(frames.filter((f) => f.type === "mcp.list")).toHaveLength(1);
 
@@ -883,7 +885,7 @@ test("a brain run's list is asked when its turn starts: the CLI's own ask joins 
   const listing = b.handle({ taskId: TASK, token: "secret-token-1", tool: "", args: {}, kind: "list" });
   const tool = { name: "react", description: "React", inputSchema: { type: "object" } };
   b.tools({ type: "mcp.tools", callId: (frames[0] as { callId: string }).callId, ok: true, tools: [tool] });
-  expect(await listing).toEqual({ ok: true, text: "", tools: [tool], memo: true });
+  expect(await listing).toEqual({ ok: true, text: "", tools: [tool], memo: true, rev: expect.any(String) });
   expect(frames).toHaveLength(1);
 });
 
@@ -961,6 +963,50 @@ test("without a server token (an older server) the list is the fixed mission too
     ok: false,
     error: "Unknown tool github_get_pr",
   });
+});
+
+test("an MCP process that has the list is told so, not sent it again, between turns too; another list comes whole", async () => {
+  const info: McpTaskInfo = {
+    token: "secret-token-1",
+    missionId: "",
+    running: true,
+    agentId: "a1",
+    runId: "0193aaaa-0000-7000-8000-0000000000b1",
+    serverToken: SERVER_TOKEN,
+  };
+  const b = new McpBridge({ socketPath: "unused", task: () => info });
+  let name = "react";
+  b.attach((f) => {
+    if (f.type !== "mcp.list") return;
+    const tools = [{ name, description: name, inputSchema: { type: "object" } }];
+    queueMicrotask(() => b.tools({ type: "mcp.tools", callId: f.callId, ok: true, tools }));
+  });
+  const replies: IpcReply[] = [];
+  let changes = 0;
+  const cache = new McpToolCache(
+    async (have) => {
+      const reply = await b.handle({ taskId: TASK, token: "secret-token-1", tool: "", args: {}, kind: "list", have });
+      replies.push(reply);
+      return reply;
+    },
+    { onChange: () => changes++ },
+  );
+  const names = async () => (await cache.get()).map((t) => t.name);
+  const same = { ok: true, text: "", memo: true, unchanged: true } as const;
+  expect(await names()).toEqual(["react"]);
+  expect(await cache.refresh()).toBe(false);
+  expect(replies.at(-1)).toEqual(same);
+  Object.assign(info, { running: false, idle: true });
+  expect(await cache.refresh()).toBe(false);
+  expect(replies.at(-1)).toEqual(same);
+  expect(cache.local).toBe(true);
+  expect(await names()).toEqual(["react"]);
+  // The next turn has other tools: its first ask brings them, announced.
+  name = "vote";
+  Object.assign(info, { running: true, idle: false, runId: "0193aaaa-0000-7000-8000-0000000000b2" });
+  expect(await cache.refresh()).toBe(true);
+  expect(changes).toBe(1);
+  expect(await names()).toEqual(["vote"]);
 });
 
 test("the MCP process caches the run's list, refreshes it and notices a change; a failed ask keeps the last list", async () => {
@@ -1261,6 +1307,94 @@ test.skipIf(!posix)("a mission task started with the server's token keeps it for
     mission: { id: "0193aaaa-0000-7000-8000-0000000000bb", rules: "Rules.", mcpToken: "not-a-token" },
   });
   expect(tasks.mcpTask("0193aaaa-0000-7000-8000-000000000043")?.serverToken).toBeUndefined();
+});
+
+test.skipIf(!posix)(
+  "a task outside a mission with the server's token gets the agent's tools; without one, as before",
+  async () => {
+    const ws = tempDir("ws-");
+    const home = tempDir("home-");
+    dirs.push(ws, home);
+    const tasks = new TaskManager({
+      root: path.join(home, "tasks"),
+      workspaceReal: ws,
+      agentFolder: (agent) => agentWorkspace(ws, agent),
+      watchMs: 20,
+      eventEveryMs: 0,
+      claudeHome: path.join(home, "claude"),
+      caffeinate: false,
+      maxConcurrent: 8,
+      mcp: { socketPath: path.join(home, "mcp.sock"), command: [process.execPath, "/opt/agentes-runner.mjs"] },
+    });
+    closers.push(() => tasks.close());
+    await tasks.init();
+    const read = (id: string, file: string) => readFileSync(path.join(home, "tasks", id, file), "utf8");
+    await tasks.start(AGENT, { taskId: TASK, executor: "claude", prompt: "Build the spec", mcpToken: SERVER_TOKEN });
+    const info = tasks.mcpTask(TASK);
+    expect(info).toMatchObject({ missionId: "", serverToken: SERVER_TOKEN, running: true });
+    const env = JSON.parse(read(TASK, "mcp.json")).mcpServers.agentes.env;
+    expect(env).toMatchObject({ AGENTES_MCP_TASK: "agent", AGENTES_MCP_TOKEN: info?.token });
+    expect(read(TASK, "stdin.txt")).toBe(`${AGENT_TOOLS_LINE}\n\nBuild the spec`);
+
+    const codex = "0193aaaa-0000-7000-8000-000000000044";
+    const started = await tasks.start(AGENT, {
+      taskId: codex,
+      executor: "codex",
+      prompt: "Go",
+      mcpToken: SERVER_TOKEN,
+    });
+    expect(started.command).toContain("env_vars");
+    expect(started.command).not.toContain(SERVER_TOKEN);
+    expect(tasks.mcpTask(codex)?.serverToken).toBe(SERVER_TOKEN);
+
+    // No token (an older server), or a shell command: no tools of ours, as before.
+    const plain = "0193aaaa-0000-7000-8000-000000000045";
+    await tasks.start(AGENT, { taskId: plain, executor: "claude", prompt: "Build the spec" });
+    expect(tasks.mcpTask(plain)).toBeNull();
+    expect(JSON.parse(read(plain, "mcp.json")).mcpServers.agentes.env.AGENTES_MCP_TASK).toBe("local");
+    expect(read(plain, "stdin.txt")).toBe("Build the spec");
+    const shell = "0193aaaa-0000-7000-8000-000000000046";
+    await tasks.start(AGENT, { taskId: shell, executor: "shell", command: "true", mcpToken: SERVER_TOKEN });
+    expect(tasks.mcpTask(shell)).toBeNull();
+  },
+);
+
+test("an agent-tools task's MCP process lists the server's tools and its prompt; prompts never leave the computer", async () => {
+  const asked: string[] = [];
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const lines: string[] = [];
+  output.on("data", (chunk: Buffer) => lines.push(...chunk.toString().split("\n").filter(Boolean)));
+  const lookup = { name: "notion_search", description: "Search Notion", inputSchema: { type: "object" } };
+  const server = runMcpServer({
+    taskId: TASK,
+    socketPath: "/nonexistent.sock",
+    token: "tok-123456789",
+    input,
+    output,
+    context: { task: true, local: true, agentTools: true },
+    ipc: async (req) => {
+      asked.push(req.kind === "list" ? "list" : String(req.tool));
+      return req.kind === "list" ? { ok: true, text: "", tools: [lookup] } : { ok: true, text: `ran ${req.tool}` };
+    },
+  });
+  const send = (msg: Record<string, unknown>) => input.write(`${JSON.stringify({ jsonrpc: "2.0", ...msg })}\n`);
+  send({ id: 1, method: "tools/list" });
+  send({ id: 2, method: "tools/call", params: { name: "notion_search", arguments: { query: "spec" } } });
+  send({
+    id: 3,
+    method: "tools/call",
+    params: { name: "permission_prompt", arguments: { tool_name: "Bash", input: { command: "npm publish" } } },
+  });
+  input.end();
+  expect(await server).toBe(0);
+  const parsed = lines.map((l) => JSON.parse(l) as { id: unknown; result?: Record<string, unknown> });
+  const listed = ((parsed.find((m) => m.id === 1)?.result?.tools ?? []) as { name: string }[]).map((t) => t.name);
+  expect(listed).toEqual(["permission_prompt", "notion_search"]);
+  expect(parsed.find((m) => m.id === 2)?.result).toMatchObject({ content: [{ text: "ran notion_search" }] });
+  expect(JSON.stringify(parsed.find((m) => m.id === 3)?.result)).toContain("deny");
+  expect(asked).not.toContain("permission_prompt");
+  expect(asked).toContain("notion_search");
 });
 
 test.if(process.platform !== "win32")(

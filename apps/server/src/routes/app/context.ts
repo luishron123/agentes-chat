@@ -199,6 +199,8 @@ export const MULTIPART_PATHS = [
   /\/organizations\/[^/]+\/channels\/[^/]+\/voice$/,
   /\/feedback\/files$/,
 ];
+/** One part of a file uploaded in parts (ADR 0328): its bytes as they are, which no page of another site can send. */
+export const FILE_PART_PATH = /\/organizations\/[^/]+\/uploads\/[^/]+\/parts\/\d+$/;
 /** Multipart overhead allowed on top of an uploaded file itself. */
 export const MULTIPART_SLACK_BYTES = 64 * 1024;
 
@@ -219,7 +221,8 @@ export function createAppRouter(deps: AppDeps) {
       c.req.method === "POST" &&
       type.startsWith("multipart/form-data") &&
       MULTIPART_PATHS.some((p) => p.test(c.req.path));
-    if (c.req.method !== "DELETE" && !type.startsWith("application/json") && !upload) {
+    const part = c.req.method === "PUT" && type === "application/octet-stream" && FILE_PART_PATH.test(c.req.path);
+    if (c.req.method !== "DELETE" && !type.startsWith("application/json") && !upload && !part) {
       return apiError(c, 415, "unsupported_media_type", "Send JSON");
     }
     return next();

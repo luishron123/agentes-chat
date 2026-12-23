@@ -342,5 +342,15 @@ export const keys = {
   widgetPinnable: (orgId: string) => ["org", orgId, "dashboards", "pinnable"] as const,
 };
 
+/** The lists that say which AI each agent thinks with (`credentials` takes `aiStatus` along): read again once one changes. */
+export const aiLists = (orgId: string) => [
+  keys.agents(orgId),
+  keys.agentPages(orgId),
+  keys.credentials(orgId),
+  keys.aiAccounts(orgId),
+  keys.planUsage(orgId),
+  [...keys.missions(orgId), "eligible"],
+];
+
 /** `keys.me` as the query cache names it, for telling its events apart. */
 export const ME_HASH = hashKey(keys.me);

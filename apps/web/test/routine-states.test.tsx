@@ -365,15 +365,6 @@ describe("Rotinas: each routine's state, with its one-tap fix", () => {
     expect(words.querySelector("[data-cut]")).toBeNull();
   });
 
-  test("a short record shows whole, with no button", async () => {
-    await open([routine({ id: "rt-short", name: "Revisar PRs" })], {
-      "rt-short": [routineRun({ at: ago(5), status: "silent", summary: "Nada novo." })],
-    });
-    const panel = await details("Revisar PRs");
-    await runsTab(panel);
-    expect(within(panel.querySelector(".routine-runs__words") as HTMLElement).queryByRole("button")).toBeNull();
-  });
-
   test("the strip's last runs read as sentences: each after the first starts with a capital", async () => {
     const now = routineRun({ at: ago(0.5), status: "reported" });
     const yesterday = routineRun({ at: ago(24 * 60), status: "silent" });

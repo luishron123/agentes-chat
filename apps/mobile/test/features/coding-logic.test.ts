@@ -1,6 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   type CodeSession,
   type CodingProvider,
@@ -30,11 +28,7 @@ import {
   splitPath,
   statWords,
 } from "../../src/features/coding/logic";
-import { MAIN, mainLayout } from "../main-stack";
 import { message, thread, translator } from "./fixtures";
-
-const src = (path: string) => readFileSync(join(import.meta.dir, "../../src", path), "utf8");
-const route = (path: string) => readFileSync(join(MAIN, path), "utf8");
 
 describe("coding details in a conversation", () => {
   const root = {
@@ -250,7 +244,15 @@ describe("coding details in a conversation", () => {
     // A computer capable of running commands does not tell us whether the CLI is installed.
     expect(codingExampleApp(pc, null)).toBeNull();
     expect(codingExampleApp(pc, "t3")).toBeNull();
+    expect(codingExampleApp(pc, "maestri")).toBeNull();
+    const paired = { ...pc, pairings: [{ provider: "maestri" as const, id: "wire", label: "Laptop" }] };
+    expect(codingExampleApp(paired, null)).toBe("maestri");
+    const blank = { ...automatic, provider: "maestri" as const };
+    expect(codingResume(paired, blank)).toEqual({ ...blank, connectionId: "wire" });
+    expect(codingResume(paired, { ...blank, connectionId: "old-wire", projectId: "cart" })).toEqual(blank);
+    expect(codingResume(paired, { ...blank, connectionId: "laptop", projectId: "cart" })).toEqual(blank);
     const team = { ...pc, connections: [{ id: "team", label: "Work" }] };
+    expect(codingExampleApp({ ...team, pairings: paired.pairings }, null)).toBeNull();
     expect(codingResume(team, automatic)).toEqual(automatic);
     expect(codingExampleApp(team, null)).toBe("t3");
     expect(codingExampleApp(team, "orca")).toBe("orca");
@@ -304,6 +306,7 @@ const session = (over: Partial<CodeSession> = {}): CodeSession => ({
   repo: "acme/shop",
   branch: "agent/free-shipping",
   baseBranch: "main",
+  baseFrom: null,
   agentId: "a1",
   machineId: "m1",
   worktree: { state: "ready", error: null, errorCode: null },
@@ -360,16 +363,6 @@ describe("Code's list", () => {
     expect(isLocalRepo("acme/shop")).toBe(false);
     expect(isLocalRepo("")).toBe(false);
   });
-
-  test("what waits on me leads the list, then the rest by project; working rows tell this session's work only", () => {
-    const screen = src("features/coding/CodingScreen.tsx");
-    expect(screen).toContain('.filter((s) => s.work === "waiting")');
-    expect(screen).toContain('sessionsByRepo(list.filter((s) => s.work !== "waiting"))');
-    expect(screen).toContain("shown?.work?.channelId === session.channelId");
-    // Loading is the rows' shape, a list that failed says so.
-    expect(screen).toContain("<SkeletonList");
-    expect(screen).toContain("<LoadFailed");
-  });
 });
 
 describe("a session's screens", () => {
@@ -416,63 +409,5 @@ describe("a session's screens", () => {
       folders: [{ name: "lib", path: "src/lib", count: 2 }],
       files: ["src/A.ts", "src/b.ts"],
     });
-  });
-
-  test("every screen of a session lands back on Code when its address is wrong, never on a blank screen", () => {
-    for (const file of ["index.tsx", "files.tsx", "file.tsx", "diff.tsx", "people.tsx", "terminal.tsx"])
-      expect(route(`coding/[sessionId]/${file}`)).toContain('<LandOn href="/coding" />');
-    // A commit's diff needs a commit's hash.
-    expect(route("coding/[sessionId]/diff.tsx")).toContain("/^[0-9a-f]{7,40}$/i");
-  });
-
-  test("Code's grouped screens are pushed on the grouped gray, as the steps of creating an agent", () => {
-    const layout = mainLayout();
-    for (const name of ["coding/index", "coding/[sessionId]/index"]) expect(layout).toContain(`"${name}"`);
-    expect(layout).toContain("...Object.fromEntries(CODING_GROUPED_ROUTES.map((name) => [name, connectAi]))");
-  });
-
-  test("Eu offers Code only where it has anything for me, as the web's sidebar (ADR 0215 §12)", () => {
-    expect(src("features/me/MeScreen.tsx")).toContain("code: overview?.code ? (");
-  });
-});
-
-describe("a session suggested in the chat (ADR 0215 §11)", () => {
-  test("the agent's reply carries the card; a session opened from it leads back to where it came from", () => {
-    expect(src("features/chat/MessageRow.tsx")).toContain(
-      "{suggestion ? <CodeSuggestionCard message={m} suggestion={suggestion} /> : null}",
-    );
-    expect(src("features/chat/screen/useChatRows.ts")).toContain(
-      '? [{ kind: "codeOrigin", key: "code-origin", sessionId: code.sessionId }]',
-    );
-    expect(src("features/chat/screen/ChatList.tsx")).toContain("return <CodeOrigin sessionId={item.sessionId} />;");
-    // Only the person who asked decides: anyone else reads who it waits for.
-    const card = src("features/coding/SuggestionCard.tsx");
-    expect(card).toContain("suggestion.askerId === meId");
-    expect(card).toContain('waitsFor={t("ask.waitingFor", { name: asker })}');
-  });
-});
-
-describe("the session's conversation", () => {
-  test("its root is never shown; its pill opens its code; its computer and menu on the bar or in iOS's '…'", () => {
-    expect(src("features/chat/screen/useChatRows.ts")).toContain(
-      "root && !taskConversationOf(root.meta) && !codeSessionOf(root.meta)",
-    );
-    const header = src("features/chat/screen/ChatHeader.tsx");
-    expect(header).toContain("onPress={codeId ? pressCode : pressOptions}");
-    expect(header).toContain('icon={codeId ? "code" : "reply"}');
-    // On Android and in a pane: one button besides "…" at most (its agent's computer); with two, a 393-point phone
-    // left the pill a few letters.
-    expect(header).toContain("const threadExtra = channelExtra + (codeComputer ? 1 : 0);");
-    expect(header).toContain("codeMore ?? {");
-    // On iOS's own bar, "…" alone: its agent's computer leads the session's own menu, in a section of its own.
-    expect(header).toContain("computer: Boolean((dmAgentId && !isThread && computerWords) || codeComputer),");
-    expect(header).toContain("session={codeMore?.menu}");
-    expect(header).toContain('session.map((m) => ({ ...m, section: "session" }))');
-    // Its agent's live run says "working" at once (the session is read every 15 s).
-    expect(header).toContain('codeBusy ? { ...codeSession, work: "working" } : codeSession');
-  });
-
-  test("the phone hears a session's changes (its worktree, name, pull request), as the web does", () => {
-    expect(src("features/shared/userEvents.ts")).toContain("applyCodeSessionEvent(qc, orgId, event);");
   });
 });

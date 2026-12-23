@@ -158,6 +158,8 @@ export function approvalDetail(
 ): string {
   if (t && approval.tool === "request_permission") {
     const permission = approval.params?.permission;
+    if (typeof permission === "string" && permission.startsWith("personal-browser:"))
+      return t("approval.personalBrowserLasts");
     return typeof permission === "string" && permission.startsWith("connector:")
       ? t("approval.connectorPermission")
       : t("approval.permissionLasts");
@@ -168,14 +170,20 @@ export function approvalDetail(
     if (typeof name === "string" && typeof s?.count === "number") {
       // Older pending requests had no lifetime in their snapshot and defaulted to 60 minutes.
       const minutes = s.minutes ?? approval.params.minutes ?? 60;
+      // One file: its name already says what is included.
+      const one = s.count === 1;
       const words =
         minutes === "never" || minutes === DRIVE_LINK_DEFAULT_MINUTES
-          ? t("publicLink.permissionPeriod", {
+          ? t(one ? "publicLink.permissionPeriodOne" : "publicLink.permissionPeriod", {
               name,
               total: s.count,
               duration: t(minutes === "never" ? "publicLink.never" : "publicLink.day"),
             })
-          : t("publicLink.permission", { name, total: s.count, minutes: Number(minutes) });
+          : t(one ? "publicLink.permissionOne" : "publicLink.permission", {
+              name,
+              total: s.count,
+              minutes: Number(minutes),
+            });
       return s.replaces ? `${words}. ${t("publicLink.replace")}` : words;
     }
   }

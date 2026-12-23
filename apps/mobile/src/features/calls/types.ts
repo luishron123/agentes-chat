@@ -1,4 +1,4 @@
-import type { CallIceServer as IceServer } from "@agenteschat/client";
+import type { CallAgentAi, CallIceServer as IceServer } from "@agenteschat/client";
 /**
  * The calls contract as the server answers it (`/api/app/organizations/{orgId}/calls/*`, ADR 0297). Kept here until the
  * shared client carries it; the shapes are the server's, field for field.
@@ -25,6 +25,15 @@ export interface CallParticipant extends CallMedia {
   voice: VoiceState | null;
   /** Agents only: its office group (shared offices on camera); null or absent keeps its own room. */
   office?: string | null;
+  /**
+   * Agents only: someone asked for its screen, so it goes before one its work opened by itself. Absent from an older
+   * server.
+   */
+  screenAsked?: boolean;
+  /** Agents only: the person in control of its computer from this call (null: nobody). Absent from an older server. */
+  controlledBy?: string | null;
+  /** Agents only: why its AI can't answer now (null: it can). Absent from an older server. */
+  ai?: CallAgentAi | null;
 }
 
 export interface CallView {
@@ -40,6 +49,8 @@ export interface CallView {
   work?: CallWork | null;
   /** The recording running on it (`recording.ts`); absent from a server that doesn't record calls. */
   recording?: { id: string; startedAt: string | null; state: "starting" | "recording" } | null;
+  /** The call is this outside meeting, which people only watch; null, or absent from an older server: none. */
+  meetingId?: string | null;
 }
 
 export interface CallWork {
@@ -125,6 +136,8 @@ export interface CallRecapCard {
   words: number;
   /** writing: posted as the call ended, still being summed up; failed: it couldn't be, the transcript stays. */
   state: "writing" | "posted" | "tasks_made" | "failed";
+  /** Of a meeting held elsewhere, with people from outside. */
+  outside?: boolean;
 }
 
 /**

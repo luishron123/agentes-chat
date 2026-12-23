@@ -21,7 +21,7 @@ const CONVERSATION_WINDOW = 30;
  * A message that carries outside content: all of it (`meta.readOutside`), or someone else's words beside the person's
  * own (`meta.outsideContext`, the posts a message from a surface replied to or quoted, ADR 0322).
  */
-const carriesOutside = (meta: Record<string, unknown>) =>
+export const carriesOutside = (meta: Record<string, unknown>) =>
   meta.readOutside === true || meta.outsideContext !== undefined;
 const carriesOutsideSql = (meta: unknown) => sql`(${meta}->>'readOutside' = 'true' or ${meta} ? 'outsideContext')`;
 

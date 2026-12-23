@@ -547,3 +547,7 @@ A tool's error is written for the agent, in English: what it may do next ("Nobod
 2. **Once per run and tool.** A `context` step (`heldPastedError`) marks the hold. The next call goes through, so an agent that must quote an error's exact words (a failing command's output an engineer acts on) still can. The hold is separate from the untried hold (ADR 0109) and does not use the run's extra turn.
 3. **Said up front too.** Both tools' descriptions say it: something you couldn't do goes in your own words with the one step that fixes it, never a tool's error as-is.
 4. **Unchanged.** Server-written lines already carry a `bodyCode` the apps word in the reader's language; tool errors stay English and agent-facing.
+
+## Addendum (2026-12-20): no run count and no step limit hold a routine
+
+By ADR 0089 (addendum "no count holds agents") and ADR 0015 (addendum "no step limit"): what a routine's run starts is no longer counted in its stretch (`STRETCH.unattendedRuns` is gone, so are the pause card and its Continuar), and the run is no longer asked to wrap up near a tool-call cap. A routine's background run ends only when it is found stuck (`stuck.ts`), failing `stuck` in its ledger. The per-routine limits of §6 hold as they were, and so do the agent's budgets and the depth backstop.

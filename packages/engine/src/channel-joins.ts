@@ -1,17 +1,5 @@
-import type { PubSub } from "@agenteschat/adapters";
-import {
-  and,
-  type Database,
-  desc,
-  type Executor,
-  eq,
-  gte,
-  inArray,
-  isNull,
-  schema,
-  sql,
-  type Transaction,
-} from "@agenteschat/db";
+import { holdEvents, type PubSub } from "@agenteschat/adapters";
+import { and, type Database, desc, type Executor, eq, gte, inArray, isNull, schema, sql } from "@agenteschat/db";
 import { planBinding } from "@agenteschat/ui/plan-state";
 import { type AiStatusDeps, agentAiStates } from "./ai-status";
 import { brainOf } from "./brain-settings";
@@ -90,9 +78,9 @@ async function namesOf(db: Executor, orgId: string, members: readonly Member[], 
   return new Map([...users, ...agents].map((r) => [r.id, r.name] as const));
 }
 
-/** Writes the line as its first member (a quiet notice). The caller publishes after commit. */
+/** Writes the line as its first member (a quiet notice) and shows it. */
 async function writeLine(
-  db: Executor,
+  deps: { db: Executor; pubsub?: PubSub },
   orgId: string,
   channelId: string,
   kind: "joined" | "left",
@@ -101,7 +89,7 @@ async function writeLine(
 ) {
   const first = members[0];
   if (!first) return null;
-  const names = await namesOf(db, orgId, members, byUserId);
+  const names = await namesOf(deps.db, orgId, members, byUserId);
   const who = englishNames(members.map((m) => names.get(m.id) ?? "someone"));
   // Whoever joined by themselves wasn't added: a line that names them names no adder (the job keeps its first payload).
   const by = byUserId && !members.some((m) => m.type === "person" && m.id === byUserId);
@@ -111,7 +99,7 @@ async function writeLine(
       : `${who} left this channel`;
   const notice = { kind, text, refs: refsOf(members, by ? byUserId : null) };
   const { message } = await insertMessageWithRuns(
-    db,
+    deps.db,
     {
       orgId,
       channelId,
@@ -125,6 +113,7 @@ async function writeLine(
     },
     { startRuns: false, deliver: false },
   );
+  if (deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(message));
   return message;
 }
 
@@ -140,8 +129,7 @@ export async function writeLeftLine(
     .from(schema.channels)
     .where(and(eq(schema.channels.orgId, orgId), eq(schema.channels.id, channelId)));
   if (channel?.kind !== "channel" || channel.archivedAt) return;
-  const message = await writeLine(deps.db, orgId, channelId, "left", [member], null);
-  if (message && deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(message));
+  await writeLine(deps, orgId, channelId, "left", [member], null);
 }
 
 export interface JoinsDeps extends AiStatusDeps {
@@ -154,16 +142,7 @@ export interface JoinsDeps extends AiStatusDeps {
  * welcome (`welcomeNewcomer`). A join a line already named is never said again, so a retry writes nothing twice.
  */
 export async function announceJoins(deps: JoinsDeps, orgId: string, channelId: string, byUserId: string | null) {
-  const batch = await deps.db.transaction((tx) => recordJoins(tx, orgId, channelId, byUserId));
-  if (!batch) return;
-  if (deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(batch.message));
-  if (batch.welcome) await welcomeNewcomer(deps, orgId, channelId, batch.welcome, byUserId);
-}
-
-async function recordJoins(db: Transaction, orgId: string, channelId: string, byUserId: string | null) {
-  // Jobs from adjacent windows can run together. Serialize the check and the insert just for this channel,
-  // leaving publication and any welcome outside the lock.
-  await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`channel-joined:${orgId}:${channelId}`}))`);
+  const { db } = deps;
   const { channelMembers, channels, messages } = schema;
   const [channel] = await db
     .select({ kind: channels.kind, archivedAt: channels.archivedAt })
@@ -171,57 +150,68 @@ async function recordJoins(db: Transaction, orgId: string, channelId: string, by
     .where(and(eq(channels.orgId, orgId), eq(channels.id, channelId)));
   if (channel?.kind !== "channel" || channel.archivedAt) return;
   const since = new Date(Date.now() - 2 * 60_000);
-  const [rows, said] = await Promise.all([
-    db
-      .select({
-        founder: sql<boolean>`${channelMembers.userId} = ${channels.createdByUserId}
+  const events = holdEvents(deps.pubsub);
+  const { members, rows } = await db.transaction(async (tx) => {
+    // Joins a moment apart can be two jobs (`noteJoined`), run at once: the second reads what the first's line named.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`channel-joined:${channelId}`}))`);
+    const [rows, said] = await Promise.all([
+      tx
+        .select({
+          founder: sql<boolean>`${channelMembers.userId} = ${channels.createdByUserId}
           and ${channelMembers.createdAt} <= ${channels.createdAt} + interval '1 second'`,
-        userId: channelMembers.userId,
-        agentId: channelMembers.agentId,
-        builtin: schema.agents.builtin,
-        createdAt: channelMembers.createdAt,
-      })
-      .from(channelMembers)
-      .innerJoin(channels, eq(channels.id, channelMembers.channelId))
-      .leftJoin(schema.agents, eq(schema.agents.id, channelMembers.agentId))
-      .where(
-        and(
-          eq(channelMembers.orgId, orgId),
-          eq(channelMembers.channelId, channelId),
-          gte(channelMembers.createdAt, since),
-          isNull(schema.agents.archivedAt),
+          userId: channelMembers.userId,
+          agentId: channelMembers.agentId,
+          builtin: schema.agents.builtin,
+          createdAt: channelMembers.createdAt,
+        })
+        .from(channelMembers)
+        .innerJoin(channels, eq(channels.id, channelMembers.channelId))
+        .leftJoin(schema.agents, eq(schema.agents.id, channelMembers.agentId))
+        .where(
+          and(
+            eq(channelMembers.orgId, orgId),
+            eq(channelMembers.channelId, channelId),
+            gte(channelMembers.createdAt, since),
+            isNull(schema.agents.archivedAt),
+          ),
+        )
+        .orderBy(channelMembers.createdAt),
+      tx
+        .select({ meta: messages.meta })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.orgId, orgId),
+            eq(messages.channelId, channelId),
+            gte(messages.createdAt, new Date(since.getTime() - 60_000)),
+            sql`${messages.meta}->'notice'->>'kind' = 'joined'`,
+          ),
         ),
-      )
-      .orderBy(channelMembers.createdAt),
-    db
-      .select({ meta: messages.meta })
-      .from(messages)
-      .where(
-        and(
-          eq(messages.orgId, orgId),
-          eq(messages.channelId, channelId),
-          gte(messages.createdAt, new Date(since.getTime() - 60_000)),
-          sql`${messages.meta}->'notice'->>'kind' = 'joined'`,
+    ]);
+    const named = new Set(
+      said.flatMap((m) =>
+        String((m.meta as { notice?: { refs?: { members?: unknown } } } | null)?.notice?.refs?.members ?? "").split(
+          ",",
         ),
       ),
-  ]);
-  const named = new Set(
-    said.flatMap((m) =>
-      String((m.meta as { notice?: { refs?: { members?: unknown } } } | null)?.notice?.refs?.members ?? "").split(","),
-    ),
-  );
-  const members: Member[] = rows.flatMap((r): Member[] => {
-    if (r.agentId && !isRightHand(r)) return named.has(`agent:${r.agentId}`) ? [] : [{ type: "agent", id: r.agentId }];
-    // Who made the channel is in it from the start: making it is not joining it.
-    if (r.userId && !r.founder) return named.has(`person:${r.userId}`) ? [] : [{ type: "person", id: r.userId }];
-    return [];
+    );
+    const members: Member[] = rows.flatMap((r): Member[] => {
+      if (r.agentId && !isRightHand(r))
+        return named.has(`agent:${r.agentId}`) ? [] : [{ type: "agent", id: r.agentId }];
+      // Who made the channel is in it from the start: making it is not joining it.
+      if (r.userId && !r.founder) return named.has(`person:${r.userId}`) ? [] : [{ type: "person", id: r.userId }];
+      return [];
+    });
+    await writeLine({ db: tx, pubsub: events.pubsub }, orgId, channelId, "joined", members, byUserId);
+    return { members, rows };
   });
-  const message = await writeLine(db, orgId, channelId, "joined", members, byUserId);
-  if (!message) return;
+  await events.flush();
+  if (members.length === 0) return;
   // A welcome for one agent alone: none when another one joined within the minute (a team, a bulk add).
   const [only] = members;
   const lately = rows.filter((r) => r.agentId && !isRightHand(r) && r.createdAt.getTime() > Date.now() - 60_000);
-  return { message, welcome: members.length === 1 && only?.type === "agent" && lately.length <= 1 ? only.id : null };
+  if (members.length === 1 && only?.type === "agent" && lately.length <= 1)
+    await welcomeNewcomer(deps, orgId, channelId, only.id, byUserId);
 }
 
 /**

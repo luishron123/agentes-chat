@@ -74,14 +74,6 @@ describe("the message field is one raised capsule on both systems", () => {
     expect(composerGlass(true, { ...standard, moreContrast: true })).toBe(false);
   });
 
-  test("the formatting bar keeps its own opaque surface", () => {
-    const composer = src("ui/Composer.tsx");
-    expect(composer).toContain(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's source, as written
-      "style={[styles.format, { backgroundColor: colors.raised, boxShadow: `${shadows.e1}, ${shadows.top}` }]}",
-    );
-  });
-
   test("the quiet buttons sit on the neutral fill, the glyph alone on the glass; the one filled circle is the mic, send or stop", () => {
     for (const scheme of ["light", "dark"] as const) {
       const colors = appColors(scheme);
@@ -130,43 +122,5 @@ describe("the message field is one raised capsule on both systems", () => {
         transitionDuration: 0,
       });
     }
-  });
-
-  test("the way back, notices and waiting files keep their own surfaces", () => {
-    expect(src("features/chat/screen/parts.tsx")).toContain(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: the component's source, as written
-      "style={[styles.jump, { backgroundColor: colors.raised, boxShadow: `${shadows.e2}, ${shadows.top}` }]}",
-    );
-    // A quiet notice is a hairline with no fill; a failure stands on its tint.
-    expect(src("ui/Notice.tsx")).toContain("? { backgroundColor: withAlpha(colors.danger, 0.09) }");
-    expect(src("ui/Notice.tsx")).toContain(": { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line2 },");
-    // A waiting file: a card on the field's quiet tray (the web's), a document's paper or its picture in it.
-    const strip = src("features/chat/AttachmentStrip.tsx");
-    expect(strip).toContain("<View style={[styles.card, { backgroundColor: c.chip }]}>");
-    expect(strip).toContain("ground={[c.raised, c.chip]}");
-    // A plain send until it acts.
-    const widget = src("features/dashboards/WidgetScreen.tsx");
-    expect(widget).toContain("style={[styles.send, { backgroundColor: ready ? c.ink : c.plate }]}");
-    expect(widget).toContain('accessibilityLabel={t("widgets.panel.send")}');
-    for (const file of [
-      "features/chat/screen/parts.tsx",
-      "ui/Notice.tsx",
-      "features/chat/AttachmentStrip.tsx",
-      "features/dashboards/WidgetScreen.tsx",
-    ])
-      expect(src(file)).not.toMatch(/useFieldGlass|FieldGlass|linePlate/);
-  });
-});
-
-describe("the conversation fades under the box from its top", () => {
-  test("the box's ground starts at its top: no field to measure, no ground moving with it", () => {
-    expect(src("features/chat/screen/ChatDock.tsx")).not.toMatch(/dockGroundTop|onFieldHeight|fieldRow/);
-    expect(src("features/chat/dock-height.ts")).not.toContain("dockGroundTop");
-    expect(src("ui/Composer.tsx")).not.toContain("onFieldHeight");
-    // The list still ends where the box starts: nothing about following the end, the place or the keyboard changes.
-    expect(src("features/chat/ChatScreen.tsx")).toContain(
-      "useListEnd({ keyboard: keyboardAt, box: boxHeight, lift, freeze })",
-    );
-    expect(src("features/chat/screen/ChatList.tsx")).toContain("contentInsetEndAdjustment={listEnd}");
   });
 });

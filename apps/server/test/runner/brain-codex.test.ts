@@ -12,6 +12,7 @@ import {
   CodexEventMapper,
   CodexThreads,
   chatFolder,
+  codexAttempt,
   codexBridgeOverrides,
   codexChatBreach,
   codexContextOverride,
@@ -101,6 +102,8 @@ test("command line: first turn with instructions, resume by id without them, opt
   expect(first).toContain(`developer_instructions=${JSON.stringify('Be "brief".\nUse tools.')}`);
   expect(first).toContain(`features.code_mode.direct_only_tool_namespaces=["mcp__${CODEX_MCP_SERVER}"]`);
   expect(first.slice(-5)).toEqual(["-m", "gpt-5.5", "-o", "/r/last.txt", "-"]);
+  // Else Codex exits, and the answer leaves, only once its analytics requests were answered.
+  expect(first[first.indexOf("analytics.enabled=false") - 1]).toBe("-c");
   expect(first).not.toContain("resume");
   expect(first).not.toContain("--full-auto");
 
@@ -338,6 +341,15 @@ test("reasoning: its summary is a note (masked), the server keeps it; an empty o
 });
 
 test("turn end: failed turns, usage limits, a stream error with a bad exit, last.txt as the fallback answer", () => {
+  const marks: string[] = [];
+  const timed = new CodexEventMapper({ cwd: "/w", mark: (mark) => marks.push(mark) });
+  timed.event({ type: "thread.started", thread_id: "t" });
+  timed.event({ type: "item.completed", item: { type: "error", message: "a warning before the model" } });
+  timed.event({ type: "turn.started" });
+  expect(marks).toEqual(["initMs", "sentMs"]);
+  timed.event({ type: "item.completed", item: { type: "agent_message", text: "oi" } });
+  expect(marks).toEqual(["initMs", "sentMs", "firstTokenMs"]);
+
   const failed = new CodexEventMapper();
   failed.line('{"type":"turn.failed","error":{"message":"model overloaded"}}');
   expect(failed.finish({ exitCode: 1, sessionId: SESSION })).toEqual([
@@ -903,21 +915,38 @@ test.skipIf(!posix)(
       // Never the computer's own codex: the fake answers whatever the runner finds on the PATH.
       codex: { runnerHome: home, runs: new Map(), spawn: ((_, args, options) => spawn(bin, args, options)) as Spawn },
     };
+    // The runner looks for a Codex on the PATH before it starts one: a computer without it (CI) finds this.
+    const PATH = process.env.PATH;
+    const onPath = path.join(root, "path");
+    mkdirSync(onPath);
+    writeFileSync(path.join(onPath, "codex"), "#!/bin/sh\necho codex-cli 0.163.0\n", { mode: 0o755 });
+    process.env.PATH = `${onPath}:${PATH}`;
     process.env.FAKE_DIR = fake;
     try {
       const reply = (await handleRequest(ctx, req, { signal: new AbortController().signal, output: () => {} })) as {
         final: CodexBrainEvent;
       };
-      expect(reply.final.type === "error" ? reply.final.code : "done").not.toBe("not_found");
+      expect(reply.final.type === "error" ? reply.final.code : "done").toBe("done");
       expect(existsSync(path.join(folder, path.basename(folder)))).toBe(false);
-      // Timed as a Claude Code turn is, answered or not: `codex exec` is never a process already open.
-      expect(reply.final).toMatchObject({ timings: { warm: false } });
+      // Timed as a Claude Code turn is: `codex exec` is never a process already open.
+      const ms = expect.any(Number);
+      expect(reply.final).toMatchObject({
+        timings: { warm: false, cold: "exec", initMs: ms, sentMs: ms, firstTokenMs: ms, firstEventMs: ms },
+      });
     } finally {
       delete process.env.FAKE_DIR;
+      process.env.PATH = PATH;
     }
   },
   15_000,
 );
+
+test("a turn tried again keeps no mark of the attempt before, but stays cold on the process that one opened", () => {
+  const refused = { warm: false, initMs: 2500, sentMs: 2510, firstTokenMs: 2600 };
+  expect(codexAttempt(refused, true)).toEqual({ warm: false, initMs: 2500 });
+  expect(codexAttempt(refused, false, "exec")).toEqual({ warm: false, cold: "exec" });
+  expect(codexAttempt({ warm: true, sentMs: 5 }, true)).toEqual({ warm: true });
+});
 
 test("a chat turn (protocol 41): no user config nor rules, every feature that adds a tool off, read-only, no roots", () => {
   const args = codexTurnArgs({

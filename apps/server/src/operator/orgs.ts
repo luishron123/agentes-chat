@@ -162,6 +162,19 @@ const Vitals = z
         p50Ms: ms("Of `runs`: how long each waited from its creation to its claim, or until now if still waiting."),
         p95Ms: ms("The same, 95th percentile. Null: no run."),
         oldestQueuedMs: ms("How long the run waiting longest has waited. Null: none waits."),
+        held: z
+          .object({
+            runs: z
+              .number()
+              .int()
+              .openapi({ description: "Held runs claimed in the window plus those still waiting." }),
+            queued: z.number().int().openapi({ description: "Held runs still waiting." }),
+            oldestQueuedMs: ms("How long the held run waiting longest has waited. Null: none waits."),
+          })
+          .openapi({
+            description:
+              "Runs their own workspace held back, in none of the counts beside this one: it had runs at work and waits past its share of the workers, while another workspace's later run was claimed at once. One workspace's burst, not slow workers.",
+          }),
       })
       .openapi({
         description: `How long agents' runs for people wait for a worker (routines' background runs, which wait behind them by design, left out): those claimed in the last ${RUN_CLAIM_WINDOW_MS / 60_000} minutes and those still waiting (created in the last hour). Growing while every process looks idle: jobs aren't being claimed.`,

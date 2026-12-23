@@ -213,7 +213,7 @@ export const ConversationItem = memo(function ConversationItem({
     facts.label,
     facts.time,
     r.unread > 0 ? t("mobile.chats.unreadLabel", { count: r.unread }) : null,
-    mention ? t("shell.unreadMentions", { count: badge }) : null,
+    mention && r.kind === "channel" ? t("shell.unreadForYou", { count: badge }) : null,
     r.kind === "mission" && badge > 0
       ? t("mobile.tabs.withCount", { label: t("mobile.home.waiting"), count: badge })
       : null,

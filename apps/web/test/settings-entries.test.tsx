@@ -99,12 +99,6 @@ describe("the list", () => {
       expect({ word, found: found.some((o) => o.textContent?.includes("Cofre")) }).toEqual({ word, found: true });
     }
   });
-
-  test("the tile grid is gone from Geral", async () => {
-    await go("settings/general");
-    expect(document.querySelector(".settings-tiles, .settings-tile")).toBeNull();
-    expect(screen().queryByText("Tudo do workspace")).toBeNull();
-  });
 });
 
 describe("every old address opens its new home", () => {

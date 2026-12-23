@@ -6,6 +6,8 @@ import { Button } from "./Button";
 export interface CallControlsWords {
   /** The microphone toggle, pressed while muted ("Mute"). */
   mute: string;
+  /** What I hear, pressed while it is off ("Mute what you hear"). */
+  deafen?: string;
   /** The camera toggle, pressed while it is off ("Turn off camera"). */
   cameraOff: string;
   /** Pressed while the screen is shared ("Share your screen"). */
@@ -28,6 +30,9 @@ export interface CallControlsProps {
   onMute: () => void;
   /** The microphone's chevron, the app's own control (its panel of devices, level and noise suppression). */
   afterMic?: ReactNode;
+  /** Left out: no button for what I hear. On: the call's voices are silent on this device. */
+  deafened?: boolean;
+  onDeafen?: () => void;
   /** Left out: no camera button (a call where cameras are off). */
   cameraOff?: boolean;
   onCamera?: () => void;
@@ -51,8 +56,8 @@ export interface CallControlsProps {
   /** Left out: no invite button (no agent may be invited). */
   onInvite?: () => void;
   onLeave: () => void;
-  /** Leaving: the leave button spins and every control waits. */
-  leaving?: boolean;
+  /** On the way into the call: every control waits but Leave, the way out of a join that never ends. */
+  connecting?: boolean;
   /** What sits at the bar's start (the call's time). */
   start?: ReactNode;
   /** What sits after leave, in the same row (open the call). */
@@ -63,7 +68,7 @@ export interface CallControlsProps {
 }
 
 /**
- * The call's bar: the microphone, the camera, share the screen, captions, record, invite an agent, and leave at the end. Each
+ * The call's bar: the microphone, what I hear, the camera, share the screen, captions, record, invite an agent, and leave at the end. Each
  * toggle's icon says its state (a crossed microphone or camera while off) and its plate stays while it is on.
  */
 export function CallControls({
@@ -71,6 +76,8 @@ export function CallControls({
   muted,
   onMute,
   afterMic,
+  deafened,
+  onDeafen,
   cameraOff,
   onCamera,
   afterCamera,
@@ -84,13 +91,13 @@ export function CallControls({
   onRecord,
   onInvite,
   onLeave,
-  leaving,
+  connecting,
   start,
   end,
   size = "md",
   className,
 }: CallControlsProps) {
-  const toggle = { size, iconOnly: true, disabled: leaving } as const;
+  const toggle = { size, iconOnly: true, disabled: connecting } as const;
   const compact = size === "sm";
   /** A toggle and its chevron joined as one split control, as a desktop meeting app's microphone and camera. */
   const split = (toggle: ReactNode, after: ReactNode) =>
@@ -130,6 +137,17 @@ export function CallControls({
               onClick={onMute}
             />,
             afterMic,
+          )}
+          {onDeafen && words.deafen && (
+            <Button
+              {...toggle}
+              icon={deafened ? "headphonesOff" : "headphones"}
+              aria-pressed={!!deafened}
+              aria-label={words.deafen}
+              title={words.deafen}
+              data-off={deafened ? "" : undefined}
+              onClick={onDeafen}
+            />
           )}
           {camera && split(camera, afterCamera)}
           {onShare && (
@@ -171,7 +189,7 @@ export function CallControls({
               title={recording === "on" ? (words.stopRecording ?? words.record) : words.record}
               data-recording={recording === "on" ? "" : undefined}
               loading={recording === "starting"}
-              disabled={leaving || recording === "starting"}
+              disabled={connecting || recording === "starting"}
               onClick={onRecord}
             />
           )}
@@ -183,7 +201,7 @@ export function CallControls({
               className="ac-call-controls__icon-narrow"
               aria-label={words.invite}
               title={compact ? words.invite : undefined}
-              disabled={leaving}
+              disabled={connecting}
               onClick={onInvite}
             >
               {words.invite}
@@ -198,7 +216,6 @@ export function CallControls({
             aria-label={words.leave}
             title={compact ? words.leave : undefined}
             icon="leave"
-            loading={leaving}
             onClick={onLeave}
           >
             {words.leave}

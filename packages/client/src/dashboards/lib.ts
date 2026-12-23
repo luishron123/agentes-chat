@@ -1,4 +1,17 @@
-import { sizeToLayout } from "@agenteschat/ui/widgets/spec";
+import type { CustomWords } from "@agenteschat/ui/widgets/custom";
+import {
+  sameLook,
+  WIDGET_GROUNDS,
+  WIDGET_READING_LAYOUTS,
+  WIDGET_TEXTURES,
+  WIDGET_VOICES,
+  type WidgetGround,
+  type WidgetLookWords,
+  type WidgetReadingLayout,
+  type WidgetTexture,
+  type WidgetVoice,
+} from "@agenteschat/ui/widgets/look";
+import { layoutToSize, sizeToLayout } from "@agenteschat/ui/widgets/spec";
 import type { TFunction } from "i18next";
 import type { AiStatus } from "../api/types";
 import { activityVerb, toolActivity } from "../lib/activity";
@@ -15,11 +28,13 @@ import type {
   DashboardList,
   DashboardSummary,
   HomeTile,
+  UpdateWidgetInput,
   Widget,
   WidgetCostEstimate,
   WidgetFailure,
   WidgetHeight,
   WidgetLastRun,
+  WidgetPress,
   WidgetSchedule,
   WidgetSize,
   WidgetStatus,
@@ -238,6 +253,30 @@ export function resizeItem<T extends { id: string; w: WidgetWidth; h: WidgetHeig
   return items.map((x) => (x.id === id ? { ...x, w: size.w, h: size.h } : x));
 }
 
+/** Capture once when the editor opens. A live refresh can change the data under the preview while editing. */
+export function widgetSettings(widget: Pick<Widget, "title" | "layout" | "schedule" | "look">) {
+  return {
+    title: widget.title,
+    size: layoutToSize(widget.layout),
+    schedule: widget.schedule,
+    look: widget.look ?? null,
+  };
+}
+
+/** Only a deliberate change should pin the title or the look against future agent updates (ADR 0324 §2).
+ * Comparing with the opening snapshot also leaves concurrent edits to untouched fields alone. */
+export function widgetSettingsPatch(
+  original: ReturnType<typeof widgetSettings>,
+  draft: ReturnType<typeof widgetSettings>,
+): UpdateWidgetInput {
+  const patch: UpdateWidgetInput = {};
+  if (draft.title.trim() !== original.title.trim()) patch.title = draft.title.trim();
+  if (draft.size !== original.size) patch.size = draft.size;
+  if (draft.schedule !== original.schedule) patch.schedule = draft.schedule;
+  if (!sameLook(original.look, draft.look)) patch.look = draft.look;
+  return patch;
+}
+
 /**
  * What a size takes, in words, for a picker (ADR 0135 §23): its share of the board's width and its rows, "Half the
  * width · 3 rows" (its cells, "4 × 3", are `sizeText`'s).
@@ -333,6 +372,45 @@ export function widgetFailureText(t: TFunction, failure: WidgetFailure | null, n
   if (failure.code === "agent_reported" && failure.detail) return failure.detail;
   const key = widgetFailureKey(failure.code === "agent_reported" ? "error" : failure.code, failure.detail);
   return t(key, { name, detail: failure.detail ?? "" });
+}
+
+/** A custom widget's words in the reader's language (ADR 0324 §4): its countdown's time left, its stars, its checks. */
+export function customWidgetWords(t: TFunction): CustomWords {
+  return {
+    units: {
+      d: t("widgets.kindWords.leftDays"),
+      h: t("widgets.kindWords.leftHours"),
+      m: t("widgets.kindWords.leftMinutes"),
+      s: t("widgets.kindWords.leftSeconds"),
+    },
+    leftDone: t("widgets.kindWords.leftDone"),
+    stars: (value) => t("widgets.kindWords.stars", { value }),
+    checked: (done, total) => t("widgets.kindWords.checked", { done, total }),
+  };
+}
+
+/** A look's names in the reader's language (ADR 0324 §1), for its picker on the web and the phone. */
+export function widgetLookWords(t: TFunction): WidgetLookWords {
+  const each = <K extends string>(keys: readonly K[], name: (k: K) => string) =>
+    Object.fromEntries(keys.map((k) => [k, name(k)])) as Record<K, string>;
+  return {
+    standard: t("widgets.look.standard"),
+    ground: t("widgets.look.ground"),
+    layout: t("widgets.look.layout"),
+    layouts: each<WidgetReadingLayout>(WIDGET_READING_LAYOUTS, (s) => t(`widgets.look.layouts.${s}`)),
+    voice: t("widgets.look.voice"),
+    texture: t("widgets.look.texture"),
+    grounds: each<WidgetGround>(WIDGET_GROUNDS, (g) => t(`widgets.look.grounds.${g}`)),
+    voices: each<WidgetVoice>(WIDGET_VOICES, (v) => t(`widgets.look.voices.${v}`)),
+    textures: each<WidgetTexture>(WIDGET_TEXTURES, (x) => t(`widgets.look.textures.${x}`)),
+  };
+}
+
+/** A person's press in a widget's history (ADR 0324 §5): "Ana pressed “Reset”", "Ana ticked “Tests”". */
+export function widgetPressText(t: TFunction, press: WidgetPress): string {
+  const name = press.by?.name ?? t("widgets.press.someone");
+  if ("button" in press) return t("widgets.press.button", { name, label: press.button });
+  return t(press.done ? "widgets.press.ticked" : "widgets.press.unticked", { name, item: press.check });
 }
 
 /**

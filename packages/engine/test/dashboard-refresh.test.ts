@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { type PubSub, userTopic } from "@agenteschat/adapters";
 import { and, type Database, eq, schema } from "@agenteschat/db";
-import { type ModelRequest, ProviderError, systemText } from "@agenteschat/providers";
+import { type ModelRequest, ProviderError, systemText, textOf } from "@agenteschat/providers";
 import type { FakeReply } from "@agenteschat/providers/testing";
 import { WIDGET_SCHEDULE_CRON, type WidgetSpec } from "@agenteschat/ui/widgets/spec";
 import {
@@ -33,6 +33,7 @@ import {
   WIDGET_UP_FRONT_MAX,
   widgetUpFront,
 } from "../src";
+import { NUDGE_LANGUAGE_LINE } from "../src/continuation";
 import { holdWidgetForAi, widgetFailureCode } from "../src/dashboards/refresh-ledger";
 import { widgetViews } from "../src/dashboards/service";
 import { REFUSALS, widgetRefreshCantUse } from "../src/tools/run-policy";
@@ -469,7 +470,9 @@ describe("the refresh run", () => {
       if (seen(req).includes("Updated:")) return { chunks: ["Ok."] };
       // Its numbers in its words, never through the tool: nobody would get them.
       if (call === 0) return { chunks: ["As vendas de hoje somam R$ 18.420."] };
-      nudged.push(seen(req).includes("this run ends only through update_widget"));
+      // Background work has no language line of its own: its nudge ends with the rule itself.
+      const told = textOf(req.messages.at(-1)?.content ?? "");
+      nudged.push(told.includes("this run ends only through update_widget") && told.endsWith(NUDGE_LANGUAGE_LINE));
       return {
         chunks: [],
         toolUses: [{ name: "update_widget", input: { data: KPI, summary: "R$ 18.420", title: "Vendas" } }],

@@ -10,6 +10,7 @@ import {
   codingBranch,
   type McpCodingAdapter,
 } from "./provider";
+import { t3ProjectImport } from "./t3-project-import";
 
 export const t3Adapter = {
   target: "mcp",
@@ -21,6 +22,7 @@ export const t3Adapter = {
     stop: "t3_thread_interrupt",
   },
   question: { name: "t3_pending_request", isReply: (args) => args.action === "respond" },
+  projectImport: t3ProjectImport,
   create: t3Provider,
 } satisfies McpCodingAdapter;
 
@@ -184,6 +186,9 @@ const invalidRequest = z.object({
 });
 function checkLaunchRejection(error: unknown, text: string) {
   const invalid = invalidRequest.safeParse(error).data;
+  // Outside callers have no parent model. Only T3 knows the effective project and environment defaults.
+  if (invalid?.message.startsWith("Pass modelSelection: the project has no default model."))
+    throw new CodingLaunchRejected("missingModel");
   if (invalid || text.includes("Invalid parameters for tool 't3_thread_launch'"))
     throw new CodingLaunchRejected(/\bbase ?ref\b/i.test(invalid?.message ?? text) ? "worktree" : "parameters");
 }
@@ -194,18 +199,19 @@ export function t3Provider(callTool: CodingMcpCall): CodingProvider {
       if (name === t3Adapter.actions.start) checkLaunchRejection(error, error instanceof Error ? error.message : "");
       throw error;
     });
-    // A refusal or a malformed result may echo credentials or a private prompt.
-    if (result.isError) {
-      if (name === t3Adapter.actions.start) checkLaunchRejection(result.structuredContent, result.content);
-      throw new Error(`T3 Code refused ${name}`);
-    }
+    // T3 can send a JSON failure in a text block without structuredContent.
     let data = result.structuredContent;
     if (data === undefined) {
       try {
         data = JSON.parse(result.content);
       } catch {
-        throw new Error(`Invalid T3 Code response to ${name}`);
+        // Plain-text errors are handled below. A missing success payload fails schema validation.
       }
+    }
+    // A refusal or a malformed result may echo credentials or a private prompt.
+    if (result.isError) {
+      if (name === t3Adapter.actions.start) checkLaunchRejection(data, result.content);
+      throw new Error(`T3 Code refused ${name}`);
     }
     const parsed = schema.safeParse(data);
     if (!parsed.success) throw new Error(`Invalid T3 Code response to ${name}`);
@@ -310,7 +316,7 @@ export function t3Provider(callTool: CodingMcpCall): CodingProvider {
       }
       throw new Error("Incomplete T3 Code project list");
     },
-    async start({ projectId, project, title, prompt, requestId }) {
+    async start({ projectId, project, title, prompt, requestId, modelSelection }) {
       const remote = project?.remoteName;
       const opened = await call(
         t3Adapter.actions.start,
@@ -320,6 +326,7 @@ export function t3Provider(callTool: CodingMcpCall): CodingProvider {
           message: prompt,
           clientRequestId: requestId,
           runtimeMode: "approval-required",
+          ...(modelSelection && { modelSelection }),
           // T3 requires baseRef but project_list doesn't name a default branch. Git's remote
           // HEAD follows that default even when the project checkout is on a feature branch.
           workspaceStrategy: {

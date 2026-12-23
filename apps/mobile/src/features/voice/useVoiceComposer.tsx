@@ -1,5 +1,5 @@
 import { keys, useApi } from "@agenteschat/client";
-import { voiceClock } from "@agenteschat/client/lib/voice";
+import { VOICE_MAX_MS, voiceClock } from "@agenteschat/client/lib/voice";
 import { gradientOf, mixHex } from "@agenteschat/ui/agent/engine";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import {
+  CHROME_MAX_SCALE,
   CLICK_IN,
   FADE_IN,
   FADE_OUT,
@@ -50,7 +51,7 @@ import { PixelWave } from "./VoiceBars";
  *   gaps      12 on each side of the wave; 8 between a time and a control, and between two controls.
  *   times     15/20 (subhead), muted, tabular figures; "0:04" until listened to, then "0:02 / 0:04".
  *   hands free  [ 8 | 6 clock | 12 | wave | 12 | pause 34 | 8 | trash 34 | 8 ]
- *   paused      [ 8 | play 34 | 12 | wave | 12 | time | 8 | trash 34 | 8 ]
+ *   paused      [ 8 | play 34 | 12 | wave | 12 | time | 8 | mic 34 | 8 | trash 34 | 8 ]
  * Android, as the field's buttons there: a 52dp capsule, controls Material's 40dp icon buttons with 24dp glyphs, 6
  * from its edges, the clock still 14 from its left edge.
  * Holding the mic keeps the field (the gesture lives on its mic) with the live wave drawn over it.
@@ -64,6 +65,8 @@ const GLYPH = ANDROID ? 24 : 20;
 const LEAD = COMPOSER_FIELD;
 /** Each control's room inside the capsule: centered in its height, which its slop reaches. */
 const INSET = FIELD_COLUMNS.inset;
+/** Between a time and a control, and between two controls, which share it as their slop: each keeps `TOUCH` its own. */
+const GAP = 8;
 /** The microphone under the finger grows to 44 (the ruler's next size up), in its fill. */
 const HELD = 44 / MIC;
 /** The microphone takes a finger's target (`TOUCH`) from the start, before it grows. */
@@ -146,9 +149,9 @@ function follow(t: number, limit: number): number {
  * Voice in the composer: hold the microphone to record, slide left to cancel, up to record hands free; while held the
  * field itself is the recording (the clock, the wave growing from the right in the agent's tones, the face listening).
  * Hands free, the line above says "Gravando · 0:12" and the take's row above the field holds the clock, the wave,
- * Pausar and Apagar. Paused, the recording can be heard before it goes: play, the wave with its handle, "0:05 / 0:12"
- * and Apagar. The field, the "+" and the files stay usable under the row, and the field's send sends it all as one
- * message. Null where voice is off.
+ * Pausar and Apagar. Paused, the recording can be heard before it goes: play, the wave with its handle, "0:05 / 0:12",
+ * the microphone that goes on with it and Apagar. The field, the "+" and the files stay usable under the row, and the
+ * field's send sends it all as one message. Null where voice is off.
  *
  * The finger is followed 1:1 while held; past a line the button rubber-bands; on release it springs back at the
  * finger's own speed. Everything that moves per frame lives on the UI thread; React hears only of the phases.
@@ -361,18 +364,23 @@ export function useVoiceComposer(
       </Animated.View>
     </GestureDetector>
   );
-  // One control the mic's size, the glyph alone; its slop fills the capsule's height.
-  const control = (icon: "pause" | "play" | "trash", label: string, onPress: () => void) => (
+  // One control the mic's size, the glyph alone; its slop fills the capsule's height. The trash is the row's last.
+  const control = (icon: "pause" | "play" | "mic" | "trash", label: string, onPress: () => void) => (
     <PressScale
       to={0.9}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={INSET}
+      hitSlop={{
+        top: INSET,
+        bottom: INSET,
+        left: icon === "trash" ? GAP / 2 : INSET,
+        right: icon === "trash" ? INSET : GAP / 2,
+      }}
       style={styles.button}
     >
       <View style={styles.center}>
-        <Icon name={icon} size={GLYPH} color={icon === "trash" ? c.danger : icon === "play" ? c.ink2 : c.muted} />
+        <Icon name={icon} size={GLYPH} color={icon === "trash" ? c.danger : icon === "pause" ? c.muted : c.ink2} />
       </View>
     </PressScale>
   );
@@ -467,10 +475,22 @@ export function useVoiceComposer(
       <View style={styles.gapWide} />
       {waveBox}
       <View style={styles.gapWide} />
-      <Text variant="subhead" tone="muted" numberOfLines={1} style={styles.time}>
+      <Text
+        variant="subhead"
+        tone="muted"
+        numberOfLines={1}
+        maxFontSizeMultiplier={CHROME_MAX_SCALE}
+        style={styles.time}
+      >
         {pausedTime}
       </Text>
       <View style={styles.gap} />
+      {take.total * 1000 < VOICE_MAX_MS ? (
+        <>
+          {control("mic", t("voice.resume"), () => void take.resume())}
+          <View style={styles.gap} />
+        </>
+      ) : null}
       {trash}
     </>
   ) : null;
@@ -560,7 +580,7 @@ const styles = StyleSheet.create({
   foldOrigin: { transformOrigin: "left center" },
   // In the bar, the clock starts 14 from the capsule's edge, as the field's words: its inset and the rest.
   timeLead: { marginLeft: 14 - INSET },
-  gap: { width: 8 },
+  gap: { width: GAP },
   gapWide: { width: 12 },
   wave: { flex: 1, minWidth: 0, height: LIVE_WAVE, flexDirection: "row", alignItems: "center" },
   // Above the field's right end, over the microphone.

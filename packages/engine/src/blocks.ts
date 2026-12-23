@@ -20,10 +20,11 @@ import {
   getArtifactsBatch,
   updateArtifact,
 } from "./artifacts";
-import { runAuthorityById, UUID } from "./authority";
+import { type RunAuthority, runAuthorityById, UUID } from "./authority";
 import { bringBlockImages } from "./block-images";
 import { type BlockStateView, getBlockState } from "./block-state";
 import { requireChannelAccess } from "./channels";
+import { getChannelCached } from "./context";
 import { publishDelivery } from "./delivery";
 import { inAgentOnlyDm, isAgentOnlyDm } from "./dms";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
@@ -530,15 +531,15 @@ export async function answerChoices(
   return { choices, message };
 }
 
-/** Choices need someone to pick: a run a person is behind, where people read (ADR 0124). */
-export async function someoneAnswers(ctx: ToolContext) {
+/**
+ * Choices need someone to pick: a run a person is behind, where people read (ADR 0124). `behind`: who is, when the
+ * caller knows.
+ */
+export async function someoneAnswers(ctx: ToolContext, behind?: Promise<RunAuthority | null>) {
   if (ctx.background || !ctx.runId) return false;
-  const [channel] = await ctx.db
-    .select({ kind: channels.kind, dmKey: channels.dmKey })
-    .from(channels)
-    .where(and(eq(channels.id, ctx.channelId), eq(channels.orgId, ctx.orgId)));
+  const channel = await getChannelCached(ctx.db, ctx.orgId, ctx.channelId);
   if (!channel || isAgentOnlyDm(channel)) return false;
-  return (await runAuthorityById(ctx.db, ctx.orgId, ctx.runId)).kind === "person";
+  return (await (behind ?? runAuthorityById(ctx.db, ctx.orgId, ctx.runId)))?.kind === "person";
 }
 
 /**
@@ -686,7 +687,7 @@ export function createBlockToolSource(deps: ArtifactDeps, web?: WebPictureDeps):
   const askChoices: ToolDefinition = {
     name: ASK_CHOICES_TOOL,
     description:
-      'Ask the person to pick between a few clear options, as a one-click card (options numbered 1, 2, 3…), instead of writing "you have two options: 1… 2…" in your reply. Use it for a short decision between options you can name: which way to go, which fix, now or later. Several related decisions can go in one card (questions, up to 5), each taking a written answer too: never add an "Other" option. Never for an open question, a secret (request_secret) or an approval of a sensitive action (that action asks by itself). Their pick or written answer reaches you as their next message. To stop mid-work for an answer, use ask_user instead. After calling, write at most one short line around it and end your turn (go_on: go on instead): don\'t repeat the options in your text.',
+      'Ask the person to pick between a few clear options, as a one-click card (options numbered 1, 2, 3…), instead of writing "you have two options: 1… 2…" in your reply. Use it for a short decision between options you can name: which way to go, which fix, now or later. Several related decisions can go in one card (questions, up to 5), each taking a written answer too: never add an "Other" option. Never for an open question, a secret (request_secret) or an approval of a sensitive action (that action asks by itself). To approve a plan, text or file you made: post it whole first or send the file; the card never stands in for it. Their pick or written answer reaches you as their next message. To stop mid-work for an answer, use ask_user instead. After calling, write at most one short line around it and end your turn (go_on: go on instead): don\'t repeat the options in your text.',
     scope: "",
     inputSchema: {
       type: "object",
@@ -771,13 +772,13 @@ export function createBlockToolSource(deps: ArtifactDeps, web?: WebPictureDeps):
 
   return {
     name: "blocks",
-    tools: async (ctx) =>
+    tools: async (ctx, run) =>
       listsEveryTool(ctx)
         ? [showBlock, startPoll, choices]
         : // A block or a poll in a conversation between agents would show to nobody.
           ctx.runId && (await inAgentOnlyDm(ctx))
           ? []
-          : [showBlock, startPoll, ...((await someoneAnswers(ctx)) ? [askChoices] : [])],
+          : [showBlock, startPoll, ...((await someoneAnswers(ctx, run?.authority)) ? [askChoices] : [])],
   };
 }
 

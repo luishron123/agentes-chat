@@ -3,8 +3,9 @@ import { expect, waitFor, within } from "storybook/test";
 import type { FakeState } from "../../test/fake-api";
 import { ADA_ID, ENG_ID, ORG_ID, screen, storyI18n } from "../app";
 import { albumConversation, coverNotes, report, tallPhotoConversation, views } from "./album";
-import { workConversation } from "./background-work";
+import { workConversation, workFurtherUp } from "./background-work";
 import { channelEvents } from "./events";
+import { filesConversation } from "./files";
 import { groupedMessages } from "./grouped";
 import { requestConversation } from "./request-sequence";
 import { said } from "./said";
@@ -18,6 +19,7 @@ const meta = {
       files: [
         "pages/ChannelPage.tsx",
         "components/artifacts/MessageFileCards.tsx",
+        "components/artifacts/FileRow.tsx",
         "components/BackgroundWork.tsx",
         "components/WaitingLine.tsx",
         "pages/ApprovalsPage.tsx",
@@ -496,6 +498,28 @@ export const MixedAlbum: StoryObj = photoAlbum("mixed");
 export const AlbumContents: StoryObj = photoAlbum("list");
 export const TallPhoto: StoryObj = photoAlbum("tall");
 
+/** Files as one list: a line each, with Download and More under the pointer, a long list folded to its last row. */
+function fileList(style: "bubbles" | "comfortable") {
+  const files = filesConversation(style);
+  return screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
+    ...files,
+    play: async () => {
+      const open = await within(document.body).findByRole("button", { name: "Open Client presentation" });
+      await waitFor(() => expect(document.querySelector('.artifact-item[aria-busy="true"]')).toBeNull(), {
+        timeout: 5000,
+      });
+      await expect(open).toBeVisible();
+      const rows = [...(open.closest(".artifact-cards")?.children ?? [])].map((row) => row.getBoundingClientRect());
+      await expect(rows).toHaveLength(6);
+      // One card: each row starts where the one before it ends.
+      for (const [i, row] of rows.entries())
+        if (i > 0) await expect(Math.abs(row.top - (rows[i - 1]?.bottom ?? 0))).toBeLessThan(1);
+    },
+  });
+}
+export const FileList: StoryObj = { ...fileList("bubbles"), tags: ["narrow", "long-text"] };
+export const FileListComfortable: StoryObj = fileList("comfortable");
+
 /** The radii at each join, the gap and the common left edge, measured on the actual bubbles. */
 function checkTurn(ids: string[], count: number) {
   const rows = ids.map((id) => document.querySelector(`article[data-message-id="${id}"]`));
@@ -601,6 +625,24 @@ export const ConsecutiveRequests: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}`
     await waitFor(() => checkTurn(["card-12", "card-8", "card-4", "card-1"], 4), { timeout: 5000 });
   },
 });
+
+/** A job still at work after its card scrolled up: the conversation's last row says so, with the way to the card. */
+export const BackgroundWorkFurtherUp: StoryObj = {
+  ...screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
+    state: workFurtherUp,
+    play: async (context) => {
+      const tail = await waitFor(
+        () => {
+          const row = document.querySelector<HTMLElement>(".working-tail");
+          if (!row) throw new Error("Missing the row that says it works");
+          return row;
+        },
+        { timeout: 5000 },
+      );
+      await expect(within(tail).getByRole("button", { name: storyI18n(context).t("run.strip.see") })).toBeVisible();
+    },
+  }),
+};
 
 export const BackgroundWork: StoryObj = {
   ...screen(`/org/${ORG_ID}/c/${ENG_ID}`, {

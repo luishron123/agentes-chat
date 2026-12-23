@@ -182,6 +182,45 @@ export function wordCount(text: string) {
   return n;
 }
 
+/**
+ * Some of each language's commonest words that none of the others here shares, with the spellings people type
+ * without accents: what `writtenLanguage` counts.
+ * ponytail: English, Portuguese, Spanish, French, German and Italian; a text in any other language reads as unclear.
+ */
+const LANGUAGE_WORDS = {
+  en: "the and you that this with have are were would what which there their they them been from your about just only into could should because not but has had can how who when where why here now then than these those some more most still let please thanks yes is it of be we our if or don't it's i'm can't isn't doesn't didn't won't i'll i've that's there's let's we're you're they're",
+  pt: "não nao você voce vocês voces uma com isso isto estão estao também tambem então entao foi são pra aqui ele ela eles elas meu minha nós já tem até depois agora ainda muito pelo pela seu seus suas num numa na nas os ao aos às em lá é fazer feito obrigado obrigada vou vai tá né tô dele dela pode fica ficou assim só olá oi tudo bem hoje ontem amanhã acho estou estava estavam temos tenho ter foram sem nem onde quem pois coisa pessoa pessoas consegui deu",
+  es: "el los las pero muy cuando ahora esto eso ese esa usted ustedes hay fue qué cómo cuál gracias tiene puede hacer también tambien más nosotros nuestro yo estoy tengo están hola bueno pues entonces todavía donde dónde así sus sí aquí allí mucho luego aunque hasta sin ya hemos eres",
+  fr: "des une pas avec pour dans sur vous nous cette sont été très aussi être avoir fait faire merci je elle ils c'est j'ai qu'il n'est et au aux ça oui leur votre notre comme tout rien ici déjà peut chez alors donc cela parce quand après",
+  de: "der die und ist nicht ein eine für auf sie ich wir aber auch noch wie dass sind wird oder haben kann bitte danke den dem zu von nur schon jetzt habe mir mich uns kein keine nach bei dann wenn weil sein werden muss sehr heute",
+  it: "che gli della delle dello nel nella sono anche questo questa questi quello quella più perché grazie molto ancora fatto fare ho hai è siamo ciao allora però tutto tutti essere di sto stato adesso poi proprio sì niente avere voglio bene",
+};
+const LANGUAGE_OF = new Map(
+  Object.entries(LANGUAGE_WORDS).flatMap(([language, words]) => words.split(" ").map((w) => [w, language] as const)),
+);
+
+/**
+ * The language `text` is clearly written in (a key of `LANGUAGE_WORDS`), by the words of its prose: code, quotes,
+ * addresses, paths, mentions and dotted or snake_case names never count. Null when unclear: fewer than four counted
+ * words, or another language with more than a third as many.
+ */
+export function writtenLanguage(text: string): string | null {
+  const prose = text
+    .replace(/```[\s\S]*?```|`[^`\n]*`|^>.*$/gm, " ")
+    .split(/\s+/)
+    .filter((w) => !/[@#/_]|\w[.:]\w/.test(w))
+    .join(" ")
+    .toLowerCase()
+    .replace(/’/g, "'");
+  const hits = new Map<string, number>();
+  for (const word of prose.match(/\p{L}+(?:'\p{L}+)*/gu) ?? []) {
+    const language = LANGUAGE_OF.get(word);
+    if (language) hits.set(language, (hits.get(language) ?? 0) + 1);
+  }
+  const [top, next] = [...hits].sort((a, b) => b[1] - a[1]);
+  return top && top[1] >= 4 && top[1] >= 3 * (next?.[1] ?? 0) ? top[0] : null;
+}
+
 /** `cutText` from the end: the last `max` units, never half of a pair at the start. */
 /**
  * `text` without the characters `strip` takes at its ends (`"end"`: only at its end), read by index. Not by a pattern
@@ -201,6 +240,11 @@ export const cutTextEnd = (text: string, max: number) =>
 
 /** `text` matched literally inside a `RegExp`. */
 export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The alert and pull request numbers a text names ("#4120", "PR 77", "alerta 4120", "…/pull/77"), each once. */
+export const numberRefs = (text: string): string[] => [
+  ...new Set([...text.matchAll(/(?:#|\b(?:alerta?s?|prs?|pull)[\s/#:-]*)(\d{2,})\b/gi)].map((m) => m[1] ?? "")),
+];
 
 const foldedUnits = new Map<string, string>();
 /**
@@ -295,6 +339,12 @@ export function clockOf(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
+/** The seconds the first clock like `clockOf`'s in a text says ("4:05", "[1:02:03]", "4:05-4:12"); null: it has none. */
+export function clockSeconds(clock: string): number | null {
+  const parts = /(?:\d+:)?\d+:\d{2}/.exec(clock)?.[0].split(":");
+  return parts ? parts.reduce((total, part) => total * 60 + Number(part), 0) : null;
+}
+
 /** A coordinate as an SVG the server writes holds it: two decimals at most, no trailing zeros. */
 export const svgNumber = (v: number) => String(Math.round(v * 100) / 100);
 
@@ -348,6 +398,12 @@ export function getOrMake<K, V>(map: Map<K, V>, key: K, make: () => V): V {
   const made = make();
   map.set(key, made);
   return made;
+}
+
+export function groupBy<T>(rows: readonly T[], key: (row: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const r of rows) getOrMake(groups, key(r), () => []).push(r);
+  return groups;
 }
 
 /** Letters and digits without accents, as the apps make a handle from a name (`handleFrom` in packages/client). */

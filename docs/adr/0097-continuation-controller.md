@@ -123,6 +123,14 @@ An agent in the middle of a review stopped after a few reads, set itself a retur
 
 Tests: autonomy S69 (a pause canceled, its "back at" reply never posted, the work done in the same run, nothing wakes at its time), S70 (three promises after work: no ask), S41 (a deploy's return judged a wait, with its note and minutes); the rules and bounds in `follow-through.test.ts`. Eval: 5 cases in `bun run eval:turn-end` set themselves returns (2 pauses, one naming its clock time; 3 waits: a CI run, a deploy, an hour the person gave).
 
+## Addendum (2026-12-16): no "I can't" before trying
+
+A run that called no tool at all ended saying it couldn't, or that a tool wasn't available. Posted at once (§ 2026-11-21), the person read the wrong "I can't" while the nudged turn found the tool and did the work below it.
+
+1. **Never tried is `untried`.** The judge's `untried` names a reply that says it can't, or that a tool, a connector or an access isn't available, with `tried` empty; `done` says such a reply is not it.
+2. **Held while the run tries.** In a person's conversation too, a reply judged `untried` before the run executed any call is held (`Transcript.held`, read with `heldNudge`) instead of posted. Once a call ran after it (`Transcript.heldBlind`), the run's next words replace it, never joined to it; a turn that writes nothing new, the same words, or words that only say there is nothing to add (`heldReplyRead`), posts it as it was. A reply on a rule or a deliberate refusal stays `done`. A reply judged after a call still goes out at once, and so does the check that couldn't run. A background job keeps its draft as before (`workDraft`).
+
+Tests: `kept-replies.test.ts` (a give-up before any call held, then only the answer; a retry adding nothing or the same give-up again: posted once), S65–S68 (the QR code "can't" held, then the final reply alone), `message-place.test.ts` and the criteria in `needs-person.test.ts`.
 
 ## Addendum (2026-12-19): a blocker ends as its ask, and a return never stops work that needs nothing from it
 
@@ -151,3 +159,11 @@ Tests: `kept-replies.test.ts` (a promise then a follow-up and its restatement: o
 3. **No news is read against its own chain** (`noNewsOnReturn`). The reply was compared with the agent's last message where it answers, which can be about another request. It is now compared with the last reply of the follow-up chain that woke it: what the run that set that follow-up posted there, walking back through earlier wakes of the chain that posted nothing (`chainReply`), else its last message there. It has its own judgment (`no_news`): the same wait still going (what still runs or is pending, how far along it is, a new time to check) is no news; a result, a change, or a decision or a question for someone is. A judge error or no answer posts.
 
 Tests: `kept-replies.test.ts` (an addition about another item goes out with the held reply in one message; a near copy adds nothing; an unbacked claim beside its own return is sent back; no choice keeps both; a wake compared with its chain's reply past a reply about something else and past an earlier wake that posted nothing), autonomy S17 and S74, and the turn-end rules in `follow-through.test.ts`.
+
+## Addendum (2026-12-21): asking to approve what nobody can see, and checks on a plan
+
+**Unposted content.** A reply, or a question card it posted (`ask_choices`, whose questions the judge now reads in `tried`), that asks people to approve, validate or review a plan, a text or a file nobody in the conversation can see (only named, summed up on the card, or kept in the agent's own notes) is judged `unposted`. In a person's conversation the reply is not posted and the run is told once to post it in the message (`UNPOSTED_NUDGE`, `unpostedNudged`); a second such reply goes out as it is, and a card it posted still waits for its pick. An agents' DM or a routine's record is never held for it. An `ask_user` question of the same kind is held once by its own check (`ask_check`'s `unposted`, `UNPOSTED_ASK`). The tool texts of `ask_user`, `ask_choices` and background work's report say the content goes whole into the message.
+
+**Checks on a plan.** A server with no Jev key and no small model on the workspace's keys had no turn-end judgment: every turn ended as done, so a cheap model's "it goes on in the background" after the work ended went unchecked. There, the turn-end verdict (`follow_through`, nothing else) now goes to a plan (`withPlanCheck`, `createPlanJudge`): the plan of the person the run works for, else the one the agent thinks with, else its owner's for a run nobody is behind (`answerOnPlan`), with its own wait (`PLAN_CHECK_BUDGET_MS`). It is recorded on the plan at no cost. A judge that is set up but failed (slow, down, past a cap) is never replaced by a plan. Settings › AI accounts says which plan checks replies (`ai-status` `checks`), with an ⓘ in plain words.
+
+Tests: `follow-through.test.ts` (the rule, its once-flag, the card wait, the run kinds; the plan check's scope and its call through the computer), `kept-replies.test.ts` (a held reply replaced by the plan; a held question asked again after the plan is posted), `ai-status.test.ts`, `apps/web/test/jev.test.tsx`.

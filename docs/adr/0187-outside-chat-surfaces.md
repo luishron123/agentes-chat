@@ -1,6 +1,6 @@
 # 0187. Outside chat surfaces: a bridge that lets a separate service carry a person's conversation with the right hand
 
-- Status: Accepted (several surfaces per server, and surfaces whose replies stay in the app: ADR 0322)
+- Status: Accepted (several surfaces per server, and surfaces whose replies stay in the app: ADR 0322; a message goes to the workspace it is about: ADR 0326)
 - Date: 2026-11-16
 - Extends: ADR 0002 (nothing private runs in the server process), ADR 0056 (the operator API's listener; hooks are pulled), ADR 0117 (outside content), ADR 0119 (`meta.via`), ADR 0177 (the right hand acts first)
 - Code: config `packages/config/src/schema.ts` (`SURFACE_BRIDGE_TOKEN`, `SURFACE_NAME`, `SURFACE_OPEN_URL`,

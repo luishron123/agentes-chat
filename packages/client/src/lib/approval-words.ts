@@ -319,6 +319,9 @@ export function digestLine(t: TFunction, counts: { waiting: number; routine: num
 function permissionLabel(t: TFunction, permission: string, title: string) {
   const fromServer = title.replace(/^Turn on: /, "");
   if (!permission || permission.startsWith("connector:")) return fromServer;
+  // The person's own browser, by the name the server quoted (`Your own browser "Work"`).
+  if (permission.startsWith("personal-browser:"))
+    return t("approval.personalBrowser", { name: /"(.*)"$/.exec(fromServer)?.[1] ?? "Chrome" });
   return (t as unknown as Tt)(`scopes.${permission.replace(/[^a-zA-Z0-9]/g, "_")}.label`, { defaultValue: fromServer });
 }
 
@@ -775,6 +778,18 @@ export function approvalGroupWaitsFor(items: Pick<Approval, "approvers" | "statu
   const names = new Set((waiting.length > 0 ? waiting : items).map((a) => approvalWaitsFor(a, ownerName)));
   return [...names].filter(Boolean).join(", ") || undefined;
 }
+
+/**
+ * Waiting on the person whose message the agent answers, with their own access (`approvers.askerOnly`: a public link to
+ * their file), and `meId` can't decide it: the card offers "Ask me instead", which asks the agent in the conversation
+ * to ask them, and its details say why.
+ */
+export const asksAnotherAsker = (a: Pick<Approval, "approvers" | "status" | "canDecide">, meId: string) =>
+  a.status === "pending" &&
+  !a.canDecide &&
+  a.approvers?.askerOnly === true &&
+  Boolean(a.approvers.requestedByUserId) &&
+  a.approvers.requestedByUserId !== meId;
 
 /**
  * The line saying the person whose request it is decides it too, as an approver by role (ADR 0126): while it waits

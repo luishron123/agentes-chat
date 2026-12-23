@@ -115,7 +115,6 @@ export interface OpenMenu {
   x: number;
   y: number;
   entries: MenuEntry[];
-  owner?: Element;
 }
 
 type Invoke = (cmd: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -153,7 +152,6 @@ export function setMenuReporter(next: typeof reporter) {
 /** `target`: what the right click landed on; with it the menu ends in the report entry. A button's menu has none. */
 export function openContextMenu(x: number, y: number, raw: MenuEntry[], target?: EventTarget | null) {
   const report = reporter;
-  const owner = target instanceof Element ? target : undefined;
   // Read now: choosing an entry may drop the selection.
   const selected = target ? selectedTextAt(target) : "";
   const entries = tidy(
@@ -178,12 +176,10 @@ export function openContextMenu(x: number, y: number, raw: MenuEntry[], target?:
     systemToken = ++seq;
     systemRuns = runs;
     // The system couldn't draw it: ours instead, never nothing.
-    void invoke("context_menu", { token: systemToken, items }).catch(() =>
-      show?.({ key: ++seq, x, y, entries, owner }),
-    );
+    void invoke("context_menu", { token: systemToken, items }).catch(() => show?.({ key: ++seq, x, y, entries }));
     return;
   }
-  show?.({ key: ++seq, x, y, entries, owner });
+  show?.({ key: ++seq, x, y, entries });
 }
 
 /** Things with their own menu (a message, a channel) get it on right click, in the browser too. */
@@ -197,9 +193,7 @@ export function contextMenuHandler(build: (e: MouseEvent) => MenuEntry[]) {
   return (e: MouseEvent) => {
     if (e.defaultPrevented || !contextMenusOn() || keepsSystemMenu(e.target)) return;
     // A long press on touch fires `contextmenu` too: the row's own long press answers it (`Message` `menu`).
-    const pointer = (e.nativeEvent as PointerEvent).pointerType;
-    // A trackpad on a touch-capable device is still a mouse. Safari may omit pointerType on Control-click.
-    if (pointer === "touch" || (!pointer && e.button !== 2 && !e.ctrlKey && matchesNow(TOUCH))) return;
+    if ((e.nativeEvent as PointerEvent).pointerType === "touch" || matchesNow(TOUCH)) return;
     const entries = build(e);
     if (!entries.length) return;
     e.preventDefault();

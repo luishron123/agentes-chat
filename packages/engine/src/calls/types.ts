@@ -2,11 +2,21 @@
 
 import type { CallMediaList } from "@agenteschat/adapters";
 import type { LiveKind } from "@agenteschat/live";
+import type { NoAiReason } from "../ai-status";
 
 export type CallKind = "dm" | "channel";
 export type CallParticipantState = "ringing" | "joining" | "in" | "left" | "declined" | "missed";
 export type CallEndReason = "empty" | "idle" | "service" | "deleted" | "stale";
 export type CallVoice = "on" | "capped";
+
+/**
+ * Why an agent's AI can't answer in a call now. `not_yours`: its plan doesn't answer that person; `getting_ready`: its
+ * computer is coming back; `offline`: its computer is off; `failing`: it gave no answer.
+ */
+export type CallAiCode = "no_ai" | "limit" | "budget" | "not_yours" | "getting_ready" | "offline" | "failing";
+
+/** `reason`: the cause in more detail; `resetsAt` (ISO): when a limit ends; `people`: the only user ids it can't answer (absent: everyone). */
+export type CallAgentAi = { code: CallAiCode; reason?: NoAiReason; resetsAt?: string; people?: string[] };
 
 export type CallParticipantView = {
   kind: "person" | "agent";
@@ -16,6 +26,12 @@ export type CallParticipantView = {
   voice: CallVoice | null;
   /** Agents only: its office group (`officeGroups`); null keeps its own room. */
   office?: string | null;
+  /** Agents only: someone asked for its screen, so it goes before one its work opened by itself. */
+  screenAsked?: boolean;
+  /** Agents only: the person in control of its desktop from this call; null while nobody is. */
+  controlledBy?: string | null;
+  /** Agents only: why its AI can't answer now; null while it can. */
+  ai?: CallAgentAi | null;
 } & CallMediaView;
 
 /**
@@ -43,6 +59,8 @@ export type CallView = {
   work: CallWork | null;
   /** The call's recording while one runs (`starting`: asked for, not filming yet); null: none. */
   recording: { id: string; startedAt: string | null; state: "starting" | "recording" } | null;
+  /** The call is an outside meeting (`CallMeetingCard` has the rest): people only watch it. Null: an ordinary call. */
+  meetingId: string | null;
 };
 
 /** Someone in a live call; `channelId` only for a channel the asker reads (a DM is never named). */
@@ -99,6 +117,8 @@ export type CallRecapCard = {
   state: "writing" | "posted" | "tasks_made" | "failed";
   /** The call's recordings, each a card of its own in the conversation. */
   recordings?: { recordingId: string; messageId: string; artifactId: string | null; durationMs: number | null }[];
+  /** Of an outside meeting; absent: an ordinary call. */
+  outside?: true;
 };
 
 export type CallRecordingState = "starting" | "recording" | "processing" | "ready" | "failed";
@@ -185,9 +205,11 @@ export type VoiceEvent =
       agentId: string;
       state: "joining" | "joined" | "left";
       voice: CallVoice;
+      /** Why it left; `asked_to_leave`: someone in the call told it to go. */
+      reason?: string;
     }
   | { id: string; type: "activity"; callId: string; at: string }
-  | ({ id: string; type: "media"; callId: string; identity: string } & CallMediaView)
+  | ({ id: string; type: "media"; callId: string; identity: string; screenAsked?: boolean } & CallMediaView)
   | {
       id: string;
       type: "utterances";
@@ -255,6 +277,9 @@ export type VoiceRecordingEvent =
       state: "failed";
       reason: "no_start" | "recorder" | "upload" | "disk";
     };
+
+/** How long a call rings on the people it rings before it counts as missed. */
+export const RING_MS = 45_000;
 
 /** The phone app's first release that joins calls through the forwarding unit (`room-sfu.ts`): older ones can't join. */
 const PHONE_CALLS_SINCE = "0.1.30";

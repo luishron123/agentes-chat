@@ -858,6 +858,54 @@ describe("background tasks (ADR 0029)", () => {
     expect(ended("Lint")?.body).toBe("“Lint” finished on MacBook.");
   });
 
+  test("a clean exit's summary skips the CLI's own log line for the report; a failure keeps its error line", async () => {
+    f = await setup({ machines: true, reply: () => ({ chunks: ["ok"] }) });
+    const paired = await pairedMachine();
+    const hub = f.machineHub as MachineHub;
+    const runner = taskRunner(hub);
+    await runner.hello(paired.token);
+    const start = (title: string) =>
+      startMachineTask(
+        { db: f.db, pubsub: f.pubsub, call: hub.call },
+        {
+          orgId: f.org.id,
+          agent: { id: f.agent.id, handle: "dev" },
+          machineId: paired.machineId,
+          protocol: 4,
+          machineName: "MacBook",
+          channelId: f.general.id,
+          threadRootId: null,
+          runId: null,
+          requestedByUserId: f.owner.id,
+          title,
+          executor: "shell",
+          command: "make",
+        },
+      );
+    const error = "ERROR codex_core::client: stream disconnected before completion";
+    const clean = await start("Build");
+    const failed = await start("Test");
+    await runner.frame({
+      type: "task.done",
+      taskId: clean.id,
+      exitCode: 0,
+      seconds: 23,
+      result: "Updated the pricing table.\nDetails follow.",
+      lastLine: "ERROR codex_core::session: failed to record rollout items",
+    });
+    // With no report the result is the output tail, oldest line first: its first line is not the cause.
+    await runner.frame({
+      type: "task.done",
+      taskId: failed.id,
+      exitCode: 1,
+      seconds: 23,
+      result: ["Running: make install", "Command failed (exit 1): make test", error].join("\n"),
+      lastLine: error,
+    });
+    expect((await taskRow(clean.id))?.lastLine).toBe("Updated the pricing table.");
+    expect((await taskRow(failed.id))?.lastLine).toBe(error);
+  });
+
   test("a shell task's offline notice says it comes back after a restart; the grace's end tells open apps", async () => {
     f = await setup({ machines: true, reply: () => ({ chunks: ["ok"] }) });
     const paired = await pairedMachine();

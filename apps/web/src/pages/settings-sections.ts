@@ -11,6 +11,10 @@ import type { TFunction } from "i18next";
 // Apart from the settings page so the shell (⌘K, the sidebar) and the settings routes' guards can read
 // the sections without loading the page itself.
 
+/** IA e uso's tabs, as a link opens one (`?tab=`). */
+const USAGE_TABS = ["accounts", "agents", "usage", "people"] as const;
+export type UsageTab = (typeof USAGE_TABS)[number];
+
 export type SettingsSection =
   | "account"
   | "appearance"
@@ -182,7 +186,7 @@ export function settingsNavModel(
  * `?request={id}&do=approve|deny` (a request to join, from the admins' email),
  * `?delete=1` (the dialog that deletes the workspace, from Geral or Sua conta), `?create=1` (Cargos' Criar cargo, from ⌘K), `?install={link}` (Skills, back from connecting GitHub
  * in Instalar skill: the link to read again, with `agent` when an agent's card opened it) and `?agent={id}`
- * (Auditoria filtered to that agent).
+ * (Auditoria filtered to that agent, Agentes e acesso with it open).
  */
 export const settingsSearch = (
   search: Record<string, unknown>,
@@ -200,8 +204,8 @@ export const settingsSearch = (
   agent?: string;
   /** Uso › Pessoas: the person whose month opens (ADR 0141). */
   person?: string;
-  /** IA e uso, on Contas de IA: a link about the accounts themselves (Uso opens first, ADR 0296). */
-  tab?: "accounts";
+  /** IA e uso: the tab it opens on (Contas without one). */
+  tab?: UsageTab;
   /** Cargos, with Criar cargo open (⌘K). */
   create?: 1;
   /**
@@ -228,7 +232,7 @@ export const settingsSearch = (
   skill: typeof search.skill === "string" ? search.skill : undefined,
   agent: typeof search.agent === "string" ? search.agent : undefined,
   person: typeof search.person === "string" ? search.person : undefined,
-  tab: search.tab === "accounts" ? "accounts" : undefined,
+  tab: USAGE_TABS.find((x) => x === search.tab),
   create: search.create === undefined ? undefined : 1,
   link: search.link === "asked" ? "asked" : search.link === undefined ? undefined : 1,
   surface: typeof search.surface === "string" && search.surface ? search.surface : undefined,

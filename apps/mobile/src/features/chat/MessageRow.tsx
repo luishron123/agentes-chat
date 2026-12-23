@@ -24,13 +24,7 @@ import {
   useWaiting,
   type WorkView,
 } from "@agenteschat/client";
-import {
-  actionCardOf,
-  agentProposalOf,
-  costlyProposalOf,
-  stretchCardOf,
-  teamProposalOf,
-} from "@agenteschat/client/lib/action-cards";
+import { actionCardOf, agentProposalOf, costlyProposalOf, teamProposalOf } from "@agenteschat/client/lib/action-cards";
 import { APP_BRANDS } from "@agenteschat/client/lib/apps";
 import { artifactRefs, talkFileOf } from "@agenteschat/client/lib/artifacts";
 import { managesAgent } from "@agenteschat/client/lib/audience";
@@ -50,6 +44,7 @@ import {
   sendNeedsEdit,
 } from "@agenteschat/client/lib/errors";
 import { feedbackOfferOf } from "@agenteschat/client/lib/feedback-offer";
+import { formatPercent } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { chippedTasksOf, issueWorkOf } from "@agenteschat/client/lib/issues";
 import { inWorkThread, workContinuable, workIsOver, workRequester } from "@agenteschat/client/lib/long-work";
@@ -121,18 +116,19 @@ import { ProposalCard } from "../agents/ProposalCard";
 import { CostlyProposalCard } from "../ai/CostlyProposalCard";
 import { NoAiCard } from "../ai/NoAiCard";
 import { OfferCard } from "../ai/OfferCard";
-import { StretchCard } from "../ai/StretchCard";
 import { UsagePauseCard, UsageWaitCancel } from "../ai/UsagePauseCard";
 import { HandoffCard } from "../browser/HandoffCard";
 import { TrailCard } from "../browser/TrailCard";
 import { CodeSuggestionCard } from "../coding/SuggestionCard";
 import { iconUri } from "../connectors/logic";
+import { ReplyWidgets } from "../dashboards/ReplyWidgets";
 import { DeviceWait } from "../devices/DeviceWait";
 import { deviceWaitOf } from "../devices/logic";
 import { WaitToolOffAction } from "../devices/ToolOneClick";
-import { localFilesOf } from "../files/local-files";
+import { type LocalFile, localFilesOf } from "../files/local-files";
 import { photoCaption } from "../files/logic";
 import { LocalFiles, MessageFiles } from "../files/MessageFiles";
+import { canCancelUpload, useUploadPercent } from "../files/upload-progress";
 import { consultationHref, routineHref } from "../links/logic";
 import { openLink } from "../links/open-link";
 import { MessageAbout, ResolvedLine } from "../live-files/talk/AboutLine";
@@ -154,7 +150,7 @@ import { FailureActions, FilesTextOnlyFix, ReceiptMark } from "./AgentReceipts";
 import { secretRequestOf } from "./ask-store";
 import { useBubbleCap } from "./bubble-cap";
 import { ChatMedia } from "./ChatMedia";
-import { ClippedMessage, OpenedMessagesContext } from "./ClippedMessage";
+import { ClippedMessage, OpenedMessagesContext, useRowGrows } from "./ClippedMessage";
 import { ConsultPairRow, useRunConsults } from "./ConsultGroup";
 import { ApprovalInline, CodingThreadLink, QuestionCard, ThreadLink, ThreadReplyingLink } from "./cards";
 import { ContactOfferRow, FeedbackOfferRow } from "./FeedbackOffer";
@@ -230,7 +226,7 @@ import { TalkAskLines } from "./TalkAsks";
 import { TeamChecks } from "./TeamChecks";
 import { keptWorkVia, SavedTools, savedWorkVia, TurnTools, WorkViaLine } from "./ToolCalls";
 import { ThreadBubbleVeil, ThreadRootMark, useLandingEntrance } from "./thread-open";
-import { keptTurn, stepLimitOf, stoppedOf, turnOpener } from "./turn";
+import { keptTurn, stoppedOf, turnOpener } from "./turn";
 import { HandedWorkLines, MessageWorkLine, RoutineRunBubble } from "./WorkLine";
 
 /** A run's message asks whether a take over still holds its browser only this recently (older: events only). */
@@ -376,13 +372,16 @@ function RowBody({
   // (that report's own line folds into this message). Unfolded, it comes back unfolded with its row (`keptOpen`).
   const routine = routineReplyOf(m);
   const [reportOpen, setReportOpen] = useState(() => keptOpen(`report:${m.id}`));
+  const grows = useRowGrows();
   const toggleReport = () => {
+    grows?.(!reportOpen);
     keepOpen(`report:${m.id}`, !reportOpen);
     setReportOpen(!reportOpen);
   };
   // A done reply's work, opened from its quiet line (`WorkViaLine`): it comes back open with its row.
   const [workOpen, setWorkOpen] = useState(() => keptOpen(`tools:${m.id}`));
   const toggleWork = () => {
+    grows?.(!workOpen);
     keepOpen(`tools:${m.id}`, !workOpen);
     setWorkOpen(!workOpen);
   };
@@ -547,10 +546,8 @@ function RowBody({
     </Text>
   ) : null;
   const stopped = isAgent && m.agentRunId && !mediaAfter ? stoppedOf(meta) : null;
-  // The reply of a run that reached its step limit: the same line, with Continuar.
-  const atLimit = isAgent && m.agentRunId && !stopped && !mediaAfter ? stepLimitOf(meta) : null;
   // A long work's end after its AI provider failed: Continuar under it too.
-  const providerCut = isAgent && m.agentRunId && !stopped && !atLimit ? workContinuable(meta) : null;
+  const providerCut = isAgent && m.agentRunId && !stopped ? workContinuable(meta) : null;
   const approvalId = approvalIdOf(meta);
   const question = isAgent ? questionOf(meta) : null;
   // An agent asks a person for a secret for its computer (ADR 0027).
@@ -705,6 +702,8 @@ function RowBody({
           {...(setup.reason === "branch_missing" ? { lostBranch: setup.branch ?? null } : {})}
         />
       ) : null}
+      {/* The widgets it made in this reply, as they are now (ADR 0324 §6). */}
+      {isAgent && !m.local ? <ReplyWidgets meta={meta} /> : null}
     </>
   );
   const missionDecision = decision ? <DecisionCard missionId={decision.missionId} decisionId={decision.id} /> : null;
@@ -739,7 +738,13 @@ function RowBody({
       )}
       {m.local === "pending" && meta?.voiceAccepted === true ? null : m.local === "pending" ||
         (m.local === "failed" && offline) ? (
-        <Sending offline={offline} end={onRight} />
+        <Sending
+          offline={offline}
+          end={onRight}
+          files={localFiles}
+          clientId={m.clientId}
+          onCancel={() => onDiscard?.(m)}
+        />
       ) : m.local === "failed" ? (
         <View>
           <Text variant="caption" tone="danger" style={onRight ? styles.meStatus : undefined}>
@@ -818,7 +823,8 @@ function RowBody({
   const quoteAbove = Boolean(quote && !inBubble);
   // In bubbles the time is the bubble's, after its words with the receipt beside it (where a phone's chat puts it),
   // always seen: in every bubble whose typed words end it. On their last line when they keep its room (`endsInWords`),
-  // that line's height up; else on a line of its own. Anything else (a card, a file, a voice message) keeps the pull.
+  // that line's height up; else on a line of its own. A picture, a GIF, a sticker or a file someone else sent with no
+  // words holds its own under it (`bareTime`). Anything else (a card, a voice message) keeps the pull.
   const stamped =
     bubbled &&
     Boolean(body) &&
@@ -831,27 +837,26 @@ function RowBody({
   const stampLift =
     stamped && endsInWords(body) ? (look.text?.lineHeight ?? 24) * Math.min(fontScale, CHAT_TEXT_MAX_SCALE) : 0;
   const stampWords = stamped ? { time: when.time(m.createdAt), marks: Boolean(receipt || seenBy || mine) } : undefined;
+  const timeMark = (ownRow: boolean, spoken: boolean, ink?: string, alone = false) => (
+    <View style={[styles.stamp, alone && styles.stampAlone]}>
+      <Text
+        variant="caption"
+        tone="muted"
+        style={ink ? [styles.stampInk, { color: ink }] : undefined}
+        {...(spoken
+          ? {}
+          : { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const })}
+      >
+        {when.time(m.createdAt)}
+      </Text>
+      {receipt || seenBy || ownRow ? (
+        <ReceiptMark message={m} mine={ownRow} receipt={receipt} seenBy={seenBy} {...(ink ? { ink } : {})} />
+      ) : null}
+    </View>
+  );
   // The words' room (`MessageText`'s `stamp`) is text a screen reader reads with them: the time shown is then not read.
   const stampOf = (ownRow: boolean, ink?: string) =>
-    stamped
-      ? (spoken: boolean) => (
-          <View style={styles.stamp}>
-            <Text
-              variant="caption"
-              tone="muted"
-              style={ink ? [styles.stampInk, { color: ink }] : undefined}
-              {...(spoken
-                ? {}
-                : { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const })}
-            >
-              {when.time(m.createdAt)}
-            </Text>
-            {receipt || seenBy || ownRow ? (
-              <ReceiptMark message={m} mine={ownRow} receipt={receipt} seenBy={seenBy} {...(ink ? { ink } : {})} />
-            ) : null}
-          </View>
-        )
-      : undefined;
+    stamped ? (spoken: boolean) => timeMark(ownRow, spoken, ink) : undefined;
   // The gap above the row, empty: its hold lifts the message without it (ADR 0310). Someone's mention of me has a
   // plate reaching into its lower half, and a consultation's line stands a turn under what is above.
   const plated = !onRight && tintsMe && !inBubble && !quoteAbove && liveRef === null;
@@ -879,6 +884,7 @@ function RowBody({
         bare
         under={Boolean(body || quote)}
         own={solidInk ? { ink: solidInk, fill: myFill } : undefined}
+        behind={[myFill]}
       />
     ) : null;
     // A choice's answer or my bubble. Media and files keep their own place even when there are no typed words.
@@ -1244,8 +1250,9 @@ function RowBody({
   const hasBubble = inBubble || (bubbled && cardCount > 0);
   const count = Number(inBubble) + cardCount;
   const textShape = inBubble && cardCount ? bubbleCorners(bubbleAt(run, 0, count), false) : shape;
-  const placement = bubbled && look.faces ? bubbleFaceAt(runAt, hasBubble || Boolean(attachments || media)) : null;
+  const placement = bubbled && look.faces ? bubbleFaceAt(runAt) : null;
   const faceLane = placement === "base" || placement === "space";
+  const bareTime = bubbled && !hasBubble && (attachments || media) && m.local !== "failed";
   const face = (size: number) =>
     app ? <AppMark color={app.color} name={app.name} size={size} /> : <Face who={m.author} size={size} live={false} />;
   const endFace = placement === "base" ? <View style={lookRows.bubbleFace}>{face(BUBBLE_FACE_SIZE)}</View> : null;
@@ -1267,7 +1274,6 @@ function RowBody({
   const speaker =
     bubbled && nameLine ? (
       <View style={[lookRows.bubbleHead, faceLane && lookRows.bubbleLabel]}>
-        {placement === "heading" ? face(HEADING_FACE) : null}
         <View style={lookRows.bubbleAuthor}>{who(true)}</View>
       </View>
     ) : null;
@@ -1289,7 +1295,7 @@ function RowBody({
     !spilled;
   const stopUnderName = nameLine && stopFirst;
   // In Bolhas that line, with no bubble behind it, starts where the name does (a grouped row's where its turn's words do).
-  const stopInset = bubbled && stopFirst ? bareLineInset(placement, nameLine, BUBBLE_X) : 0;
+  const stopInset = bubbled && stopFirst ? bareLineInset(placement, BUBBLE_X) : 0;
   const nameOrWords = Boolean(inBubble || (nameLine && !bubbled) || pinLine || reportOpened || opener || words);
   return (
     <>
@@ -1408,6 +1414,7 @@ function RowBody({
                                 message={m}
                                 bare
                                 under={Boolean(quote || opener || words)}
+                                behind={[otherBubble]}
                                 {...(voiceColor ? { tone: voiceColor } : {})}
                               />
                             ) : null}
@@ -1453,7 +1460,7 @@ function RowBody({
                   {isAgent && meta?.speedFallback === true ? <SpeedFallbackLine message={m} /> : null}
                   {isAgent && standIn ? <ModelStandInLine message={m} text={standIn} /> : null}
                   {spilled ? <SpilledLine text={spilled} /> : null}
-                  {(stopped || atLimit || providerCut) && m.agentRunId ? (
+                  {(stopped || providerCut) && m.agentRunId ? (
                     <EventPillUnderName.Provider value={stopUnderName ? (bubbled ? 0 : rhythm.part - NAME_GAP) : null}>
                       <StoppedLine
                         message={m}
@@ -1464,10 +1471,10 @@ function RowBody({
                             byUserId: null,
                             byAgentId: null,
                             code: null,
-                            continuedRunId: atLimit?.continuedRunId ?? providerCut?.continuedRunId ?? null,
+                            continuedRunId: providerCut?.continuedRunId ?? null,
                           }
                         }
-                        limit={providerCut ? "failed" : atLimit ? (atLimit.stuck ? "stuck" : "steps") : undefined}
+                        limit={providerCut ? "failed" : undefined}
                       />
                     </EventPillUnderName.Provider>
                   ) : null}
@@ -1490,6 +1497,7 @@ function RowBody({
                   {routines.map((ref, i) => cardAt(<RoutineRunBubble routineRef={ref} />, routineIndex + i, ref.runId))}
                   {!m.local && works?.length ? <HandedWorkLines message={m} works={works} before={before} /> : null}
                   {captioned ? null : attachments}
+                  {bareTime ? timeMark(mine, true, undefined, true) : null}
                   {trails && m.author.id && trails.browser.length > 0 ? (
                     <TrailCard
                       agentId={m.author.id}
@@ -1517,7 +1525,6 @@ function RowBody({
                     message that carries it: under every agent's message, a scroll paid for all of them on each row.
                     A card that draws nothing for a message without it isn't mounted on one either. */}
                   {isAgent && noAiCardOf(meta) ? <NoAiCard message={m} /> : null}
-                  {isAgent && stretchCardOf(meta) ? <StretchCard message={m} /> : null}
                   {isAgent && costlyProposalOf(meta) ? <CostlyProposalCard message={m} /> : null}
                   {isAgent && usagePauseCardOf(meta) ? <UsagePauseCard message={m} /> : null}
                   {isAgent && usageWaitOf(meta) ? <UsageWaitCancel message={m} /> : null}
@@ -1630,11 +1637,25 @@ const SLOW_SEND_MS = 2000;
 
 /**
  * My message on its way reads as sent the moment it is (its words in ink, its time): "Sending" only when the server is
- * really slow to take it (`SLOW_SEND_MS`); offline, a clock and when it will go.
+ * really slow to take it (`SLOW_SEND_MS`); offline, a clock and when it will go. With large files, how much of them went
+ * and its Cancel.
  */
-function Sending({ offline, end }: { offline: boolean; end: boolean }) {
-  const { t } = useRowEnv();
+function Sending({
+  offline,
+  end,
+  files,
+  clientId,
+  onCancel,
+}: {
+  offline: boolean;
+  end: boolean;
+  files: LocalFile[];
+  clientId: Message["clientId"];
+  onCancel: () => void;
+}) {
+  const { t, language } = useRowEnv();
   const c = useColors();
+  const percent = useUploadPercent(files);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SLOW_SEND_MS);
@@ -1646,14 +1667,27 @@ function Sending({ offline, end }: { offline: boolean; end: boolean }) {
       {offline ? <Icon name="clock" size={12} color={c.faint} /> : <InkOrbit size={10} color={c.faint} />}
       <Text variant="caption" tone="faint">
         {offline ? t("mobile.chat.offlineWait") : t("mobile.chat.sending")}
+        {!offline && percent !== null ? ` ${formatPercent(language, percent)}` : null}
       </Text>
+      {!offline && percent !== null && canCancelUpload(clientId) ? (
+        <Pressable
+          onPress={onCancel}
+          accessibilityRole="button"
+          hitSlop={UNSENT_SLOP}
+          style={({ pressed }) => [styles.cancelSend, pressed && styles.pressedDim]}
+        >
+          <Text variant="caption" tone="ink" style={styles.retry}>
+            {t("common.cancel")}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 /**
- * A reply someone stopped: what it wrote stays, with one pill under it, "You stopped Ada · 14:16 | Continue" ("At
- * the step limit | Continue" under the reply of a run that reached its step limit). The run's stop notice, when the
+ * A reply someone stopped: what it wrote stays, with one pill under it, "You stopped Ada · 14:16 | Continue" (Continue
+ * alone under a long work's end its AI provider cut off). The run's stop notice, when the
  * conversation has it, gives the pill its words (who, the reason given with the stop) and draws nothing
  * itself (`stoppedRunsOf`). Continue picks up from where it stopped (a new run) and goes away once it did, for
  * everyone.
@@ -1670,11 +1704,8 @@ function StoppedLine({
   /** From the words' edge to where the name starts, when no bubble is behind the line (Bolhas). */
   inset?: number;
   stopped: ReplyStop & { continuedRunId: string | null };
-  /**
-   * It ended at its step limit, or because it got stuck, or its long work failed on its AI provider (the end's text
-   * already says so, so the actions stand alone): nobody stopped it.
-   */
-  limit?: "steps" | "stuck" | "failed";
+  /** Its long work failed on its AI provider (the end's text already says so, so the actions stand alone): nobody stopped it. */
+  limit?: "failed";
 }) {
   const { t } = useRowEnv();
   const orgId = useOrgId();
@@ -1690,12 +1721,10 @@ function StoppedLine({
   const continued = useContinuedRun(m.id) ?? stopped.continuedRunId;
   const by = limit ? null : stop?.notice.byUserId || stopped.byUserId;
   const byMe = Boolean(meId) && by === meId;
-  // The pill names whoever it can (`stopLine`); these are its words when it can't: the step limit, stuck, the plain
-  // stop, or its cause when no person stopped it (an archived agent, a closed workspace).
+  // The pill names whoever it can (`stopLine`); these are its words when it can't: the plain stop, or its cause when
+  // no person stopped it (an archived agent, a closed workspace).
   const fallback = limit
-    ? limit === "failed"
-      ? null
-      : t(limit === "stuck" ? "mobile.chat.stopped.stuck" : "mobile.chat.stopped.limit")
+    ? null
     : by
       ? t("mobile.chat.stopped.plain")
       : (runErrorText(t, stopped.code) ?? t("mobile.chat.stopped.plain"));
@@ -1717,6 +1746,7 @@ function StoppedLine({
     );
   // The agent works here again, or wrote after the stop: it went on, the stop offers nothing.
   const movedOn = useStopMovedOn(runId);
+  // Only a stop a person made (also through the right hand) or a provider-cut work picks up again: never the system's.
   const recovery = recoveryActions({ limit, by, may, continued, busy, movedOn });
   const onContinue = () => {
     setBusy(true);
@@ -2164,6 +2194,8 @@ const styles = StyleSheet.create({
   meSlide: { alignSelf: "stretch" },
   // The bubble's time, at its end after the words: 8 off them, its receipt 4 after it, on the line's foot.
   stamp: { flexDirection: "row", alignItems: "flex-end", alignSelf: "flex-end", gap: 4, marginLeft: 8 },
+  // Under a picture or a file with no bubble to hold it, where they start, nearer to it than to the turn's next row.
+  stampAlone: { alignSelf: "flex-start", marginLeft: 0, marginVertical: SPACE[1] },
   stampInk: { opacity: 0.75 },
   meTime: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4, minHeight: 16 },
   mePressed: { opacity: 0.7 },
@@ -2178,6 +2210,7 @@ const styles = StyleSheet.create({
   meStatus: { textAlign: "right" },
   status: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 18 },
   statusEnd: { alignSelf: "flex-end" },
+  cancelSend: { marginStart: 8 },
   // The stop's pill (or Continue alone) under the reply's words; the body sets its top.
   stopped: { alignItems: "flex-start" },
   recovery: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: SPACE[2] },

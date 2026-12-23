@@ -2413,6 +2413,23 @@ export class AccountManager {
       return this.keepCliKey(login, login.provider, code);
     }
     if (login.provider) return this.keepKey(login, login.provider, code);
+    return this.typeCode(login, code);
+  }
+
+  /**
+   * The code typed in this computer's own app (control `account.code`): it never leaves the computer, so nothing seals
+   * it. Only a CLI's sign-in that waits for a pasted code takes one, never a key.
+   */
+  async localCode(loginId: string, code: string): Promise<void> {
+    const login = this.waiting(loginId);
+    if ((login.kind !== "claude_code" && login.kind !== "antigravity" && login.kind !== "devin") || login.provider) {
+      throw new RunnerError("bad_request", "This sign-in doesn't take a code");
+    }
+    return this.typeCode(login, String(code ?? "").trim());
+  }
+
+  /** A sign-in code handed to the CLI waiting for it, as a terminal sends a paste. */
+  private typeCode(login: Login, code: string) {
     if (!code || code.length > MAX_CODE_CHARS || /[\r\n]/.test(code)) {
       throw new RunnerError("bad_request", "That doesn't look like a sign-in code");
     }

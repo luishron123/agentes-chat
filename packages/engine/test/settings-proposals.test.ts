@@ -150,8 +150,20 @@ describe("a change the person asked for and may make (ADR 0092 §5)", () => {
     expect(rows.map((r) => r.status)).toEqual(["accepted", "accepted"]);
     const receipts = (await actionsFor(f.db, f.org.id, [card.id])).get(card.id) ?? [];
     expect(receipts.map((r) => r.kind)).toEqual(["agent.settings_changed", "agent.settings_changed"]);
+    expect(rows.map((r) => r.undoable)).toEqual([true, true]);
+    const events = f.listen(card.channelId);
     for (const r of receipts) await undoAgentAction({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, r.id);
     expect(await getAgent(f.db, f.org.id, f.agent.id)).toMatchObject({ name: "Dev", appearance: null });
+    // The card reads as undone too, with nothing left to put back, and whoever has it open hears of its receipts.
+    const after = await cardRows(f, f.owner.id);
+    expect(after.rows.map((r) => [r.status, r.undoable])).toEqual([
+      ["undone", false],
+      ["undone", false],
+    ]);
+    expect(events.filter((e) => e.type === "message.actions")).toMatchObject([
+      { messageId: card.id, actions: [{ kind: "agent.settings_changed" }, { kind: "agent.settings_changed" }] },
+      { messageId: card.id, actions: [{ kind: "agent.settings_changed" }, { kind: "agent.settings_changed" }] },
+    ]);
   });
 
   test("a row they can't decide stays on the card; the right hand's own budget takes their words", async () => {

@@ -9,9 +9,11 @@ import {
   codingApps,
   codingIndicator,
   codingTargets,
+  defaultCodingConnection,
   isCodingApp,
   isLocalPlace,
   type OpenConversationThread,
+  readyCodingApps,
 } from "@agenteschat/client";
 import { formatInt } from "@agenteschat/client/lib/format";
 import { threadMessageCount, threadTitle } from "@agenteschat/client/lib/threads";
@@ -32,9 +34,7 @@ export function codingAddress(app: unknown, initialUrl: string, team: boolean) {
 /** In automatic mode suggest an app only if a single app is advertised. A computer alone doesn't imply an installed CLI. */
 export function codingExampleApp(settings: AgentCoding, provider: CodingProvider | null) {
   if (provider) return codingTargets(settings, provider).length ? provider : null;
-  const apps = (Object.keys(codingApps) as CodingProvider[]).filter(
-    (id) => codingApps[id].target === "mcp" && codingTargets(settings, id).length > 0,
-  );
+  const apps = readyCodingApps(settings);
   return apps.length === 1 ? apps[0] : null;
 }
 
@@ -42,8 +42,8 @@ export function codingExampleApp(settings: AgentCoding, provider: CodingProvider
 export function codingResume(settings: AgentCoding, draft: CodingTarget): CodingTarget {
   const targets = codingTargets(settings, draft.provider);
   if (targets.some((target) => target.id === draft.connectionId)) return draft;
-  const only = !draft.connectionId && targets.length === 1 ? targets[0]?.id : null;
-  return { provider: draft.provider, connectionId: only ?? null, projectId: null };
+  const connectionId = draft.connectionId ? null : defaultCodingConnection(settings, draft.provider);
+  return { provider: draft.provider, connectionId, projectId: null };
 }
 
 const STATUS_ICONS = {

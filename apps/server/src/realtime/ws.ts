@@ -380,9 +380,12 @@ export function createRealtime(deps: RealtimeDeps) {
     void activityAudience(deps.db, channelId, thread, mentioned)
       .then(({ orgId, dm, userIds }) => {
         const event = { type: "channel.activity", channelId, threadId: thread, dm };
+        // A DM's row names its agent whoever wrote the line: agents talking to each other count, never show.
+        const talk = dm && (message as { agentsTalk?: unknown } | null)?.agentsTalk === true;
+        const shown = talk ? { ...message, last: undefined } : message;
         // Two frames at most, each stringified once: with the line, a socket's person is mentioned in it or not.
-        const plain = message ? { ...event, message, mentioned: false } : event;
-        const ofMentioned = message ? { ...event, message, mentioned: true } : event;
+        const plain = shown ? { ...event, message: shown, mentioned: false } : event;
+        const ofMentioned = shown ? { ...event, message: shown, mentioned: true } : event;
         for (const ws of browsers)
           if (
             ws.readyState === 1 &&

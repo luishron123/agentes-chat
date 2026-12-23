@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { AgentStatusLine, Message, WorkView } from "../api/types";
 import type { MessageReceipt } from "../realtime/receipts";
+import type { LiveRun } from "../realtime/streams";
 import { runErrorText } from "./errors";
 import { formatTime, keepWhole, lowerFirst } from "./format";
 import { plainLines } from "./markdown";
@@ -396,6 +397,57 @@ export const workWaitsOnPerson = (w: Pick<WorkView, "state">) =>
 /** A work that ended (done, failed or stopped): its anchor is dimmed and keeps no promise. */
 export const workIsOver = (w: Pick<WorkView, "status">) =>
   w.status === "done" || w.status === "failed" || w.status === "canceled";
+
+/** A long work the conversation's last row speaks for: its run as that row reads one, and the card its "Ver" opens. */
+export interface WorkBelow extends LiveRun {
+  anchorId: string;
+}
+
+/**
+ * The works at work whose card is no longer the conversation's last message (`rows`, oldest first): what was said after
+ * it pushed it up, so the last row says they work, as for any run (ADR 0121, addendum of 2026-12-22). By the messages'
+ * order and never by what is on screen: a row that came and went with the scroll would move the conversation. One per
+ * agent, its newest, and none for an agent whose run here (`runs`) already has that row. One that waits has its own
+ * card, and one that went on in a thread shows in that thread.
+ */
+export function worksBelow(
+  t: TFunction,
+  rows: readonly Pick<Message, "id" | "longWork">[],
+  threadId: string | null,
+  runs: readonly Pick<LiveRun, "agentId" | "status">[],
+  runOf: (runId: string) => LiveRun | undefined,
+): WorkBelow[] {
+  const taken = new Set(
+    runs.flatMap((r) =>
+      r.status === "thinking" || r.status === "queued" || r.status === "running" ? [r.agentId] : [],
+    ),
+  );
+  const out: WorkBelow[] = [];
+  for (let i = rows.length - 2; i >= 0; i--) {
+    const w = rows[i]?.longWork;
+    if (w?.status !== "live" || w.state !== "working" || !w.runId || w.homeThreadId !== threadId) continue;
+    if (taken.has(w.agentId)) continue;
+    taken.add(w.agentId);
+    const since = Date.parse(w.startedAt);
+    const run = runOf(w.runId);
+    out.push({
+      ...run,
+      // Between calls, and before this app hears the run: that it works, in a word that fits a phone.
+      intent: run?.intent ?? loose(t)("work.handed.working"),
+      runId: w.runId,
+      agentId: w.agentId,
+      channelId: w.channelId,
+      threadId,
+      // Never "writing…": its report comes whole, and it writes between its calls all along.
+      status: "thinking",
+      // The card's own time.
+      startedAt: since,
+      workingSince: since,
+      anchorId: w.anchorMessageId,
+    });
+  }
+  return out;
+}
 
 /**
  * The anchor's words once the work is over: the promise of the next update goes, since the line under it now says how

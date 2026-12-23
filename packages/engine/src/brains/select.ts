@@ -12,7 +12,7 @@ import {
   OPENCODE_PROTOCOL,
   type PlanUsage,
 } from "@agenteschat/adapters";
-import { and, desc, type Executor, eq, inArray, isNotNull, ne, schema, sql } from "@agenteschat/db";
+import { and, desc, type Executor, eq, gte, inArray, isNotNull, ne, schema, sql } from "@agenteschat/db";
 import { AUTO_MODEL, isAutoModel } from "@agenteschat/providers";
 import {
   autoPlanModel,
@@ -821,6 +821,8 @@ async function sessionUsed(db: Executor, run: AgentRun, kind: BrainKind, session
         eq(usageRecords.orgId, run.orgId),
         eq(usageRecords.agentId, run.agentId),
         eq(usageRecords.provider, kind),
+        // Its workspace too: the index of sessions starts with it, and without it every usage row of the agent is read.
+        eq(agentRuns.orgId, run.orgId),
         eq(agentRuns.brainSessionId, sessionId),
       ),
     )
@@ -900,6 +902,12 @@ async function sessionFor(
           inConversationRun(sql`${agentRuns}`, threadId),
           isNotNull(agentRuns.brainSessionId),
           ne(agentRuns.id, run.id),
+          // Only a session used within the hour is picked up (`recent` below), so nothing older than the oldest run of
+          // this conversation that ended within it can matter: a long conversation's thousands of runs aren't checked.
+          sql`"agent_runs"."created_at" >= (select min(r0.created_at) from ${agentRuns} r0
+            where r0.org_id = ${run.orgId}::uuid and r0.agent_id = ${run.agentId}::uuid
+              and r0.channel_id = ${run.channelId}::uuid
+              and r0.finished_at > ${new Date(now.getTime() - SESSION_IDLE_MS).toISOString()}::timestamptz)`,
           // Never a session a run still going on uses (a paused long job picks up there, ADR 0118), nor background
           // work's (ADR 0121: its process may be mid-turn): whichever row carries it, an earlier finished one included.
           sql`not exists (select 1 from ${agentRuns} r3
@@ -911,9 +919,11 @@ async function sessionFor(
             and u4.run_id = "agent_runs"."id" and u4.provider = ${kind} and u4.machine_id is not null
             and u4.machine_id <> ${machineId}::uuid)`,
           // Nor one another account thought in (a run that went on with the next account, ADR 0041 §6): that account's
-          // folder holds it, so this one would start over while being told only what's new.
-          sql`not exists (select 1 from ${usageRecords} u5 where u5.org_id = "agent_runs"."org_id"
-            and u5.run_id = "agent_runs"."id" and u5.provider = ${kind} and u5.brain_account_id is not null
+          // folder holds it, so this one would start over while being told only what's new. By every run that shared
+          // it: one that ended before its turn there has no usage of its own to say whose it is.
+          sql`not exists (select 1 from ${agentRuns} r5 join ${usageRecords} u5 on u5.run_id = r5.id
+            where r5.org_id = "agent_runs"."org_id" and r5.brain_session_id = "agent_runs"."brain_session_id"
+            and u5.org_id = r5.org_id and u5.provider = ${kind} and u5.brain_account_id is not null
             and u5.brain_account_id is distinct from ${accountId}::uuid)`,
           // A session may already contain another conversation (e.g. a turn moved to a hand-off thread) or a
           // routine told to answer NO_REPLY. Check every run that shared it, even when the latest one fits.
@@ -950,6 +960,63 @@ async function sessionFor(
   return id
     ? { id: sessionId, resume: await sessionUsed(db, run, kind, sessionId), partsRead, refreshRead }
     : { id: sessionId, resume: false, ...(notPickedUp ? { notPickedUp } : {}) };
+}
+
+/**
+ * The session a run moved to another sign-in (`nextAccountPlan`; `accountId` null: the computer's own) goes on in
+ * there: the one a run of that sign-in would pick up here (`sessionFor`), whatever session this run had before. Null
+ * unless its usage says that sign-in thought in it on that computer, as another one's folder doesn't hold it, and
+ * nothing in the conversation was thought elsewhere since: a resumed session is told only what people said after the
+ * agent's last reply, so it would never read that exchange.
+ */
+export async function movedSession(
+  db: Executor,
+  agent: Agent,
+  run: AgentRun,
+  kind: BrainKind,
+  conversation: string,
+  machineId: string,
+  accountId: string | null,
+  options: { fresh?: boolean; promptKey?: string } = {},
+): Promise<Pick<BrainSession, "id" | "resume" | "partsRead" | "refreshRead"> | null> {
+  const now = new Date();
+  const own = { ...run, brainSessionId: null };
+  const found = await sessionFor(
+    db,
+    agent,
+    own,
+    kind,
+    conversation,
+    machineId,
+    accountId,
+    { ...options, peek: true },
+    now,
+  );
+  if (!found.resume) return null;
+  const { agentRuns, usageRecords } = schema;
+  const here = sql`(${usageRecords.machineId} is not distinct from ${machineId}::uuid
+    and ${usageRecords.brainAccountId} is not distinct from ${accountId}::uuid)`;
+  const [last] = await db
+    .select({
+      held: sql<boolean>`coalesce(max(${usageRecords.createdAt}) filter (where ${here}
+          and ${agentRuns.brainSessionId} = ${found.id})
+        >= coalesce(max(${usageRecords.createdAt}) filter (where not ${here}), '-infinity'), false)`,
+    })
+    .from(usageRecords)
+    .innerJoin(agentRuns, eq(agentRuns.id, usageRecords.runId))
+    .where(
+      and(
+        eq(usageRecords.orgId, run.orgId),
+        eq(usageRecords.agentId, run.agentId),
+        eq(usageRecords.kind, "agent"),
+        gte(usageRecords.createdAt, new Date(now.getTime() - SESSION_IDLE_MS)),
+        eq(agentRuns.orgId, run.orgId),
+        eq(agentRuns.channelId, run.channelId),
+        eq(agentRuns.background, false),
+        inConversationRun(sql`${agentRuns}`, conversation === run.channelId ? null : conversation),
+      ),
+    );
+  return last?.held ? found : null;
 }
 
 /**

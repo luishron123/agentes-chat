@@ -139,6 +139,7 @@ import type {
   BrainScope,
   BrowserHandoff,
   BrowserPairing,
+  BrowserPairingInput,
   BrowserProfile,
   CalendarEvent,
   CalendarEventInput,
@@ -683,7 +684,7 @@ export interface ApiClient {
     endpointModels(
       session: string,
       input: { style: EndpointStyle; baseURL: string; apiKey?: string },
-    ): Promise<{ baseURL: string; models: { id: string; label?: string }[]; error?: string }>;
+    ): Promise<{ baseURL: string; models: { id: string; label?: string; images?: boolean }[]; error?: string }>;
     /** Uses a row of what the person already has (`ViewConnectAi.have`), and ends the page. */
     pickHave(session: string, input: ViewHaveUse): Promise<{ label: string }>;
     /** Begins a plan's sign-in on the workspace's computer. `view.no_computer` (409) where there is none. */
@@ -1102,7 +1103,7 @@ export interface ApiClient {
     endpointModels(
       orgId: string,
       input: { style: EndpointStyle; baseURL: string; apiKey?: string },
-    ): Promise<{ baseURL: string; models: { id: string; label?: string }[]; error?: string }>;
+    ): Promise<{ baseURL: string; models: { id: string; label?: string; images?: boolean }[]; error?: string }>;
     /** Changes an endpoint's models and prices, then tests each again. */
     setEndpointModels(
       orgId: string,
@@ -1525,8 +1526,13 @@ export interface ApiClient {
   /** Bring your own devices: computers people connect and the phones they reach, as agents' targets. */
   devices: {
     list(orgId: string): Promise<DevicesList>;
-    pairBrowser(orgId: string): Promise<BrowserPairing>;
-    updateBrowser(orgId: string, id: string, input: { name?: string; agentIds?: string[] }): Promise<void>;
+    /** A server older than `input` ignores it: the browser then joins with no agent. */
+    pairBrowser(orgId: string, input?: BrowserPairingInput): Promise<BrowserPairing>;
+    updateBrowser(
+      orgId: string,
+      id: string,
+      input: { name?: string; agentIds?: string[]; machineId?: string | null },
+    ): Promise<void>;
     removeBrowser(orgId: string, id: string): Promise<void>;
     updateComputer(orgId: string, machineId: string, input: ComputerDeviceInput): Promise<ComputerDevice>;
     /** Admins: people's computers may help when the workspace's is full or away, or none may. */
@@ -2424,15 +2430,24 @@ export interface ApiClient {
       orgId: string,
       input: { title: string; channelId?: string | null; folderId?: string | null; content: ArtifactContent },
     ): Promise<ArtifactDetail>;
-    /** Uploads a file as is (multipart, ≤ 256 MB) to the Drive or to a channel; `upload` reports the share sent. */
+    /**
+     * Uploads a file as is to the Drive or to a channel, up to the server's limit (`AuthConfig.maxFileBytes`): in parts
+     * past 8 MB (ADR 0328), where the same `File` sent again goes on from what arrived. `upload` reports the share sent.
+     */
     upload(
       orgId: string,
       file: File,
       options?: { title?: string; channelId?: string | null; threadId?: string | null; folderId?: string | null },
       upload?: UploadOptions,
     ): Promise<ArtifactDetail>;
-    /** A new version of an uploaded file (multipart, ≤ 256 MB). */
-    uploadVersion(orgId: string, id: string, file: File, options?: { note?: string }): Promise<ArtifactDetail>;
+    /** A new version of an uploaded file, sent as `upload` sends one. */
+    uploadVersion(
+      orgId: string,
+      id: string,
+      file: File,
+      options?: { note?: string },
+      upload?: UploadOptions,
+    ): Promise<ArtifactDetail>;
     /** The bytes of a file version (inline previews of images and PDFs). */
     fileBlob(orgId: string, id: string, version?: number): Promise<Blob>;
     /** Always a new version. `baseVersion` stale → 409. */
@@ -2711,9 +2726,19 @@ export interface ApiClient {
     cancel(orgId: string, handoffId: string): Promise<BrowserHandoff>;
     /**
      * Take over while watching; the agent waits until handed back. `runId`: the run whose card it
-     * was taken from (the take over is bound to it, so its card stays in that conversation).
+     * was taken from (the take over is bound to it, so its card stays in that conversation). `callId`: a desktop taken
+     * from that live call, for its people to go on watching; only the answer's `callId` says it is shared. `from`: who
+     * has control of it in that call now, taken over from them (409 once it is someone else's).
      */
-    takeover(orgId: string, agentId: string, runId?: string, screen?: ScreenKind, seat?: Seat): Promise<BrowserHandoff>;
+    takeover(
+      orgId: string,
+      agentId: string,
+      runId?: string,
+      screen?: ScreenKind,
+      seat?: Seat,
+      callId?: string,
+      from?: string,
+    ): Promise<BrowserHandoff>;
     /**
      * The person in control opens a site (a bare host gets https://), or goes back, forward or reloads; a closed
      * browser opens. 409 `browser.not_in_control`, 403 `browser.not_allowed` (outside the agent's sites), 400

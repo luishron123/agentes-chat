@@ -151,12 +151,45 @@ export function leftOutLine(t: TFunction, l: LeftOutServer): string {
     : t("chat.work.leftOut.lineFix", { name, why, fix: t(`chat.work.leftOut.fix.${reason}`) });
 }
 
+/**
+ * A run whose tools were cut to what its AI takes in one request (the engine's `toolsCapped`): at most `max`, of the
+ * `total` it would have listed (absent on runs saved before it was counted); the rest wait behind tool search.
+ */
+export interface ToolsCapped {
+  max: number;
+  total: number | null;
+}
+
+/** The run's last `toolsCapped` (a refusal later in the run lowers it), or null when its tools were never cut. */
+function toolsCappedOf(steps: readonly RunStep[]): ToolsCapped | null {
+  let found = null as ToolsCapped | null;
+  for (const s of steps) {
+    const c = s.kind === "context" ? (s.data.toolsCapped as { max?: unknown; total?: unknown } | undefined) : undefined;
+    if (typeof c?.max !== "number" || c.max < 1) continue;
+    const total: number | null = typeof c.total === "number" && c.total > c.max ? c.total : (found?.total ?? null);
+    found = { max: c.max, total };
+  }
+  return found;
+}
+
+/**
+ * "This AI takes at most 150 tools per request: it saw 150 of the agent's 212, the others one search away": why an
+ * agent may look a tool up before using it, and the provider's own limit as the reason.
+ */
+export function toolsCappedLine(t: TFunction, c: ToolsCapped): string {
+  return c.total !== null
+    ? t("chat.work.toolsCapped.line", { max: c.max, total: c.total })
+    : t("chat.work.toolsCapped.lineNoTotal", { max: c.max });
+}
+
 export interface Work {
   steps: WorkItem[];
   /** The narration between tool calls, in order. */
   narration: WorkNarration[];
   /** The agent's own MCP servers the run didn't load, each once. */
   leftOut: LeftOutServer[];
+  /** Its tools were cut to what its AI takes in one request (`toolsCappedLine`). */
+  toolsCapped: ToolsCapped | null;
   /** Apps it used ("himetrica", "Drive"), in order of first use. */
   connectors: string[];
   durationMs: number | null;
@@ -406,7 +439,7 @@ export function workFromSteps(
       : first && last
         ? Math.max(0, time(last.createdAt) - time(first.createdAt))
         : null;
-  return { steps: items, narration, connectors, leftOut, durationMs };
+  return { steps: items, narration, connectors, leftOut, toolsCapped: toolsCappedOf(steps), durationMs };
 }
 
 /**
@@ -972,6 +1005,34 @@ export function barStep(
     return run.intent ? `${lowerFirst(run.intent, locale)}…` : `${activityVerb(t, { kind: "writing" })}…`;
   const long = now - (run.workingSince ?? run.startedAt ?? now) >= STEP_WORDS_AFTER_MS;
   return lowerFirst(waitStep(t, run.work, long ? run.step : undefined, run.intent, locale, run.phase), locale);
+}
+
+/** How many of a long work's latest steps its line unfolds to. */
+export const WORK_RECENT_STEPS = 4;
+
+/**
+ * A long work's live line (ADR 0121), from its run as it goes (`workRunOf`): what it does now in the waiting row's words
+ * (`now`, "Consultando o GitHub · issue 42…", none between calls), and its latest steps before that, oldest first
+ * (`recent`: what the line unfolds to). Null when this app hasn't heard the run since it moved.
+ */
+export function workNow(
+  t: TFunction,
+  run: Pick<LiveRun, "work" | "step" | "intent" | "phase"> | undefined,
+  locale?: string,
+): { now: string | null; recent: string[] } | null {
+  if (!run) return null;
+  // Between calls with nothing of its own to say, "Pensando…" says less than its last update: no line then.
+  const busy = (run.work ?? []).some((w) => w.kind === "call" && w.running) || run.step || run.phase || run.intent;
+  const now = busy ? waitStep(t, run.work, run.step, run.intent, locale, run.phase) : null;
+  // The call running now is the line itself: the steps before it are the ones that ended.
+  const recent = linesOf(toolItemsLive(run.work ?? []))
+    .filter((l) => l.state !== "run")
+    .slice(-WORK_RECENT_STEPS)
+    .map((l) => {
+      const hint = hintWords(t, l);
+      return hint ? `${toolPhrase(t, l, locale)} · ${shortTarget(hint)}` : toolPhrase(t, l, locale);
+    });
+  return now || recent.length ? { now, recent } : null;
 }
 
 /** A call to an app that just ended keeps its mark on the face this long (`barApp`): a burst of calls reads as one. */

@@ -775,6 +775,19 @@ was made and the line under the run's last message here (`linedTasksOf` and `chi
 `packages/client/src/lib/issues.ts`; `HandedTaskChips` on the web, `useChatRows` and `MessageRow` on the phone). A task
 with no line here keeps its chip. Its `issue.created` receipt stays left out either way.
 
+## Amendment (2026-12-21): its name and handle are fixed, and it says what it is where people meet it (§1, §4)
+
+Linked chats (WhatsApp, X) and the help pages reach the right hand by its name and handle, so a rename made it harder
+to find there. Its name and handle can no longer change: `updateAgent` refuses a different `name` or `handle` with
+`agent.right_hand_name` (the same values sent again pass, so a form that sends every field still saves), and a settings
+card can't propose a new name. A workspace that renamed it before keeps that name and handle. Its web settings show
+both read only, and so does the phone's edit screen.
+
+What it is now shows where a person first meets it, besides its profile's four lines: under its name atop its DM
+(`rightHand.dmLine`, one line, whole on hover), under its greeting at the top of the DM (`rightHand.intro.who`), as a
+fixed row atop a channel's add-people list (it is never added, a mention reaches it and it acts for whoever asked),
+and on the help page `right-hand`, which `product_help` reads in every language.
+
 ## Amendment (2026-12-21): it waits for a computer away for our own work (§7)
 
 §7 fails the right hand's run at once when its plan's computer is away (`computer_away`), past a blip or a standby's

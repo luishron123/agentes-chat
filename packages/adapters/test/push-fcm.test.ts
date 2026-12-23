@@ -80,6 +80,12 @@ describe("fcmMessage", () => {
     expect(fcmMessage({ ...msg("tok-1", "high"), ring: true }).message.data.channelId).toBe("calls");
   });
 
+  test("a ring's pushes replace each other on the phone; what a message says of how long it is kept is said", () => {
+    const { android, data } = fcmMessage({ ...msg("tok-1", "high"), ring: true, ttlSeconds: 45 }).message;
+    expect([android.ttl, data.tag]).toEqual(["45s", "n1"]);
+    expect(fcmMessage(msg("tok-1", "high")).message.data).not.toHaveProperty("tag");
+  });
+
   test("a push from someone carries them as JSON in `sender`, for the app to present as their conversation", () => {
     const from = { id: "user-1", kind: "person" as const, name: "Ada", photo: "https://photos.example.com/ada.jpg" };
     const { data } = fcmMessage({ ...msg("tok-1"), from }).message;

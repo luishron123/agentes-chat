@@ -32,6 +32,7 @@ import { Button, Chip, DiffView, Icon, MESSAGE_CARD_X, RowAction, Text, useTheme
 import { boldRuns } from "../chat/actions";
 import { AskStub, useDockedHere, useInDock } from "../chat/ask-dock-parts";
 import { type AskAnswer, AskButtons, AskCard, AskFoot, useAskStore } from "../chat/asks";
+import { useRowGrows } from "../chat/ClippedMessage";
 import { parseInline } from "../chat/logic";
 import { useCardTop, useMessageCardFrame } from "../chat/look";
 import { Spans } from "../chat/MessageSpans";
@@ -100,6 +101,7 @@ function ChangeBubble({ rows }: { rows: Proposal[] }) {
   const card = useMessageCardFrame();
   const top = useCardTop();
   const [open, setOpen] = useState(false);
+  const grows = useRowGrows();
   const agentName = (id: string) => dir.anyAgent(id)?.name || t("channel.unknownAgent");
   const {
     states,
@@ -293,7 +295,15 @@ function ChangeBubble({ rows }: { rows: Proposal[] }) {
                 {state}
               </Text>
             ) : null}
-            {seeing ? <RowAction label={t("ask.seeChange")} onPress={() => setOpen(!open)} /> : null}
+            {seeing ? (
+              <RowAction
+                label={t("ask.seeChange")}
+                onPress={() => {
+                  grows?.(!open);
+                  setOpen(!open);
+                }}
+              />
+            ) : null}
             {undoing ? (
               <RowAction
                 label={t("proposals.undo")}

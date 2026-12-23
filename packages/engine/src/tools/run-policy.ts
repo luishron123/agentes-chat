@@ -101,7 +101,8 @@ export type InternalArea =
   | "desktop"
   | "dashboards"
   | "vault"
-  | "skills";
+  | "skills"
+  | "meetings";
 
 /** How much an agent asks before acting (`agents.approvals_level`, ADR 0173). */
 export const APPROVALS_LEVELS = ["always", "risky", "never"] as const;
@@ -210,6 +211,14 @@ const HERE = new Set([
   "offer_answers",
   "follow_up",
   "cancel_follow_up",
+  // Ends the outside meeting sent from this conversation.
+  "leave_meeting",
+  // Says there what who sent it typed here, their own words (`meeting-tools.ts`).
+  "say_in_meeting",
+  // Shows there what who writes here named, with that person's rights (`meeting-tools.ts`).
+  "show_in_meeting",
+  // Their own yes or no to something asked there (`meeting-tools.ts`).
+  "answer_meeting_ask",
   // Lets another agent's wait here go, with a note here (`parked-asks.ts`).
   "release_waiting_agent",
 ]);
@@ -328,6 +337,8 @@ const INTERNAL_BY_NAME: Readonly<Record<string, InternalArea>> = {
   share_dashboard: "dashboards",
   // Its scope only says the agent may read the file: this sends it to an app.
   send_file_to_url: "drive",
+  // Whose words the link came in decides whether it asks (`meeting-tools.ts`).
+  join_meeting: "meetings",
 };
 
 /** Built-in scopes of internal changes (`issues:write` → issues…). */
@@ -504,14 +515,16 @@ const runsCode = (tool: PolicyTool) =>
   !tool.connectionId && RUNS_CODE.get(codingToolBaseName(tool.name)) === tool.scope;
 
 /**
- * A write to a connected app, or code run on the computer (`runsCode`), on a run outside text feeds (`outsideFed`):
+ * A write to a connected app, code run on the computer (`runsCode`), or Lodi sent to a meeting where strangers hear what
+ * it was told, on a run outside text feeds (`outsideFed`):
  * only a person's yes for this call, or the routine's own action (`routines.own_actions`, never code), lets it run. No
  * "Aprovar sempre" rule or merge list covers it, and an agent that never asks has it refused (`outsideRefusal`)
  * instead of run: "Nunca perguntar" lifts asking, and this is no question to lift. A person's own request is untouched
  * (their run isn't fed).
  */
 export const outsideWrite = (authority: RunAuthority | null, tool: PolicyTool): boolean =>
-  outsideFed(authority) && (toolKind(tool).kind === "external" || runsCode(tool));
+  outsideFed(authority) &&
+  (toolKind(tool).kind === "external" || runsCode(tool) || (tool.name === "join_meeting" && tool.scope === ""));
 
 /** `data.refusal` of an `outsideWrite` call refused at "never" (`chat.work.refusal.outsideFed`). */
 export const OUTSIDE_REFUSAL = "outsideFed";

@@ -434,6 +434,12 @@ const APP_ONLY: Record<string, string> = {
   "PATCH /agent-conversations/:channelId": "Only the person renames, archives, trashes or restores a private chat.",
   "POST /agent-conversations/empty-trash":
     "Only the owner confirms permanent removal of the listed private chats in the app.",
+  // A large file in parts (ADR 0328): bytes on their way from a device. An AI app sends its files with file_upload.
+  "POST /uploads": "bytes from a device, in parts",
+  "POST /uploads/:uploadId/links": "bytes from a device, in parts",
+  "PUT /uploads/:uploadId/parts/:number": "bytes from a device, in parts",
+  "POST /uploads/:uploadId/finish": "bytes from a device, in parts",
+  "DELETE /uploads/:uploadId": "bytes from a device, in parts",
   "POST /runs/:runId/work-thread": WORK_DESTINATION,
   "PUT /captcha": WORKSPACE_SWITCH,
   "POST /captcha/:attemptId/cancel": WORKSPACE_SWITCH,
@@ -457,6 +463,9 @@ const APP_ONLY: Record<string, string> = {
   "POST /agents/:agentId/coding/projects": CODING,
   "POST /coding-tasks/:id": CODING,
   // AT_THE_DEVICE
+  // The computer's owner enters the Wire code and controls disconnection in the app (ADR 0323).
+  "POST /maestri": AT_THE_DEVICE,
+  "DELETE /maestri/:id": AT_THE_DEVICE,
   "POST /agents/:agentId/browser/takeover": AT_THE_DEVICE,
   "POST /agents/:agentId/desktop/takeover": AT_THE_DEVICE,
   "POST /api/app/view/approval/decide": AT_THE_DEVICE,
@@ -663,6 +672,7 @@ const APP_ONLY: Record<string, string> = {
   "PATCH /widgets/:widgetId": GAP_DASHBOARDS,
   "POST /widgets/:widgetId/change": GAP_DASHBOARDS,
   "POST /widgets/:widgetId/confirm": GAP_DASHBOARDS,
+  "POST /widgets/:widgetId/press": GAP_DASHBOARDS,
   "POST /widgets/:widgetId/refresh": GAP_DASHBOARDS,
   // GAP_ENDPOINTS
   "PUT /credentials/:credentialId/models": GAP_ENDPOINTS,
@@ -738,10 +748,17 @@ const APP_ONLY: Record<string, string> = {
   "POST /calls/:callId/people": AT_THE_DEVICE,
   "DELETE /calls/:callId/agents/:agentId": AT_THE_DEVICE,
   "POST /calls/:callId/agents/:agentId/quiet": AT_THE_DEVICE,
+  "DELETE /calls/:callId/agents/:agentId/screen": AT_THE_DEVICE,
   "DELETE /calls/:callId/people/:userId": AT_THE_DEVICE,
   "POST /calls/:callId/people/:userId/mute": AT_THE_DEVICE,
   "POST /calls/:callId/recordings": AT_THE_DEVICE,
   "DELETE /calls/:callId/recordings/:recordingId": AT_THE_DEVICE,
+  "POST /channels/:channelId/meetings": AT_THE_DEVICE,
+  "POST /meetings/:meetingId/leave": AT_THE_DEVICE,
+  "POST /meetings/:meetingId/again": AT_THE_DEVICE,
+  "POST /meetings/:meetingId/asks/:askId": AT_THE_DEVICE,
+  "PUT /meetings/:meetingId/file": AT_THE_DEVICE,
+  "POST /meeting-invites/:inviteId": AT_THE_DEVICE,
   "POST /calls/:callId/recap/tasks": GAP_STEP,
   "PUT /first-delivery": GAP_STEP,
   "POST /plugins/:pluginId/restart": GAP_STEP,

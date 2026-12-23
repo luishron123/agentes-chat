@@ -270,8 +270,8 @@ label.tw__mark {
   gap: var(--space-2);
   padding: var(--space-2);
 }
-/* In a narrow card the face shares the title row and the chevron shares the detail row.
-   Each line gets the room under or over the other icon even at the largest chat text size. */
+/* A narrow column (the phone's browser, a side panel): a place's row is a MediaRow, the face, the title and the chevron
+   on one line, the line under them at the row's width, so the face never keeps a column beside three lines. */
 @container (max-width: 260px) {
   .tw__go {
     display: grid;
@@ -282,17 +282,13 @@ label.tw__mark {
     display: contents;
   }
   .tw__go .tw__title {
-    grid-area: 1 / 2 / auto / -1;
+    grid-area: 1 / 2;
   }
   .tw__go .tw__line {
-    grid-area: 2 / 1 / auto / 3;
-  }
-  .tw__go[data-ended] .tw__line {
-    grid-column-end: -1;
+    grid-column: 1 / -1;
   }
   .tw__go > .tw__chev {
-    grid-area: 2 / 3;
-    margin-block-start: 0;
+    grid-area: 1 / 3;
   }
   /* With a line under it, the title takes the chevron's room too and the chevron ends the line instead: at a large
      chat text a title beside both wrapped two words a line. */

@@ -120,3 +120,23 @@ a short preview. Questions and their choices remain readable in full, scrolling 
 On the web a lasting reminder and notifications over a tabbed header leave the header controls available.
 On the phone the preview clears the camera, stays on one side of a fold and makes room for the keyboard
 when expanded. Only a waiting reminder can shrink beside the camera.
+
+## Amendment (2026-12-21): quiet while in a call
+
+Someone in a live call (`call_participants.state` `in`) isn't interrupted by what isn't about that call: its
+`notification.upserted` carries `alert: false` (no island, no desktop banner) and it queues no push. It still lands in
+Activity and the counts. What is about the call's own channel, and what waits on them (an approval or a question),
+reaches them as before (`notify`, `liveCallChannels`).
+
+## Amendment (2026-12-22): quiet about an AI account while its page is open
+
+§9's "nothing for the conversation on screen" takes in AI and usage. While that page is in front (on the phone an
+account's own page and the steps that sign one in again too), an account that was signed out, that its provider holds or
+that is at its limit shows no notice on the island, and one that was there leaves as the page opens: the account says it
+in its own row, with its way out, and the notice covered the page's tabs. A sign-in that ends in days still shows, since
+the row doesn't say it. The inbox keeps every one of them (`isOnScreen`, `island.opened`; web `holdOnScreen` in
+`UsageTabs`, phone `useAiAccountsOnScreen`).
+
+An account signed in again takes its notice away at once. `settleAccount` looks at the workspace on every change of an
+account's state (`queueTeamWatch`), where it only did when a sign-in ended and the notice waited for the sweep's next
+look, up to ten minutes.

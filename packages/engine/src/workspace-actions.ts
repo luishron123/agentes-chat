@@ -270,7 +270,7 @@ export interface WorkspaceAction {
 
 /** What each key lets a role's people do, for the model choosing them. */
 const KEY_WORDS =
-  "post: write in channels; create_channels; record_calls: record a call (everyone in it is told); mention_everyone; manage_channels: rename, archive and arrange channels; talk_to_agents: call agents by name in channels; dm_agents: write to agents in DMs (their right hand always); assign_work: give agents long work; manage_routines: the routines of agents they talk to; approve_actions: decide agents' approvals (merges, deploys, emails); create_agents; manage_agents: change the agents they talk to (owners and administrators: every agent); pair_computers; own_browsers, own_computers: their own agents' browser or computer; control_browsers, control_computers: every agent's; manage_connectors: connect apps; manage_credentials: AI keys; edit_wiki; upload_files; review_memory: agents' memory and instructions; invite_people; view_usage; view_audit; configure: the workspace's settings; manage_members: people's roles and removing people; manage_roles; manage_billing; administrator: all of them.";
+  "post: write in channels; create_channels; record_calls: record a call (everyone in it is told); bring_agents_out: send Lodi to a Google Meet or Teams meeting; mention_everyone; manage_channels: rename, archive and arrange channels; talk_to_agents: call agents by name in channels; dm_agents: write to agents in DMs (their right hand always); assign_work: give agents long work; manage_routines: the routines of agents they talk to; approve_actions: decide agents' approvals (merges, deploys, emails); create_agents; manage_agents: change the agents they talk to (owners and administrators: every agent); pair_computers; own_browsers, own_computers: their own agents' browser or computer; control_browsers, control_computers: every agent's; manage_connectors: connect apps; manage_credentials: AI keys; edit_wiki; upload_files; review_memory: agents' memory and instructions; invite_people; view_usage; view_audit; configure: the workspace's settings; manage_members: people's roles and removing people; manage_roles; manage_billing; administrator: all of them.";
 
 const KEYS = { type: "array", items: { enum: [...ROLE_PERMISSIONS] }, maxItems: ROLE_PERMISSIONS.length };
 
@@ -1877,7 +1877,7 @@ const stopWorkAction: WorkspaceAction = {
 
 const continueWorkAction: WorkspaceAction = {
   id: "continue_work",
-  does: "Let an agent go on with work it stopped: stopped by a person, at its step limit, or cut off by its AI.",
+  does: "Let an agent go on with work it stopped: stopped by a person, or cut off by its AI.",
   input: { type: "object", properties: { agent: agentRef }, required: ["agent"], additionalProperties: false },
   mode: "now",
   needs: null,

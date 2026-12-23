@@ -23,6 +23,7 @@ import {
   previewMeta,
   type RouterStrategy,
   runAuthorityById,
+  runErrorDetail,
 } from "../src";
 import { addMember, everyoneWithout, type Fixture, setup } from "./fixtures";
 import { pairMachine } from "./machine-fixtures";
@@ -534,7 +535,13 @@ test("Tentar de novo on a person's message whose run failed: the same message, o
   await drainOutbox(f.db, f.handlers);
   expect(await runs()).toMatchObject([{ id: runId, status: "done" }]);
   const [audit] = await f.db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "run.retried"));
-  expect(audit).toMatchObject({ actorId: f.owner.id, targetId: runId, details: { oldRunId: failed?.id } });
+  // The deleted run's failure stays readable in the audit: its code and its stored text.
+  expect(audit).toMatchObject({
+    actorId: f.owner.id,
+    targetId: runId,
+    details: { oldRunId: failed?.id, errorCode: runErrorDetail(failed?.error)?.errorCode, error: failed?.error },
+  });
+  expect(failed?.error).toBeTruthy();
   // Only the agent's reply is new.
   const people = (await f.db.select().from(schema.messages)).filter((m) => m.authorType === "person");
   expect(people.map((m) => m.id)).toEqual([asked.id]);

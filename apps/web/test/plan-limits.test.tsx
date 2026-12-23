@@ -5,8 +5,9 @@ setupDom();
 
 import { type AiAccounts, type AiComputer, ApiError, type PlanUsage } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { accountRows, aiRows, rowMain, rowSub, rowTitle } from "./ai-rows";
 import { ADA_ID, ATLAS_ID, createFakeApi, fakeMachinesOf, ORG_ID, seedState } from "./fake-api";
-import { accountsTab, openOrder } from "./plan-rows";
+import { openOrder, usageTab } from "./plan-rows";
 import { renderApp, screen, settle } from "./render";
 
 /*
@@ -136,31 +137,28 @@ describe("IA e uso: budget only where the workspace uses the API", () => {
   const BUDGET = ["API do workspace", "Gastos da API por tipo", "Orçamento padrão dos agentes"];
   const regions = () => BUDGET.filter((name) => screen().queryByRole("region", { name }));
 
-  test("on plans alone: Uso first with no budget, then the accounts and the keys, never a budget", async () => {
+  test("on plans alone: Contas first with the accounts and the keys, then the agents and Consumo, never a budget", async () => {
     await go("settings/usage", onPlans());
-    // Uso first (ADR 0296): whether the plans last and how much was used, with nothing billed per use under it.
+    // Contas first (ADR 0061, addendum of 2026-12-21): every AI in one list, the workspace's key after the accounts.
     const tabs = within(screen().getByRole("tablist", { name: "IA e uso" })).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Uso", "Contas de IA", "Pessoas"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Contas", "Agentes", "Consumo", "Pessoas"]);
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
-    expect(regions()).toEqual([]);
-    await accountsTab();
     expect(screen().getByRole("region", { name: "Contas" })).toBeTruthy();
-    expect(
-      within(screen().getByRole("region", { name: "Contas" })).getByRole("region", { name: "Chaves de API" }),
-    ).toBeTruthy();
+    expect(rowSub(aiRows().at(-1))).toStartWith("Chave de API");
     expect(regions()).toEqual([]);
-    const body = document.querySelector(".settings__body")?.textContent ?? "";
-    expect(body).not.toMatch(/orçamento|US\$/i);
+    expect(document.querySelector(".settings__body")?.textContent).not.toMatch(/orçamento|US\$/i);
+    await usageTab();
+    expect(regions()).toEqual([]);
   });
 
-  test("on plans alone with no key: only the accounts, and the first key is added from Add account", async () => {
+  test("on plans alone with no key: only the accounts, and the first key is added from Adicionar IA", async () => {
     const state = onPlans();
     state.credentials = [];
     await go("settings/usage?tab=accounts", state);
     expect(screen().getByRole("region", { name: "Contas" })).toBeTruthy();
-    expect(screen().queryByRole("region", { name: "Chaves de API" })).toBeNull();
+    expect(aiRows().filter((r) => rowSub(r)?.startsWith("Chave de API"))).toHaveLength(0);
     expect(regions()).toEqual([]);
-    await click(screen().getByRole("button", { name: "Adicionar conta" }));
+    await click(screen().getByRole("button", { name: "Adicionar IA" }));
     expect(within(screen().getByRole("dialog")).getByRole("button", { name: "Chave de API" })).toBeTruthy();
   });
 
@@ -170,7 +168,7 @@ describe("IA e uso: budget only where the workspace uses the API", () => {
     // Ada stays on the API (her key is the workspace's); Atlas thinks with Claude Team.
     const atlas = state.agents.find((a) => a.id === ATLAS_ID);
     if (atlas) atlas.brain = { kind: "claude_code", model: "Sonnet", account: "Claude Team", usage: used(12, 40) };
-    await go("settings/usage", state);
+    await go("settings/usage?tab=usage", state);
     expect(regions()).toEqual(BUDGET);
     expect(screen().getByLabelText("Orçamento mensal por agente (US$)")).toBeTruthy();
   });
@@ -189,15 +187,12 @@ describe("IA e uso › Contas with many accounts and long names", () => {
     usage: i === 11 ? null : used(5 * i, i < 2 ? 96 - 10 * i : 7 * i),
   }));
 
-  test("each is one row of Contas de IA, its name whole in a tooltip; one opens its detail with its email", async () => {
+  test("each is one row of Contas, its name whole; one opens its detail with its email", async () => {
     await go("settings/usage?tab=accounts", onPlans(), MANY);
     // The computer's own sign-in, a line of its own, comes after the accounts.
-    const rows = [...document.querySelectorAll(".aa-list .plan-row:not(.plan-row--own)")] as HTMLElement[];
-    expect(rows).toHaveLength(12);
-    expect(rows.map((r) => r.querySelector(".plan-row__title")?.getAttribute("title"))).toEqual(
-      MANY.map((a) => a.label),
-    );
-    await click(rows[2]?.querySelector(".plan-row__head") as HTMLElement);
+    const rows = accountRows();
+    expect(rows.map(rowTitle)).toEqual(MANY.map((a) => a.label));
+    await click(rowMain(rows[2]));
     const detail = screen().getAllByRole("dialog").at(-1) as HTMLElement;
     expect(detail.textContent).toContain("conta-3-com-um-endereco-bem-comprido@subdominio.example.com");
   });
@@ -249,12 +244,9 @@ describe("IA e uso › Contas: the quota per model", () => {
       models: { "glm-5.3": { at: AT, until: LATER }, "minimax-m3": { at: AT, off: true } },
     },
   };
-  /** A plan account of "Contas de IA", its detail open. */
+  /** A plan account on Contas, its detail open. */
   const openRow = async (name: string): Promise<HTMLElement> => {
-    const row = [...document.querySelectorAll(".aa-list .plan-row")].find((r) =>
-      r.textContent?.includes(name),
-    ) as HTMLElement;
-    await click(row.querySelector(".plan-row__head") as HTMLElement);
+    await click(rowMain(accountRows().find((r) => r.textContent?.includes(name))));
     return screen().getAllByRole("dialog").at(-1) as HTMLElement;
   };
 

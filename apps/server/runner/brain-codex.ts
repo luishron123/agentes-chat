@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import { type CommandProfile, shellWords } from "@agenteschat/adapters/command-policy";
 import {
   type AgentScope,
+  type BrainColdCause,
   type BrainEffort,
   type BrainRefusedBy,
   type BrainSpeed,
@@ -28,7 +29,7 @@ import {
   withoutContainers,
   withoutSignIns,
 } from "./accounts";
-import { CODEX_ROUTE_OFF } from "./brain-route";
+import { CODEX_EXEC_NO_ANALYTICS, CODEX_ROUTE_OFF } from "./brain-route";
 import {
   type CodexWindowsSandbox,
   codexLaunch,
@@ -580,6 +581,8 @@ export function codexTurnArgs(input: {
     input.cwd,
     "--sandbox",
     sandbox,
+    "-c",
+    CODEX_EXEC_NO_ANALYTICS,
     ...(sandbox === "workspace-write"
       ? ["-c", CODEX_NO_NETWORK, "-c", codexWritableRoots(input.writableRoots ?? [])]
       : []),
@@ -767,6 +770,7 @@ export class CodexEventMapper {
       redact?: (text: string) => string;
       /** Thread id → its totals so far (`codexUsageFile`): a resumed thread's usage becomes the turn's own. */
       usage?: CodexThreads;
+      mark?: (mark: CodexTurnMark) => void;
     } = { cwd: "" },
   ) {}
 
@@ -799,6 +803,13 @@ export class CodexEventMapper {
     switch (ev.type) {
       case "thread.started":
         if (str(ev.thread_id)) this.thread = str(ev.thread_id);
+        this.opts.mark?.("initMs");
+        return [];
+      case "turn.started":
+        this.opts.mark?.("sentMs");
+        return [];
+      case "item.started":
+        this.opts.mark?.("firstTokenMs");
         return [];
       case "turn.completed": {
         this.completed = true;
@@ -831,6 +842,8 @@ export class CodexEventMapper {
         return [];
       case "item.completed": {
         const item = (ev.item ?? {}) as Record<string, unknown>;
+        // An `error` item is a warning of Codex's own, said before the model starts.
+        if (item.type !== "error") this.opts.mark?.("firstTokenMs");
         const id = str(item.id) || `codex-${Math.random().toString(36).slice(2)}`;
         if (item.type === "command_execution" || item.type === "file_change" || item.type === "mcp_tool_call")
           this.worked = true;
@@ -891,6 +904,21 @@ export class CodexEventMapper {
   }
 }
 
+/**
+ * What a Codex turn times of itself (`BrainTurnTimings`): a new process ready with its thread open, the turn handed to
+ * it, the model's first item.
+ */
+export type CodexTurnMark = "initMs" | "sentMs" | "firstTokenMs";
+
+export type CodexTurnStart = Pick<BrainTurnTimings, "warm" | "cold" | CodexTurnMark>;
+
+/**
+ * A turn's marks as an attempt at it starts: the ones before were another attempt's. But a second try on the process
+ * the first one opened (Fast refused) is still that cold start.
+ */
+export const codexAttempt = (before: CodexTurnStart, warm: boolean, cold?: BrainColdCause): CodexTurnStart =>
+  warm && before.initMs !== undefined ? { warm: false, initMs: before.initMs } : { warm, ...(cold ? { cold } : {}) };
+
 export interface CodexTurnOptions {
   threads: CodexThreads;
   /** `codex exec`'s usage totals per thread (`codexUsageFile`). */
@@ -899,8 +927,13 @@ export interface CodexTurnOptions {
   workDir: string;
   emit: (event: CodexBrainEvent) => void;
   signal: AbortSignal;
-  /** For the turn's timings: whether an app-server already open runs it (`codex exec` never is). */
-  warm?: (warm: boolean) => void;
+  /**
+   * For the turn's timings: whether an app-server already open runs it (`codex exec` never is, its cause `exec`). Said
+   * as each attempt at the turn starts: the marks before it were another attempt's.
+   */
+  warm?: (warm: boolean, cold?: BrainColdCause) => void;
+  /** For the turn's timings: that moment is now (an attempt's first of each counts). */
+  mark?: (mark: CodexTurnMark) => void;
   /** How to start `agentes-runner mcp` (runtime + script); the stdio bridge. */
   mcpCommand?: string[];
   /** The daemon's MCP socket and the runner home (stdio bridge env). */
@@ -1044,6 +1077,7 @@ export async function runCodexTurn(input: CodexTurnInput, opts: CodexTurnOptions
 async function runCodexExec(input: CodexTurnInput, opts: CodexTurnOptions, version: string): Promise<void> {
   const fail = (code: string, message: string, retryable?: boolean) =>
     opts.emit({ type: "error", code, message, ...(retryable ? { retryable } : {}) });
+  opts.warm?.(false, "exec");
   const threadKey = codexThreadKey(input.sessionId, input.account?.id);
   const thread = opts.threads.get(threadKey);
   const platform = opts.platform ?? process.platform;
@@ -1083,6 +1117,7 @@ async function runCodexExec(input: CodexTurnInput, opts: CodexTurnOptions, versi
     ...(input.model ? { model: input.model } : {}),
     ...(opts.redact ? { redact: opts.redact } : {}),
     usage: opts.usage,
+    ...(opts.mark ? { mark: opts.mark } : {}),
   });
 
   const launch = codexLaunch(args, {
@@ -1239,7 +1274,7 @@ const threadStores = new Map<string, CodexThreads>();
 export async function handleCodexBrainTurn(
   ctx: CodexBrainContext,
   req: CodexBrainTurnRequest,
-  scope: { signal: AbortSignal; emit: (event: CodexBrainEvent) => void; warm?: (warm: boolean) => void },
+  scope: { signal: AbortSignal; emit: (event: CodexBrainEvent) => void } & Pick<CodexTurnOptions, "warm" | "mark">,
 ): Promise<void> {
   if (!ctx.exec) {
     throw new RunnerError(
@@ -1329,6 +1364,7 @@ export async function handleCodexBrainTurn(
         emit: scope.emit,
         signal: scope.signal,
         ...(scope.warm ? { warm: scope.warm } : {}),
+        ...(scope.mark ? { mark: scope.mark } : {}),
         runnerHome: ctx.runnerHome,
         ...(ctx.mcp ? { mcpCommand: ctx.mcp.command, socketPath: ctx.mcp.socketPath } : {}),
         env: { ...secrets?.env, ...turnZoneEnv(req.timeZone) },

@@ -173,6 +173,8 @@ test("the list: the workspace's computer first, each computer's status, its phon
     hostname: "",
     cpuModel: "AMD EPYC 7763",
     system: null,
+    model: null,
+    formFactor: null,
     mayUse: true,
     mayManage: false,
   });

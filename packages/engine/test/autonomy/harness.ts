@@ -62,7 +62,7 @@ export interface Route {
 }
 
 /** How the follow-through (or continuation) judgment reads a turn's end, in the controller's words. */
-export type Verdict = "done" | "continue" | "ask" | "untried" | "secret" | "unbacked";
+export type Verdict = "done" | "continue" | "ask" | "untried" | "secret" | "unbacked" | "unposted";
 
 export interface JudgeTable {
   /**
@@ -89,7 +89,7 @@ export interface JudgeTable {
    */
   handedBack?: number;
   /** `ask_check`: what an `ask_user` question asks for (default: something only a person can give); "fail" errors. */
-  ask?: (state: Record<string, unknown>) => "findable" | "secret" | "person" | "none" | "fail";
+  ask?: (state: Record<string, unknown>) => "findable" | "secret" | "person" | "none" | "unposted" | "fail";
   /** `alert_triage` (ADR 0131 §5): whether an unrequested item is work now or noise for the digest (default work). */
   triage?: (state: Record<string, unknown>) => "work" | "noise";
   /** `held_reply`: what goes out after a reply held back as untried (default: the new words alone). */

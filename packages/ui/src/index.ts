@@ -179,6 +179,7 @@ export {
   type ComputerKind,
   ComputerPortrait,
   type ComputerPortraitProps,
+  type ComputerShape,
   type ComputerState,
   type PhoneKind,
   type PortraitKind,
@@ -292,6 +293,7 @@ export {
   MessageLookContext,
   type MessageProps,
   MessageText,
+  MessageTimeUnder,
   MessageVia,
 } from "./components/Message";
 export { stopPlayback } from "./components/media-playback";
@@ -493,7 +495,14 @@ export {
 export { WindowButtons, type WindowButtonsProps, type WindowButtonsWords } from "./components/WindowButtons";
 export { Reaction, Reactions } from "./components/Work";
 export { WorkLine, WorkLineAction, type WorkLineTone, WorkPlan } from "./components/WorkLine";
-export { COMPUTER_GRID, COMPUTER_KINDS, COMPUTER_STATES, drawComputer, PHONE_KINDS } from "./computer/portrait.js";
+export {
+  COMPUTER_GRID,
+  COMPUTER_KINDS,
+  COMPUTER_SHAPES,
+  COMPUTER_STATES,
+  drawComputer,
+  PHONE_KINDS,
+} from "./computer/portrait.js";
 export { cx } from "./cx";
 export {
   composes,
@@ -505,6 +514,7 @@ export {
   OPEN_LAYER,
   onScreenKeyboard,
   onScreenNow,
+  scrollerOf,
   trackInput,
   typingInField,
 } from "./device";
@@ -532,7 +542,7 @@ export {
   wrapSelection,
 } from "./format";
 export { useCentreCurrent } from "./hooks/useCentreCurrent";
-export { useDarkTheme } from "./hooks/useDarkTheme";
+export { DarkSurface, useDarkTheme } from "./hooks/useDarkTheme";
 export { DAWN_MS, useDawn } from "./hooks/useDawn";
 export { useDragScroll } from "./hooks/useDragScroll";
 export {
@@ -543,7 +553,7 @@ export {
   useHoverCard,
 } from "./hooks/useHoverCard";
 export { HOVERLESS, matchesNow, PHONE_QUERY, TOUCH, useMatchMedia, useSideWithRoom } from "./hooks/useMatchMedia";
-export { useNearScreen } from "./hooks/useNearScreen";
+export { useNearScreen, watchNear } from "./hooks/useNearScreen";
 export { useNow } from "./hooks/useNow";
 export { useScrollEdges } from "./hooks/useScrollEdges";
 export { type ScrollSides, useScrollSides } from "./hooks/useScrollSides";
@@ -570,6 +580,7 @@ export {
   swatchOf as personSwatchOf,
 } from "./person/engine.js";
 export { PersonPortrait } from "./person/PersonPortrait";
+export { pointIn } from "./rect";
 export {
   BUSINESS_DAYS,
   nextOccurrences,
@@ -676,8 +687,11 @@ export {
   useElementSize,
   useElementWidth,
 } from "./widgets/ChartPieces";
+export { CustomBody, CustomButtons, type CustomHandlers } from "./widgets/CustomBody";
 export { formatWidgetNumber, formatWithUnit, seriesTip, useCountUp, widgetDigits } from "./widgets/format";
-export { ditherTile, WIDGET_CELL, widgetTileVars, widgetTones } from "./widgets/tiles";
+export { GROUND_STEP_MS, GROUND_STEPS, groundMask, useGroundDither } from "./widgets/ground";
+export { WidgetLookPicker } from "./widgets/LookPicker";
+export { ditherTile, WIDGET_CELL, type WidgetColor, widgetTileVars, widgetTones } from "./widgets/tiles";
 export { BuildingDither, WidgetBody, type WidgetBodyProps, type WidgetWords } from "./widgets/WidgetBody";
 export {
   type CardBoardLabels,

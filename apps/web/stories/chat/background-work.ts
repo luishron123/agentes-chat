@@ -90,6 +90,18 @@ export function workConversation(state: FakeState) {
   return state;
 }
 
+/** At work with its card further up: what it posted after it, and the answer, came below. The last row says it works. */
+export function workFurtherUp(state: FakeState) {
+  workConversation(state);
+  const agent = { type: "agent", id: ADA_ID } as const;
+  state.messages = state.messages.filter((m) => m.channelId !== ENG_ID || m.id === "export");
+  state.messages.push(
+    lineOf("draft", ENG_ID, agent, "The front and the back are laid out. The inside pages come next.", 1),
+    lineOf("answer", ENG_ID, { type: "person", id: "u-walter" }, "Yes, go ahead.", 1),
+  );
+  return state;
+}
+
 /** A question moved after it was asked. The main card still opens it, even with a long job title. */
 export function workInThread(state: FakeState) {
   workConversation(state);

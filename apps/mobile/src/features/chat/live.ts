@@ -15,10 +15,12 @@ import {
   cacheActionCard,
   cacheAgentProposal,
   cacheApproval,
+  cacheCallMeeting,
   cacheCardDelegate,
   cacheCodeSuggestion,
   cacheContinued,
   cacheDmRead,
+  cacheMeetingInvite,
   cacheMessage,
   cacheMessageActions,
   cacheMessageMeta,
@@ -28,6 +30,7 @@ import {
   cacheReceipts,
   cacheResolved,
   cacheTeamCard,
+  callMeetingUpdateOf,
   callRecapUpdateOf,
   catchUpChannel,
   consultSeeds,
@@ -44,6 +47,7 @@ import {
   type LiveRun,
   type Message,
   markStopping,
+  meetingInviteUpdateOf,
   noteCaptchaAttempt,
   noteCaptchaRunFinished,
   type OpenConsult,
@@ -52,6 +56,7 @@ import {
   type ReactionCount,
   type ReceiptsState,
   readConversationListsOncePerBurst,
+  readMeetingInvite,
   recheckRuns,
   reconcileConsults,
   reconcileRuns,
@@ -74,6 +79,7 @@ import {
 } from "@agenteschat/client";
 import { type AgentUnavailableEvent, isAgentUnavailable } from "@agenteschat/client/lib/audience";
 import { newerBlockState } from "@agenteschat/client/lib/blocks";
+import { callMeetingOf, inviteMayChange, meetingInviteOf } from "@agenteschat/client/lib/call-card";
 import { deviceWaitEventOf } from "@agenteschat/client/lib/devices";
 import { isReturnLine } from "@agenteschat/client/lib/notices";
 import { playSound } from "@agenteschat/client/lib/sounds";
@@ -122,6 +128,8 @@ type Action =
 
 /** A "pensando…" the server never confirmed is dropped after this long (the web's `PROVISIONAL_TTL_MS`). */
 export const PROVISIONAL_TTL_MS = 20_000;
+
+const NO_WORKING: Readonly<Record<string, LiveRun>> = {};
 
 /** The id of my message's copy while it is on its way (`usePostMessage`'s optimistic copy). */
 const localIdOf = (clientId: string) => `local-${clientId}`;
@@ -304,6 +312,11 @@ function applyToCache(qc: QueryClient, orgId: string, channelId: string, event: 
     cacheMessageMeta(qc, orgId, recording.channelId, recording.messageId, () => ({
       callRecording: recording.recording,
     }));
+  // Lodi's outside meeting moved on: let in, showing something, or over.
+  const met = callMeetingUpdateOf(event);
+  if (met) cacheCallMeeting(qc, orgId, met);
+  const invited = meetingInviteUpdateOf(event);
+  if (invited) cacheMeetingInvite(qc, orgId, invited);
   switch (event.type) {
     // A question to another agent went out, came back or waits on a person: the reply that asked redraws it, and its
     // thread's link says how the work stands.
@@ -576,6 +589,8 @@ export function useLiveTyping(typing: LiveTyping): TypingState {
 export interface ChatLive {
   /** Runs in this channel, oldest first. */
   runs: LiveRun[];
+  /** Long work's runs as they go, by run id (`workRunOf`): what each work's line says it does now. */
+  working: Readonly<Record<string, LiveRun>>;
   /** Agents asking agents right now. */
   consults: LiveConsult[];
   /** Agents' receipts on people's messages, by message id (`receiptView` reads one). */
@@ -676,7 +691,28 @@ export function useChatLive(orgId: string, channelId: string, enabled: boolean, 
         if (!alive) return;
         dispatch({ type: "seed", messages: read, before });
         cacheReceipts(qc, orgId, channelId, read);
+        // An invitation's card too moves by its events alone. Only its newest message, known once the catch-up is in:
+        // the ones before it keep how they ended.
+        const asked = new Set<string>();
+        const newest = [...(qc.getQueryData<Message[]>(keys.messages(orgId, channelId)) ?? [])].reverse();
+        for (const { id: messageId, meta } of newest) {
+          const card = meetingInviteOf(meta);
+          if (!card || asked.has(card.inviteId)) continue;
+          asked.add(card.inviteId);
+          if (inviteMayChange(card, Date.now()))
+            void readMeetingInvite(api, qc, orgId, { channelId, messageId }).catch(() => {});
+        }
       });
+      // A meeting's card moves by its events alone and the catch-up only adds messages: one whose end was missed would
+      // run its clock on.
+      for (const { id: messageId, meta } of qc.getQueryData<Message[]>(keys.messages(orgId, channelId)) ?? []) {
+        const card = callMeetingOf(meta);
+        if (!card || card.state === "ended") continue;
+        void api.calls.meeting(orgId, card.meetingId).then(
+          (meeting) => cacheCallMeeting(qc, orgId, { channelId, messageId, meeting }),
+          () => {},
+        );
+      }
       // The lines of its computers too: a `computer.queue` it missed leaves a wait's place unsaid.
       void qc.invalidateQueries({ queryKey: [...keys.machines(orgId), "queue"] });
     });
@@ -810,11 +846,15 @@ export function useChatLive(orgId: string, channelId: string, enabled: boolean, 
   );
 
   // Each list keeps its identity until its own part changes: someone typing redraws the line, not the timeline.
-  const runs = useMemo(() => runsInChannel(streams, channelId), [streams, channelId]);
+  // From the rows alone: a long work's step (`aside`) redraws its line, not the timeline.
+  const rows = streams.runs;
+  const runs = useMemo(() => runsInChannel({ ...emptyStreams, runs: rows }, channelId), [rows, channelId]);
+  const working = streams.aside ?? NO_WORKING;
   const consults = useMemo(() => consultsIn(consultsState, channelId), [consultsState, channelId]);
   return useMemo(
     () => ({
       runs,
+      working,
       consults,
       receipts,
       expect,
@@ -827,6 +867,6 @@ export function useChatLive(orgId: string, channelId: string, enabled: boolean, 
       sendTyping,
       notices,
     }),
-    [runs, consults, receipts, typing, expect, retarget, forget, seed, picking, stop, sendTyping, notices],
+    [runs, working, consults, receipts, typing, expect, retarget, forget, seed, picking, stop, sendTyping, notices],
   );
 }

@@ -1,4 +1,11 @@
-import { type CodingAppId, codingAppIds, codingApps, isCodingApp } from "@agenteschat/providers/coding";
+import {
+  type CodingAppId,
+  codingAppIds,
+  codingApps,
+  isCodingApp,
+  isDirectCodingApp,
+  isPairedCodingApp,
+} from "@agenteschat/providers/coding";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useState } from "react";
@@ -22,6 +29,7 @@ export interface CodingTarget {
 export interface AgentCoding extends CodingTarget {
   connections: { id: string; label: string; providers?: CodingProvider[] }[];
   computers: { id: string; label: string }[];
+  pairings?: { provider: CodingProvider; id: string; label: string }[];
   hasComputer: boolean;
   defaultComputerId: string | null;
 }
@@ -372,8 +380,23 @@ export function useAgentCoding(orgId: string, agentId: string) {
 /** A connection can advertise more than one app. Older servers only listed T3 connections. */
 export function codingTargets(current: AgentCoding, provider: CodingProvider | null) {
   if (!isCodingApp(provider)) return [];
-  if (codingApps[provider].target === "computer") return current.computers;
+  // Re-pairing a computer creates a new target, even when its display name stays the same.
+  if (isPairedCodingApp(provider)) return current.pairings?.filter((p) => p.provider === provider) ?? [];
+  if (isDirectCodingApp(provider)) return current.computers;
   return current.connections.filter((c) => c.providers?.includes(provider) ?? provider === "t3");
+}
+
+/** Only an account or pairing advertises a specific app. A compatible computer may lack the CLI. */
+export function readyCodingApps(current: AgentCoding) {
+  return codingAppIds.filter((id) => !isDirectCodingApp(id) && codingTargets(current, id).length > 0);
+}
+
+/** Pick a target for a new preference. Only direct apps can use the agent's home computer. */
+export function defaultCodingConnection(current: AgentCoding, provider: CodingProvider | null) {
+  if (!isCodingApp(provider)) return null;
+  const choices = codingTargets(current, provider);
+  if (isDirectCodingApp(provider)) return choices.find((c) => c.id === current.defaultComputerId)?.id ?? null;
+  return choices.length === 1 ? (choices[0]?.id ?? null) : null;
 }
 
 /** Read external projects only while editing, keyed by the exact connection. A new destination clears the old project. */
@@ -394,7 +417,7 @@ export function useCodingEditor(orgId: string, agentId: string, current: AgentCo
   const apps = codingAppIds.map((value) => ({
     value,
     label: codingApps[value].label,
-    disabled: codingApps[value].target === "computer" && current.computers.length === 0,
+    disabled: codingApps[value].target === "computer" && codingTargets(current, value).length === 0,
   }));
   const targets = codingTargets(current, provider);
   const connected = !!provider && targets.some((c) => c.id === connectionId);
@@ -415,7 +438,7 @@ export function useCodingEditor(orgId: string, agentId: string, current: AgentCo
   const changed =
     current.provider !== provider || current.connectionId !== connectionId || current.projectId !== projectId;
   const options = projects.data?.map((p) => ({ value: p.id, label: p.name })) ?? [];
-  const validProject = projectId ? options.some((p) => p.value === projectId) : options.length > 0;
+  const validProject = connected && (projectId ? options.some((p) => p.value === projectId) : options.length > 0);
   return {
     provider,
     connectionId,
@@ -440,15 +463,9 @@ export function useCodingEditor(orgId: string, agentId: string, current: AgentCo
       if (id && !isCodingApp(id)) return;
       const value = isCodingApp(id) ? id : null;
       if (value === provider || apps.some((item) => item.value === value && item.disabled)) return;
-      const choices = codingTargets(current, value);
       set({
         provider: value,
-        connectionId:
-          value && codingApps[value].target === "computer"
-            ? current.defaultComputerId
-            : choices.length === 1
-              ? (choices[0]?.id ?? null)
-              : null,
+        connectionId: defaultCodingConnection(current, value),
         projectId: null,
       });
     },

@@ -16,6 +16,7 @@ import { connectorGrantValidator, toolPrefixOfConnection } from "./connectors/co
 import { classifiedTools, customScope, isCustom, type ToolAccess } from "./connectors/custom";
 import { exposedToolName } from "./connectors/mcp";
 import { othersLabel, othersPersonal, seesOthersOnAgent } from "./connectors/personal";
+import { activeService } from "./connectors/transport";
 import { sha256 } from "./crypto";
 import { APPS_TOOLS } from "./desktop/person-apps";
 import { ForbiddenError, NotFoundError, ValidationError } from "./errors";
@@ -498,11 +499,7 @@ export async function orgToolCatalog(db: Database, orgId: string, options: { vie
     .select()
     .from(connectorConnections)
     .where(
-      and(
-        eq(connectorConnections.orgId, orgId),
-        isNull(connectorConnections.revokedAt),
-        options.viewer === undefined ? isNull(connectorConnections.ownerUserId) : undefined,
-      ),
+      and(activeService(orgId), options.viewer === undefined ? isNull(connectorConnections.ownerUserId) : undefined),
     )
     .orderBy(asc(connectorConnections.createdAt));
   const out: {
@@ -707,10 +704,7 @@ export async function getAgentAccess(
 
 /** The agent's grants on active connections and built-ins as a `setAgentAccess` body that keeps them all. */
 async function heldInput(db: Database, orgId: string, agentId: string): Promise<AccessInput> {
-  const live = await db
-    .select({ id: connectorConnections.id })
-    .from(connectorConnections)
-    .where(and(eq(connectorConnections.orgId, orgId), isNull(connectorConnections.revokedAt)));
+  const live = await db.select({ id: connectorConnections.id }).from(connectorConnections).where(activeService(orgId));
   const active = new Set(live.map((r) => r.id));
   const input: AccessInput = { all: false, connectors: {}, scopes: [], tools: { allow: [], deny: [] } };
   for (const key of await freshGrantedKeys(db, orgId, agentId)) {
@@ -838,7 +832,7 @@ export async function setAgentAccess(
   const live = await db
     .select({ id: connectorConnections.id, ownerUserId: connectorConnections.ownerUserId })
     .from(connectorConnections)
-    .where(and(eq(connectorConnections.orgId, orgId), isNull(connectorConnections.revokedAt)));
+    .where(activeService(orgId));
   const active = new Set(live.map((r) => r.id));
   const current = await freshGrantedKeys(db, orgId, agentId);
   const rows: ScopeGrant[] = [];
@@ -1323,8 +1317,7 @@ export async function resolveApps(db: Executor, orgId: string, names: string[], 
     .from(connectorConnections)
     .where(
       and(
-        eq(connectorConnections.orgId, orgId),
-        isNull(connectorConnections.revokedAt),
+        activeService(orgId),
         personId
           ? or(isNull(connectorConnections.ownerUserId), eq(connectorConnections.ownerUserId, personId))
           : isNull(connectorConnections.ownerUserId),
@@ -1456,13 +1449,7 @@ export async function pendingConnectors(
   const [any] = await db
     .select({ id: connectorConnections.id })
     .from(connectorConnections)
-    .where(
-      and(
-        eq(connectorConnections.orgId, orgId),
-        isNull(connectorConnections.revokedAt),
-        isNull(connectorConnections.ownerUserId),
-      ),
-    )
+    .where(and(activeService(orgId), isNull(connectorConnections.ownerUserId)))
     .limit(1);
   if (!any) return [];
   const [catalog, keys] = await Promise.all([orgToolCatalog(db, orgId), grantedScopeKeys(db, orgId, held.agentId)]);

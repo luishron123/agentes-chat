@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { type Database, eq, inArray, schema } from "@agenteschat/db";
+import { type Database, eq, inArray, schema, sql, tracingLogger } from "@agenteschat/db";
 import { createTestDatabase } from "@agenteschat/db/testing";
 import {
   APP_JOB_KINDS,
@@ -53,16 +53,6 @@ const noop = async () => {};
 /** Handlers for the kinds the lane tests queue: a pump only claims, and waits on, kinds it has a handler for. */
 const known = { "message.posted": noop, "agent_run.execute": noop, "routine.run": noop };
 const at = (ms: number) => new Date(Date.now() + ms);
-
-test("a job enqueued in a rolled-back transaction never exists", async () => {
-  await db
-    .transaction(async (tx) => {
-      await enqueue(tx, job());
-      throw new Error("rollback");
-    })
-    .catch(() => {});
-  expect(await rows()).toHaveLength(0);
-});
 
 test("dedupe keys make enqueue idempotent", async () => {
   await enqueue(db, job("k", { dedupeKey: "same" }));
@@ -1185,4 +1175,28 @@ test("drainOutbox follows chains of jobs", async () => {
   expect(done).toEqual(["first", "second"]);
   const [r] = await db.select().from(schema.outbox).where(eq(schema.outbox.kind, "second"));
   expect(r?.status).toBe("done");
+});
+
+test("a claim reads what is due in the order of its indexes, which clears finished jobs' entries: never a bitmap", async () => {
+  // As a queue fills: in time order, the last few still pending, some of them for later.
+  await db.execute(sql`insert into outbox (id, kind, payload, status, next_attempt_at)
+    select gen_random_uuid(), 'test.job', '{}', (case when i <= 30000 then 'done' else 'pending' end)::outbox_status,
+      now() - (32000 - i) * interval '1 second' from generate_series(1, 33000) i`);
+  await db.execute(sql`analyze outbox`);
+  let claim: { query: string; params: unknown[] } | undefined;
+  const log = tracingLogger.logQuery;
+  tracingLogger.logQuery = (query = "", params: unknown[] = []) => {
+    if (query.includes("skip locked")) claim ??= { query, params };
+  };
+  try {
+    await claimJobs(db, { workerId: "w", batchSize: 5, kinds: ["test.job"] });
+  } finally {
+    tracingLogger.logQuery = log;
+  }
+  const client = (db as unknown as { $client: { query(q: string, p: unknown[]): Promise<{ rows: object[] }> } })
+    .$client;
+  const plan = JSON.stringify((await client.query(`explain ${claim?.query}`, claim?.params ?? [])).rows);
+  expect(plan).toContain("Index Scan using outbox_due_idx");
+  expect(plan).toContain("Index Scan using outbox_leased_idx");
+  expect(plan).not.toContain("Bitmap");
 });

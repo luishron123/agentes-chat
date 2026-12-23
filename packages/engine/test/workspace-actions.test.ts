@@ -10,7 +10,6 @@ import {
   createChannel,
   createCredential,
   createInvitation,
-  createJobHandlers,
   createRole,
   createRoutine,
   createScheduleToolSource,
@@ -37,6 +36,7 @@ import {
   setMemberRoles,
   setMyStatus,
   setRowHolders,
+  stopError,
   suggestPerson,
   type ToolContext,
   type ToolSource,
@@ -1092,10 +1092,9 @@ describe("what Desfazer, the card and the people card keep to", () => {
     f = await setup({
       rightHand: true,
       toolSources: [look],
-      // Three steps of looking (its step limit), then plain answers.
-      reply: (_req, n) => (n <= 3 ? { chunks: [], toolUses: [{ name: "look", input: {} }] } : { chunks: ["Oi!"] }),
+      reply: (_req, n) => (n <= 1 ? { chunks: [], toolUses: [{ name: "look", input: {} }] } : { chunks: ["Oi!"] }),
     });
-    const handlers = createJobHandlers({ ...f.jobDeps, maxToolTurns: 3 });
+    const handlers = f.handlers;
     const ask = (body: string) =>
       postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body });
     const devRuns = () =>
@@ -1106,15 +1105,20 @@ describe("what Desfazer, the card and the people card keep to", () => {
         .orderBy(schema.agentRuns.createdAt);
     await ask("@dev revisa os PRs");
     await drainOutbox(f.db, handlers);
+    // The person stopped it while it worked.
     const [capped] = await devRuns();
+    await f.db
+      .update(schema.agentRuns)
+      .set({ status: "canceled", error: stopError({ type: "person", id: f.owner.id }) })
+      .where(eq(schema.agentRuns.id, capped?.id ?? ""));
     const [stopped] = await f.db
-      .select()
-      .from(schema.messages)
-      .where(eq(schema.messages.id, capped?.replyMessageId ?? crypto.randomUUID()));
-    expect(stopped?.meta.bodyCode).toBe("step_limit");
+      .update(schema.messages)
+      .set({ meta: { canceled: { byUserId: f.owner.id } } })
+      .where(eq(schema.messages.id, capped?.replyMessageId ?? crypto.randomUUID()))
+      .returning();
     await ask("@dev oi");
     await drainOutbox(f.db, handlers);
-    expect((await devRuns()).map((r) => r.status)).toEqual(["done", "done"]);
+    expect((await devRuns()).map((r) => r.status)).toEqual(["canceled", "done"]);
     const out = await act(f, await lodiRun(f, f.owner.id, "deixa o dev continuar"), {
       action: "continue_work",
       input: { agent: "@dev" },

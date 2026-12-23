@@ -220,6 +220,41 @@ describe("coding in a DM", () => {
     expect(writes).toBe(0);
   });
 
+  test("closing a coding thread in Details leaves the DM open and can be undone", async () => {
+    widthIs(DM_SIDE_WIDE_QUERY);
+    const state = seedState();
+    const dm = seedDm(state, { type: "agent", id: ADA_ID });
+    const root = state.messages.find((m) => m.channelId === dm);
+    if (!root) throw new Error("missing DM root");
+    const { api } = await openDm({
+      state,
+      prepare: async (api) => {
+        await state.openThread?.(ORG_ID, root.id, new Date().toISOString());
+        api.code.conversationTasks = async () => [
+          {
+            id: "task",
+            provider: "t3",
+            state: "failed",
+            agentId: ADA_ID,
+            threadId: root.id,
+            threadState: "open",
+            title: "Export PDF",
+          },
+        ];
+      },
+    });
+    const list = within(section("Threads abertas") as HTMLElement);
+    expect(list.getByText(/T3 Code/)).toBeTruthy();
+    await act(async () => fireEvent.click(list.getByRole("button", { name: "Fechar" })));
+    await settle(8);
+    expect((await api.threads.get(ORG_ID, root.id)).state).toBe("closed");
+    expect(section("Threads abertas")).toBeNull();
+    expect(screen().queryByRole("complementary", { name: "Thread" })).toBeNull();
+    await act(async () => fireEvent.click(screen().getByRole("button", { name: "Desfazer" })));
+    await settle(8);
+    expect(section("Threads abertas")).toBeTruthy();
+  });
+
   test("the floating list still opens ordinary conversations when status lookup is unavailable", async () => {
     widthIs(DM_SIDE_NARROW_QUERY);
     const state = seedState();

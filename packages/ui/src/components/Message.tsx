@@ -108,6 +108,8 @@ export interface MessageProps extends Omit<HTMLAttributes<HTMLElement>, "childre
   quote?: ReactNode;
   /** Nothing in a `MessageText` (a card, a picture): in `bubbles` its name and time stay above it, with no bubble. */
   bare?: boolean;
+  /** A `bare` row of someone else's that holds its time under what it sent (`MessageTimeUnder`), as a bubble does. */
+  timeUnder?: boolean;
   /** A request or work update is the last bubble in this message. Keep the face beside it, below any words. */
   bubbleTail?: boolean;
   /** The name's color in `bubbles`, on a light and on a dark surface. */
@@ -184,6 +186,7 @@ export function Message({
   children,
   quote,
   bare,
+  timeUnder,
   bubbleTail,
   nameColor,
   stacked,
@@ -214,7 +217,8 @@ export function Message({
   const showName = first && (!bubbles || named);
   const showHead = showName || (first && Boolean(tags || note));
   // In a bubble with words the time is the bubble's, after them, with its receipt: always seen, as in a phone's chat.
-  const stamped = inBubble && !waiting && timeText !== undefined;
+  // Someone else's picture or file with no words holds it under itself (`timeUnder`), always seen too.
+  const stamped = bubbles && (!bare || (Boolean(timeUnder) && !mine)) && !waiting && timeText !== undefined;
   // Elsewhere in bubbles, a time without a visible byline sits off the words, on hover and keyboard focus.
   const peekTime = bubbles && !waiting && !stamped && (mine || grouped || !named);
   const tipId = useId();
@@ -249,9 +253,9 @@ export function Message({
   };
   const menuOpen = Boolean(menu) && menuAt !== null;
   const last = run === "end" || run === "solo";
-  // Keep one column through the turn, including a row made up entirely of a request or work update.
-  const faceLane =
-    bubbles && !mine && named && look?.faces !== false && !waiting && (inBubble || bubbleTail || grouped || !last);
+  // Every row of someone else's keeps one anatomy whatever it holds (words, a picture, a file, a card): the name over
+  // it, the face in its column beside the turn's last part.
+  const faceLane = bubbles && !mine && named && look?.faces !== false && !waiting;
   const endFace = faceLane && last && avatar && <span className="ac-msg__avatar ac-msg__bubble-face">{avatar}</span>;
   const footed = mine && !bubbles && last;
   // A grouped row's receipt: in the gutter, or with no faces (so no gutter) on the line under the words.
@@ -299,7 +303,7 @@ export function Message({
       className="ac-msg__time ac-msg__time--details"
       tip={meta}
       look="ac-msg__tip"
-      align={(peekTime && !mine) || stamped ? "end" : "start"}
+      align={(peekTime && !mine) || (stamped && !bare) ? "end" : "start"}
       tabIndex={!peekTime && !stamped && (grouped || mine || waiting) ? -1 : 0}
       aria-describedby={tipId}
     >
@@ -341,9 +345,6 @@ export function Message({
     );
   const head = (
     <div className={!showHead ? "ac-visually-hidden" : bubbles ? "ac-msg__head ac-msg__bubble-head" : "ac-msg__head"}>
-      {bubbles && !faceLane && showName && look?.faces !== false && avatar && (
-        <span className="ac-msg__avatar">{avatar}</span>
-      )}
       <span className={cx("ac-msg__author", showHead && !showName && "ac-visually-hidden")}>
         {showName ? speaker : (authorLabel ?? author)}
         {showName && tags}
@@ -575,6 +576,12 @@ export function Message({
 export function MessageBubbleEnd() {
   const face = useContext(BubbleEdge)?.card;
   return face ? <div className="ac-msg__bubble-end">{face}</div> : null;
+}
+
+/** Under a picture or a file sent with no words (`timeUnder`): the row's time and its receipt, where a bubble has them. */
+export function MessageTimeUnder() {
+  const stamp = useContext(BubbleEdge)?.stamp;
+  return stamp ? <div className="ac-msg__stamp">{stamp}</div> : null;
 }
 
 export interface MessageTextProps extends HTMLAttributes<HTMLDivElement> {

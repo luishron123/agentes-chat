@@ -24,8 +24,23 @@ import type {
 
 const org = (orgId: string) => `/api/app/organizations/${enc(orgId)}`;
 
+export interface MaestriDevices {
+  computers: { id: string; label: string }[];
+  links: { id: string; machineId: string; label: string }[];
+}
+export interface PairMaestri {
+  machineId: string;
+  code: string;
+  port: number;
+  host?: string;
+  securityKey?: string;
+}
+
 /** Connected coding apps and existing code sessions (ADR 0215). */
 export interface CodeApi {
+  maestri(orgId: string): Promise<MaestriDevices>;
+  pairMaestri(orgId: string, input: PairMaestri): Promise<void>;
+  forgetMaestri(orgId: string, linkId: string): Promise<void>;
   conversationTasks(orgId: string, channelId: string): Promise<ConversationCodingTask[]>;
   task(orgId: string, id: string): Promise<CodingTask>;
   act(orgId: string, id: string, input: CodingAction): Promise<CodingTask>;
@@ -100,7 +115,11 @@ export function createCodeApi(request: Requester): CodeApi {
   const one = (orgId: string, sessionId: string) => `${org(orgId)}/code-sessions/${enc(sessionId)}`;
   const task = (orgId: string, id: string) => `${org(orgId)}/coding-tasks/${enc(id)}`;
   const settings = (orgId: string, id: string) => `${org(orgId)}/agents/${enc(id)}/coding`;
+  const maestri = (orgId: string) => `${org(orgId)}/maestri`;
   return {
+    maestri: (orgId) => request<MaestriDevices>(maestri(orgId)),
+    pairMaestri: (orgId, input) => request<void>(maestri(orgId), { json: input }),
+    forgetMaestri: (orgId, linkId) => request<void>(`${maestri(orgId)}/${enc(linkId)}`, { method: "DELETE" }),
     conversationTasks: async (orgId, channelId) =>
       (await request<{ tasks: ConversationCodingTask[] }>(`${org(orgId)}/channels/${enc(channelId)}/coding-tasks`))
         .tasks,

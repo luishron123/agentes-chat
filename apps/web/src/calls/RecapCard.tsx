@@ -251,6 +251,7 @@ export function RecapCard({
   const state = recapStateOf(card);
   const facts = [
     ...(time ? [time] : []),
+    ...(card.outside ? [t("callMeeting.outside")] : []),
     t("callRecap.minutes", { count: minutesOf(card) }),
     t("callRecap.joined", { count: card.participants.length }),
   ].join(" · ");

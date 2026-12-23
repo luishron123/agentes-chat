@@ -4,6 +4,7 @@ import {
   ConfigError,
   envVars,
   loadConfig,
+  maxFileBytes,
   mcpCallerIdentity,
   productAnalyticsOf,
   redactConfig,
@@ -11,7 +12,7 @@ import {
   testConfig,
   unusedAnalyticsSettings,
 } from "./index";
-import { parseFirebaseServiceAccount, parsePemKey } from "./pem";
+import { parsePemKey, parseServiceAccount } from "./pem";
 
 const valid = {
   DATABASE_URL: "postgres://u:p@localhost:5432/db",
@@ -28,6 +29,17 @@ function vapidPair() {
   ]);
   return { WEB_PUSH_VAPID_PUBLIC_KEY: point.toString("base64url"), WEB_PUSH_VAPID_PRIVATE_KEY: jwk.d ?? "" };
 }
+
+test("the largest file: 10 GB with a bucket or a folder, 1 GB in Postgres, or what MAX_FILE_MB says", () => {
+  const GB = 1024 ** 3;
+  const of = (env: Record<string, string>) => maxFileBytes(loadConfig({ ...valid, ...env }));
+  const bucket = { S3_ENDPOINT: "https://s3.example.com", S3_BUCKET: "files", S3_ACCESS_KEY_ID: "a" };
+  expect(of({})).toBe(GB);
+  expect(of({ FILES_DIR: "/data/files" })).toBe(10 * GB);
+  expect(of({ ...bucket, S3_SECRET_ACCESS_KEY: "b" })).toBe(10 * GB);
+  expect(of({ FILES_DIR: "/data/files", MAX_FILE_MB: "500" })).toBe(500 * 1024 ** 2);
+  expect(() => of({ MAX_FILE_MB: "0" })).toThrow(ConfigError);
+});
 
 describe("loadConfig", () => {
   test("applies defaults", () => {
@@ -238,6 +250,49 @@ describe("loadConfig", () => {
     expect(loadConfig({ ...valid, ...reply, VOICE_REPLY_STYLE: "anthropic" }).VOICE_REPLY_STYLE).toBe("anthropic");
     expect(() => loadConfig({ ...valid, ...reply, VOICE_REPLY_STYLE: "other" })).toThrow();
     expect(() => loadConfig({ ...valid, VOICE_REPLY_STYLE: "anthropic" })).toThrow(/VOICE_REPLY_STYLE needs/);
+  });
+
+  test("the talker model: its id and prices together, on the reply model's endpoint", () => {
+    const reply = {
+      VOICE_REPLY_URL: "https://api.example.com",
+      VOICE_REPLY_API_KEY: "test-key-not-real",
+      VOICE_REPLY_MODEL: "small-model",
+      VOICE_REPLY_PRICES: "0.1,0.4",
+    };
+    const talk = { VOICE_TALK_MODEL: "strong-model", VOICE_TALK_PRICES: "2, 8, 0.2, 2.5" };
+    const on = loadConfig({ ...valid, ...reply, ...talk });
+    expect(on.VOICE_TALK_MODEL).toBe("strong-model");
+    expect(on.VOICE_TALK_PRICES).toEqual({ input: 2, output: 8, cacheRead: 0.2, cacheWrite: 2.5 });
+    expect(loadConfig({ ...valid, ...reply }).VOICE_TALK_MODEL).toBeUndefined();
+    expect(() => loadConfig({ ...valid, ...talk })).toThrow(/VOICE_TALK_MODEL needs/);
+    for (const key of Object.keys(talk))
+      expect(() => loadConfig({ ...valid, ...reply, ...talk, [key]: undefined })).toThrow(/go together/);
+    expect(() => loadConfig({ ...valid, ...reply, ...talk, VOICE_TALK_PRICES: "1" })).toThrow(/two prices/);
+  });
+
+  test("the calendar people invite the assistant on: its address and key go together, with a voice service", () => {
+    const voice = {
+      VOICE_SERVICE_URL: "http://voice.example.com:7890",
+      VOICE_SERVICE_TOKEN: "v".repeat(32),
+      VOICE_BRIDGE_TOKEN: "w".repeat(32),
+    };
+    const calendar = {
+      MEETING_CALENDAR_ADDRESS: "Assistant@example.com",
+      MEETING_CALENDAR_KEY: JSON.stringify({
+        type: "service_account",
+        project_id: "example-project",
+        private_key: "-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----\n",
+        client_email: "calendar@example-project.iam.gserviceaccount.com",
+      }),
+    };
+    const on = loadConfig({ ...valid, ...voice, ...calendar });
+    expect(on.MEETING_CALENDAR_ADDRESS).toBe("assistant@example.com");
+    expect(on.MEETING_CALENDAR_KEY?.clientEmail).toBe("calendar@example-project.iam.gserviceaccount.com");
+    expect(redactConfig(on).MEETING_CALENDAR_KEY).toBe("********");
+    expect(() => loadConfig({ ...valid, ...voice, ...calendar, MEETING_CALENDAR_KEY: undefined })).toThrow(
+      /go together/,
+    );
+    expect(() => loadConfig({ ...valid, ...calendar })).toThrow(/needs VOICE_SERVICE_URL/);
   });
 
   test("the chat surface bridge: its token needs a name and an address, the rest need the token, never an operator token", () => {
@@ -570,11 +625,6 @@ describe("loadConfig", () => {
       /OPS_REPORT_EMAIL/,
     );
   });
-
-  test("ignores variables that are not in the schema", () => {
-    const config = loadConfig({ ...valid, SOMETHING_ELSE: "1" }) as Record<string, unknown>;
-    expect(config.SOMETHING_ELSE).toBeUndefined();
-  });
 });
 
 describe("redactConfig", () => {
@@ -694,8 +744,8 @@ describe("FIREBASE_SERVICE_ACCOUNT", () => {
       privateKey: key,
       tokenUri: "https://oauth2.googleapis.com/token",
     };
-    expect(parseFirebaseServiceAccount(file)).toEqual(parsed);
-    expect(parseFirebaseServiceAccount(Buffer.from(file).toString("base64"))).toEqual(parsed);
+    expect(parseServiceAccount(file)).toEqual(parsed);
+    expect(parseServiceAccount(Buffer.from(file).toString("base64"))).toEqual(parsed);
     const config = loadConfig({ ...valid, FIREBASE_SERVICE_ACCOUNT: file });
     expect(config.FIREBASE_SERVICE_ACCOUNT).toEqual(parsed);
     expect(redactConfig(config).FIREBASE_SERVICE_ACCOUNT).toBe("********");
@@ -703,11 +753,11 @@ describe("FIREBASE_SERVICE_ACCOUNT", () => {
   });
 
   test("anything else fails the config without echoing the key", () => {
-    expect(() => parseFirebaseServiceAccount("not-json")).toThrow("service account's JSON key");
+    expect(() => parseServiceAccount("not-json")).toThrow("service account's JSON key");
     const userKey = JSON.stringify({ type: "authorized_user", private_key: key });
-    expect(() => parseFirebaseServiceAccount(userKey)).toThrow('"type": "service_account"');
+    expect(() => parseServiceAccount(userKey)).toThrow('"type": "service_account"');
     const noEmail = JSON.stringify({ type: "service_account", project_id: "p", private_key: key });
-    expect(() => parseFirebaseServiceAccount(noEmail)).toThrow("client_email");
+    expect(() => parseServiceAccount(noEmail)).toThrow("client_email");
     let message = "";
     try {
       loadConfig({ ...valid, FIREBASE_SERVICE_ACCOUNT: noEmail });

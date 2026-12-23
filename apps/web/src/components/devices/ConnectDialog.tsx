@@ -1,5 +1,5 @@
 import { type DeviceJoinRequest, useMe } from "@agenteschat/client";
-import { linkPhase, newComputerOf } from "@agenteschat/client/lib/devices";
+import { LINK_POLL_MS, linkPhase, myComputersHere, newComputerOf } from "@agenteschat/client/lib/devices";
 import { isHandheld, platformOf } from "@agenteschat/client/lib/machines";
 import { can } from "@agenteschat/client/lib/permissions";
 import { appPairsWith, pairLink, plainHttpServer } from "@agenteschat/client/lib/server";
@@ -231,7 +231,7 @@ function Chooser({
                       option(
                         "browser",
                         <FlowMark step="browser" />,
-                        t("devices.browser.title"),
+                        t("devices.browser.extension"),
                         t("devices.browser.line"),
                       ),
                     ]
@@ -270,8 +270,26 @@ function Chooser({
 }
 
 /**
+ * The person's computers while a flow waits for one (`everyMs`: the list read again that often, as the onboarding opens
+ * no socket for the computer events). `found`: one of theirs that joined since the flow opened. The app pairs with its
+ * own session whenever the person opens it, so a computer may join without the link this dialog made.
+ */
+function useMyComputers(orgId: string, everyMs?: number) {
+  const myId = useMe().data?.user.id;
+  const devices = useDevices(orgId, everyMs);
+  const known = useRef<Set<string> | null>(null);
+  // From a list read now, not the cache: a computer that joined while nothing watched isn't the new one.
+  if (!known.current && devices.data && !devices.isFetching)
+    known.current = new Set(devices.data.devices.map((d) => d.id));
+  return {
+    found: known.current ? newComputerOf(devices.data?.devices, known.current, myId) : undefined,
+    here: myComputersHere(devices.data?.devices, platformOf(navigator.userAgent), myId),
+  };
+}
+
+/**
  * Another computer: the desktop app on it, signed in as the person, asks before it connects, and the computer shows
- * up here as theirs by itself (the devices list, refreshed by the computer events). Or one line for its terminal.
+ * up here as theirs by itself. Or one line for its terminal.
  */
 function ComputerFlow({
   onClose,
@@ -281,13 +299,7 @@ function ComputerFlow({
 }: FlowProps & { onLine: (shell?: "unix" | "windows") => void }) {
   const { t } = useTranslation();
   const { org } = useOrg();
-  const myId = useMe().data?.user.id;
-  const devices = useDevices(org.id);
-  const known = useRef<Set<string> | null>(null);
-  // From a list read now, not the cache: a computer that joined while nothing watched isn't the new one.
-  if (!known.current && devices.data && !devices.isFetching)
-    known.current = new Set(devices.data.devices.map((d) => d.id));
-  const found = known.current ? newComputerOf(devices.data?.devices, known.current, myId) : undefined;
+  const { found } = useMyComputers(org.id, LINK_POLL_MS);
   useEffect(() => setTitle(t("devices.computer.title")), [setTitle, t]);
   return (
     <>
@@ -355,7 +367,8 @@ function ComputerFlow({
 /**
  * A connect link, which works once for 10 minutes: one line to paste in a computer's terminal, or (`viaApp`, this
  * computer from a browser) the desktop app here opening it, which asks the person first. Either way the computer only
- * asks to join: it shows up here, live, with its name and address, for Let it join or Deny, then as connected.
+ * asks to join: it shows up here, live, with its name and address, for Let it join or Deny, then as connected. The app
+ * may also connect this computer on its own (opened by hand and signed in), which ends the wait just the same.
  */
 function LinkFlow({
   kind,
@@ -382,16 +395,28 @@ function LinkFlow({
     () => shell ?? (platformOf(navigator.userAgent) === "windows" ? "windows" : "unix"),
   );
   const [joined, setJoined] = useState<{ machineId: string; name: string; request: DeviceJoinRequest } | null>(null);
+  const { found, here } = useMyComputers(org.id, viaApp ? LINK_POLL_MS : undefined);
   const phase = joined ? "joined" : link.data ? linkPhase(state.data, link.data.expiresAt, now) : "waiting";
   const request = state.data?.request;
+  // Its request waits on the person here, so that comes first.
+  const onItsOwn = viaApp && !joined && phase !== "asking" ? found : undefined;
+  const connected = joined?.name ?? onItsOwn?.name;
   useEffect(() => {
-    if (joined) setTitle(t("devices.link.joinedTitle", { name: joined.name }));
+    if (connected) setTitle(t("devices.link.joinedTitle", { name: connected }));
     else if (phase === "asking" && request) setTitle(t("devices.request.title", { name: request.name, org: org.name }));
     else if (viaApp) setTitle(t(thisLabel(platformOf(navigator.userAgent))));
     else setTitle(t(kind === "server" ? "devices.link.serverTitle" : "devices.link.computerTitle"));
-  }, [joined, phase, request, kind, viaApp, org.name, setTitle, t]);
+  }, [connected, phase, request, kind, viaApp, org.name, setTitle, t]);
 
   if (joined) return <Joined joined={joined} server={kind === "server"} onClose={onClose} />;
+  if (onItsOwn)
+    return (
+      <Joined
+        joined={{ machineId: onItsOwn.id, name: onItsOwn.name, request: { ...onItsOwn, ip: "", location: null } }}
+        server={false}
+        onClose={onClose}
+      />
+    );
   if (phase === "asking" && request)
     return (
       <JoinRequestForm
@@ -415,6 +440,22 @@ function LinkFlow({
             href={link.data && phase === "waiting" ? pairLink(origin, link.data.code) : null}
             making={!link.data}
             onLine={onLine}
+            connected={here.map((d) => (
+              <p key={d.id} className="ac-iconline">
+                <Icon name="check" size={14} />
+                <span>
+                  {t("devices.thisApp.already", { name: d.name })}{" "}
+                  <Link
+                    to="/org/$orgId/settings/devices/$deviceId"
+                    params={{ orgId: org.id, deviceId: d.id }}
+                    className="ac-link"
+                    onClick={onClose}
+                  >
+                    {t("devices.link.openPage")}
+                  </Link>
+                </span>
+              </p>
+            ))}
           />
         ) : (
           <ol className="machine-pair__steps apps-steps small">
@@ -524,21 +565,25 @@ function LinkFlow({
 /**
  * "Open the agentes.chat app": the link to the app on this computer (`href`; null while the link is made, or once it
  * ended), offered for as long as the dialog waits, since the person may install the app first. The browser asks
- * before it opens an app, so the words say what to choose.
+ * before it opens an app, so the words say what to choose. `connected`: the person's computers of this system that work
+ * here already, first: a browser can't tell which one it runs on, and theirs may need nothing more.
  */
 function OpenInApp({
   href,
   making,
+  connected,
   onLine,
 }: {
   href: string | null;
   making: boolean;
+  connected: ReactNode;
   onLine?: (shell?: "unix" | "windows") => void;
 }) {
   const { t } = useTranslation();
   return (
     <>
       <div className="dv-app">
+        {connected}
         <p>{t("devices.thisApp.text")}</p>
         {href ? (
           <Button asChild size="lg" variant="primary" block>

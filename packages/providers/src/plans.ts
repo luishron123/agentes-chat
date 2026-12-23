@@ -361,7 +361,8 @@ export function readPlanModels(plan: CodingPlan, body: unknown): PlanModel[] {
     const needs = known?.needs ?? (maker === "deepseek" ? "globalRegion" : trains);
     const textOnly = known ? known.images === false : maker === "deepseek";
     const name = typeof raw.name === "string" ? raw.name.trim() : "";
-    const { reasoningContent: _chatOnly, ...limits } = readModelLimits(raw);
+    // Whether it reads pictures is the table's or the maker's (`textOnly`), not the list's.
+    const { reasoningContent: _chatOnly, images: _listed, ...limits } = readModelLimits(raw);
     listed.set(id, {
       id,
       ...limits,

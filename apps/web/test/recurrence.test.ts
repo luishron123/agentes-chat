@@ -54,7 +54,7 @@ describe("next occurrences", () => {
     ).toEqual(["2026-10-16 18:00", "2026-10-19 08:30", "2026-10-19 18:00"]);
   });
 
-  test("monthly: the 2nd Tuesday; the last business day; day 31 in a short month", () => {
+  test("monthly: the 2nd Tuesday; the last business day; day 31 skips short months", () => {
     expect(local({ ...base, freq: "monthly", byWeekday: ["TU"], bySetPos: 2 }, undefined, 2)).toEqual([
       "2026-10-13 09:00",
       "2026-11-10 09:00",
@@ -64,7 +64,7 @@ describe("next occurrences", () => {
     ).toEqual(["2026-10-30 09:00", "2026-11-30 09:00"]);
     expect(local({ ...base, freq: "monthly", byMonthDay: [31], start: "2026-10-01" }, undefined, 2)).toEqual([
       "2026-10-31 09:00",
-      "2026-11-30 09:00",
+      "2026-12-31 09:00",
     ]);
   });
 

@@ -1,4 +1,4 @@
-import { codingApps } from "@agenteschat/providers/coding";
+import { codingApps, isPairedCodingApp } from "@agenteschat/providers/coding";
 import { UUID } from "../authority";
 import { customScope } from "../connectors/custom";
 import { exposedToolName } from "../connectors/mcp";
@@ -8,9 +8,9 @@ import { personBehindCall } from "../requester";
 import { RUN_CODE_TOOL } from "../sandbox";
 import type { ToolDefinition, ToolSource } from "../tools/types";
 import { type CodingDeps, codingOptions } from "./access";
-import { importActions, projectImportTool } from "./project-import";
 import { codingRequestTexts } from "./project-request";
 import { publicProject, requestedProject, resolveProject } from "./projects";
+import { codingAdapters } from "./registry";
 import { codingTasksHere, codingView, startCodingTask, taskFromChat } from "./tasks";
 
 const text = (maxLength: number, description: string) => ({ type: "string", minLength: 1, maxLength, description });
@@ -95,10 +95,11 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
         const tools = (Object.keys(operations) as (keyof typeof operations)[]).map((op): ToolDefinition => {
           const { name, description, properties, required } = operations[op];
           const reads = op === "read" || op === "projects";
+          const guidance = op === "projects" && codingAdapters[dest.provider].projectGuidance;
           return {
             name: name + tag,
             connectorLabel: app,
-            description: `[${label}${preferred ? ", preferred for new work" : ""}] ${description}`,
+            description: `[${label}${preferred ? ", preferred for new work" : ""}] ${description}${guidance ? ` ${guidance}` : ""}`,
             inputSchema: { type: "object", properties, required, additionalProperties: false },
             ...(mcp
               ? {
@@ -109,18 +110,23 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
                   connector: { key: mcp.key, via: "mcp", tool: mcp.adapter.actions[op] },
                   wraps: [
                     exposedToolName(mcp.prefix, mcp.adapter.actions[op]),
-                    ...(op === "projects" && dest.provider === "t3"
-                      ? importActions.map((action) => exposedToolName(mcp.prefix, action))
+                    ...(op === "projects" && mcp.adapter.projectImport
+                      ? mcp.adapter.projectImport.actions.map((action) => exposedToolName(mcp.prefix, action))
                       : []),
                     ...(op === "send" && mcp.adapter.question
                       ? [exposedToolName(mcp.prefix, mcp.adapter.question.name)]
                       : []),
                   ] as const,
                 }
-              : { scope: RUN_CODE_TOOL.scope, needs: RUN_CODE_TOOL }),
+              : {
+                  scope: RUN_CODE_TOOL.scope,
+                  needs: RUN_CODE_TOOL,
+                  ...(isPairedCodingApp(dest.provider) && {
+                    connector: { key: dest.provider, via: "native" as const, tool: name },
+                  }),
+                }),
             external: true,
-            // Orca's project list runs a fixed command too. Respect the computer's
-            // command approval policy even though this operation only lists repos.
+            // Listing projects can run a local command and requires the computer's approval policy.
             sensitive: op === "projects" ? !mcp && access.asks("start") : op !== "read" && access.asks(op),
             describe: (input) => ({
               title: `${label} · ${input.title ?? input.task_id ?? name}`,
@@ -190,6 +196,7 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
                 const { canControl: _, ...view } = codingView(row, false);
                 return {
                   content: JSON.stringify({ ...view, error: opened?.error, ...(posted ? { acknowledged: true } : {}) }),
+                  ...(opened?.modelQuestion && { waitForAnswer: opened.modelQuestion }),
                   data: {
                     codingTaskId: row.id,
                     state: row.state,
@@ -211,9 +218,9 @@ export function createCodingToolSource(deps: CodingDeps): ToolSource {
             },
           };
         });
-        if (access.projectImport && mcp)
+        if (access.projectImport && mcp?.adapter.projectImport)
           tools.push(
-            projectImportTool(
+            mcp.adapter.projectImport.tool(
               access.projectImport,
               { prefix: mcp.prefix, key: mcp.key, targetId: dest.targetId, label, tag },
               access.provider,

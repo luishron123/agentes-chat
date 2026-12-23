@@ -88,6 +88,7 @@ export function searchCatalog(t: TFunction, list: ConnectorDef[], query: string)
  */
 export function authKind(d: ConnectorDef): "oneClick" | "oauthOrKey" | "key" {
   if (d.via === "composio" || d.kind === "remote_mcp") return "oneClick";
+  if (!d.auth.includes("api_key")) return "oneClick";
   return d.oauthConfigured && d.auth.includes("oauth") ? "oauthOrKey" : "key";
 }
 
@@ -260,7 +261,7 @@ export function useCatalogEntries({
       if (!listing) return [];
       const facts = codingStoreDetails(t, app);
       const computer = app.target === "computer";
-      const manageLabel = t(computer ? "coding.storeDevices" : "coding.storeManage");
+      const manageLabel = t(computer && !app.paired ? "coding.storeDevices" : "coding.storeManage");
       const configured = Boolean(listing.names?.length);
       const expired = configured && !listing.connected;
       const addLabel = t(computer ? "devices.connectComputer" : "connectors.detail.addAccount");

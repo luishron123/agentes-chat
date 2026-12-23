@@ -159,23 +159,24 @@ export function useRecordControl() {
   const toast = useToast();
   const { resolved: theme } = useTheme();
   const calls = useCalls();
-  // The snapshot itself: a selector that builds an object would be new on every read.
-  const s = useCallState((x) => x);
+  // Each by value: the call's state changes many times a second, and the bar this feeds would draw again each time.
+  const callId = useCallState((x) => x.callId);
+  const channelId = useCallState((x) => x.channelId);
+  const captionsOn = useCallState((x) => x.captionsOn);
   const { org } = useOrg();
-  const orgId = s.orgId ?? org.id;
+  const orgId = useCallState((x) => x.orgId) ?? org.id;
   const recordable = useCallsRecordable(orgId);
-  const recording = useCallRecording(s.channelId);
+  const recording = useCallRecording(channelId);
   const [pending, setPending] = useState(false);
   const [asking, setAsking] = useState(false);
   const state: "off" | "starting" | "on" =
     pending || recording?.state === "starting" ? "starting" : recording?.state === "recording" ? "on" : "off";
 
   const start = useCallback(async () => {
-    const callId = s.callId;
     if (!callId) return;
     setPending(true);
     try {
-      const view = await api.calls.startRecording(orgId, callId, { captions: s.captionsOn, theme });
+      const view = await api.calls.startRecording(orgId, callId, { captions: captionsOn, theme });
       cacheRecording(qc, orgId, callId, {
         id: view.id,
         startedAt: view.startedAt,
@@ -189,10 +190,9 @@ export function useRecordControl() {
     } finally {
       setPending(false);
     }
-  }, [api, orgId, qc, s.callId, s.captionsOn, t, theme, toast]);
+  }, [api, orgId, qc, callId, captionsOn, t, theme, toast]);
 
   const stop = useCallback(async () => {
-    const callId = s.callId;
     if (!callId || !recording) return;
     setPending(true);
     try {
@@ -203,7 +203,7 @@ export function useRecordControl() {
     } finally {
       setPending(false);
     }
-  }, [api, orgId, qc, recording, s.callId, t, toast]);
+  }, [api, orgId, qc, recording, callId, t, toast]);
 
   const onRecord = () => {
     if (state === "on") return void stop();
@@ -240,5 +240,5 @@ export function useRecordControl() {
 
   // A server that doesn't record calls offers no Record; one already running can still be stopped.
   const offered = recordable || state !== "off";
-  return { state: calls && s.callId ? state : ("off" as const), onRecord: offered ? onRecord : undefined, dialog };
+  return { state: calls && callId ? state : ("off" as const), onRecord: offered ? onRecord : undefined, dialog };
 }

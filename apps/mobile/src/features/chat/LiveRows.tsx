@@ -14,6 +14,7 @@ import {
   markFaced,
   someoneTypes,
 } from "@agenteschat/client/lib/activity";
+import type { WorkBelow } from "@agenteschat/client/lib/long-work";
 import { barApp, barStep, type ToolLine } from "@agenteschat/client/lib/work";
 import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -95,15 +96,21 @@ export function browsingRuns(runs: LiveRun[]): LiveRun[] {
  */
 export function WorkingLine({
   runs,
+  works = NO_WORKS,
   consults,
   onOpenBrowser,
   onSeeConsult,
+  onSeeWork,
   stop,
   rest = null,
   style,
 }: {
   runs: LiveRun[];
+  /** Long work whose card is further up (`worksBelow`): the line speaks for it as for a run. Its stop is the card's. */
+  works?: readonly WorkBelow[];
   consults: ConsultWithDetails[];
+  /** "Ver" on that work: goes to its card. */
+  onSeeWork?: (anchorId: string) => void;
   /** "Ver" on a question or hand-off out from here: the two agents' talk (ADR 0095 addendum). */
   onSeeConsult?: (consultationId: string) => void;
   /** An agent in its browser: tapping the line opens its card in the conversation. */
@@ -127,7 +134,8 @@ export function WorkingLine({
   const reduced = useReducedMotion();
   const piece = useLinePiece();
   const agentName = (id: string) => dir.agentById.get(id)?.name ?? t("channel.unknownAgent");
-  const entries = workingEntries(runs, consults, agentName);
+  const atIt = works.length > 0 ? [...works, ...runs] : runs;
+  const entries = workingEntries(atIt, consults, agentName);
   const asking = barAsking(entries);
   const agents = entries.filter((e) => e.type === "agent");
   const lead = agents[0];
@@ -142,9 +150,10 @@ export function WorkingLine({
   const talk = consultLines(t, i18n.language, entries, now);
   const leadFace = talk ? TALK_FACE : LEAD_FACE;
   // The one agent it speaks for; a question it asks keeps its own phrase.
-  const away = awayRun(entries, runs);
+  const away = awayRun(entries, atIt);
+  const work = away && works.find((w) => w.runId === away.runId);
   const step = away && lead && !lead.consult ? barStep(t, away, i18n.language, now) : null;
-  const took = away && !talk ? barElapsed(t, entries, runs, now) : null;
+  const took = away && !talk ? barElapsed(t, entries, atIt, now) : null;
   // The app it is in now, as a mark on its face (`barApp`): only for the one agent the line speaks for.
   const app = away && step !== null ? barApp(away, now) : null;
   const awayWords = [`${markName(lead?.name ?? "")} ${step}`, took];
@@ -163,6 +172,7 @@ export function WorkingLine({
   const consultTime = talk ? null : barConsultTime(i18n.language, asking, now);
   const talkId = talk ? talk.id : asking?.id;
   const seeConsult = talkId && onSeeConsult ? () => onSeeConsult(talkId) : undefined;
+  const see = seeConsult ?? (work && step !== null && onSeeWork ? () => onSeeWork(work.anchorId) : undefined);
   // "Ver" in the words' size: the two lines' 15 points, the one line's 14.
   const seeLine = talk ? TALK_LINE : SEE_LINE;
   const pop = reduced ? undefined : FACE_POP;
@@ -208,7 +218,7 @@ export function WorkingLine({
           </Animated.View>
         ) : null}
         {faces.length > 0 ? (
-          <View style={styles.stack} importantForAccessibility="no-hide-descendants">
+          <View style={styles.stack} aria-hidden>
             {/* Agents in their sky tile, standing in its middle: bare, a body sits at its box's foot under the room kept
                 for a hat, so two faces with different hats looked uneven and low beside the words. */}
             {faces.map((e, i) => {
@@ -271,9 +281,9 @@ export function WorkingLine({
             · {consultTime}
           </Text>
         ) : null}
-        {seeConsult ? (
+        {see ? (
           <Pressable
-            onPress={seeConsult}
+            onPress={see}
             accessibilityRole="button"
             // A word about 20 wide on its line: what its line leaves above and below and 12 at its sides make the 44
             // a finger needs.
@@ -299,6 +309,8 @@ export function WorkingLine({
     </Animated.View>
   );
 }
+
+const NO_WORKS: readonly WorkBelow[] = [];
 
 /** A style handed to an animated view (the line's sides, at rest narrower with the field's). */
 type AnimatedViewStyle = ComponentProps<typeof Animated.View>["style"];

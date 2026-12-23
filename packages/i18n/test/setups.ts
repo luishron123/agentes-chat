@@ -94,8 +94,12 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "mobile.outage.cloudSub",
     "mobile.outage.sheet.cloudTag",
     "mobile.outage.sheet.managedDesc",
+    // Outside meetings are offered on Agentes Cloud alone (ADR 0298).
+    "mobile.phoneCall.meeting.ended.page_changed",
     // Shown only on the Cloud, to owners, while email goes out.
     "connectAi.wait.email",
+    // Outside meetings are joined from the Cloud alone (`meetings` in apps/server/src/engine.ts).
+    "callMeeting.",
     // The computer step's plan offer: only where the workspace gets its own computer (`setupView`, as
     // `computerSetup.`) and waits for its first plan (ADR 0079).
     "onboarding.computer.payment.",
@@ -258,9 +262,9 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "errors.org.createUnconfirmed",
   ],
   apiKey: [],
-  // A message nobody mentions still gets an agent: routing.mine (the chip and its help line), routing.by (Settings),
-  // or the receipt of a message a rule sent to its one candidate.
-  routing: ["channelMembers.replyAloneHelp", "routing.by.jev", "routing.by.model", "receipts.by.only_agent"],
+  // A message nobody mentions still gets an agent: routing.mine (the chip and its help line), or the receipt of a
+  // message a rule sent to its one candidate.
+  routing: ["channelMembers.replyAloneHelp", "receipts.by.only_agent"],
   system: [
     "wiki.import.howTo",
     "machines.download.step1",

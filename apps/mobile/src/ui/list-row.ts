@@ -99,3 +99,19 @@ export function listRowPlaces(lead: number, text: number, band: number) {
   const column = Math.min(line, band);
   return { lead: (column - lead) / 2, words: (line - text) / 2, end: column / 2 };
 }
+
+/**
+ * A grouped row's word button (`GroupedRow`'s `action`) leaves the words' side once it squeezes the label or the small
+ * line past two lines: it goes under them, at their start, and they have the row's width. `words` is what the lines were
+ * counted on (the row's words and width), and the button stays there while they are the same: with the width back they
+ * take fewer lines, which would call it beside them again. Null: beside them.
+ */
+export const buttonUnder = (was: string | null, words: string, lines: number) =>
+  was === words || lines > 2 ? words : null;
+
+/**
+ * A grouped row's name asked whole (`wholeValue`) leaves the row's end for the line under the label once it takes more
+ * than one line there, and stays there while the words and the width it was counted on (`words`) are the same.
+ */
+export const valueUnder = (was: string | null, words: string, lines: number) =>
+  was === words || lines > 1 ? words : null;

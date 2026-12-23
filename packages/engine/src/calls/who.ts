@@ -1,3 +1,4 @@
+import { escapeRegExp } from "../format";
 import type { JudgeAnswer, JudgeQuestion } from "../judge";
 
 /**
@@ -15,19 +16,22 @@ const NOBODY_KEY = "nobody";
 const ASIDE_KEY = "aside";
 
 const RULES = `How to decide:
-- The lines come from speech recognition: punctuation is missing and names can be misheard. A word that sounds like an agent's name (a near spelling, a nickname, a wrong first letter, an extra or missing letter, the name split in two) is that agent. "Possibly said" (possiblySaid) names the agent whose name was heard in the line: when the line asks or tells something with that sound at its start or end, it is for that agent.
+- The lines come from speech recognition: punctuation is missing and names can be misheard. A question often comes without its question mark: read a line shaped as a statement as the question it may be, above all right after an agent answered the speaker. A word that sounds like an agent's name (a near spelling, a nickname, a wrong first letter, an extra or missing letter, the name split in two) is that agent. "Possibly said" (possiblySaid) names the agent whose name was heard in the line: when the line asks or tells something with that sound at its start or end, it is for that agent.
 - Called by name or by role: when the new line asks or tells an agent something, by its name anywhere in the line or by its role ("finance", "infra", "o financeiro", "soporte"), that agent answers. Being called by role counts as being named.
 - To the room, about one agent's job: a question or problem raised to nobody in particular that one agent's role clearly covers goes to that agent.
-- Follow-up: after an agent speaks, the next lines usually carry on with it. A line that names nobody goes to the agent that just spoke when it doubts, corrects, decides, approves or answers what that agent said ("hold on, that one is paid already?", "you mean next week?", "send the email then", "dale, hazlo", "pode sim"), or gives it a detail to act on. A reaction or a conclusion said aloud ("so the bug was ours all along", "ok at least it is fixed"), a bare backchannel ("aham", "ok", "nossa", "kkk") or a remark to another person gets nobody.
+- Follow-up: after an agent speaks, the next lines usually carry on with it. A line that names nobody goes to the agent that just spoke when it doubts, corrects, decides, approves or answers what that agent said ("hold on, that one is paid already?", "no, not that one, the other", "não era essa", "you mean next week?", "send the email then", "dale, hazlo", "pode sim"), or gives it a detail to act on. A reaction or a conclusion said aloud ("so the bug was ours all along", "ok at least it is fixed"), a bare backchannel ("aham", "ok", "nossa", "kkk") or a remark to another person gets nobody.
 - When a line could be either a reaction or a request to the agent, it is for the agent only when it asks, decides or tells something; otherwise nobody.
 - Pronouns refer back to the names in the recent lines: "ask her", "pergunta pra ele", "dile a él" mean the agent named last that fits.
 - Relay: when the speaker asks agent A to ask or tell agent B something ("A, ask B ...", "A pergunta pro B ..."), both answer, A first: A asks B aloud, then B answers aloud. When the speaker tells a person to ask an agent, that agent answers.
-- About an agent: a line about an agent that calls on its knowledge or action ("X set that up, she knows better", "does he still have the numbers") gets that agent; small talk or jokes about it get nobody.
+- About an agent: a line about an agent that calls on its knowledge or action ("X set that up, she knows better", "does he still have the numbers") gets that agent; small talk or jokes about it, and naming it while describing what one did or sees, get nobody.
+- Any agent: a question or request put to any one of the agents ("can any agent ...", "algum agente ...", "¿algún agente ...?") gets exactly one agent, never nobody: the one whose role fits it best, else the one that spoke last, else the first listed.
+- Floor back: an invitation to go on ("go on", "fala aí", "sigue") right after an agent spoke or was talked over gives that agent the floor.
+- People to each other: while the people talk to each other, a request one makes of another ("you", the other person) is for that person, even when an agent's role covers it: nobody.
 - A line that names a person (one of the people) is for that person, even when it holds an approval or a question an agent could answer.
-- A line that calls by name someone who is not one of the agents (a person outside the call, an assistant or a tool that is not in it) is for them: nobody.
+- A line that calls by name someone who is not one of the agents (a person outside the call, an assistant or a tool that is not in it) is for them: nobody. That holds right after an agent spoke too, and when the line complains about the agents here.
 - Everyone: a greeting to the whole room or a roll call gets every agent, in the order they are listed. So does a question each agent must answer for itself.
 - Nobody: opening a standup or a round ("let's go, what did everyone do yesterday") is said to the people, who report in turn. So are people talking among themselves, thinking aloud, jokes to the room, recapping the plan to the people, and wrapping up the meeting ("anything else?", thanks and goodbyes).
-- Keep out: when the line tells the agents to stop talking or stay out ("let's keep this between us", "we'll sort this one out ourselves"), or the people say they are discussing it among themselves, nobody answers and the agents keep out of the talk until someone calls one of them by name.`;
+- Keep out: when the line tells the agents to stop talking or stay out ("let's keep this between us", "we'll sort this one out ourselves"), or the people say they are discussing it among themselves, nobody answers and the agents keep out of the talk until someone calls one of them by name. A new line that itself names an agent and gives it something to do is for that agent instead, even when it also says the people are talking among themselves ("max keep it running while we decide").`;
 
 /** Made-up examples, in the three languages calls are heard in most: none taken from a real call. */
 const EXAMPLES: { recent?: string; from: string; line: string; answer: ("Ada" | "Max")[] | "everyone" | "aside" }[] = [
@@ -72,6 +76,37 @@ const EXAMPLES: { recent?: string; from: string; line: string; answer: ("Ada" | 
     answer: "aside",
   },
   { from: "Inés", line: "agentes esta parte la resolvemos nosotros", answer: "aside" },
+  {
+    recent: "Tom: we'll settle this one between us",
+    from: "Luísa",
+    line: "ada vai somando as notas enquanto a gente decide aqui",
+    answer: ["Ada"],
+  },
+  { recent: "Ada: I opened the March invoice.", from: "Tom", line: "not that one the one from may", answer: ["Ada"] },
+  {
+    recent: "Max: Reiniciei o servidor de testes.",
+    from: "Luísa",
+    line: "beatriz esses agentes nunca acertam de primeira",
+    answer: [],
+  },
+  { recent: "Ada: The refund went out.", from: "Tom", line: "jarvis that's wrong send it again", answer: [] },
+  { recent: "Luísa: tom, did ada pay the supplier?", from: "Luísa", line: "can you find out for me", answer: [] },
+  { from: "Tom", line: "can any of the agents check if the site is up", answer: ["Max"] },
+  { from: "Luísa", line: "algum agente sabe quando vence a fatura", answer: ["Ada"] },
+  {
+    recent: "Ada: The invoice went out this morning.",
+    from: "Luísa",
+    line: "e o boleto já foi junto",
+    answer: ["Ada"],
+  },
+  { recent: "Max: The deploy finished at two and the", from: "Tom", line: "sorry go on", answer: ["Max"] },
+  { from: "Inés", line: "moví el cuadro de max a la izquierda para ver el gráfico", answer: [] },
+  {
+    recent: "Tom: I'm on the laptop now",
+    from: "Luísa",
+    line: "ok and send me that spreadsheet after the call",
+    answer: [],
+  },
 ];
 
 const EXAMPLE_CALL = "agents: a1 = Ada, finance; a2 = Max, infrastructure; people: Luísa, Tom, Inés";
@@ -112,8 +147,12 @@ ${EXAMPLES.map((e) =>
 /** The judgment's kind on its usage rows (`usage_records.requested_model`) and in fakes. */
 export const WHO_KIND = "call_who";
 
-/** How long core waits for either decider: the voice service stops waiting a little after (1.5 s). */
-export const WHO_TIMEOUT_MS = 1400;
+/**
+ * How long core waits for either decider. The voice service waits 3.5 s, which also covers the call lookup before this
+ * timer starts and the usage recorded after it. A live call's judge took 0.9 s at the median and up to 2.5 s end to
+ * end, so a shorter wait left one turn in five unanswered.
+ */
+export const WHO_TIMEOUT_MS = 2800;
 
 /** The answer is a dozen tokens; room for a stray sentence before the JSON. */
 export const WHO_MAX_TOKENS = 150;
@@ -142,6 +181,22 @@ export interface WhoInput {
 }
 
 /**
+ * The one agent the speaker called in their own line right before, with nobody heard since: a pause splits one breath in
+ * two ("Ada, forget it." "Just tell me the total."), and the second piece names nobody. Called means its name set off by
+ * the punctuation the hearing writes ("Ada, stop.", "Thanks, Ada."): a line that only mentions an agent ("did Ada send
+ * it?") counts for nothing, and even named with a caveat it pulls the model to that agent.
+ */
+function stillTalkingTo(input: WhoInput): string | undefined {
+  const last = input.recent.at(-1);
+  if (last?.from !== input.speaker) return undefined;
+  const called = input.agents.filter(({ name }) => {
+    const n = escapeRegExp(name.trim());
+    return n && new RegExp(`(?:^|[.!?]\\s+)${n}\\s*[,.!?]|,\\s*${n}\\s*[.!?]*$`, "iu").test(last.text.trim());
+  });
+  return called.length === 1 ? called[0]?.name : undefined;
+}
+
+/**
  * The reply model's two message parts: the call (agents by a short id, and the people), cached, then the turn. The
  * short ids keep the answer a few tokens long; `keys` maps them back to the agents.
  */
@@ -154,7 +209,11 @@ export function whoPrompt(input: WhoInput) {
   const call = `Agents in the call:\n${rows.join("\n")}\nPeople in the call: ${input.people.join(", ") || "none"}`;
   const recent = input.recent.map((r) => `${r.from}: ${r.text}`).join("\n") || "(nothing yet: this is the first line)";
   const heard = input.possiblySaid ? `\nPossibly said: ${input.possiblySaid}` : "";
-  const turn = `Recent lines, oldest first:\n${recent}\n\nNew line from ${input.speaker}: "${input.turn}"${heard}\nWhich agents answer the new line?`;
+  const agent = stillTalkingTo(input);
+  const still = agent
+    ? `\n${input.speaker} is still talking: their line right before was to ${agent}, and nobody spoke since. If the new line asks or tells something and names nobody else, it is for ${agent} too, whatever its subject. A remark or a reaction gets nobody.`
+    : "";
+  const turn = `Recent lines, oldest first:\n${recent}\n\nNew line from ${input.speaker}: "${input.turn}"${heard}${still}\nWhich agents answer the new line?`;
   return { call, turn, keys };
 }
 

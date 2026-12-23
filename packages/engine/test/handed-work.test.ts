@@ -125,7 +125,7 @@ async function reports(run: AgentRun, body: string) {
     channelId: run.channelId,
     author: { type: "agent", agentId: run.agentId, runId: run.id, hop: run.hop },
     body,
-    meta: { workEnd: { id: run.workId, status: "done" } },
+    meta: { workEnd: { id: run.workId, status: "done" }, toAgent: f.agent.id },
   });
   await f.db
     .update(schema.agentRuns)
@@ -185,6 +185,19 @@ describe("work handed to another agent reports where the person asked (F1)", () 
     expect(out).toMatchObject({
       output: { content: expect.stringContaining("you are not woken to relay what comes of it") },
     });
+  });
+
+  test("the helper is told its report goes to the person as-is: written to them, in their language", async () => {
+    f = await setup({ askAgent: true });
+    const atlas = await addAgent("Atlas");
+    const dev = await devRun("@dev get the report ready");
+    await tell(dev, "@atlas", "Build the October sales report.");
+    const [c] = await consultations();
+    const context = await buildRunContext(f.db, await runOf(c?.targetRunId), atlas, { maxMessages: 10 });
+    const system = systemText(context.system);
+    expect(system).toContain("your last message is your report, posted as-is as your own message where");
+    expect(system).toContain("in their language, never as a note to that agent");
+    expect(system).not.toContain("which relays it to");
   });
 
   test("a run a note only joined never becomes a handed work, even through work_in_background", async () => {
@@ -309,6 +322,8 @@ describe("work handed to another agent reports where the person asked (F1)", () 
       .where(eq(schema.messages.id, w?.resultMessageId ?? ""));
     expect(copy).toMatchObject({ channelId: f.general.id, body: said.body, agentRunId: run.id });
     expect(copy?.meta.handedReport).toEqual({ fromMessageId: said.id });
+    // Written to the person: not folded as words to another agent.
+    expect(copy?.meta).not.toHaveProperty("toAgent");
     const issue = await getIssue(f.db, { type: "person", userId: f.owner.id }, f.org.id, { id: issueId });
     expect(issue.status).toBe("done");
     expect(issue.backgroundWork?.result).toEqual({ text: "Report saved in Drive.", messageId: copy?.id ?? "" });
@@ -981,7 +996,7 @@ describe("the channel's responsible agent gets the turn when work a person asked
     expect(systemText(context.system)).toContain(WHY_GOING_ON);
   });
 
-  test("not when the judge reads no step, the lead waits to be mentioned, or people can continue that end", async () => {
+  test("not when the judge reads no step, or the lead waits to be mentioned", async () => {
     f = await setup({ judge: judging(0.1) });
     const first = await ownWorkEnds();
     expect(await tellChannelLead(leadDeps(), f.org.id, { workId: first.work.id, runId: first.run.id })).toBeNull();
@@ -995,15 +1010,6 @@ describe("the channel's responsible agent gets the turn when work a person asked
     expect(
       await tellChannelLead(leadDeps(), f.org.id, { workId: mentioned.work.id, runId: mentioned.run.id }),
     ).toBeNull();
-    await f.close();
-    f = await setup({ judge: judging(0.9) });
-    const cut = await ownWorkEnds();
-    // Its step limit cut it short: Continuar goes on from that reply.
-    await f.db
-      .update(schema.messages)
-      .set({ meta: { ...cut.said.meta, stepLimit: true } })
-      .where(eq(schema.messages.id, cut.said.id));
-    expect(await tellChannelLead(leadDeps(), f.org.id, { workId: cut.work.id, runId: cut.run.id })).toBeNull();
   });
 
   test("work handed off queues nothing: it goes back to the agent that handed it", async () => {

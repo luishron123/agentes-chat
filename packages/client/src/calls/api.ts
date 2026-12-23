@@ -3,6 +3,7 @@ import { withoutTrailingSlashes } from "../lib/server";
 import type {
   CallJoin,
   CallMediaState,
+  CallMeetingCard,
   CallPresence,
   CallPreviewLang,
   CallRecapCard,
@@ -13,6 +14,9 @@ import type {
   CallVoiceOption,
   MediaRequest,
   MediaResponse,
+  MeetingInviteAnswer,
+  MeetingInviteCard,
+  MeetingPlatform,
 } from "./types";
 
 /** The calls routes (ADR 0297), `/api/app/organizations/{orgId}/…`. */
@@ -42,6 +46,8 @@ export interface CallsApi {
   removeAgent(orgId: string, callId: string, agentId: string): Promise<CallView>;
   /** Stops an agent speaking in the call for everyone (it still listens and answers in the chat), or lets it speak. */
   quietAgent(orgId: string, callId: string, agentId: string, quiet: boolean): Promise<CallView>;
+  /** Takes an agent's screen off the call for everyone, until someone asks to see it again. */
+  stopAgentScreen(orgId: string, callId: string, agentId: string): Promise<CallView>;
   /** Takes a person out of the call (owners and admins). */
   removePerson(orgId: string, callId: string, userId: string): Promise<CallView>;
   /** Turns a person's microphone off for everyone (owners and admins); they turn it back on themselves. */
@@ -57,6 +63,24 @@ export interface CallsApi {
   ): Promise<CallRecordingView>;
   /** Stops it; a recording already stopped answers as it is. */
   stopRecording(orgId: string, callId: string, recordingId: string): Promise<CallRecordingView>;
+  /** Where Lodi can join a meeting held elsewhere, from here now; empty: nowhere (a self-hosted server too). */
+  meetingWays(orgId: string): Promise<{ guest: MeetingPlatform[] }>;
+  /** Sends Lodi to a meeting by its link; the server refuses with the cause (`meeting.*`). */
+  startMeeting(
+    orgId: string,
+    channelId: string,
+    input: { link: string; brief?: string; fileIds?: string[] },
+  ): Promise<CallMeetingCard>;
+  meeting(orgId: string, meetingId: string): Promise<CallMeetingCard>;
+  leaveMeeting(orgId: string, meetingId: string): Promise<CallMeetingCard>;
+  /** Asks to join it once more, as a new meeting with a card of its own; only who sent it, until `againUntil`. */
+  meetingAgain(orgId: string, meetingId: string): Promise<CallMeetingCard>;
+  /** Yes or no to something asked in the meeting (`asks`), once; only who sent Lodi there. */
+  decideMeetingAsk(orgId: string, meetingId: string, askId: string, yes: boolean): Promise<CallMeetingCard>;
+  /** Shows one file to everyone in the meeting; null stops showing. */
+  showInMeeting(orgId: string, meetingId: string, fileId: string | null): Promise<CallMeetingCard>;
+  /** The person's answer to an invitation; one that no longer fits is refused with `meeting.invite_changed`. */
+  answerMeetingInvite(orgId: string, inviteId: string, answer: MeetingInviteAnswer): Promise<MeetingInviteCard>;
   voices(orgId: string): Promise<CallVoiceOption[]>;
   /** The address of a voice's sample, for an `<audio>` (same origin on the web). */
   voicePreviewUrl(orgId: string, voiceId: string, lang: CallPreviewLang): string;
@@ -67,6 +91,7 @@ const org = (orgId: string) => `/api/app/organizations/${enc(orgId)}`;
 export function createCallsApi(request: Requester, options: { base?: string } = {}): CallsApi {
   const base = withoutTrailingSlashes(options.base ?? "");
   const call = (orgId: string, callId: string) => `${org(orgId)}/calls/${enc(callId)}`;
+  const meeting = (orgId: string, meetingId: string) => `${org(orgId)}/meetings/${enc(meetingId)}`;
   return {
     available: (orgId) => request<{ available: boolean; recording?: boolean }>(`${org(orgId)}/calls/available`),
     live: (orgId) => request<CallView[]>(`${org(orgId)}/calls/live`),
@@ -86,6 +111,8 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
       request<CallView>(`${call(orgId, callId)}/agents/${enc(agentId)}`, { method: "DELETE" }),
     quietAgent: (orgId, callId, agentId, quiet) =>
       request<CallView>(`${call(orgId, callId)}/agents/${enc(agentId)}/quiet`, { json: { quiet } }),
+    stopAgentScreen: (orgId, callId, agentId) =>
+      request<CallView>(`${call(orgId, callId)}/agents/${enc(agentId)}/screen`, { method: "DELETE" }),
     removePerson: (orgId, callId, userId) =>
       request<CallView>(`${call(orgId, callId)}/people/${enc(userId)}`, { method: "DELETE" }),
     mutePerson: (orgId, callId, userId) =>
@@ -96,6 +123,20 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
       request<CallRecordingView>(`${call(orgId, callId)}/recordings`, { json: input }),
     stopRecording: (orgId, callId, recordingId) =>
       request<CallRecordingView>(`${call(orgId, callId)}/recordings/${enc(recordingId)}`, { method: "DELETE" }),
+    meetingWays: (orgId) => request<{ guest: MeetingPlatform[] }>(`${org(orgId)}/meetings/ways`),
+    startMeeting: (orgId, channelId, input) =>
+      request<CallMeetingCard>(`${org(orgId)}/channels/${enc(channelId)}/meetings`, { json: input }),
+    meeting: (orgId, meetingId) => request<CallMeetingCard>(meeting(orgId, meetingId)),
+    leaveMeeting: (orgId, meetingId) =>
+      request<CallMeetingCard>(`${meeting(orgId, meetingId)}/leave`, { method: "POST" }),
+    meetingAgain: (orgId, meetingId) =>
+      request<CallMeetingCard>(`${meeting(orgId, meetingId)}/again`, { method: "POST" }),
+    decideMeetingAsk: (orgId, meetingId, askId, yes) =>
+      request<CallMeetingCard>(`${meeting(orgId, meetingId)}/asks/${enc(askId)}`, { json: { do: yes } }),
+    showInMeeting: (orgId, meetingId, fileId) =>
+      request<CallMeetingCard>(`${meeting(orgId, meetingId)}/file`, { method: "PUT", json: { fileId } }),
+    answerMeetingInvite: (orgId, inviteId, answer) =>
+      request<MeetingInviteCard>(`${org(orgId)}/meeting-invites/${enc(inviteId)}`, { json: { answer } }),
     voices: (orgId) => request<CallVoiceOption[]>(`${org(orgId)}/voices`),
     voicePreviewUrl: (orgId, voiceId, lang) => `${base}${org(orgId)}/voices/${enc(voiceId)}/preview?lang=${lang}`,
   };

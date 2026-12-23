@@ -40,7 +40,7 @@ import { useRowMeId } from "../row-data";
 import { optionMenuItem, useChannelOptionRows, useThreadOptionRows } from "../sheets";
 import { MemberButton } from "./HeaderWho";
 import { useLatest } from "./hooks";
-import { ChannelName, ChannelPill, ChannelWho, DmName, DmPill, DmWho, ThreadPill, who } from "./pills";
+import { ChannelName, ChannelPill, ChannelWho, DmName, DmPill, DmWho, stateLed, ThreadPill, who } from "./pills";
 import type { ChatData } from "./useChatData";
 import type { ChatRows } from "./useChatRows";
 import type { ConversationActions, ConversationOptionsOf } from "./useConversationActions";
@@ -131,7 +131,7 @@ export function useChatTitle({
           : `#${channel.name}`
         : "";
   const agentsHere = (roster.data ?? []).filter((r) => r.type === "agent").length;
-  const subtitle = isThread
+  const line = isThread
     ? rootTask
       ? `#${rootTask.number} · ${rootTask.title}`
       : rootFile
@@ -172,6 +172,9 @@ export function useChatTitle({
         ? // People and agents counted apart: "1 pessoa · 3 agentes", never "4 membros · 3 agentes".
           `${t("mobile.chat.people", { count: roster.data.length - agentsHere })} · ${t("mobile.chat.agentsHere", { count: agentsHere })}`
         : undefined;
+  // "Closed thread in #eng" says it itself; every other line of a thread that isn't open is led by its state.
+  const saysClosed = info?.state === "closed" && !mission && !rootTask && !rootFile && !rootCode;
+  const subtitle = isThread && line && !saysClosed ? stateLed(t, info?.state, line) : line;
   // The ⋯ of a DM with a person says how they appear (`ConversationOptions`), their line in a card under it.
   const personDm = dm && !dmAgentId && !isThread ? dm.with.id : null;
   return { codeId: rootCode?.sessionId ?? null, info, personDm, rootFile, rootTask, subtitle, title };
@@ -269,7 +272,7 @@ export function ChatHeader({
   }, [codeId, codeBusy, refetchCode]);
   const pillTitle = codeSession?.title ?? title;
   const pillSubtitle = codeSession
-    ? codeSessionLine(t, codeBusy ? { ...codeSession, work: "working" } : codeSession)
+    ? stateLed(t, info?.state, codeSessionLine(t, codeBusy ? { ...codeSession, work: "working" } : codeSession))
     : subtitle;
   const pressCode = useLatest(() => {
     if (!codeId) return;
@@ -361,6 +364,7 @@ export function ChatHeader({
         <ThreadPill
           coding={coding}
           readOnly={readOnly}
+          state={info?.state}
           title={pillTitle}
           subtitle={pillSubtitle}
           onPress={codeId ? pressCode : pressOptions}
@@ -421,6 +425,7 @@ export function ChatHeader({
       pillSubtitle,
       coding,
       readOnly,
+      info?.state,
       codeId,
       pressCode,
       threadExtra,
@@ -538,7 +543,7 @@ export function ChatHeader({
       />
     ) : null;
   const membersLead = barMembers ? (
-    <View style={styles.barMembers} importantForAccessibility={pill && !more ? "no-hide-descendants" : "auto"}>
+    <View style={styles.barMembers} aria-hidden={Boolean(pill) && !more}>
       <PressScale
         onPress={pressFace}
         accessibilityRole="button"

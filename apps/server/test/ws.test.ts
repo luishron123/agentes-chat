@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createMemoryRateLimiter, listenResumedTopic, orgTopic } from "@agenteschat/adapters";
+import { chatActivityTopic, createMemoryRateLimiter, listenResumedTopic, orgTopic } from "@agenteschat/adapters";
 import { eq, schema } from "@agenteschat/db";
 import { publishUserEvent } from "@agenteschat/engine";
 import { createLogger } from "../src/logger";
@@ -793,6 +793,28 @@ test("a new message reaches the other members' sockets as `channel.activity` wit
   expect(a.frames.some((f) => (f.event as { threadId?: string } | undefined)?.threadId === root.id)).toBe(false);
   a.ws.close();
   o.ws.close();
+});
+
+test("in a DM, agents talking to each other count as unread but never become its row's line", async () => {
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId } = await seedOrg(owner);
+  const ana = await joinByInvitation(t, owner, orgId, "ana@example.com");
+  const anaId = (await meId(ana)) ?? "";
+  const { channelId } = (await (
+    await owner(`/api/app/organizations/${orgId}/dms`, { json: { userId: anaId } })
+  ).json()) as { channelId: string };
+  const a = connect(wsUrl(orgId), { origin: ORIGIN, cookie: ana.cookie() });
+  await a.opened;
+  await a.next((f) => f.type === "ready");
+  const last = { authorType: "agent", authorId: null, preview: "x", body: "x", meta: null, mediaKind: null };
+  const line = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), counts: true, agentsTalk: true, last };
+  const activity = { type: "channel.activity", channelId, threadId: null, mentionedUserIds: [], line };
+  await t.adapters.pubsub.publish(chatActivityTopic, activity);
+  const heard = await a.next((f) => (f.event as { type?: string } | undefined)?.type === "channel.activity");
+  expect(heard.event).toMatchObject({ dm: true, message: { id: line.id, counts: true, agentsTalk: true } });
+  expect((heard.event as { message: object }).message).not.toHaveProperty("last");
+  a.ws.close();
 });
 
 test("a call rings on the web and a newer phone, never on a phone app too old to join it", async () => {

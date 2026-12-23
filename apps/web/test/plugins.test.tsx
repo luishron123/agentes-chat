@@ -504,7 +504,10 @@ describe("the app store: plugins (ADR 0280)", () => {
     await click(tabs.getByRole("button", { name: "Desenvolvimento" }));
     const development = rows();
     expect(development).toContainEqual(["T3 Code", "MCP", null]);
-    expect(development.filter(([, kind]) => kind !== "MCP")).toEqual([["Orca", "Computador", null]]);
+    expect(development.filter(([, kind]) => kind !== "MCP")).toEqual([
+      ["Orca", "Computador", null],
+      ["Maestri", "Computador", null],
+    ]);
   });
 
   test("WhatsApp: what to know first, an agent without it, then the program, a code to scan or to type, a new code, linked and done", async () => {

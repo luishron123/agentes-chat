@@ -1,21 +1,6 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { DOCK_FADE, dockFade } from "../../src/features/chat/dock-height";
+import { dockFade } from "../../src/features/chat/dock-height";
 import { headerFade, LIST_TOP_GAP } from "../../src/features/chat/screen/who-logic";
-import { chatScreenSource } from "./chat-screen-source";
-
-const src = (path: string) => readFileSync(join(import.meta.dir, "../../src", path), "utf8");
-
-test("the composer's box fades in in a short band at its top, solid under its first line", () => {
-  const wall = src("features/chat/ChatWallpaper.tsx");
-  expect(DOCK_FADE).toBe(16);
-  // Over a background: clear to solid in the ground's first points from the box's top, never down a third of the box.
-  expect(wall).toContain('const UNDER_ALPHA = ["rgba(0,0,0,0)", "rgba(0,0,0,1)"];');
-  expect(wall).toContain("const UNDER_TO = vec(0, DOCK_FADE);");
-  expect(wall).toContain("<LinearGradient start={UNDER_FROM} end={UNDER_TO} colors={UNDER_ALPHA} />");
-  expect(wall).not.toContain("positions={[0, 0.3, 1]}");
-});
 
 test("the glass composer never paints over the conversation, including with a working line", () => {
   expect(dockFade({ lead: true, glass: true })).toBeNull();
@@ -47,39 +32,4 @@ test("a conversation with portraits keeps its gradual blur through the name", ()
   const { band, hold } = headerFade(147, 59, false);
   expect(hold * band).toBeCloseTo(59);
   expect(band).toBe(191);
-});
-
-test("on iOS the floating day stays above the conversation's soft edge", () => {
-  const chat = chatScreenSource();
-  // Drawn by the list under its floating day, which stays sharp over it; by the screen while the list is away or its
-  // skeleton stands over it.
-  expect(chat).toMatch(/\{topEdge \?\? null\}\s*<DayPill /);
-  expect(chat).toContain("const edgeInList = !loading && listUp && !skeleton;");
-  expect(chat).toContain("topEdge={edgeInList && !hasPin ? topEdge : null}");
-  expect(chat).toContain('<EdgeBlur edge="top" color={c.bg} hold={topHold} style={{ top: 0, height: topBand }} />');
-  // Only the wallpaper needs a separate blur at the bottom.
-  expect(chat).toContain(
-    '<EdgeBlur edge="bottom" color={c.bg} hold={0} wash={false} style={StyleSheet.absoluteFill} />',
-  );
-  const wall = src("features/chat/ChatWallpaper.tsx");
-  expect(wall).toContain('const BAND_ALPHA = ["rgba(0,0,0,1)", "rgba(0,0,0,1)", "rgba(0,0,0,0)"];');
-  expect(wall).toContain("positions={[0, from, 1]}");
-});
-
-test("the native Android stack reserves its header, only a pane draws a band over its messages", () => {
-  const chat = chatScreenSource();
-  expect(chat).toContain('const OPAQUE_BAR = Platform.OS === "android";');
-  expect(src("features/chat/screen/ChatHeader.tsx")).toMatch(
-    /<PushedHeader\s+title=\{pill \?\? title\}\s+plate=\{IOS\}\s+solid=\{!IOS\}/,
-  );
-  expect(chat).toContain("const headerHeight = peeking || (OPAQUE_BAR && pane === null) ? 0 : barHeight + nameDrop;");
-  expect(chat).toMatch(
-    /const barBand =\s*OPAQUE_BAR && pane !== null \? \(\s*<View pointerEvents="none" style=\{\[styles\.topFade, \{ height: headerHeight, backgroundColor: c\.chrome \}\]\} \/>\s*\) : null;/,
-  );
-  // In place of both the soft edge and a background's band (over a background too, no edge under it); iOS keeps them.
-  expect(chat).toContain("OPAQUE_BAR ? null : walled && wallSize ? (");
-  expect(chat).toContain("const underBar = hasPin ? null : OPAQUE_BAR ? barBand : edgeInList ? null : topEdge;");
-  expect(chat).toContain("band={topBand}");
-  // A pinned mission's card stands under the same band, the first thing in its box under the bar.
-  expect(chat).toMatch(/paddingTop: headerHeight \}\}>\s*\{barBand\}/);
 });

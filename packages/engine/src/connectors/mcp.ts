@@ -483,6 +483,10 @@ const LIST_TTL_MS = 60_000;
  * the pinned tools: a server's change still reaches agents with the listing that found it, a slow server holds nobody.
  */
 const COLD_LIST_WAIT_MS = 500;
+/** The longest a claim waits for a listing with nothing to start from: a server that hangs would hold it for its call's whole timeout. */
+const LIST_WAIT_MS = 10_000;
+/** How long a claim waits for a server whose last listing failed: a healthy one needs a few round trips to list. */
+const DOWN_LIST_WAIT_MS = 3_000;
 /** A server whose refresh failed this long after its last listing that worked is taken as down: its tools are hidden. */
 const STALE_MAX_MS = 10 * LIST_TTL_MS;
 
@@ -552,8 +556,10 @@ export function createConnectorToolSource(
    * refresh failed more than `STALE_MAX_MS` after the last listing that worked, the server is down and its tools are
    * hidden. A connection this process never listed (it restarted) gets its listing when the server answers within
    * `COLD_LIST_WAIT_MS`, else its pinned tools, the version agents last read (`connector_tool_pins`), and its kept
-   * instructions while the listing goes on; only one with no pin (its first listing ever) waits on the network. A failed refresh keeps the last list; a failure with no
-   * usable list is kept for the TTL, so a server that is down isn't asked again on every claim.
+   * instructions while the listing goes on; only one with no pin (its first listing ever) or that changed waits on the
+   * network, for `LIST_WAIT_MS` at most. A failed refresh keeps the last list; a failure with no usable list is kept
+   * for the TTL, so a server that is down isn't asked again on every claim, and past it holds one claim for
+   * `DOWN_LIST_WAIT_MS` at most. A listing that outlasts its wait goes on behind: once it answers, claims have its tools.
    */
   async function serverTools(connection: ConnectorConnection): Promise<ServerListing> {
     // A change to the connection lists again at once; a token refresh isn't one (it leaves `updatedAt` as it was).
@@ -567,13 +573,24 @@ export function createConnectorToolSource(
     }
     if (hit && "failed" in hit && fresh) throw hit.failed;
     // A connection that changed in this process is listed again before it is used: only a restart starts from pins.
-    if (hit || listedHere.has(connection.id)) return refreshTools(connection, key);
-    const pinned = pinnedListing(connection).catch(() => null);
+    const pinned = hit || listedHere.has(connection.id) ? undefined : pinnedListing(connection).catch(() => null);
     const listed = refreshTools(connection, key);
-    const quick = await Promise.race([listed.catch(() => null), Bun.sleep(COLD_LIST_WAIT_MS).then(() => undefined)]);
-    if (quick) return quick;
-    // Slow: the pinned version now, the listing for the next claim. A server that refused has no tools this turn.
-    return (quick === undefined && (await pinned)) || listed;
+    const within = (ms: number) => Promise.race([listed.catch(() => null), Bun.sleep(ms).then(() => undefined)]);
+    if (pinned) {
+      const quick = await within(COLD_LIST_WAIT_MS);
+      if (quick) return quick;
+      // Slow: the pinned version now, the listing for the next claim. A server that refused has no tools this turn.
+      const kept = quick === undefined ? await pinned : null;
+      if (kept) return kept;
+    }
+    // Any `hit` here is a server whose last listing failed (`failed`, or a list kept past `STALE_MAX_MS`).
+    if ((await within(hit ? DOWN_LIST_WAIT_MS : LIST_WAIT_MS)) === undefined) {
+      const failed = hit && "failed" in hit ? hit.failed : new Error("the server took too long to list its tools");
+      // Kept for the TTL: the claims after this one don't wait. The listing goes on, and its result replaces this.
+      if (cache.get(key) === hit) cache.set(key, { at: Date.now(), failed });
+      throw failed;
+    }
+    return listed;
   }
 
   /** The tools agents last read from this connection (its pins) and its kept instructions; null with no pin. */
@@ -909,8 +926,8 @@ export function createConnectorToolSource(
 
   return {
     name: "connectors",
-    async tools(ctx) {
-      const run = await usableConnections(ctx, await activeConnections(ctx.db, ctx.orgId));
+    async tools(ctx, listed) {
+      const run = await usableConnections(ctx, await activeConnections(ctx.db, ctx.orgId), listed);
       // Every connection lists at once; the result keeps the connections' order.
       const lists = await Promise.all(
         run.connections.map((connection) =>

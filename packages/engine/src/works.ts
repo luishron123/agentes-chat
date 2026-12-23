@@ -20,6 +20,7 @@ import { plainLines } from "@agenteschat/ui/markdown";
 import { linkRunActions, publishMessageActions } from "./agent-actions";
 import { notifiedIds } from "./approvals";
 import { type AuthorityRun, runAuthority, samePrincipal } from "./authority";
+import { callOfRun } from "./calls/tools";
 import { confidentialThreadSql, threadIsConfidential } from "./confidential";
 import { answersHandOffs, consultationOrigin, settleHandedWorkTrace } from "./consultations";
 import { getChannelCached } from "./context";
@@ -263,6 +264,21 @@ export function cleanPlan(input: unknown): WorkPlanItem[] | null {
     return [{ id, text, state: state as WorkPlanItem["state"] }];
   });
 }
+
+/**
+ * A finished work's plan: once its run has ended no step is in progress, so a step the agent left `doing` (it
+ * reported no plan after it) is open again. Steps it marked done stay done; nothing is marked done on its behalf.
+ */
+export function settledPlan(plan: WorkPlanItem[]): WorkPlanItem[] {
+  return plan.some((p) => p.state === "doing")
+    ? plan.map((p) => (p.state === "doing" ? { ...p, state: "todo" as const } : p))
+    : plan;
+}
+
+/** `settledPlan` in SQL, for the update that ends a work: the same steps, in order, none left `doing`. */
+const settledPlanSql = sql<WorkPlanItem[]>`coalesce((select jsonb_agg(case when step->>'state' = 'doing'
+  then jsonb_set(step, '{state}', '"todo"') else step end order by at)
+  from jsonb_array_elements(${agentWorks.plan}) with ordinality as steps(step, at)), '[]'::jsonb)`;
 
 /** What the apps draw for a work: its line under the anchor, its card's block and the agent's status. */
 export interface WorkView {
@@ -562,7 +578,7 @@ export async function workViews(db: Executor, orgId: string, ids: string[]): Pro
         state === "waiting_approval" && run
           ? { askedOf: [...(askedOf.get(run.id) ?? [])].sort(), ...(card ? { messageId: card.messageId } : {}) }
           : null,
-      plan: w.plan,
+      plan: w.finishedAt ? settledPlan(w.plan) : w.plan,
       issue: w.issueId && numbers.has(w.issueId) ? { id: w.issueId, number: numbers.get(w.issueId) as number } : null,
       resultMessageId: report?.id ?? null,
       queuePosition: state === "queued" ? Math.max(1, mine.findIndex((l) => l.id === w.id) + 1) : null,
@@ -572,7 +588,7 @@ export async function workViews(db: Executor, orgId: string, ids: string[]): Pro
       errorCode: detail?.errorCode ?? (status === "failed" ? (report?.code ?? null) : null),
       handedBy: handOff ? { agentId: handOff.agentId, consultationId: handOff.id } : null,
       askerRunId: handOff?.runId ?? null,
-      planStep: planStepOf(w.plan),
+      planStep: planStepOf(w.finishedAt ? settledPlan(w.plan) : w.plan),
       result: resultText && report ? { text: resultText, messageId: report.id } : null,
     });
   }
@@ -617,11 +633,13 @@ type RunLike = Pick<
 
 /**
  * Whether a run may become long work (§1): a person is behind it, in a channel or DM people read,
- * not a mission's thread, not a routine's run and not one that already is.
+ * not a mission's thread, not a routine's run, not work a live call waits to hear and not one that already is.
  */
 export async function workEligible(db: Executor, run: RunLike): Promise<boolean> {
   if (run.workId || isTerminal(run.status)) return false;
-  return (await movableRun(db, run)) || Boolean(await handedHome(db, run));
+  // Asked out loud in a call: people wait to hear it there, and its move would post lines in the call's chat.
+  if (await movableRun(db, run)) return (await callOfRun(db, run)) === null;
+  return Boolean(await handedHome(db, run));
 }
 
 /**
@@ -1364,7 +1382,7 @@ export async function endWork(
     const status = report && runStatus === "done" && posted?.status === "failed" ? "failed" : runStatus;
     const [work] = await tx
       .update(agentWorks)
-      .set({ status, finishedAt: now, nextUpdateAt: null, updatedAt: now })
+      .set({ status, finishedAt: now, nextUpdateAt: null, plan: settledPlanSql, updatedAt: now })
       .where(
         and(
           eq(agentWorks.orgId, run.orgId),
@@ -1380,9 +1398,10 @@ export async function endWork(
     let resultId = report?.id ?? null;
     let end: Message | null = null;
     let receipts = false;
-    // Handed work: its report was posted where it was handed the work, which no person reads. A copy goes home, as it.
+    // Handed work: its report was posted where it was handed the work, which no person reads. A copy goes home, as it,
+    // written to the person there (`reportsHome` in context.ts), so not folded as words to another agent.
     if (report && work.how === "handed" && report.channelId !== work.channelId) {
-      const { memoryUpdates: _m, consulted: _c, stepLimit: _s, ...kept } = report.meta;
+      const { memoryUpdates: _m, consulted: _c, stepLimit: _s, toAgent: _t, ...kept } = report.meta;
       end = await insertMessage(tx, {
         orgId: work.orgId,
         channelId: work.channelId,
@@ -1476,7 +1495,7 @@ export async function endWork(
       run.id,
       status === "canceled"
         ? "stopped"
-        : status === "failed" && continuableEnd({ ...run, status: runStatus }, reply)
+        : status === "failed" && continuableEnd({ ...run, status: runStatus })
           ? "continued"
           : "ended",
     );
@@ -1701,8 +1720,14 @@ export async function followUpWork(
           body: "Asks passed on to a background work that ended.",
           notice: {
             kind: "work_follow_up",
-            // Each with its id: the run it wakes answers each one before it may pass (`passedOnAsks`).
-            text: quoted.map((q) => `(message ${q.id}) ${cutMarked(q.text, ASK_QUOTE_MAX)}`).join("\n\n"),
+            // Each with its id: the run it wakes answers each one before it may pass (`passedOnAsks`). An outside post
+            // beside one stays out: this text is the person's words, in no envelope, and `expand` marks who reads it.
+            text: quoted
+              .map(
+                (q) =>
+                  `(message ${q.id}) ${cutMarked(q.said, ASK_QUOTE_MAX)}${q.said === q.text ? "" : `\n(it came with an outside post: expand ${q.id} opens it)`}`,
+              )
+              .join("\n\n"),
             refs: {
               workId: work.id,
               asks: quoted.map((q) => q.id).join(","),
@@ -1837,7 +1862,13 @@ export async function reconcileWorks(deps: { db: Database; pubsub?: PubSub }): P
         // Its run is gone: closed without a message (nothing to post it as).
         const [gone] = await deps.db
           .update(agentWorks)
-          .set({ status: "failed", finishedAt: new Date(), nextUpdateAt: null, updatedAt: new Date() })
+          .set({
+            status: "failed",
+            finishedAt: new Date(),
+            nextUpdateAt: null,
+            plan: settledPlanSql,
+            updatedAt: new Date(),
+          })
           .where(and(eq(agentWorks.id, w.id), isNull(agentWorks.finishedAt)))
           .returning({ id: agentWorks.id });
         if (gone) {

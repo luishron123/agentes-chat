@@ -191,6 +191,25 @@ export type UseCheck =
   | { ok: true; requester: string | null }
   | { ok: false; requester: string | null; message: string; requestId?: string };
 
+async function useAllowed(ctx: ToolContext, target: DeviceTarget, requester: string | null) {
+  if (target.kind === "computer" && (await homeOf(ctx)) === target.computer.id) return true;
+  const rule = targetRule(target);
+  const personal = requester
+    ? await mayUseDevice(ctx.db, ctx.orgId, requester, rule, { runId: ctx.runId })
+    : rule.audience.mode === "everyone" || (rule.ownerUserId === null && rule.belongsToWorkspace);
+  const sessionId = ctx.codeSession?.id;
+  return personal || (sessionId ? await sessionAllows(ctx.db, ctx.orgId, sessionId, rule) : false);
+}
+
+/** `checkDeviceUse` for a computer already in use, asking nobody: false once its access is gone, or it is. */
+export async function mayStillUseComputer(ctx: ToolContext, machineId: string): Promise<boolean> {
+  const [computer] = await ctx.db
+    .select(deviceComputerColumns)
+    .from(machines)
+    .where(and(eq(machines.orgId, ctx.orgId), eq(machines.id, machineId), isNull(machines.deletedAt)));
+  return computer !== undefined && (await useAllowed(ctx, { kind: "computer", computer }, await deviceRequester(ctx)));
+}
+
 /**
  * Whether the run's agent may use this device for its requester: always on its own computer (its home), else the
  * device's rule (an iPhone's is its host's) or an access the owner granted; in a code session, then the session's
@@ -204,14 +223,9 @@ export async function checkDeviceUse(
   why = "",
 ): Promise<UseCheck> {
   const requester = await deviceRequester(ctx);
-  if (target.kind === "computer" && (await homeOf(ctx)) === target.computer.id) return { ok: true, requester };
+  if (await useAllowed(ctx, target, requester)) return { ok: true, requester };
   const rule = targetRule(target);
-  const personal = requester
-    ? await mayUseDevice(ctx.db, ctx.orgId, requester, rule, { runId: ctx.runId })
-    : rule.audience.mode === "everyone" || (rule.ownerUserId === null && rule.belongsToWorkspace);
   const sessionId = ctx.codeSession?.id;
-  const allowed = personal || (sessionId ? await sessionAllows(ctx.db, ctx.orgId, sessionId, rule) : false);
-  if (allowed) return { ok: true, requester };
   const owner = rule.ownerUserId;
   const names = await firstNames(ctx.db, [owner, requester]);
   const ownerName = owner ? (names.get(owner) ?? "its owner") : null;
@@ -241,7 +255,7 @@ export async function checkDeviceUse(
     ok: false,
     requester,
     requestId,
-    message: `${name} is ${ruleText}, so you can't use it for ${forWhom}. ${asked} Tell the person, then call wait_for_device("${targetName(target)}") to start by yourself if they say yes, or use another device.`,
+    message: `${name} is ${ruleText}, so you can't use it for ${forWhom}. ${asked} Call wait_for_device("${targetName(target)}") now: its card in this conversation lets ${ownerName} allow it with one click, and you go on by yourself once they do. Or use another device.`,
   };
 }
 
@@ -642,7 +656,26 @@ export function offThereText(m: {
   )}.`;
 }
 
-/** `offThereText` of each of the workspace's computers. Not in `listDevices`: its access is for admins and the pairer. */
+/**
+ * "Can there: …" for another computer, from its runner's last report: commands, and its browser (`computer` on
+ * `browser_open` and `browser_do`). The apps tools act on the agent's own computer only, so they aren't named.
+ */
+export function canThereText(m: {
+  execAllowed: boolean;
+  access: { tools: { browser?: boolean } } | null;
+  executors: { browser?: { available: boolean } };
+}) {
+  const can = [
+    m.execAllowed ? "commands (run_code with `computer`)" : "",
+    m.access?.tools.browser && m.executors.browser?.available ? "its browser (browser_do with `computer`)" : "",
+  ].filter(Boolean);
+  return can.length > 0 ? `Can there: ${can.join(", ")}.` : "";
+}
+
+/**
+ * `canThereText` and `offThereText` of each of the workspace's computers. Not in `listDevices`: its access is for
+ * admins and the pairer.
+ */
 async function offThere(db: Database, orgId: string) {
   const rows = await db
     .select({
@@ -654,7 +687,7 @@ async function offThere(db: Database, orgId: string) {
     })
     .from(machines)
     .where(and(eq(machines.orgId, orgId), isNull(machines.deletedAt)));
-  return new Map(rows.map((m) => [m.id, offThereText(m)]));
+  return new Map(rows.map((m) => [m.id, [canThereText(m), offThereText(m)].filter(Boolean).join(" ")]));
 }
 
 function computerLine(d: ComputerDevice, people: Map<string, string>, requester: string | null, off = "") {
@@ -753,7 +786,7 @@ export async function devicesForRequester(
       free.length > 0
         ? `Free now to help with long work: ${free.map((d) => `"${d.name}"`).join(", ")}. start_task with computer "auto" starts on your own computer when it has room, else on one of them.`
         : "",
-      "Name a computer with `computer` on run_code, start_task and the file tools, and a phone with the phone tools' `phone`. When one isn't ready, wait_for_device starts by itself once it is.",
+      "Name a computer with `computer` on run_code, start_task, the file tools, browser_open and browser_do, and a phone with the phone tools' `phone`. When one isn't ready, wait_for_device starts by itself once it is.",
     ]
       .filter(Boolean)
       .join("\n"),

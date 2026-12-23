@@ -190,9 +190,7 @@ export function useChatData({
   }, [isThread, threadId, top.data, threadMessages.data, olderPinned, gap]);
   const coding = useMemo(
     () =>
-      threadId && thread.data?.state === "open" && !thread.isError && !mission
-        ? codingRoot(list, channelId, threadId)
-        : null,
+      threadId && thread.data?.state && !thread.isError && !mission ? codingRoot(list, channelId, threadId) : null,
     [list, channelId, threadId, thread.data?.state, thread.isError, mission],
   );
   // Keep the agent's name visible on both its own replies and messages relayed from the connected app.

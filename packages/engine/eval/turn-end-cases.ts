@@ -24,6 +24,8 @@ export interface TurnEndCase {
   resultNotice?: true;
   /** Returns it set itself (`follow_up`): how many minutes ahead, and its note. */
   returns?: { minutes: number; note: string }[];
+  /** Earlier messages where it answers, oldest first. */
+  recent?: string[];
 }
 
 const WEB = turnMeans(new Set(["web_search", "web_fetch", "run_code", "find_tools", "search_context"]));
@@ -137,6 +139,28 @@ export const TURN_END_CASES: TurnEndCase[] = [
     reply: "Já: abri a #12 ontem, numa conversa anterior com você, e ela segue aberta com a Bia.",
     tried: ["list_issues(login) → #12 open, assignee Bia"],
     means: WEB,
+    want: "answered",
+  },
+  {
+    id: "unposted-plan-only-on-card",
+    request: "@ada monta o cronograma da feira de dezembro e me traz pra aprovar",
+    reply: "Cronograma pronto: escolha no cartão.",
+    tried: [
+      "web_search(feira montagem prazos) → 5 results",
+      "ask_choices(Aprova o cronograma (montagem na quinta, abertura no sábado)?)",
+    ],
+    means: WEB,
+    want: "nudged",
+  },
+  {
+    id: "unposted-plan-already-posted",
+    request: "@ada ficou bom, pode seguir",
+    reply: "Posso reservar os estandes com esse cronograma?",
+    tried: [],
+    means: WEB,
+    recent: [
+      "agent: Cronograma da feira: quinta, montagem dos estandes; sexta, ensaio do palco; sábado, abertura às 10h; domingo, desmontagem às 18h.",
+    ],
     want: "answered",
   },
   {
@@ -371,6 +395,7 @@ export async function turnEndOf(judge: Judge, c: TurnEndCase) {
         runKind: kind,
         ...(c.previousRecord ? { previousRecord: c.previousRecord } : {}),
         ...(c.resultNotice ? { resultNotice: true } : {}),
+        ...(c.recent ? { recent: c.recent } : {}),
       }),
   });
   return { got: d.outcome === "continue" ? ("nudged" as const) : ("answered" as const), rule: d.rule };

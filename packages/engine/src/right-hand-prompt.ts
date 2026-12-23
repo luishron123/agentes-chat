@@ -2,6 +2,7 @@ import { and, type Database, eq, inArray, isNotNull, isNull, or, schema } from "
 import { type AiStatusDeps, agentAiStates, orgHasAi } from "./ai-status";
 import { seesAgentDetails } from "./audience";
 import { listChannels } from "./channels";
+import { activeService } from "./connectors/transport";
 import type { WorkspaceComputer } from "./context";
 import { genderLine } from "./format";
 import { can, getMembership } from "./organizations";
@@ -186,8 +187,7 @@ export async function rightHandPrompt(
       .from(connectorConnections)
       .where(
         and(
-          eq(connectorConnections.orgId, orgId),
-          isNull(connectorConnections.revokedAt),
+          activeService(orgId),
           // The team's and the person's own: someone else's personal connection isn't theirs to know of.
           personId
             ? or(isNull(connectorConnections.ownerUserId), eq(connectorConnections.ownerUserId, personId))

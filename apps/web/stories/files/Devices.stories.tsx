@@ -1,5 +1,8 @@
+import { EXTENSION_BROWSER, EXTENSION_STATE, type ExtensionState } from "@agenteschat/client/lib/browser-extension";
+import { platformOf } from "@agenteschat/client/lib/machines";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { rememberPublicUrl } from "@/lib/public-origin";
 import { fakeDevicesOf, fakeMachinesOf, NOW } from "../../test/fake-api";
 import { acmeDevices, acmeState, BUILD_PC, IMAC, IPHONE, MAC, ORG_ID, PIXEL } from "../../test/fixtures/devices";
 import { storyI18n } from "../app";
@@ -172,6 +175,123 @@ export const ConnectBrowser: StoryObj = withDevices(devices, async () => {
   await expect(await browserStore()).toBeVisible();
 });
 
+/** Connect a browser, with agents to choose: they go with the code, and the extension uses it at once here. */
+const pairing = (play: () => Promise<void>, options: Parameters<typeof screen>[1] = {}, path = devices) =>
+  screen(path, {
+    state,
+    ...options,
+    prepare: (api) => {
+      const fake = fakeDevicesOf.get(api);
+      const list = {
+        devices: [],
+        requests: [],
+        browserAgents: [
+          { id: "guide", name: "Guide" },
+          { id: "writing", name: "Writer" },
+          { id: "support", name: "Customer support and product demonstrations" },
+        ],
+      };
+      fake?.set(list);
+      const pairBrowser = api.devices.pairBrowser;
+      api.devices.pairBrowser = async (orgId, input) => {
+        const pair = await pairBrowser(orgId, input);
+        const browser = { id: pair.id, name: "My browser", online: true, paused: false, lastSeenAt: NOW.toISOString() };
+        const agentIds = input?.agentIds ?? [];
+        // Only the whole flow's story uses the code. The other one keeps it on screen.
+        if (agentIds.length > 1) fake?.set({ ...list, browsers: [{ ...browser, agentIds }] });
+        // The extension reads the code on a page of the server it is for alone.
+        return document.documentElement.hasAttribute(EXTENSION_STATE)
+          ? { ...pair, server: window.location.origin }
+          : pair;
+      };
+    },
+    play: async () => {
+      if (path === devices) {
+        await press("Connect a device");
+        await press(/^Browser/);
+      }
+      const { dataset } = document.documentElement;
+      if (!options.desktop && !dataset.agentesExtension) await press("I’ve installed it");
+      // They start on. This person leaves the first alone.
+      if (dataset.agentesExtension !== "connected")
+        for (const name of ["Writer", /^Customer support/]) await press(name, "switch");
+      await play();
+    },
+  });
+
+/** With the browser extension in this browser, as it says on the page itself. */
+const withExtension = (here: ExtensionState, story: StoryObj): StoryObj => ({
+  ...story,
+  beforeEach: () => {
+    const root = document.documentElement;
+    root.setAttribute(EXTENSION_STATE, here.state);
+    if (here.browser) root.setAttribute(EXTENSION_BROWSER, here.browser);
+    return () => {
+      root.removeAttribute(EXTENSION_STATE);
+      root.removeAttribute(EXTENSION_BROWSER);
+    };
+  },
+});
+
+export const BrowserAgents: StoryObj = pairing(async () => {
+  await expect(page().getByRole("button", { name: "Continue" })).toBeEnabled();
+});
+
+/** This server's address and the code, together, to paste into the extension. */
+export const BrowserCode: StoryObj = pairing(async () => {
+  await press("Continue");
+  await expect(await page().findByText(/acbp_/, {}, { timeout: 5000 })).toBeVisible();
+});
+
+export const BrowserReady: StoryObj = pairing(async () => {
+  await press("Writer", "switch");
+  await press("Continue");
+  await expect(await page().findByRole("status", {}, { timeout: 5000 })).toHaveTextContent("Browser connected");
+});
+
+/** Where the extension sends its person, with it in this browser: the agents, then one button that opens it. */
+export const BrowserOneClick: StoryObj = {
+  ...withExtension(
+    { state: "ready" },
+    pairing(
+      async () => {
+        await expect(page().getByRole("button", { name: "Connect" })).toBeEnabled();
+        await expect(page().queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+      },
+      {},
+      `${devices}/browser-setup`,
+    ),
+  ),
+  parameters: { covers: { route: "/org/$orgId/settings/devices/browser-setup" } },
+};
+
+export const BrowserConfirm: StoryObj = withExtension(
+  { state: "ready" },
+  pairing(async () => {
+    await press("Connect");
+    await expect(await page().findByRole("button", { name: "Open the extension" }, { timeout: 5000 })).toBeVisible();
+  }),
+);
+
+/** Connected to another workspace: this browser works for one at a time. */
+export const BrowserBusy: StoryObj = withExtension(
+  { state: "connected" },
+  pairing(async () => {
+    await expect(page().getByRole("button", { name: "Connect another browser" })).toBeVisible();
+  }),
+);
+
+/** From the desktop app: a page of this server opens in the person's browser, which this story keeps closed. */
+export const BrowserFromApp: StoryObj = pairing(
+  async () => {
+    const { navigation } = window as unknown as { navigation?: EventTarget };
+    navigation?.addEventListener("navigate", (event) => event.preventDefault(), { once: true });
+    await press("Continue in the browser");
+    await expect(await page().findByRole("button", { name: "Open again" }, { timeout: 5000 })).toBeVisible();
+  },
+  { desktop: {} },
+);
+
 export const BrowserAccess: StoryObj = screen(devices, {
   state,
   prepare: (api) =>
@@ -207,6 +327,40 @@ export const ConnectComputer: StoryObj = withDevices(devices, async () => {
     timeout: 5000,
   });
 });
+
+/**
+ * This computer, from a browser. The app takes links to an https address only, so the story's server has one, and the
+ * person's own computer runs this browser's system.
+ */
+const thisComputer = (joins: boolean): StoryObj => {
+  const os = { mac: "darwin", windows: "windows", linux: "linux" }[platformOf(navigator.userAgent)];
+  const list = acmeDevices(NOW);
+  const mine = list.devices.filter((d) => d.id === MAC).map((d) => ({ ...d, os, phones: [] }));
+  return screen(devices, {
+    state,
+    prepare: (api) => {
+      rememberPublicUrl("https://app.agentes.chat");
+      fakeDevicesOf.get(api)?.set({ devices: joins ? [] : mine, requests: [] });
+      if (!joins) return;
+      // The app on this computer pairs on its own while the dialog waits for its link.
+      const read = api.devices.list;
+      let reads = 0;
+      api.devices.list = async (orgId) => ({ ...(await read(orgId)), ...(++reads > 2 ? { devices: mine } : {}) });
+    },
+    play: async () => {
+      await press("Connect a device");
+      await press(/^This (Mac|PC|computer)/);
+      if (joins) await dialogOpen("Sam's MacBook Pro is connected");
+      else await expect(await page().findByText(/^Already connected/)).toBeVisible();
+    },
+  });
+};
+
+/** One of the person's computers of this system works here already: named before anything else. */
+export const ThisComputerAlready: StoryObj = thisComputer(false);
+
+/** The app, opened by hand, connected this computer without the dialog's link. */
+export const ThisComputerJoined: StoryObj = thisComputer(true);
 
 /** A Mac's page: its specs, toolchains, who can use it and its phones. */
 export const Computer: StoryObj = {

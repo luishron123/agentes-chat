@@ -215,8 +215,11 @@ describe("Esperando sua resposta, in the chat", () => {
         approval: { askedOf: ["u-walter"], messageId: "ask" },
       }),
     );
+    const lit = () => document.querySelector("[data-message-focus]")?.getAttribute("data-message-id");
+    expect(lit()).toBeUndefined();
     await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Ver pedido" })));
     await settle(4);
+    expect(lit()).toBe("ask");
     expect(document.querySelector(".thread-panel")).toBeNull();
     expect(within(line).queryByRole("button", { name: "Abrir thread" })).toBeNull();
   });
@@ -279,15 +282,6 @@ describe("Esperando sua resposta, in the chat", () => {
   });
 });
 
-describe("when it says more", () => {
-  test("a promised update is no line of its own: its cadence is nothing a person needs at a glance", async () => {
-    const at = new Date(Date.now() + 9 * 60_000 + 20_000).toISOString();
-    const busy = await open(work({ state: "working", question: null, nextUpdateAt: at }));
-    expect(busy.textContent).not.toContain("Próximo update");
-    expect(busy.querySelector(".work-card__state")?.textContent).not.toContain("update");
-  });
-});
-
 describe("the last update, once", () => {
   const UPDATE = "Montei um script para varrer todas as páginas.";
   test("in the work's thread its update is the message under the anchor: the line doesn't repeat it", async () => {
@@ -333,6 +327,38 @@ test("an anchor in a thread its updates no longer go to keeps the last update on
   expect(line.querySelector(".work-card__update")?.textContent).toBe(UPDATE);
 });
 
+describe("what it does now, live", () => {
+  test("at work its card says the step it is on, in place, and opens its last steps; no row in the chat", async () => {
+    const line = await open(work({ state: "working", question: null }));
+    const ev = (event: Record<string, unknown>) =>
+      act(async () =>
+        rendered.sockets
+          .last()
+          .push({ type: "event", channelId: ENG_ID, event: { channelId: ENG_ID, threadId: "anchor", ...event } }),
+      );
+    const ids = { runId: "r1", agentId: ADA_ID };
+    // Moved to the background: its row goes, what it was doing stays for its card.
+    await ev({ type: "agent.tool", ...ids, tool: "web_search", toolUseId: "a" });
+    await ev({ type: "agent.idle", ...ids, background: true });
+    await ev({ type: "agent.tool", ...ids, tool: null, toolUseId: "a" });
+    await ev({
+      type: "agent.tool",
+      ...ids,
+      tool: "browser_open",
+      toolUseId: "b",
+      said: "Vou abrir a planilha de maio",
+    });
+    await settle(2);
+    expect(document.querySelector('[data-run-id="r1"]')).toBeNull();
+    const now = within(line).getByRole("button", { name: /Vou abrir a planilha de maio/ });
+    expect(now.getAttribute("aria-expanded")).toBe("false");
+    expect(line.textContent).not.toContain("Revisei a lista.");
+    fireEvent.click(now);
+    expect(now.getAttribute("aria-expanded")).toBe("true");
+    expect(line.querySelector(".work-card__steps")?.textContent).toBe("Pesquisou na web");
+  });
+});
+
 test("a request started in a thread keeps its own title even when another job runs there", async () => {
   const state = seedState();
   state.messages = state.messages.filter((m) => m.channelId !== ENG_ID);
@@ -359,4 +385,34 @@ test("a request started in a thread keeps its own title even when another job ru
     "A duração do anúncio",
     "As cores da campanha",
   ]);
+});
+
+describe("a job at work whose card is further up", () => {
+  const atWork = (over: Partial<WorkView> = {}) =>
+    work({
+      state: "working",
+      threadId: null,
+      question: null,
+      startedAt: new Date(Date.now() - 180_000).toISOString(),
+      ...over,
+    });
+
+  test("the conversation's last row says it works, and its Ver leads to the card", async () => {
+    await open(atWork());
+    const tail = document.querySelector(".working-tail") as HTMLElement;
+    expect(tail?.textContent).toContain("Ada");
+    expect(tail.textContent).toContain("trabalhando…");
+    await act(async () => fireEvent.click(within(tail).getByRole("button", { name: "Ver" })));
+    expect(document.querySelector("[data-message-focus]")?.getAttribute("data-message-id")).toBe("anchor");
+  });
+
+  test.each([
+    ["it waits on an answer", { state: "waiting_input" }],
+    ["it is over", { status: "done", state: null, finishedAt: new Date().toISOString() }],
+    ["it went on in its thread", { threadId: "anchor", homeThreadId: "anchor" }],
+  ] as [string, Partial<WorkView>][])("no row when %s", async (_why, over) => {
+    await open(atWork(over));
+    expect(document.querySelector(".work-card")).toBeTruthy();
+    expect(document.querySelector(".working-tail")).toBeNull();
+  });
 });

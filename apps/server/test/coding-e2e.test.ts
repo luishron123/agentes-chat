@@ -1,6 +1,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { and, eq, schema } from "@agenteschat/db";
 import {
+  type AgentQuestion,
   CODING_POLL,
   connectOverHttpWith,
   type McpConnect,
@@ -37,7 +38,7 @@ const T3_ACTIONS = {
   send: "t3_thread_send",
   stop: "t3_thread_interrupt",
 } as const;
-const reads = new Set<string>([T3_ACTIONS.projects, T3_ACTIONS.read]);
+const reads = new Set<string>([T3_ACTIONS.projects, T3_ACTIONS.read, "orchestrator_capabilities"]);
 const credential = "test-t3-account-token";
 
 /** Real app, login, OAuth client, chat, approval, Tool Gateway, jobs and Postgres. Only the services across the wire are scripted. */
@@ -54,7 +55,7 @@ function services(enabled: string[]) {
     check: null as string | null,
     down: false,
     listingUnavailable: false,
-    failedLaunch: null as "lost" | "rejected" | null,
+    failedLaunch: null as "lost" | "rejected" | "missingModel" | null,
     githubDown: false,
     incompleteChecks: false,
     echoToken: false,
@@ -110,6 +111,19 @@ function services(enabled: string[]) {
       structuredContent,
       content: [{ type: "text", text: "display summary" }],
     });
+    if (name === "orchestrator_capabilities") {
+      return ok({
+        providers: [
+          {
+            providerInstanceId: "codex",
+            driverKind: "codex",
+            canRunChildTask: true,
+            models: [{ id: "alpha" }, { id: "beta", favorite: true }],
+          },
+          { providerInstanceId: "other", driverKind: "other", canRunChildTask: false, models: [{ id: "offline" }] },
+        ],
+      });
+    }
     if (name === T3_ACTIONS.projects) {
       if (remote.listingUnavailable) throw new Error("Cannot list /private/checkouts");
       return ok({ projects: remote.projects });
@@ -127,6 +141,20 @@ function services(enabled: string[]) {
     }
     if (name === T3_ACTIONS.start) {
       if (remote.failedLaunch === "lost") throw new Error("Uncertain launch");
+      if (remote.failedLaunch === "missingModel" && !args.modelSelection)
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                _tag: "OrchestratorMcpFailure",
+                code: "invalid_request",
+                message: "Pass modelSelection: the project has no default model. /private/checkout",
+              }),
+            },
+          ],
+        };
       if (remote.failedLaunch === "rejected")
         return {
           isError: true,
@@ -225,9 +253,11 @@ async function setup(
     afterLaunch = "",
     offerContact = false,
     imports = false,
-  }: { afterLaunch?: string; offerContact?: boolean; imports?: boolean } = {},
+    models = false,
+  }: { afterLaunch?: string; offerContact?: boolean; imports?: boolean; models?: boolean } = {},
 ) {
   const enabled = [...Object.values(T3_ACTIONS), "t3_pending_request"];
+  if (models) enabled.push("orchestrator_capabilities");
   if (imports) enabled.push("t3_project_create", "t3_project_clone");
   const f = services(enabled);
   type AgentCall = { name: string; input: Record<string, unknown>; provider?: "t3" | "orca"; retry?: boolean };
@@ -491,9 +521,22 @@ async function setup(
   const revoke = async () => {
     expect((await api(`/agents/${agentId}/scopes`, { method: "PUT", json: { scopes: [] } })).status).toBe(200);
   };
+  const modelPicker = async () => {
+    const { messages } = (await (await api(path)).json()) as { messages: MessageView[] };
+    const card = messages.find((m) => (m.meta.question as AgentQuestion | undefined)?.status === "open");
+    const question = card?.meta.question as AgentQuestion | undefined;
+    const task = messages.find((m) => m.meta.codingTask && m.agentRunId === card?.agentRunId)?.meta.codingTask;
+    if (!question || !task) throw new Error("Expected a model question for the launch");
+    return {
+      question,
+      answer: `/questions/${question.id}/answer`,
+      view: async () => (await api(`/coding-tasks/${(task as { id: string }).id}`)).json(),
+    };
+  };
   return {
     ...f,
     named,
+    modelPicker,
     approveLaunch,
     allowQuestions,
     request: async (body: string, ...actions: AgentCall[]) => {
@@ -1025,6 +1068,150 @@ test("a rejected worktree launch explains the problem in chat and to the agent w
   expect(transcript).toContain(serverText("pt-BR", "coding.launch.worktree", { app: "T3 Code" }));
   expect(prompt()).toContain("worktree");
   expect(prompt() + transcript).not.toContain("/private/checkout");
+  expect(calls.filter((c) => c.name === T3_ACTIONS.start)).toHaveLength(1);
+});
+
+test("a missing default model asks the requester and resumes the approved task with their selection", async () => {
+  const { api, path, approveLaunch, remote, calls, tick, t, modelPicker } = await setup("dm", {
+    models: true,
+    afterLaunch: acknowledgement,
+  });
+  remote.failedLaunch = "missingModel";
+  await approveLaunch();
+  const history = async () => ((await (await api(path)).json()) as { messages: MessageView[] }).messages;
+  const messages = await history();
+  const { question, view, answer } = await modelPicker();
+  expect(question).toMatchObject({ status: "open", choices: ["codex/beta", "codex/alpha"] });
+  expect(question.text).toBe(serverText("pt-BR", "coding.launch.chooseModel", { project: "Shop" }));
+  expect(JSON.stringify(messages)).not.toContain("/private/checkout");
+  expect(JSON.stringify(question)).not.toContain(brief);
+  expect(await view()).toMatchObject({ state: "waiting", waitingFor: "answer", url: null, canControl: false });
+  const launches = () => calls.filter((c) => c.name === T3_ACTIONS.start).map((c) => c.args);
+  await tick();
+  expect(launches()).toHaveLength(1);
+  expect(launches()[0]).not.toHaveProperty("modelSelection");
+  const pick = { json: { choice: "codex/beta" } };
+  expect((await api(answer, pick)).status).toBe(200);
+  await t.drain();
+  expect(launches()[1]).toEqual({ ...launches()[0], modelSelection: { instanceId: "codex", model: "beta" } });
+  expect(await view()).toMatchObject({ state: "working" });
+  expect((await history()).filter((m) => m.meta.codingTask)).toHaveLength(1);
+  expect((await history()).filter((m) => m.body === acknowledgement)).toHaveLength(1);
+  const [run] = await t.db
+    .select({ status: schema.agentRuns.status })
+    .from(schema.agentRuns)
+    .where(eq(schema.agentRuns.id, question.runId));
+  expect(run?.status).toBe("done");
+  expect((await api(answer, pick)).status).toBe(409);
+  await tick();
+  expect(launches()).toHaveLength(2);
+});
+
+test("a write grant still asks only the requester in a shared channel and lets them skip the model", async () => {
+  const { api, allow, allowQuestions, request, remote, calls, tick, member, base, modelPicker } = await setup(
+    "channel",
+    { models: true },
+  );
+  await allow();
+  expect(calls.some((c) => c.name === "orchestrator_capabilities")).toBe(false);
+  await allowQuestions(true);
+  remote.failedLaunch = "missingModel";
+  await request("@dev use o T3 Code para corrigir a busca no Shop", launchProject({ project: "Shop" }));
+  const { question, view, answer } = await modelPicker();
+  expect(question.choices).toEqual(["codex/beta", "codex/alpha"]);
+  expect((await member(base + answer, { json: { choice: "codex/alpha" } })).status).toBe(403);
+  expect((await api(`/questions/${question.id}/dismiss`, { json: {} })).status).toBe(200);
+  await tick();
+  expect(await view()).toMatchObject({ state: "stopped", url: null });
+  expect(calls.filter((c) => c.name === T3_ACTIONS.start)).toHaveLength(2);
+});
+
+test("without model discovery the requester can type an exact model and a lost launch reply is never replayed", async () => {
+  const { api, approveLaunch, remote, calls, modelPicker, tick } = await setup("dm");
+  remote.failedLaunch = "missingModel";
+  await approveLaunch();
+  const { question, view, answer } = await modelPicker();
+  expect(question.choices).toBeNull();
+  remote.failedLaunch = "lost";
+  expect((await api(answer, { json: { text: "codex/beta" } })).status).toBe(200);
+  await tick();
+  await tick();
+  expect(await view()).toMatchObject({ state: "failed" });
+  const launches = calls.filter((c) => c.name === T3_ACTIONS.start).map((c) => c.args);
+  expect(launches).toHaveLength(2);
+  expect(launches[1]).toEqual({ ...launches[0], modelSelection: { instanceId: "codex", model: "beta" } });
+  expect(calls.some((c) => c.name === "orchestrator_capabilities")).toBe(false);
+});
+
+test("revoking access while the requester picks a model prevents the launch", async () => {
+  const { api, approveLaunch, remote, calls, modelPicker, revoke, tick } = await setup("dm", { models: true });
+  remote.failedLaunch = "missingModel";
+  await approveLaunch();
+  const { answer, view } = await modelPicker();
+  await revoke();
+  const attempts = calls.length;
+  expect((await api(answer, { json: { choice: "codex/alpha" } })).status).toBe(200);
+  await tick();
+  expect(calls).toHaveLength(attempts);
+  expect(await view()).toMatchObject({ state: "stopped", url: null });
+});
+
+test("a model answer cannot stand in for an approval that is now required", async () => {
+  const { api, agentId, allow, allowQuestions, request, remote, calls, modelPicker, tick } = await setup("channel", {
+    models: true,
+  });
+  await allow();
+  await allowQuestions(true);
+  remote.failedLaunch = "missingModel";
+  await request("@dev use o T3 Code para corrigir a busca no Shop", launchProject({ project: "Shop" }));
+  const { answer, view } = await modelPicker();
+  expect((await api(`/agents/${agentId}`, { method: "PATCH", json: { approvalsLevel: "always" } })).status).toBe(200);
+  expect((await api(answer, { json: { choice: "codex/alpha" } })).status).toBe(200);
+  await tick();
+  expect(await view()).toMatchObject({ state: "stopped", url: null });
+  expect(calls.filter((c) => c.name === T3_ACTIONS.start)).toHaveLength(2);
+});
+
+test("a direct launch can resume on a specific typed model without a second card or a project update", async () => {
+  const { api, allow, allowQuestions, request, remote, calls, modelPicker, t } = await setup();
+  await allow();
+  await allowQuestions(true);
+  remote.failedLaunch = "missingModel";
+  await request("@dev use o T3 Code para corrigir a busca no Shop", launchProject({ project: "Shop" }));
+  const { answer, view } = await modelPicker();
+  expect((await api(answer, { json: { text: "codex/beta" } })).status).toBe(200);
+  await t.drain();
+  expect(await view()).toMatchObject({ state: "working" });
+  const starts = calls.filter((c) => c.name === T3_ACTIONS.start).map((c) => c.args);
+  expect(starts).toHaveLength(3);
+  expect(starts[2]).toEqual({ ...starts[1], modelSelection: { instanceId: "codex", model: "beta" } });
+  expect(calls.some((c) => c.name === "t3_project_update")).toBe(false);
+  expect(await (await api("/approvals?status=pending")).json()).toMatchObject({ approvals: [] });
+});
+
+test("a typed model outside the suggestions must be in the T3 catalog when discovery is allowed", async () => {
+  const { api, approveLaunch, remote, calls, modelPicker, tick } = await setup("dm", { models: true });
+  remote.failedLaunch = "missingModel";
+  await approveLaunch();
+  const { answer, view } = await modelPicker();
+  expect((await api(answer, { json: { text: "codex/unknown" } })).status).toBe(200);
+  await tick();
+  expect(await view()).toMatchObject({ state: "stopped", url: null });
+  expect(calls.filter((c) => c.name === "orchestrator_capabilities").map((c) => c.args)).toEqual([
+    {},
+    { search: "unknown" },
+  ]);
+  expect(calls.filter((c) => c.name === T3_ACTIONS.start)).toHaveLength(1);
+});
+
+test("canceling a paused run also closes a coding task that has no remote session", async () => {
+  const { api, approveLaunch, remote, calls, modelPicker, tick } = await setup("dm");
+  remote.failedLaunch = "missingModel";
+  await approveLaunch();
+  const { question, view } = await modelPicker();
+  expect((await api(`/runs/${question.runId}/cancel`, { json: {} })).status).toBe(200);
+  await tick();
+  expect(await view()).toMatchObject({ state: "stopped", url: null });
   expect(calls.filter((c) => c.name === T3_ACTIONS.start)).toHaveLength(1);
 });
 

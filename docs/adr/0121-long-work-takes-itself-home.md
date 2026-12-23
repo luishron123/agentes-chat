@@ -90,7 +90,7 @@ Migration `0174_background_work.sql`: `agent_works` (with `org_id`, `anchor_mess
 
 ### 9. Tests
 
-`packages/engine/test/works.test.ts` (move and freed conversation, flat DM, in-thread ask, steering and `stop_work`, the safety net by time and by calls, check-in nudge/fallback/race/redelivery, update gaps and clamps, waits, cards and their stages, the 15-minute card, caps and the queue, the workspace cap, the sweep twice, status lines, Continuar), `engine-brains.test.ts` (a steerable brain gets the check-in live and keeps its session while a conversation run gets another; a brain that reads at its turn's end gets it next turn and the server's line covers the silence), `apps/server/test/long-work.test.ts` (the anchor's view, `agent.work`, `background` in active runs, Parar refused to others and closing it home), `apps/mobile/test/features/long-work.test.ts` (every line state in both languages, status lines, badges, server bodies, `workingNow`).
+`packages/engine/test/works.test.ts` (move and freed conversation, flat DM, in-thread ask, steering and `stop_work`, the safety net by time and by calls, check-in nudge/fallback/race/redelivery, update gaps and clamps, waits, cards and their stages, the 15-minute card, caps and the queue, the workspace cap, the sweep twice, status lines, Continuar), `engine-brains-line.test.ts` (a steerable brain gets the check-in live and keeps its session while a conversation run gets another; a brain that reads at its turn's end gets it next turn and the server's line covers the silence), `apps/server/test/long-work.test.ts` (the anchor's view, `agent.work`, `background` in active runs, Parar refused to others and closing it home), `apps/mobile/test/features/long-work.test.ts` (every line state in both languages, status lines, badges, server bodies, `workingNow`).
 
 ### 10. The owner's decisions (2026-11-02, approved as recommended; ADR 0124)
 
@@ -139,7 +139,7 @@ A reply turn passed a person's next step on to a work ("then post the summary in
 - **One follow-up per person.** The job (`followUpWork`) locks the work and, for each person who wrote the asks, while they may still post there and ask the agent, writes an agent-only `work_follow_up` notice where the work reports (its channel, `home_thread_id`), or, when the work went on where they aren't (`moveRun`), where they asked, told not to pass on what it did or found there. Each notice quotes only that person's messages, each cut at 4,000 characters, with a short body nobody reads. Each notice starts or joins a run on that person's own authority (its server-set `refs.personId`, `authority.ts`, like a GitHub event's), so nobody's ask runs on another's reach and the right hand never decides a card of one person's for another. A retry finds the notices already written for that end (`refs.endRunId`).
 - **Quiet when the report covers it.** The notice is an informing one (`reply-policy.ts`): "Do now what they asked that the work didn't do and didn't say why not, then tell them what came of it. If the report says it did, says why not, or says it waits on them, pass: nothing is posted."
 - **The reply turn.** "# Your background work here" passes on a next step for after the work too, says in one line what `steer_work` answered (the work takes it on, or it runs after the work, as them), and never says the turn will do it later itself. `steeredByOthers` also looks where the runs were asked, so a run sent on elsewhere (`moveRun`) keeps another person's words as theirs.
-- Tests: `works.test.ts` (end to end with the asker: passed on, read with the note, one follow-up that passes; another person's ask that needs her reach, which never reaches the work and whose follow-up, as her, can't use the owner's; a follow-up that acts; two people: one follow-up each on their own authority, the right hand deciding only the owner's card, the job again writing nothing; the unread taken at a done end; a brain cut off and a restart's cut, both followed up, unread included; a pause on an approval keeping the work's messages; the step cap keeping the unread for Continuar; a failed work going on with Continuar, then one follow-up of both asks; at an end Continuar can go on from, another's ask followed up now and the asker's dropped for someone who can no longer post; a long message cut; none for a work nobody passed anything on to, at its end or a stop; the note only in its own work, between steps and live; another person's words still counted after a move; no other way in: a wait on help, the inbox sweeper, a catch-up, a resume, an inbox handed on, a question that names no one; a stop while waiting on an approval, followed up and told so; a moved work, followed up where she asked).
+- Tests: `works-passed-on.test.ts` (end to end with the asker: passed on, read with the note, one follow-up that passes; another person's ask that needs her reach, which never reaches the work and whose follow-up, as her, can't use the owner's; a follow-up that acts; two people: one follow-up each on their own authority, the right hand deciding only the owner's card, the job again writing nothing; the unread taken at a done end; a brain cut off and a restart's cut, both followed up, unread included; a pause on an approval keeping the work's messages; the step cap keeping the unread for Continuar; a failed work going on with Continuar, then one follow-up of both asks; at an end Continuar can go on from, another's ask followed up now and the asker's dropped for someone who can no longer post; a long message cut; none for a work nobody passed anything on to, at its end or a stop; the note only in its own work, between steps and live; another person's words still counted after a move; no other way in: a wait on help, the inbox sweeper, a catch-up, a resume, an inbox handed on, a question that names no one; a stop while waiting on an approval, followed up and told so; a moved work, followed up where she asked).
 
 ## Addendum 2026-11-14: what comes for a work after its report goes home too
 
@@ -190,6 +190,25 @@ another agent handed it) was never heard by it, and the agent went on with the o
 - **News about a work's own item** (ADR 0156's events): a merge or a comment on the pull request a live work opened
   reaches that work's run at its next step (`deliverNoticeToRun`), not a second run beside it. A work held on a decision
   (its own merge's approval) still gets one: that run reads nothing new until the decision comes.
+
+## Addendum (2026-12-20): Continuar after a step limit is gone
+
+By ADR 0015 (addendum "no step limit"): `continuableEnd` is true only for a person's stop and for a work its AI provider cut off. A reply that carries `meta.stepLimit` from before is a plain past line and cannot be continued (`run.not_continuable`).
+
+## Addendum 2026-12-20: what agents send waits for the work, never beside it
+
+An agent's own follow-ups and notices, and another agent's mentions and asks, each started a run of their own in a
+channel's main timeline while the agent already had a turn at work there, and one beside a work asked inside a thread.
+Several turns of one agent then did the same reads and posted the same result, each unaware of the others.
+
+- **A message an agent wrote reaches the agent's turn at work as a person's does** (`startOrJoinRun`): in a channel's
+  main timeline it joins the queued or running turn that answers there, as the router's pick of a person's message does.
+  `mayJoin` still keeps principals apart: what is for someone else gets a turn of its own.
+- **In the thread of a work that leaves it to the agent's other runs** (asked inside a thread, `workKeepsThread`), it
+  waits for the work's end (`afterMessageIds`, `waitOnRun`) and then gets a run of its own that reads what the work did
+  and leaves alone what it already did. A person's message there still gets a reply turn at once, and a Continuar never
+  waits.
+- Tests: `delivery.test.ts`, `works.test.ts`.
 
 ## Addendum 2026-12-20. Background work stays in the conversation
 
@@ -297,3 +316,37 @@ report says the work ended.
   stays there too. The rule for an automatic progress thread applies only to older work with `ownThread`.
   If the requester moves the work while a timer or another agent's answer is arriving, the notice and the
   turn it wakes use the destination on the locked run, even if the work finished during delivery.
+
+## Addendum 2026-12-21: the work's line says what it does now
+
+Once a run became long work, the apps dropped its live row and every later event of it (`background`), so the
+conversation showed only "in the background · N min" and the last update for as long as the job ran.
+
+- The apps keep a moved run aside (`StreamsState.aside`, `workRunOf`): no row is drawn from it, and it holds its latest
+  calls only (`ASIDE_CALLS`, without their output). A pause between its turns keeps it; its end (`run.finished`,
+  `run.canceled`) drops it. A run heard only after a reload starts there with its next event.
+- The work's card in the conversation (web `WorkCard`, phone `WorkBubble`) says what it does now in the live row's
+  words (`workNow`, the same `waitStep`), changed in place and never posted as a message, in place of the last update.
+  Between calls with nothing of its own to say it shows the last update, never "Thinking…". A tap opens its latest
+  steps under it (`WORK_RECENT_STEPS`), newest first. The phone task screen's line hears no run and keeps the last
+  update.
+- The server flags a work run's events (`background: true`), its end too: a flagged `run.finished` or `run.canceled`
+  of a run already aside still drops it.
+- The report still arrives whole, once, as a message (no streaming).
+
+## Addendum 2026-12-22: work whose card is further up still shows at the end
+
+The work's card stays where the work began. What the run posts after it (a draft, files, a question) and what people
+say push it up, so once the person answered the question the agent went on working with nothing at the end of the
+conversation saying so, while the list and the side panel said it worked.
+
+- **The conversation's last row speaks for it** (web `WorkingTail`, phone `WorkingLine`, both from `worksBelow`), as for
+  any run: the agent's face in its aura, what it does now in the live row's words (else "working…"),
+  the card's own time, and "Ver", which goes to the card. No stop there: the card has it. This narrows §6, where work
+  never drove that row.
+- **By the messages' order, not by what is on screen.** The row shows while a work at work has a message after its card,
+  and not while the card is the last message. A row that came and went as the card scrolled in and out would move the
+  conversation under the reader.
+- One per agent, its newest work. A run of the same agent answering here has the row first. A work that waits has its
+  request's card, one that is over has its report, and one that went on in a thread has the row in that thread.
+- The side panel's and the members column's "Working for 3 min" now counts on while it is open.

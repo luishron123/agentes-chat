@@ -1153,4 +1153,50 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
       },
     ],
   },
+  "right-hand": {
+    title: "Lodi, sağ kolun",
+    summary: "Tüm çalışma alanı için tek bir asistan. Kim onunla konuşursa, o kişinin erişimiyle onun için çalışır.",
+    sections: [
+      {
+        id: "what",
+        heading: "Lodi nedir",
+        blocks: [
+          "Her çalışma alanında sağ kolu Lodi vardır. Seninle birlikte ajanlar kurar, çalışma alanıyla ilgili soruları yanıtlar ve işleri senin için yapar.",
+          "Herkesin Lodi ile kendine ait özel bir sohbeti vardır.",
+        ],
+      },
+      {
+        id: "access",
+        heading: "Kimin erişimini kullanır",
+        blocks: [
+          "Lodi, onunla konuşan kişinin erişimiyle çalışır, asla fazlasıyla değil. Senin açamadığın bir kanalı, uygulamayı veya dosyayı Lodi de senin için açamaz.",
+          "Yalnızca seninle olan sohbetini hatırlar. Başka birinin Lodi'ye anlattıkları o kişide kalır.",
+          "Bir yöneticinin Lodi'ye verdiği uygulamalar ve veritabanları, onunla konuşan herkes için çalışır.",
+        ],
+      },
+      {
+        id: "channels",
+        heading: "Kanallarda ve aramalarda",
+        blocks: [
+          "Lodi hiçbir kanalın üyesi olmaz ve onu eklemen gerekmez. Herhangi bir kanalda @ ile ondan bahset, isteyen kişi için orada yanıt verir.",
+          "Lodi'yi her ajan gibi bir aramaya davet edebilirsin.",
+        ],
+      },
+      {
+        id: "ai",
+        heading: "Hangi yapay zekâyla düşünür",
+        blocks: [
+          "Senin sohbetinde Lodi, bağladıysan kendi yapay zekâ planınla düşünür. Bağlamadıysan çalışma alanının yapay zekâsını kullanır.",
+        ],
+      },
+      {
+        id: "name",
+        heading: "Adı",
+        blocks: [
+          "Lodi adını ve @'ini korur, böylece herkes uygulamada ve WhatsApp gibi bağlı sohbetlerde ona aynı şekilde ulaşır. Adını daha önce değiştirmiş bir çalışma alanı o adı korur.",
+          "Lodi'yi kimlerin kullanabileceğini yöneticiler onun sayfasından seçer.",
+        ],
+      },
+    ],
+  },
 };

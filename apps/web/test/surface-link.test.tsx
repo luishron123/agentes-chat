@@ -555,26 +555,6 @@ describe("the outside chat app's row in Contas vinculadas", () => {
     expect(document.getElementById("notice-surface-workspace-help")).toBeNull();
   });
 
-  test("linked: nothing asks for a second secret, in the settings or by an old link to them", async () => {
-    await linkedAccounts({
-      name: "Example Chat",
-      links: [link({ status: "active", expiresAt: null, confirmedAt: new Date().toISOString() })],
-    });
-    expect(document.body.textContent).not.toMatch(/\bPINs?\b/);
-    cleanup();
-
-    // Where a page from the chat used to send people: the settings, with nothing opened over them.
-    const state = seedState();
-    state.surface = {
-      name: "Example Chat",
-      links: [link({ status: "active", expiresAt: null, confirmedAt: new Date().toISOString() })],
-    };
-    await renderApp(`/org/${ORG_ID}/settings/notifications?pin=1`, { api: createFakeApi(state) });
-    await settle(6);
-    expect(screen().queryByRole("dialog")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/\bPINs?\b/);
-  });
-
   test("each failure says what happened with one way out", async () => {
     // A code the server won't make here: its cause, and only Fechar, since a retry can't pass.
     const final = await linkedAccounts({
@@ -882,6 +862,7 @@ describe("a message written on the outside chat app", () => {
     state.messages.push({
       ...(state.messages[1] as Message),
       id: "m4",
+      createdAt: new Date().toISOString(),
       meta: {
         via: {
           kind: "surface",

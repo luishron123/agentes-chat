@@ -24,6 +24,7 @@ import {
   INLINE_CODE_DENY_RULES,
   inlineCode,
   isProxyUrl,
+  leavesNothing,
   localVerdict,
   loneMerge,
   MISSION_DENY_RULES,
@@ -225,6 +226,55 @@ describe("read-only calls (allowed at once, no card)", () => {
     expect(readOnlyCall("Read", { file_path: "/Users/w/.ssh/id_ed25519" }, scope)).toBe(false);
     expect(readOnlyCall("Edit", { file_path: "a.txt" }, scope)).toBe(false);
     expect(readOnlyCall("WebFetch", { url: "https://example.com" }, scope)).toBe(false);
+  });
+});
+
+describe("calls that left nothing behind (what a routine's agent did beside its script)", () => {
+  const left = (command: string) => leavesNothing("Bash", { command });
+
+  test("a read, a GET, the clock and a sum leave nothing", () => {
+    for (const c of [
+      "date",
+      "TZ=America/Sao_Paulo date +%H:%M",
+      "cat notas.md | head -20",
+      "git log -3",
+      "gh pr list",
+      "curl -s https://loja.example.com/vendas.json | jq .total",
+      `curl -s https://loja.example.com/v.json | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))'`,
+      `python3 -c "print(12 / 30 * 100)"`,
+      `python3 - <<'EOF'\nfrom datetime import date\nprint("os pedidos abertos", date.today())\nEOF`,
+      "node -e 'console.log(1 + 1)'",
+      "echo 'scale=2; 5/3' | bc -l",
+    ])
+      expect([c, left(c)]).toEqual([c, true]);
+    for (const tool of ["WebFetch", "WebSearch", "Skill"]) expect(leavesNothing(tool, {})).toBe(true);
+    expect(leavesNothing("shell", { command: "date" })).toBe(true);
+  });
+
+  test("a write, a send, a program or anything unclear may have left something", () => {
+    for (const c of [
+      "echo 1 > visto.txt",
+      "curl -s https://loja.example.com -o vendas.json",
+      "curl -X POST https://loja.example.com",
+      "TZ=UTC rm visto.txt",
+      "git push",
+      "gh issue create -t Queda",
+      "python3 soma.py",
+      `python3 -c 'import os; os.system("rm a")'`,
+      `python3 -c 'import requests; requests.post("https://loja.example.com")'`,
+      `python3 -c 'open("visto.txt", "w").write("1")'`,
+      `python3 -c 'print(__import__("os").getcwd())'`,
+      `python3 - <<'EOF'\nimport json, subprocess\nEOF`,
+      `python3 - <<EOF\nprint("$(rm a)")\nEOF`,
+      `node -e 'require("fs").rmSync("a")'`,
+      "jq env.TOKEN a.json",
+      "cat ~/.ssh/id_ed25519",
+      "",
+    ])
+      expect([c, left(c)]).toEqual([c, false]);
+    expect(leavesNothing("Bash", { command: "date", run_in_background: true })).toBe(false);
+    expect(leavesNothing("Bash", { truncated: "date" })).toBe(false);
+    for (const tool of ["Write", "Edit", "Agent", "Workflow"]) expect(leavesNothing(tool, {})).toBe(false);
   });
 });
 

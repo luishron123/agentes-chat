@@ -14,12 +14,13 @@ import {
   useInfiniteQuery,
   useIsMutating,
   useMutation,
+  useMutationState,
   useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { type Level, saveLevelsUndoable } from "../lib/access-levels";
+import { type AccessBefore, type Level, saveLevelsUndoable, undoLevels } from "../lib/access-levels";
 import { moveInGroups } from "../lib/agent-groups";
 import {
   type AgentsBulkAction,
@@ -60,6 +61,7 @@ import {
   sessionEnded,
   withServerTries,
 } from "../lib/errors";
+import { MAX_UPLOAD_BYTES } from "../lib/files";
 import { ISSUES_VIEW_DEFAULT, type IssuesViewChange, withIssuesView } from "../lib/issues-view";
 import { CLI_INSTALL_POLL_MS, LoginReadError, loginReadPasses } from "../lib/machines";
 import { GIF_PAGE, isMediaAfterReply, messageMediaOf, postedMedia } from "../lib/media";
@@ -109,10 +111,9 @@ import { withContinued } from "../realtime/steer";
 import type { ApiClient } from "./client";
 import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
 import { ApiError, type UploadOptions } from "./http";
-import { keys, ME_HASH } from "./keys";
+import { aiLists, keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
 import type {
-  AccessInput,
   AccountOrderGroup,
   Actor,
   AdminAsk,
@@ -609,6 +610,9 @@ function onQueryEvent(cache: QueryCache, hash: string, types: readonly QueryEven
   };
 }
 export const useAuthConfig = () => useQuery(authConfigQuery(useApi()));
+
+/** The largest file this server takes, in bytes (ADR 0328); 256 MB until it says, and for one too old to say. */
+export const useMaxFileBytes = () => useAuthConfig().data?.maxFileBytes ?? MAX_UPLOAD_BYTES;
 
 /** Who I am to the support chat (`AuthConfig.supportChat`), read once per session: it only changes with who I am. */
 export function useSupportChatIdentity() {
@@ -2124,14 +2128,7 @@ export function useAgentsBulk(orgId: string) {
     },
     onSettled: () => {
       // Each agent's page too (its AI, owner and Autonomia), as a change made there refreshes it.
-      for (const key of [
-        keys.agents(orgId),
-        keys.team(orgId),
-        keys.agentGroups(orgId),
-        keys.agentPages(orgId),
-        keys.aiStatus(orgId),
-        [...keys.missions(orgId), "eligible"],
-      ])
+      for (const key of [...aiLists(orgId), keys.team(orgId), keys.agentGroups(orgId)])
         void qc.invalidateQueries({ queryKey: key });
     },
   });
@@ -2664,6 +2661,24 @@ export function useSendDm(orgId: string) {
       cacheMessage(qc, orgId, message);
       void qc.invalidateQueries({ queryKey: keys.dms(orgId) });
     },
+  });
+}
+
+/**
+ * Undo on an approval done without asking (`approval.unasked`): a reply in the person's name quoting the agent's
+ * message, which wakes that agent to put back what it did. `body`: the words in the person's language.
+ */
+export function useAskUndo(orgId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ message, body }: { message: Message; body: string }) => {
+      const clientId = newClientId();
+      return withServerTries(() =>
+        api.chat.post(orgId, message.channelId, { body, clientId, threadId: message.threadId, replyTo: message.id }),
+      );
+    },
+    onSuccess: (message) => cacheMessage(qc, orgId, message),
   });
 }
 
@@ -5096,9 +5111,9 @@ export function useAuditRow(orgId: string, id: string): AuditRow | null {
 }
 
 /** Configurações › Uso: every plan account by computer and the API per agent (ADR 0063). */
-export const usePlanUsage = (orgId: string) => {
+export const usePlanUsage = (orgId: string, enabled = true) => {
   const api = useApi();
-  return useQuery({ queryKey: keys.planUsage(orgId), queryFn: () => api.orgs.planUsage(orgId) });
+  return useQuery({ queryKey: keys.planUsage(orgId), queryFn: () => api.orgs.planUsage(orgId), enabled });
 };
 
 /**
@@ -5888,6 +5903,8 @@ export function cacheMessageActions(
     if (!list.some((m) => m && m.id === messageId)) return data;
     return list.map((m) => (m.id === messageId ? { ...m, actions } : m));
   });
+  // The receipt of a change to an agent's setup: undone or redone there, its card reads it again.
+  if (actions.some((a) => a.kind === "agent.settings_changed")) void refreshProposals(qc, orgId);
 }
 
 /**
@@ -7024,14 +7041,16 @@ export function useUploadFile(orgId: string) {
       folderId?: string | null;
       artifactId?: string;
       note?: string;
+      upload?: UploadOptions;
     }): Promise<ArtifactDetail> =>
       input.artifactId
-        ? api.artifacts.uploadVersion(orgId, input.artifactId, input.file, { note: input.note })
-        : api.artifacts.upload(orgId, input.file, {
-            title: input.title,
-            channelId: input.channelId,
-            folderId: input.folderId,
-          }),
+        ? api.artifacts.uploadVersion(orgId, input.artifactId, input.file, { note: input.note }, input.upload)
+        : api.artifacts.upload(
+            orgId,
+            input.file,
+            { title: input.title, channelId: input.channelId, folderId: input.folderId },
+            input.upload,
+          ),
     meta: { silent: true },
     onSettled: () => qc.invalidateQueries({ queryKey: keys.artifacts(orgId) }),
   });
@@ -7791,27 +7810,43 @@ export const useAgentAccess = (orgId: string, agentId: string, enabled = true, {
 };
 
 /**
- * Levels saved at once, outside a page's save bar (the web overview's apps and built-in tools, the phone profile's
- * rows): `set` saves the changes and resolves to the grants as they were before, which `undo` puts back (the toast's
- * "Undo"), tools picked one by one included. Both show the saved tree at once and read again who uses each connection.
+ * Levels saved at once, outside a page's save bar (the web overview's apps and built-in tools, Settings › Agents and
+ * access, the phone profile's rows): `set` saves the changes and resolves to what its "Undo" needs, which `undo` puts
+ * back (the toast's "Undo"), tools picked one by one included. Both show the saved tree at once and read again who
+ * uses each connection. One agent's saves go one after another, each over the grants the last one left, so a level
+ * picked while another saves is never lost: `asked` holds every level still on its way.
  */
 export function useQuickLevels(orgId: string, agentId: string) {
   const api = useApi();
   const qc = useQueryClient();
+  const mutationKey = ["agent-levels", orgId, agentId];
+  const scope = { id: mutationKey.join(":") };
   const shown = (saved: AgentAccess) => {
     qc.setQueryData(keys.agentAccess(orgId, agentId), saved);
     void qc.invalidateQueries({ queryKey: keys.scopes(orgId, agentId) });
     refreshConnectionUsers(qc, orgId);
   };
   const set = useMutation({
+    mutationKey,
+    scope,
     mutationFn: (changes: Record<string, Level>) => saveLevelsUndoable(api, orgId, agentId, changes),
     onSuccess: ({ saved }) => shown(saved),
   });
   const undo = useMutation({
-    mutationFn: (before: AccessInput) => api.access.set(orgId, agentId, before),
+    scope,
+    mutationFn: (before: AccessBefore) => undoLevels(api, orgId, agentId, before),
     onSuccess: shown,
   });
-  return { set, undo, busy: set.isPending || undo.isPending };
+  const asked = useMutationState({
+    filters: { mutationKey, status: "pending" },
+    select: (m) => m.state.variables as Record<string, Level>,
+  });
+  return {
+    set,
+    undo,
+    asked: Object.assign({}, ...asked) as Record<string, Level>,
+    busy: set.isPending || undo.isPending,
+  };
 }
 
 // ── Skills ───────────────────────────────────────────────────────────────────
@@ -10040,7 +10075,8 @@ function patchConversationRow(
           : apply(c, (unread, top) => ({
               ...c,
               unreadCount: cap((c.unreadCount ?? 0) + (unread ? 1 : 0)),
-              mentionCount: cap((c.mentionCount ?? 0) + (unread && e.mentioned ? 1 : 0)),
+              // A reply reaches me only in a thread I follow or one that names me (`activityAudience`): it's for me.
+              mentionCount: cap((c.mentionCount ?? 0) + (unread && (e.mentioned || e.threadId !== null) ? 1 : 0)),
               ...(last && top
                 ? {
                     lastMessage: {

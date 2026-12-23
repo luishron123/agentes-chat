@@ -733,6 +733,8 @@ describe("the gateway applies the run policy", () => {
       "git push origin main",
     ];
     for (const kind of ["person", "unattended", "act"] as const) {
+      // Each kind's run asks on its own card: another run's pending card for the same push would hold it back.
+      await f.db.delete(schema.approvals);
       const { ctx } = await runAs(kind);
       for (const code of commands) {
         const without = await run(ctx, code);

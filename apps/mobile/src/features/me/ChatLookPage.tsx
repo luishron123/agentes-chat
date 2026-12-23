@@ -510,7 +510,7 @@ function SizeSlider({
   return (
     <View style={[styles.card, styles.sizeCard, card]}>
       <View style={styles.sizeRow}>
-        <Text style={[styles.smallA, { color: c.ink2 }]} maxFontSizeMultiplier={1} importantForAccessibility="no">
+        <Text style={[styles.smallA, { color: c.ink2 }]} maxFontSizeMultiplier={1} aria-hidden>
           A
         </Text>
         <GestureDetector gesture={gesture}>
@@ -536,7 +536,7 @@ function SizeSlider({
             {measured ? <Animated.View style={[styles.thumb, { borderColor: c.line2 }, thumb]} /> : null}
           </View>
         </GestureDetector>
-        <Text style={[styles.bigA, { color: c.ink2 }]} maxFontSizeMultiplier={1} importantForAccessibility="no">
+        <Text style={[styles.bigA, { color: c.ink2 }]} maxFontSizeMultiplier={1} aria-hidden>
           A
         </Text>
       </View>
@@ -545,7 +545,7 @@ function SizeSlider({
         variant="footnote"
         tone={value === DEFAULT_TEXT_SIZE ? "ink2" : "faint"}
         style={styles.defaultName}
-        importantForAccessibility="no"
+        aria-hidden
       >
         {labels[DEFAULT_TEXT_SIZE]}
       </Text>

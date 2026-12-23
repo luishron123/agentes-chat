@@ -200,6 +200,8 @@ export const organizationMembers = pgTable(
      * null marks an outside collaborator, who never counts toward the workspace's limit of people (`limits.ts`).
      */
     outsideOf: text(),
+    /** Since when Lodi goes, unasked, to every outside meeting this person organizes and invites it to; null: it asks. */
+    alwaysMeetingsAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

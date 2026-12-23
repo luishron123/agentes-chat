@@ -11,6 +11,7 @@ import {
   TASK_LIMITS,
   TASKS_PROTOCOL,
   type TaskExecutor,
+  taskSummaryLine,
 } from "@agenteschat/adapters";
 import { and, type Database, desc, type Executor, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
 import { serverText } from "@agenteschat/i18n";
@@ -522,15 +523,17 @@ export async function launchTask(
   try {
     // Its CLI signs in with the agent's own account, as its turns (refused here when there's nothing to sign in with).
     const signIn = await taskSignIn(deps.db, input);
-    // The mission tools' token (ADR 0032): the runner sends it with each of the executor's calls.
-    const mcpToken = input.mission
-      ? await issueRunToolToken(deps.db, {
-          orgId: input.orgId,
-          agentId: input.agent.id,
-          machineId: input.machineId,
-          taskId: row.id,
-        })
-      : null;
+    // The bridge's token (ADR 0032): the runner sends it with each of the executor's calls. A mission task's tools are
+    // the mission's; any other CLI task's are the agent's own (addendum 2026-12-21). A shell command has no MCP client.
+    const mcpToken =
+      input.mission || input.executor === "claude" || input.executor === "codex"
+        ? await issueRunToolToken(deps.db, {
+            orgId: input.orgId,
+            agentId: input.agent.id,
+            machineId: input.machineId,
+            taskId: row.id,
+          })
+        : null;
     const conversationId = await conversationScope(deps.db, input.orgId, input.channelId);
     const started = await deps.call<"task.start">(input.machineId, {
       agent: {
@@ -548,7 +551,11 @@ export async function launchTask(
       ...(input.branch ? { branch: input.branch } : {}),
       ...(input.maxSeconds ? { maxSeconds: input.maxSeconds } : {}),
       ...(input.cwd ? { cwd: input.cwd } : {}),
-      ...(input.mission ? { mission: { ...input.mission, ...(mcpToken ? { mcpToken } : {}) } } : {}),
+      ...(input.mission
+        ? { mission: { ...input.mission, ...(mcpToken ? { mcpToken } : {}) } }
+        : mcpToken
+          ? { mcpToken }
+          : {}),
       ...(input.commit ? { commit: input.commit } : {}),
       ...(input.baseCheck ? { baseCheck: input.baseCheck } : {}),
       ...(input.approved ? { approved: true } : {}),
@@ -885,6 +892,12 @@ export async function applyTaskDone(
 ) {
   const now = new Date();
   const pr = findPullRequestUrl(frame.result) ?? findPullRequestUrl(frame.lastLine);
+  // Only a clean exit has a report to stand for it: a failed task's result may be the output tail,
+  // where the CLI's own error line is the cause and must stay the summary.
+  const lastLine =
+    frame.lastLine !== undefined && frame.exitCode === 0
+      ? taskSummaryLine(frame.lastLine, frame.result)
+      : frame.lastLine;
   const row = await deps.db.transaction(async (tx) => {
     const [ended] = await tx
       .update(machineTasks)
@@ -893,8 +906,8 @@ export async function applyTaskDone(
         exitCode: frame.exitCode,
         signal: frame.signal ?? null,
         seconds: frame.seconds,
-        ...(frame.lastLine !== undefined ? { lastLine: frame.lastLine } : {}),
-        ...(frame.lastLine ? { recentLines: pushRecentLine(frame.lastLine) } : {}),
+        ...(lastLine !== undefined ? { lastLine } : {}),
+        ...(lastLine ? { recentLines: pushRecentLine(lastLine) } : {}),
         ...(pr ? { prUrl: keepPrUrl(pr) } : {}),
         ...(frame.files ? { files: frame.files.slice(0, TASK_LIMITS.files) } : {}),
         result: frame.result ? frame.result.slice(0, TASK_LIMITS.result) : null,

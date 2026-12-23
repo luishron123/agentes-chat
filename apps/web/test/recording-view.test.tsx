@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
@@ -16,6 +16,22 @@ import { CallMediaContext, type ConnectCallMedia } from "@/calls/media";
 import { createI18n } from "@/i18n";
 import { RecordingViewRoot, recorderApi, recorderQueryClient, seedRecorderSession } from "@/recorder/RecordingView";
 import { screen, settle } from "./render";
+
+/** noVNC, connected when the test says: only its picture matters to the film. */
+class FakeRfb {
+  static connect = () => {};
+  readonly canvas = document.createElement("canvas");
+  constructor(el: HTMLElement) {
+    el.appendChild(this.canvas);
+  }
+  addEventListener(type: string, listener: (e: object) => void) {
+    if (type === "connect") FakeRfb.connect = () => listener({});
+  }
+  disconnect() {
+    this.canvas.remove();
+  }
+}
+mock.module("@novnc/novnc", () => ({ default: FakeRfb }));
 
 afterEach(() => {
   cleanup();
@@ -206,7 +222,7 @@ describe("the recording view", () => {
       expect(rooms[0]).toStartWith("Ada's camera: ");
       expect(rooms[1]).toStartWith("Atlas's camera: ");
       expect(rooms[0]?.split(": ")[1]).not.toBe(rooms[1]?.split(": ")[1]);
-      expect(view?.textContent).toContain("Bo Example is sharing the screen");
+      expect(view?.querySelector(".call-tile-slot[data-main]")?.textContent).toBe("Bo ExampleSharing their screen");
       // The recording mark, as everyone in the call sees it.
       expect(view?.querySelector(".ac-rec-mark")?.textContent).toContain("Recording");
       // Nothing to press.
@@ -340,8 +356,10 @@ describe("the recording view", () => {
           ? { ...m, cameraOn: false, screenOn: false }
           : m,
     );
+    let says: Parameters<ConnectCallMedia>[1]["on"]["caption"] = () => {};
     const connect: ConnectCallMedia = async (_join, options) => {
       queueMicrotask(() => options.on.members(sharing));
+      says = options.on.caption;
       return {
         setMic: async () => {},
         setCamera: async () => {},
@@ -378,8 +396,12 @@ describe("the recording view", () => {
       return new Response(new ReadableStream({ start: () => {} }), { status: 200 });
     });
     const sockets: string[] = [];
+    let happens = (_event: { type: string }) => {};
     const filming = {
       ...client,
+      events: async (listener: typeof happens) => {
+        happens = listener;
+      },
       socket: (url: string) => {
         sockets.push(url);
         return new EventTarget() as unknown as ReturnType<typeof client.socket>;
@@ -406,7 +428,9 @@ describe("the recording view", () => {
     await act(() => new Promise((r) => setTimeout(r, 100)));
     const view = document.querySelector("[data-recording-view]");
     expect(document.querySelectorAll("[data-call-identity]")).toHaveLength(5);
-    expect(view?.textContent).toContain("Iris is sharing the screen");
+    // Its picture isn't up yet: no main place, and the call's name over the tiles.
+    expect(view?.querySelector(".call-tile-slot[data-main]")).toBeNull();
+    expect(view?.querySelector("[data-beside]")).toBeNull();
     expect(view?.querySelector(".call-agent-screen")).not.toBeNull();
     expect(asked).toContain(`/api/recorder/v1/desktop/${agents[2]?.id}`);
     expect(asked.every((url) => url.startsWith("/api/recorder/v1/"))).toBe(true);
@@ -414,5 +438,47 @@ describe("the recording view", () => {
     expect(sockets[0]).toContain("/api/desktop?");
     expect(sockets[0]).toContain(`agentId=${agents[2]?.id}`);
     expect(sockets[0]).toContain("mode=watch");
+    // A person of the call takes control of it: the film shows who, where they point and each click.
+    const [person, agent] = [session.people[0], agents[2]];
+    const participants = session.call.participants.map((p) =>
+      p.id === agent?.id ? { ...p, controlledBy: person?.id } : p,
+    );
+    await act(async () => FakeRfb.connect());
+    // Up, it has the film's height: the name, the people and the captions stand beside it.
+    expect(view?.querySelector(".call-tile-slot[data-main]")?.getAttribute("data-call-identity")).toBe(
+      `a:${agents[2]?.id}`,
+    );
+    expect(view?.querySelector(".call-stage")?.getAttribute("data-beside")).toBe("");
+    expect(view?.querySelector(".call-stage[data-beside] + .rec-view__head")?.textContent).toContain("standup");
+    // The newest caption first in the page, for its box to fill from the foot and drop whole ones past its top.
+    await act(async () => {
+      for (const n of [1, 2, 3]) says({ id: `c${n}`, speaker: "u:u-ana", text: `Line ${n}`, final: true, lang: "en" });
+    });
+    expect([...(view?.querySelectorAll(".call-captions__words") ?? [])].map((l) => l.textContent)).toEqual([
+      "Ana Example Line 3",
+      "Ana Example Line 2",
+      "Ana Example Line 1",
+    ]);
+    await act(async () => happens({ type: "call.updated", call: { ...session.call, participants } } as never));
+    await settle(4);
+    await act(async () =>
+      happens({
+        type: "call.desktop.pointer",
+        callId: session.call.id,
+        agentId: agent?.id,
+        userId: person?.id,
+        // The server chose the place it films, whatever seat this page would have read.
+        shared: true,
+        x: 0.5,
+        y: 0.5,
+        act: "click",
+      } as never),
+    );
+    expect(view?.querySelector(".call-tile-slot[data-main] .ac-call-tile__control")?.textContent).toBe(
+      `${person?.name} is in control`,
+    );
+    expect(view?.querySelector(".lf-cur__tag")?.textContent).toBe(person?.name);
+    expect(view?.querySelector(".brw-cur-ring")).not.toBeNull();
+    expect(view?.querySelector(".call-tile-slot[data-main] button")).toBeNull();
   });
 });

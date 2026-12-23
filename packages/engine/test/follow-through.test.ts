@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { orgTopic } from "@agenteschat/adapters";
+import { orgTopic, ROUTE_PROTOCOL } from "@agenteschat/adapters";
 import { and, eq, schema, sql } from "@agenteschat/db";
 import { type ModelRequest, ProviderError, systemText, textOf } from "@agenteschat/providers";
 import type { FakeReply } from "@agenteschat/providers/testing";
@@ -15,8 +15,8 @@ import {
   createAgentRuns,
   createFollowUpToolSource,
   createIssue,
-  createJobHandlers,
   createPassToolSource,
+  createPlanJudge,
   createRole,
   drainOutbox,
   FOLLOW_THROUGH_NUDGE,
@@ -26,8 +26,10 @@ import {
   insertMessage,
   invokeToolForRun,
   JevOffError,
+  type Judge,
   joinChannel,
   listThreads,
+  type MachineStatus,
   moveRun,
   openAgentDm,
   openDm,
@@ -42,27 +44,31 @@ import {
   removeChannelMember,
   runAuthority,
   runReturns,
-  STRETCH,
-  STRETCH_JOB,
   saveAgentStyle,
   setMemberRoles,
   type ToolSource,
   taskManager,
   toolPolicy,
   wakeFollowUp,
+  withPlanCheck,
 } from "../src";
 import {
   advance,
+  callLine,
+  continuationVerdict,
   decideTurnEnd,
   RETURN_MEANWHILE_NUDGE,
   RETURN_PAUSE_NUDGE,
   type TurnEnd,
   toolsNamed,
   UNBACKED_NUDGE,
+  UNPOSTED_NUDGE,
+  VERDICT_QUESTION,
 } from "../src/continuation";
 import { createLlmJudge, JudgeBudgetError, withJudgeFallback } from "../src/judge";
 import { personCanPost } from "../src/routine-state";
 import { addMember, type Fixture, setup } from "./fixtures";
+import { pairMachine } from "./machine-fixtures";
 
 /**
  * Agents follow through (ADR 0037, round 3; ADR 0089): every conversation run's end gets one judge call, in any
@@ -399,6 +405,43 @@ for (const instructions of ["Always write your messages in Portuguese.", ""]) {
   });
 }
 
+for (const read of ["held", "both"] as const) {
+  test(`woken by its follow-up, a run that posted its result with post_message here ${read === "held" ? "says it again in another language: posted once" : "adds to it: the addition goes out too"}`, async () => {
+    const result = "Terminou: testes 9 min, lint 2 min.";
+    const closing = "CI finished: tests 9 min, lint 2 min.";
+    f = await setup({
+      followUps: true,
+      chatTools: true,
+      judge: (kind) => (kind === "held_reply" ? read : undefined),
+      reply: (_request, call) =>
+        call === 1
+          ? {
+              chunks: ["O CI ainda está rodando."],
+              toolUses: [{ name: FOLLOW_UP_TOOL, input: { minutes: 30, note: "Check CI run 42.", about: "ver o CI" } }],
+            }
+          : call === 2
+            ? { chunks: ["Volto em 30 minutos."] }
+            : call === 3
+              ? { chunks: [], toolUses: [{ name: "post_message", input: { channel: "#general", text: result } }] }
+              : { chunks: [closing] },
+    });
+    await ask(f, "@dev o CI terminou?");
+    await drainOutbox(f.db, f.handlers);
+    await f.db.update(schema.outbox).set({ nextAttemptAt: new Date() }).where(eq(schema.outbox.kind, FOLLOW_UP_JOB));
+    await drainOutbox(f.db, f.handlers);
+
+    const runs = await f.db.select().from(schema.agentRuns).orderBy(schema.agentRuns.createdAt);
+    expect(runs.length).toBe(2);
+    expect(runs[1]?.status).toBe("done");
+    const [judged] = (f.context.judge as unknown as { calls: { kind: string; state: unknown }[] }).calls.filter(
+      (c) => c.kind === "held_reply",
+    );
+    expect(judged?.state).toMatchObject({ held: result, reply: closing });
+    const woken = (await agentMessages(f)).filter((m) => m.agentRunId === runs[1]?.id).map((m) => m.body);
+    expect(woken).toEqual(read === "held" ? [result] : [result, closing]);
+  });
+}
+
 test("a follow-up a person asked for comes at its time even when the agent's last word was a side question", async () => {
   f = await setup({
     followUps: true,
@@ -491,26 +534,6 @@ test("follow_up bounds: a day ahead at most, two per run, three per conversation
   if (!other) throw new Error("no run");
   expect((await call(other.id, { minutes: 5 })).result.isError).toBeUndefined();
   expect((await call(other.id, { minutes: 6 })).result.content).toContain("3 follow-ups already wait");
-
-  // Agents waking each other filled the stretch (ADR 0089): its own check here wakes no other agent, so that limit
-  // doesn't hold it, but its own bound still does, and the refusal says plainly that nothing is set.
-  await f.db.insert(schema.agentRuns).values(
-    Array.from({ length: STRETCH.runs }, () => ({
-      orgId: f.org.id,
-      agentId: f.agent.id,
-      channelId: f.general.id,
-      threadRootId: later.id,
-      triggerMessageId: Bun.randomUUIDv7(),
-      trigger: "mention" as const,
-      hop: 2,
-      stretchId: later.id,
-      status: "done" as const,
-    })),
-  );
-  const full = await call(other.id, { minutes: 5 });
-  expect(full.result).toMatchObject({ isError: true });
-  expect(full.result.content).toStartWith("Follow-up NOT set: 3 follow-ups already wait");
-  expect((await f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, STRETCH_JOB))).length).toBe(0);
 
   // A routine's background work may set its own resume, for work it is blocked on (`routine-room.test.ts`).
   const tool = { name: FOLLOW_UP_TOOL, scope: "" };
@@ -712,6 +735,55 @@ test("a run ends only its own person's returns elsewhere, even behind someone wh
   );
   expect(out.result.isError).toBe(true);
   expect(await lineState(f, line)).toBe("pending");
+});
+
+test("one naming the same alert or pull request as another due within 10 minutes is merged into it: one wake", async () => {
+  f = await setup({ followUps: true });
+  await ask(f, "@dev acompanha o PR #4821");
+  const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+  await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, dm.id, { body: "e o #4821?" });
+  const [first, inDm] = await f.db.select().from(schema.agentRuns).orderBy(schema.agentRuns.createdAt);
+  if (!first || !inDm) throw new Error("no runs");
+  let n = 0;
+  const set = (runId: string, minutes: number, note: string, about: string) =>
+    invokeToolForRun(
+      { db: f.db, pubsub: f.pubsub, tools: f.tools },
+      { orgId: f.org.id, agentId: f.agent.id, runId, machineId: "" },
+      { id: `fu-${++n}`, name: FOLLOW_UP_TOOL, input: { minutes, note, about } },
+    );
+  const lines = async () =>
+    (await f.db.select().from(schema.messages).orderBy(schema.messages.createdAt)).filter(
+      (m) =>
+        (m.meta.notice as { kind?: string; refs?: { wake?: string } } | undefined)?.kind === "follow_up" &&
+        !(m.meta.notice as { refs?: { wake?: string } }).refs?.wake,
+    );
+  const wakes = async () => (await f.db.select().from(schema.outbox)).filter((j) => j.kind === FOLLOW_UP_JOB);
+
+  expect(
+    (await set(first.id, 15, "Check the CI of PR #4821; merge it when green.", "ver o PR #4821")).result.isError,
+  ).toBeUndefined();
+  const [line] = await lines();
+  // Here again, 6 minutes after it: its note goes into that line, which wakes the agent once.
+  const again = await set(first.id, 21, "Then tell the team it went out.", "avisar o time do PR 4821");
+  expect(again.result.isError).toBeUndefined();
+  expect(again.result.content).toContain(`Merged into follow-up ${line?.id}`);
+  expect(again.result.content).toContain("you'll be woken once then, with both");
+  expect(await lines()).toHaveLength(1);
+  expect(await wakes()).toHaveLength(1);
+  const both = "Check the CI of PR #4821; merge it when green.\n\nThen tell the team it went out.";
+  expect((await lines())[0]?.meta.notice).toMatchObject({ text: both });
+  // Elsewhere for the same person: nothing set there, and its note doesn't go on to that line.
+  const elsewhere = await set(inDm.id, 12, "Look at alert 4821 again.", "rever o #4821");
+  expect(elsewhere.result.content).toContain(`Merged into follow-up ${line?.id}`);
+  expect(elsewhere.result.content).toContain("in #general");
+  expect(elsewhere.result.content).toContain("tell them where it will come");
+  expect(await lines()).toHaveLength(1);
+  expect((await lines())[0]?.meta.notice).toMatchObject({ text: both });
+  // Another pull request, or the same one more than 10 minutes away: each a line of its own.
+  expect((await set(inDm.id, 12, "Check the CI of PR #4822.", "ver o PR #4822")).result.content).toContain("set for");
+  expect((await set(inDm.id, 40, "Look at PR #4821 once more.", "rever o #4821")).result.content).toContain("set for");
+  expect(await lines()).toHaveLength(3);
+  expect(await wakes()).toHaveLength(3);
 });
 
 test("a run moved elsewhere after it set a follow-up still counts on it, and wakes where it answers now", async () => {
@@ -1461,17 +1533,18 @@ describe("a reply that names its own tools to a person", () => {
     expect(await bodiesOf(f)).toEqual([NAMED]);
   });
 
-  test("held for its wording, it goes out before the step limit's line when the rewrite runs out of steps", async () => {
+  test("held for its wording, it goes out before the stuck line when the rewrite goes in circles", async () => {
     f = await setup({
       toolSources: [secrets],
+      judge: (kind) => (kind === "stuck_run" ? 0.9 : undefined),
       reply: (_request, call): FakeReply =>
         call === 1 ? { chunks: [NAMED] } : { chunks: [], toolUses: [{ name: "request_secret", input: {} }] },
     });
     await ask(f, "@dev entra no painel da Northwind");
-    await drainOutbox(f.db, createJobHandlers({ ...f.jobDeps, maxToolTurns: 3 }));
+    await drainOutbox(f.db, f.handlers);
     const messages = await agentMessages(f);
-    expect(messages.map((m) => m.body)).toEqual([NAMED, "I ran out of steps before finishing."]);
-    expect(messages[1]?.meta.stepLimit).toBeDefined();
+    expect(messages.map((m) => m.body)).toEqual([NAMED, "I got stuck and stopped before finishing."]);
+    expect(messages[1]?.meta.bodyCode).toBe("stuck");
   });
 
   test("held for its wording, it is part of what a run stopped during its rewrite wrote", async () => {
@@ -1739,17 +1812,6 @@ describe("a reply that names its own tools to a person", () => {
     await drainOutbox(f.db, f.handlers);
     expect(f.provider.calls.length).toBeGreaterThanOrEqual(2);
     expect((await agentMessages(f)).map((m) => m.body)).toEqual([answer]);
-  });
-
-  test("at the turn cap it has no turn left: the reply is posted as written", async () => {
-    const answer = "Me envie a senha do painel por `request_secret`.";
-    f = await setup({ toolSources: [secrets], reply: () => ({ chunks: [answer] }) });
-    await ask(f, "@dev entra no painel da Northwind");
-    await drainOutbox(f.db, createJobHandlers({ ...f.jobDeps, maxToolTurns: 1 }));
-    expect(f.provider.calls.length).toBe(1);
-    expect((await agentMessages(f)).map((m) => m.body)).toEqual([answer]);
-    const steps = await f.db.select().from(schema.agentRunSteps);
-    expect(steps.filter((s) => s.data.nudged === "tool_names")).toEqual([]);
   });
 
   test("between agents it is posted as it is: another agent can use the name", async () => {
@@ -2068,3 +2130,181 @@ describe("a turn end's reads and judgment", () => {
     });
   });
 });
+
+describe("asking people to approve what they can't see in the conversation", () => {
+  const turn = (over: Partial<TurnEnd> = {}): TurnEnd => ({
+    state: { count: 0 },
+    kind: "conversation",
+    executed: 1,
+    bound: null,
+    quiet: false,
+    decided: null,
+    unanswered: false,
+    unreached: "",
+    judged: "Roteiro do evento pronto: escolha no cartão.",
+    mission: false,
+    wakesLater: async () => false,
+    verdict: async () => "unposted",
+    ...over,
+  });
+
+  test("sent back once to post it in the message, then posted; a card it posted still waits for its pick", async () => {
+    const d = await decideTurnEnd(turn());
+    expect(d).toMatchObject({ outcome: "continue", rule: "unposted", verdict: "unposted", nudge: UNPOSTED_NUDGE });
+    expect(d.nudge).toContain("Post it in this message");
+    const state = advance({ count: 0 }, d, 1);
+    expect(state).toMatchObject({ count: 1, unpostedNudged: true });
+    expect(await decideTurnEnd(turn({ state }))).toMatchObject({ outcome: "done", rule: "unposted_cap" });
+    expect(await decideTurnEnd(turn({ state, waitsForChoice: true }))).toMatchObject({
+      outcome: "waiting",
+      rule: "choice_card",
+    });
+  });
+
+  test("the verdict reads a card's questions and holds only where people read the reply", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const judge: Judge = {
+      name: "fake",
+      ask: async (request) => {
+        asked.push(request.state);
+        return { verdict: { choice: "unposted", probabilities: { unposted: 0.9, done: 0.1 } } };
+      },
+    };
+    const card = {
+      title: "Roteiro",
+      questions: [
+        {
+          question: "Aprova o roteiro (manhã de palestras, tarde de oficinas)?",
+          options: [{ label: "Sim" }, { label: "Ajustar" }],
+        },
+      ],
+    };
+    const input = {
+      orgId: "org-1",
+      agentId: "agent-1",
+      runId: "run-1",
+      request: "@ada monta o roteiro do evento e me traz pra aprovar",
+      reply: "Escolha no cartão.",
+      means: [],
+      tried: [callLine("ask_choices", card)],
+    };
+    expect(await continuationVerdict(judge, { ...input, runKind: "conversation" })).toBe("unposted");
+    expect(asked[0]?.tried).toEqual(["ask_choices(Aprova o roteiro (manhã de palestras, tarde de oficinas)?)"]);
+    expect(await continuationVerdict(judge, { ...input, runKind: "agents_dm" })).toBe("done");
+    expect(await continuationVerdict(judge, { ...input, runKind: "routine" })).toBe("done");
+  });
+});
+
+describe("a turn's end checked on a plan where no judge is set up (a self-hosted server with plans only)", () => {
+  const verdictOf = (choice: string) => ({ verdict: { choice, probabilities: { [choice]: 1 } } });
+  const noJudge = withJudgeFallback(
+    { name: "jev", ask: () => Promise.reject(new JevOffError()) },
+    createLlmJudge({
+      gateway: { complete: () => Promise.reject(new Error("unused")) },
+      resolveModel: async () => null,
+    }),
+  );
+
+  test("only a turn end's verdict, and only where no judge is set up", async () => {
+    const plan: Judge = { name: "plan", ask: async () => verdictOf("continue") };
+    const checked = withPlanCheck(noJudge, plan);
+    const request = (kind: string) => ({ orgId: "org-1", kind, state: {}, questions: {} });
+    expect(await checked.ask(request("follow_through"))).toEqual(verdictOf("continue"));
+    expect(await checked.ask(request("steer_handling")).catch((e: unknown) => e)).toBeInstanceOf(JevOffError);
+    // A judge that is set up but failed (slow, down, past a cap) stays failed: no plan is spent on it.
+    const slow = withPlanCheck({ name: "jev", ask: () => Promise.reject(new JudgeBudgetError()) }, plan);
+    expect(await slow.ask(request("follow_through")).catch((e: unknown) => e)).toBeInstanceOf(JudgeBudgetError);
+    expect(withPlanCheck(noJudge, null)).toBe(noJudge);
+    const d = await decideTurnEnd({
+      state: { count: 0 },
+      kind: "conversation",
+      executed: 1,
+      bound: null,
+      quiet: false,
+      decided: null,
+      unanswered: false,
+      unreached: "",
+      judged: "A migração segue em segundo plano.",
+      mission: false,
+      wakesLater: async () => false,
+      verdict: () => continuationVerdict(checked, { ...TURN, runKind: "conversation" }),
+    });
+    expect(d).toMatchObject({ outcome: "continue", rule: "promise" });
+  });
+
+  test("the plan answers through its computer, every tool off, and is recorded on it", async () => {
+    f = await setup();
+    const { machineId } = await pairMachine({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, { name: "Mac" });
+    const accountId = crypto.randomUUID();
+    await f.db.insert(schema.machineAccounts).values({
+      id: accountId,
+      orgId: f.org.id,
+      machineId,
+      kind: "claude_code",
+      label: "Pessoal",
+      createdBy: f.owner.id,
+    });
+    await f.db
+      .update(schema.agents)
+      .set({ brain: "claude_code", machineId, brainAccountId: accountId, ownerUserId: f.owner.id })
+      .where(eq(schema.agents.id, f.agent.id));
+    let online = true;
+    const calls: Record<string, unknown>[] = [];
+    const hub = {
+      status: async (id: string): Promise<MachineStatus> => ({
+        id,
+        orgId: f.org.id,
+        name: "Mac",
+        online,
+        execAllowed: true,
+        os: "darwin",
+        protocol: ROUTE_PROTOCOL,
+        executors: { claude: { version: "2.1.300", loggedIn: true }, detectedAt: new Date().toISOString() },
+      }),
+      call: async (_machine: string, request: Record<string, unknown>) => {
+        calls.push(request);
+        return { json: { verdict: "unposted" }, model: "claude-sonnet-5-5", usage: { input: 900, output: 4 } };
+      },
+    } as never;
+    const judge = createPlanJudge({ db: f.db, hub });
+    const request = {
+      orgId: f.org.id,
+      agentId: f.agent.id,
+      runId: "routine-run",
+      kind: "follow_through",
+      state: { request: "monta o roteiro", reply: "Aprova no cartão?" },
+      questions: { verdict: VERDICT_QUESTION },
+    };
+    // Nobody is behind this run: the plan of the agent's owner.
+    expect(await judge.ask(request)).toEqual({ verdict: { choice: "unposted", probabilities: { unposted: 1 } } });
+    expect(calls[0]).toMatchObject({
+      op: "brain.route",
+      kind: "claude_code",
+      account: accountId,
+      schema: { required: ["verdict"] },
+    });
+    expect(String(calls[0]?.prompt)).toContain("Aprova no cartão?");
+    const [usage] = await f.db
+      .select()
+      .from(schema.usageRecords)
+      .where(and(eq(schema.usageRecords.orgId, f.org.id), eq(schema.usageRecords.agentId, f.agent.id)));
+    expect(usage).toMatchObject({ kind: "router", inputTokens: 900 });
+    // Any other judgment never goes to a plan; with no sign-in online the check fails as with no judge.
+    expect(await judge.ask({ ...request, kind: "steer_handling" }).catch((e: Error) => e.message)).toContain(
+      "not asked of a plan",
+    );
+    online = false;
+    expect(await judge.ask(request).catch((e: Error) => e.message)).toContain("no plan answered");
+    expect(calls).toHaveLength(1);
+  });
+});
+
+const TURN = {
+  orgId: "org-1",
+  agentId: "agent-1",
+  runId: "run-1",
+  request: "@ada roda a migração",
+  reply: "A migração segue em segundo plano.",
+  means: [],
+  tried: [],
+};

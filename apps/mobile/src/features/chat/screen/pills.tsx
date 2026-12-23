@@ -3,11 +3,13 @@ import {
   type LiveConsult,
   type LiveRun,
   type RunConsultation,
+  type ThreadState,
   useCodingTask,
 } from "@agenteschat/client";
 import { activityVerb } from "@agenteschat/client/lib/activity";
 import { capitalize } from "@agenteschat/client/lib/format";
 import type { GroupFaceMembers } from "@agenteschat/client/lib/group-conversations";
+import type { TFunction } from "i18next";
 import { memo, type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, View } from "react-native";
@@ -67,18 +69,32 @@ interface ThreadWords extends PillHands {
 export const ThreadPill = memo(function ThreadPill({
   coding,
   readOnly = false,
+  state,
   ...props
-}: ThreadWords & { coding?: CodingRoot | null | undefined; readOnly?: boolean }) {
-  return coding ? <CodingThreadPill root={coding} readOnly={readOnly} {...props} /> : <ThreadWordsPill {...props} />;
+}: ThreadWords & { coding?: CodingRoot | null | undefined; readOnly?: boolean; state?: ThreadState | undefined }) {
+  return coding ? (
+    <CodingThreadPill root={coding} readOnly={readOnly} state={state} {...props} />
+  ) : (
+    <ThreadWordsPill {...props} />
+  );
 });
 
-function CodingThreadPill({ root, readOnly, ...props }: ThreadWords & { root: CodingRoot; readOnly: boolean }) {
+/** The line opens with "Closed" or "Archived": at the end, a narrow phone's pill cut it off. */
+export const stateLed = (t: TFunction, state: ThreadState | undefined, line: string) =>
+  state && state !== "open" ? `${t(`threads.status.${state}`)} · ${line}` : line;
+
+function CodingThreadPill({
+  root,
+  readOnly,
+  state,
+  ...props
+}: ThreadWords & { root: CodingRoot; readOnly: boolean; state: ThreadState | undefined }) {
   const { t } = useTranslation();
   const { data, task } = useCodingTask(useOrgId(), root.id);
   const name = useDirectory().agentById.get(root.agentId)?.name;
   if (!data || data.id !== root.id || data.threadId !== root.threadId || task.isError)
     return <ThreadWordsPill {...props} />;
-  const subtitle = codingStatus(t, data, readOnly, name);
+  const subtitle = stateLed(t, state, codingStatus(t, data, readOnly, name));
   return (
     <ThreadWordsPill
       {...props}

@@ -17,7 +17,7 @@ import {
   schema,
   sql,
 } from "@agenteschat/db";
-import { isEveryoneWord, mentionsEveryone } from "@agenteschat/i18n/everyone";
+import { isEveryoneWord, mentionsEveryone, unquoted } from "@agenteschat/i18n/everyone";
 import { CHANNEL_REF } from "@agenteschat/ui/channel-refs";
 import { plainLine } from "@agenteschat/ui/markdown";
 import { type AgentActionView, actionsFor } from "./agent-actions";
@@ -362,8 +362,7 @@ export async function receiptsFor(db: Database, orgId: string, list: Message[]):
   const noAi = new Set(decisions.filter((d) => d.error === NO_AI).map((d) => d.messageId));
   const capped = new Set(decisions.filter((d) => d.error === PLATFORM_CAP).map((d) => d.messageId));
   const strategyOf = new Map(decisions.map((d) => [d.messageId, d.strategy]));
-  // An agent's mentions the judge was sure need nothing (`delegatedAgents`); the ones it woke that a stretch's limit
-  // held are its pause card's to explain.
+  // An agent's mentions the judge was sure need nothing (`delegatedAgents`).
   const handedOff = new Map(
     decisions.filter((d) => d.strategy.startsWith("mention-")).map((d) => [d.messageId, d.selected]),
   );
@@ -423,10 +422,10 @@ function decisionOf(strategy: string | undefined, authorUserId: string | null): 
   return decidedBy ? { decidedBy } : {};
 }
 
-/** `@handle` tokens in a message, lower-cased and de-duplicated. Emails (`a@b.c`) are not mentions. */
+/** `@handle` tokens in a message, lower-cased and de-duplicated. Emails (`a@b.c`) and quoted lines (`> …`) are not mentions. */
 export function parseMentionHandles(body: string): string[] {
   const found = new Set<string>();
-  for (const match of body.matchAll(/(^|[^\w@.])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})(?![\w@-])/g)) {
+  for (const match of unquoted(body).matchAll(/(^|[^\w@.])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})(?![\w@-])/g)) {
     if (match[2]) found.add(match[2].toLowerCase());
   }
   return [...found];
@@ -2362,8 +2361,9 @@ const bareWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/g
 
 /**
  * The sources of the passages quoted in a message, checked: a message one may quote here (`quotableHere`) whose words
- * hold the passage, or this conversation's own file (a live file's conversation, ADR 0199). A passage whose source
- * doesn't check out stays in the words, with no source: what the person wrote goes as written.
+ * hold the passage, this conversation's own file (a live file's conversation, ADR 0199), or a file of this channel
+ * (a panel an agent drew in a message here, a document or a page it made here). A passage whose source doesn't check
+ * out stays in the words, with no source: what the person wrote goes as written.
  */
 async function quoteRefsFor(
   db: Database,
@@ -2377,11 +2377,14 @@ async function quoteRefsFor(
     .map((q) => ({ ...q, text: q.text.trim().slice(0, QUOTE_TEXT_CHARS) }))
     .filter((q) => q.text);
   const ids = [...new Set(asked.flatMap((q) => (q.messageId ? [q.messageId] : [])))];
-  const [rows, file] = await Promise.all([
+  const fileIds = [...new Set(asked.flatMap((q) => (q.artifactId ? [q.artifactId] : [])))];
+  const [rows, file, channelFiles] = await Promise.all([
     ids.length > 0 ? quotedRows(db, orgId, ids) : [],
-    channel.kind === "file" && asked.some((q) => q.artifactId) ? fileOfConversation(db, orgId, channel.id) : null,
+    channel.kind === "file" && fileIds.length > 0 ? fileOfConversation(db, orgId, channel.id) : null,
+    fileIds.length > 0 ? channelFilesOf(db, orgId, channel.id, fileIds) : [],
   ]);
   const byId = new Map(rows.map((r) => [r.id, r]));
+  const filesById = new Map(channelFiles.map((r) => [r.id, r]));
   return asked.flatMap((q): QuoteRef[] => {
     if (q.messageId) {
       const row = byId.get(q.messageId);
@@ -2397,9 +2400,25 @@ async function quoteRefsFor(
     if (q.artifactId && file && file.id === q.artifactId) {
       return [{ text: q.text, source: { kind: "file", artifactId: file.id, title: file.title } }];
     }
+    const own = q.artifactId ? filesById.get(q.artifactId) : undefined;
+    if (own) return [{ text: q.text, source: { kind: "file", artifactId: own.id, title: own.title } }];
     return [];
   });
 }
+
+/** Of `ids`, the live files of this channel (what its messages carry: a panel, a document, a page), with their titles. */
+const channelFilesOf = (db: Database, orgId: string, channelId: string, ids: string[]) =>
+  db
+    .select({ id: schema.artifacts.id, title: schema.artifacts.title })
+    .from(schema.artifacts)
+    .where(
+      and(
+        eq(schema.artifacts.orgId, orgId),
+        eq(schema.artifacts.channelId, channelId),
+        inArray(schema.artifacts.id, ids),
+        isNull(schema.artifacts.deletedAt),
+      ),
+    );
 
 /**
  * The one author every quoted message of `meta.quotes` has, when they all have the same: a message quoting only an

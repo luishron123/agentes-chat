@@ -6,10 +6,12 @@ import {
   codingStoreApp,
   codingStoreApps,
   codingStoreSearch,
+  computerAppOpeners,
   isT3Server,
   orcaDevices,
   t3Servers,
 } from "../src/lib/coding-store";
+import { availableMaestriComputers, wireFields } from "../src/lib/maestri-pairing";
 import { rankStore } from "../src/lib/store-search";
 
 test("coding apps have their own store keys and open the right setup", () => {
@@ -25,8 +27,26 @@ test("coding apps have their own store keys and open the right setup", () => {
     label: "Orca",
     target: "computer",
   });
+  expect(codingStoreApp("coding:maestri")).toMatchObject({
+    provider: "maestri",
+    category: "dev",
+    label: "Maestri",
+    target: "computer",
+    iconUrl: "/brands/maestri.png",
+  });
   expect(codingStoreApp("t3")).toBeUndefined();
   expect(codingStoreApp("plugin:orca")).toBeUndefined();
+});
+
+test("computer settings receive only device ids and each pairing opens its own editor", () => {
+  const opened: string[] = [];
+  const open = computerAppOpeners((id) => opened.push(`computer ${id}`), {
+    maestri: (id) => opened.push(`pairing ${id}`),
+  });
+  open("t3", "server");
+  open("maestri", "link");
+  open("orca", "desktop");
+  expect(opened).toEqual(["pairing link", "computer desktop"]);
 });
 
 test("store search finds coding apps by name, CLI, localized category and description", () => {
@@ -38,10 +58,38 @@ test("store search finds coding apps by name, CLI, localized category and descri
   expect(find("T3 Code")[0]).toBe("t3");
   expect(find("t3code")[0]).toBe("t3");
   expect(find("orca-ide")[0]).toBe("orca");
+  expect(find("maestri wire")[0]).toBe("maestri");
   expect(find("repositorios locais")[0]).toBe("orca");
   for (const query of ["coding", "programacao", "desenvolvimento"]) {
-    expect(find(query)).toEqual(expect.arrayContaining(["t3", "orca"]));
+    expect(find(query)).toEqual(expect.arrayContaining(["t3", "orca", "maestri"]));
   }
+});
+
+test("Wire requires a fresh pairing per computer and a pinned key on the tailnet", () => {
+  const computers = [
+    { id: "laptop", label: "Laptop" },
+    { id: "desk", label: "Desktop" },
+  ];
+  expect(availableMaestriComputers({ computers, links: [{ machineId: "laptop" }] })).toEqual(computers.slice(1));
+  expect(availableMaestriComputers()).toEqual([]);
+  const securityKey = Array(32).fill("AB").join(":");
+  expect(wireFields("7434", "", "")).toBeNull();
+  expect(wireFields("7434", "100.65.0.31", securityKey)).toBeNull();
+  expect(wireFields("7434", "100.65.0.31", "ab".repeat(32))).toBeNull();
+  for (const host of [
+    "127.0.0.1",
+    "100.100.100.200",
+    "100.65.0.999",
+    "100.128.0.1",
+    "100.63.255.254",
+    "https://example.com",
+  ]) {
+    expect(wireFields("7434", host, securityKey)).toBe("coding.maestriUntrusted");
+  }
+  expect(wireFields("7434", "100.65.0.31", "")).toBe("coding.maestriUntrusted");
+  expect(wireFields("7434", "100.65.0.31", "ab:cd")).toBe("coding.maestriUntrusted");
+  for (const port of ["0", "65536", "-1", "77.1", "bad"])
+    expect(wireFields(port, "", "")).toBe("errors.said.checkAddress");
 });
 
 test("T3 discovery keeps every renamed team account and ignores personal accounts and lookalikes", () => {

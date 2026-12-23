@@ -1,6 +1,5 @@
 import type { Agent, DatabaseConnection, MailAccount } from "@agenteschat/client";
 import {
-  codingApps,
   useAgents,
   useCatalog,
   useComposioUsage,
@@ -15,7 +14,7 @@ import {
   useTakeConnectionOffAgent,
 } from "@agenteschat/client";
 import { levelIn } from "@agenteschat/client/lib/access-levels";
-import { codingStoreBrand, orcaDevices, t3Servers } from "@agenteschat/client/lib/coding-store";
+import { codingTiles, computerAppOpeners } from "@agenteschat/client/lib/coding-store";
 import { composioUsageText, nearComposioLimit } from "@agenteschat/client/lib/composio";
 import {
   type ConnectedItem,
@@ -36,6 +35,7 @@ import {
   serverAppSteps,
   serverAppToSetUp,
 } from "@agenteschat/client/lib/github-app";
+import { useMaestri } from "@agenteschat/client/lib/maestri";
 import { choiceOf, mailboxName, newestAccount } from "@agenteschat/client/lib/mail";
 import { ownerScopeOf } from "@agenteschat/client/lib/owner-split";
 import { can } from "@agenteschat/client/lib/permissions";
@@ -85,6 +85,7 @@ import {
   useCreateServerApp,
   useLinkGitHub,
 } from "@/components/GitHubAppPanel";
+import { MaestriDialog } from "@/components/MaestriDialog";
 import {
   MailAddressesDialog,
   MailConnectFlow,
@@ -248,7 +249,16 @@ export function ConnectorsSection({
   const scope = tabs.tab;
   const personal = scope === "personal";
   const devices = useDevices(org.id, false, !personal);
-  const orca = personal ? [] : orcaDevices(devices.data?.devices ?? []);
+  const canPair = can(org, "pair_computers");
+  const maestri = useMaestri(org.id, canPair && !personal);
+  const coding = codingTiles({
+    team: admin,
+    pair: canPair,
+    servers: servers.data ?? [],
+    devices: personal ? [] : (devices.data?.devices ?? []),
+    pairings: { maestri: personal ? [] : (maestri.data?.links ?? []) },
+  });
+  const [wireLink, setWireLink] = useState<string | null>(null);
   const { items, mailboxes: accounts } = tabs;
   // On Pessoal a person's mailboxes are a group of their own: they keep their own rule (ADR 0038), not the note's.
   const listedMail = personal ? [] : accounts;
@@ -614,28 +624,32 @@ export function ConnectorsSection({
   const first = (list: Linked[]) => [...list.filter((l) => l.need), ...list.filter((l) => !l.need)];
   const ownMail = personal ? accounts.map(fromMail) : [];
   const linked = [...listedMail.map(fromMail), ...dbList.map(fromDatabase), ...items.map(fromItem)];
-  for (const computer of orca) {
-    linked.push({
-      key: `orca:${computer.id}`,
-      open: () =>
-        void navigate({
-          to: "/org/$orgId/settings/devices/$deviceId",
-          params: { orgId: org.id, deviceId: computer.id },
-        }),
-      icon: <ConnectorIcon def={codingStoreBrand("orca")} label={codingApps.orca.label} />,
-      name: codingApps.orca.label,
-      sub: [computer.name],
-      need: null,
-      using: null,
-      mayChange: false,
-      lines: [],
-      more: [],
-    });
+  const openComputerApp = computerAppOpeners(
+    (deviceId) => void navigate({ to: "/org/$orgId/settings/devices/$deviceId", params: { orgId: org.id, deviceId } }),
+    { maestri: setWireLink },
+  );
+  for (const app of coding) {
+    if (app.target !== "computer") continue;
+    for (const { id, name } of app.targets) {
+      linked.push({
+        key: `${app.provider}:${id}`,
+        open: () => openComputerApp(app.provider, id),
+        icon: <ConnectorIcon def={app} label={app.label} />,
+        name: app.label,
+        sub: [name],
+        need: null,
+        using: null,
+        mayChange: false,
+        lines: [],
+        more: [],
+      });
+    }
   }
   // Nothing connected yet shows the empty state; this server's GitHub app still lists under it.
   const noneYet =
     loaded &&
     !devices.isLoading &&
+    !maestri.isLoading &&
     !mailAccounts.isLoading &&
     !databases.isLoading &&
     ownMail.length + linked.length === 0;
@@ -651,15 +665,22 @@ export function ConnectorsSection({
   const { entries } = useCatalogEntries({
     connectors: personal ? defs.filter((d) => personalAllowed(d.id)) : defs,
     connected: connectedIds(items),
-    coding: {
-      ...(admin && { t3: { connected: t3Servers(servers.data ?? []).some((s) => s.status !== "needs_reconnect") } }),
-      ...(can(org, "pair_computers") && { orca: { connected: orca.length > 0 } }),
-    },
+    coding: Object.fromEntries(
+      coding
+        .filter((app) => canPair || app.target === "mcp")
+        .map((app) => [app.provider, { connected: app.connected }]),
+    ),
     mail: { choices: mailChoices(mailProviders.data), connected: new Set(accounts.map(choiceOf)) },
     database: personal ? undefined : { connected: dbList.length > 0 },
   });
   // One skeleton until the list, the mailboxes, the databases and the catalog (the band's count) are all in.
-  const loading = !loaded || devices.isLoading || mailAccounts.isLoading || databases.isLoading || catalog.isLoading;
+  const loading =
+    !loaded ||
+    devices.isLoading ||
+    maestri.isLoading ||
+    mailAccounts.isLoading ||
+    databases.isLoading ||
+    catalog.isLoading;
   const opened = service ? (everyLinked.find((l) => l.key === service) ?? null) : null;
   // A service's connection opens in its dialog over the list; a mailbox, a database or this server's app on a page.
   const current = opened?.item ? null : opened;
@@ -711,6 +732,9 @@ export function ConnectorsSection({
 
   return (
     <div className="store" id="conn-sec">
+      {wireLink && canPair && !personal && maestri.data && (
+        <MaestriDialog flow={{ kind: "manage", id: wireLink }} devices={maestri.data} close={() => setWireLink(null)} />
+      )}
       {current ? (
         <div className="store-page">
           <StoreBack onBack={back} />

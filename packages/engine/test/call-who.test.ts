@@ -4,6 +4,7 @@ import {
   parseWho,
   WHO_INSTRUCTIONS,
   WHO_SYSTEM,
+  WHO_TIMEOUT_MS,
   type WhoInput,
   whoAnswer,
   whoPrompt,
@@ -41,6 +42,23 @@ test("the reply model's prompt: the call's agents and people in the cached part,
   ]);
   expect(whoPrompt({ ...input, recent: [] }).turn).toContain("(nothing yet: this is the first line)");
   expect(turn).not.toContain("Possibly said");
+});
+
+test("a line right after the speaker's own line to one agent is said to go on with it", () => {
+  const after = (from: string, text: string) =>
+    whoPrompt({ ...input, turn: "Just tell me the total.", recent: [...input.recent, { from, text }] }).turn;
+  expect(after("Walter Demo", "Ada, forget it.")).toContain("still talking: their line right before was to Ada");
+  expect(after("Walter Demo", "It works now. Thanks, Ada!")).toContain("was to Ada");
+  // Someone else spoke since, the line before called nobody or two of them, or only mentioned the agent.
+  for (const [from, text] of [
+    ["Maya Demo", "Ada, forget it."],
+    ["Walter Demo", "Never mind."],
+    ["Walter Demo", "Ada, stop. Bruno, stop."],
+    ["Walter Demo", "Ada mentioned a refund this morning."],
+    ["Walter Demo", "Maya, did Ada send it?"],
+    ["Walter Demo", "Adaptamos tudo."],
+  ] as const)
+    expect(after(from, text)).not.toContain("still talking");
 });
 
 test("a name the service heard in the turn, misheard or not, is a hint in the turn and in the judge's state", () => {
@@ -90,6 +108,27 @@ test("the rules every decider reads, with examples in three languages", () => {
   expect(WHO_SYSTEM.endsWith("Reply with the JSON only.")).toBe(true);
   expect(WHO_INSTRUCTIONS).toContain('"ada pergunta pro max quanto custou o servidor novo" → Ada, then Max');
   expect(WHO_INSTRUCTIONS).toContain('"morning all can everyone hear me" → everyone');
+});
+
+test("a line to any agent gets one; going on gives the floor back; a request between people and a question without its mark", () => {
+  for (const text of [WHO_SYSTEM, WHO_INSTRUCTIONS]) {
+    expect(text).toContain("gets exactly one agent, never nobody");
+    expect(text).toContain("gives that agent the floor");
+    expect(text).toContain("a request one makes of another");
+    expect(text).toContain("A question often comes without its question mark");
+    expect(text).toContain("naming it while describing what one did or sees");
+  }
+  expect(WHO_SYSTEM).toContain('"can any of the agents check if the site is up" → {"answer":["a2"]}');
+  expect(WHO_SYSTEM).toContain('"algum agente sabe quando vence a fatura" → {"answer":["a1"]}');
+  expect(WHO_SYSTEM).toContain('"e o boleto já foi junto" → {"answer":["a1"]}');
+  expect(WHO_SYSTEM).toContain('"sorry go on" → {"answer":["a2"]}');
+  expect(WHO_SYSTEM).toContain('"ok and send me that spreadsheet after the call" → {"answer":[]}');
+  expect(WHO_INSTRUCTIONS).toContain('"moví el cuadro de max a la izquierda para ver el gráfico" → nobody');
+});
+
+test("core waits for the judge longer than a live call's slowest answer, and less than the voice service", () => {
+  expect(WHO_TIMEOUT_MS).toBeGreaterThanOrEqual(2500);
+  expect(WHO_TIMEOUT_MS).toBeLessThan(3000);
 });
 
 test("the router's judge: one choice over the agents, everyone and nobody; the turn and the call in the state", () => {
@@ -166,4 +205,19 @@ test("a turn keeping the agents out: nobody answers, and both deciders say so", 
 test("an agent named like the keep-out option keeps an option of its own", () => {
   const { keys } = whoQuestion({ ...input, agents: [{ ...ada, name: "aside" }, bruno] });
   expect([...keys.keys()]).toEqual(["aside (2)", "Bruno"]);
+});
+
+test("a named agent answers though the line sounds like an aside; a correction goes to who spoke; a name not in the call to nobody", () => {
+  for (const text of [WHO_SYSTEM, WHO_INSTRUCTIONS]) {
+    expect(text).toContain("names an agent and gives it something to do is for that agent instead");
+    expect(text).toContain("when the line complains about the agents here");
+  }
+  for (const [line, answer] of [
+    ["ada vai somando as notas enquanto a gente decide aqui", '["a1"]'],
+    ["not that one the one from may", '["a1"]'],
+    ["beatriz esses agentes nunca acertam de primeira", "[]"],
+    ["jarvis that's wrong send it again", "[]"],
+    ["can you find out for me", "[]"],
+  ])
+    expect(WHO_SYSTEM).toContain(`"${line}" → {"answer":${answer}}`);
 });

@@ -35,6 +35,7 @@ import type { Judge } from "../judge";
 import type { MachineCaller } from "../machine-hub";
 import { appWordsMeta } from "../message-origin";
 import { getMessage, listMessages, type MessageView, postPersonMessage } from "../messages";
+import { isAgentOnlyNotice } from "../notices";
 import { getMembership } from "../organizations";
 import type { RoutineHookDeps } from "../routine-hooks";
 import type { RoutineDeps } from "../routines";
@@ -970,7 +971,14 @@ export function buildAppsMcpServer(deps: AppsToolDeps, p: AppPrincipal, version:
           includeReplies: !threadId,
         });
         // `listMessages` reads as the person does, words included: what answers here is read by the app's model.
-        list = list.map(stubOf);
+        // What the apps leave out of the conversation stays out: notices only their agent reads (the server's
+        // prompts to it, in English) and a return's line (`follow_up`, the bar's).
+        list = list
+          .filter(
+            (m) =>
+              !isAgentOnlyNotice(m.meta) && (m.meta?.notice as { kind?: unknown } | undefined)?.kind !== "follow_up",
+          )
+          .map(stubOf);
       } catch (error) {
         if (error instanceof ForbiddenError) throw new NotFoundError("No channel with this id that you can read");
         throw error;

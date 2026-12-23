@@ -144,19 +144,6 @@ export function stoppedOf(
   return { ...replyStopOf(c), continuedRunId: typeof o.continuedRunId === "string" ? o.continuedRunId : null };
 }
 
-/**
- * `meta.stepLimit` of the reply of a run that reached its step limit, or stopped because it got stuck (`stuck`):
- * the run that continued it ("Continuar" goes away then). Null for any other reply.
- */
-export function stepLimitOf(
-  meta: Record<string, unknown> | undefined,
-): { continuedRunId: string | null; stuck: boolean } | null {
-  const c = meta?.stepLimit;
-  if (!c || typeof c !== "object") return null;
-  const { continuedRunId: id, stuck } = c as Record<string, unknown>;
-  return { continuedRunId: typeof id === "string" ? id : null, stuck: stuck === true };
-}
-
 // ── A tool line's open view ──────────────────────────────────────────────────
 
 /** What a call printed, as one text: its end when long (the open line shows the newest output). */

@@ -46,7 +46,8 @@ export function ThreadsScreen() {
   const pull = usePullRefresh(() => list.refetch());
   const bulk = useBulkClose();
   // The rows' threads as the server sent them: who may close each, and whether work runs there.
-  const threadData = useThreadList(orgId, THREAD_LIST).data;
+  const threads = useThreadList(orgId, THREAD_LIST);
+  const threadData = threads.data;
   const infos = useMemo(
     () => new Map((threadData?.pages.flatMap((p) => p.threads) ?? []).map((x) => [x.id, x])),
     [threadData],
@@ -122,7 +123,7 @@ export function ThreadsScreen() {
             <SkeletonList rows={3} />
           </CollapsibleSection>
         </>
-      ) : list.failed && rows.length === 0 ? (
+      ) : (list.failed || (threads.isError && !threadData)) && rows.length === 0 ? (
         // Nothing kept to read: the list's error, with the way to ask again.
         <LoadFailed onRetry={() => void list.refetch()} size="page" />
       ) : rows.length === 0 ? (

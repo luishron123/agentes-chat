@@ -1144,4 +1144,50 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
       },
     ],
   },
+  "right-hand": {
+    title: "Lodi, twoja prawa ręka",
+    summary: "Jeden asystent dla całej przestrzeni roboczej. Pracuje dla osoby, która z nim rozmawia, z jej dostępami.",
+    sections: [
+      {
+        id: "what",
+        heading: "Czym jest Lodi",
+        blocks: [
+          "Każda przestrzeń robocza ma Lodiego, swoją prawą rękę. Razem z tobą tworzy agentów, odpowiada na pytania o przestrzeń roboczą i wykonuje zadania za ciebie.",
+          "Każdy ma własny, prywatny czat z Lodim.",
+        ],
+      },
+      {
+        id: "access",
+        heading: "Czyich dostępów używa",
+        blocks: [
+          "Lodi działa z dostępami osoby, która z nim rozmawia, nigdy większymi. Jeśli ty nie możesz otworzyć kanału, aplikacji ani pliku, Lodi też nie otworzy go za ciebie.",
+          "Pamięta tylko twój własny czat z nim. To, co ktoś inny powie Lodiemu, zostaje przy tej osobie.",
+          "Aplikacje i bazy danych, które admin dał Lodiemu, działają dla każdego, kto z nim rozmawia.",
+        ],
+      },
+      {
+        id: "channels",
+        heading: "Na kanałach i w rozmowach",
+        blocks: [
+          "Lodi nigdy nie jest członkiem kanału i nie trzeba go dodawać. Wspomnij go przez @ na dowolnym kanale, a odpowie tam w imieniu osoby, która poprosiła.",
+          "Możesz zaprosić Lodiego do rozmowy jak każdego agenta.",
+        ],
+      },
+      {
+        id: "ai",
+        heading: "Z jaką AI myśli",
+        blocks: [
+          "W twoim czacie Lodi myśli z twoim własnym planem AI, jeśli jest połączony. W przeciwnym razie używa AI przestrzeni roboczej.",
+        ],
+      },
+      {
+        id: "name",
+        heading: "Jego nazwa",
+        blocks: [
+          "Lodi zachowuje nazwę i @, żeby każdy docierał do niego tak samo w aplikacji i w połączonych czatach, takich jak WhatsApp. Przestrzeń robocza, która wcześniej zmieniła mu nazwę, zachowuje tę nazwę.",
+          "Admini wybierają na jego stronie, kto może używać Lodiego.",
+        ],
+      },
+    ],
+  },
 };

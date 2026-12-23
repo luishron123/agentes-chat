@@ -1,5 +1,5 @@
 import type { ThreadAction, ThreadInfo } from "@agenteschat/client";
-import { keys, liveThreadWorker, useThreadMutation } from "@agenteschat/client";
+import { keys, liveThreadWorker, useFollowThread, useThreadMutation } from "@agenteschat/client";
 import { type ThreadWorkState, threadWorkState, threadWorkWord } from "@agenteschat/client/lib/agent-work";
 import { errorText } from "@agenteschat/client/lib/errors";
 import {
@@ -108,6 +108,19 @@ const UNDO: Partial<Record<ThreadAction, ThreadAction>> = {
   move: "return",
   return: "move",
 };
+
+/** Follow or unfollow a thread (the header's bell, its root's menu), said in a toast; a refused one is put back. */
+export function useFollowToggle() {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const toast = useToast();
+  const follow = useFollowThread(org.id);
+  return (threadId: string, following: boolean) =>
+    follow.mutate(
+      { threadId, following },
+      { onSuccess: () => toast.show(t(following ? "threads.actions.followed" : "threads.actions.unfollowed")) },
+    );
+}
 
 /**
  * Fechar / Reabrir / Arquivar / Desarquivar (and Tirar do canal / Devolver)

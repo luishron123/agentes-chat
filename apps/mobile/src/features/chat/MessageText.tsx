@@ -3,10 +3,12 @@ import type { AgentColorName } from "@agenteschat/ui/agent/engine";
 import { memo, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { type ChipLine, Icon, Text, useTextScale } from "@/ui";
+import { UNDRAWN } from "@/ui/palette";
 import { RADIUS } from "@/ui/radius";
 import { useColors } from "../shared/hooks";
 import { tapHaptic } from "../shared/parts";
 import { ChartCard } from "./ChartCard";
+import { useRowGrows } from "./ClippedMessage";
 import { CodeCard } from "./CodeCard";
 import { keepOpen, keptOpen } from "./kept-sizes";
 import { blockGap, blocksOf, CHAT_TEXT_MAX_SCALE, type ChatText, type Inline } from "./logic";
@@ -246,6 +248,7 @@ function Details({
   // Opened, it comes back open when its row comes back into view (`keptOpen`), as the person left it.
   const keep = `details:${body}`;
   const [open, setOpen] = useState(() => keptOpen(keep));
+  const grows = useRowGrows();
   return (
     <View style={styles.details}>
       <Pressable
@@ -253,6 +256,7 @@ function Details({
         accessibilityState={{ expanded: open }}
         onPress={() => {
           tapHaptic();
+          grows?.(!open);
           keepOpen(keep, !open);
           setOpen(!open);
         }}
@@ -316,5 +320,5 @@ const styles = StyleSheet.create({
   chev: { marginTop: 4 },
   pressed: { opacity: 0.6 },
   flip: { transform: [{ rotate: "180deg" }] },
-  room: { color: "transparent" },
+  room: { color: UNDRAWN },
 });

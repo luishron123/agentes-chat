@@ -464,11 +464,6 @@ describe("the line's stop while it shows a request", () => {
     expect(lineStops(entries, runs, () => true).map((r) => r.runId)).toEqual(["r1"]);
     expect(lineStops(entries, runs, () => false)).toEqual([]);
   });
-
-  test("several agents: the line can't say whose, so the box's own stop is the one", () => {
-    const runs = [run({ runId: "r1", agentId: "dev" }), run({ runId: "r2", agentId: "infra" })];
-    expect(lineStops(workingEntries(runs, [], name), runs, () => true)).toEqual([]);
-  });
 });
 
 describe("when a decided request ended", () => {

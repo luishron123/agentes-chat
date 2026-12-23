@@ -11,7 +11,7 @@ import {
   useReactions,
   useSteerState,
 } from "@agenteschat/client";
-import { errorText, runFailureParts } from "@agenteschat/client/lib/errors";
+import { errorText, PLAN_NO_ACCESS, planLinkOf, runErrorText, runFailureParts } from "@agenteschat/client/lib/errors";
 import { joinNames, sentAtLine } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { receiptBesideWork } from "@agenteschat/client/lib/long-work";
@@ -534,12 +534,31 @@ function FailureWords({
   const failed = failedAgent
     ? runFailureParts(t, name(failedAgent), failure, i18n.language)
     : { lead: t("receipts.failed", { count: agents.length, names: joinNames(agents.map(name), t) }), why: null };
+  // A refused plan: the short reason on the line, the provider's full words behind its ⓘ, its link as a button.
+  const fullWords = failure?.code === PLAN_NO_ACCESS ? runErrorText(t, failure.code, failure.params) : null;
+  const link = planLinkOf(failure);
   return (
     <span className="ac-receipt__words">
       <span>
         <span className="ac-receipt__failed">{failed.lead}</span>
-        {failed.why && ` ${failed.why}`}
+        {failed.why && " "}
+        {failed.why && fullWords ? (
+          <HintLine name={t("common.about", { label: failed.why })} hint={fullWords}>
+            {failed.why}
+          </HintLine>
+        ) : (
+          failed.why
+        )}
       </span>
+      {link && (
+        <ReceiptAction>
+          <Button asChild variant="link" className="ac-receipt__action">
+            <a href={link} target="_blank" rel="noopener noreferrer">
+              {t("receipts.openProviderLink")}
+            </a>
+          </Button>
+        </ReceiptAction>
+      )}
       {failedAgent && fixes && (
         <ReceiptAction>
           <FailedRunFix code={failure?.code} agentId={failedAgent} className="ac-receipt__action" />

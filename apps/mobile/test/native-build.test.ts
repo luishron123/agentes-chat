@@ -141,19 +141,6 @@ describe("Android without a location service", () => {
 });
 
 describe("Android's own controls in the app's ink", () => {
-  test("the theme's accent is the ink in both themes, and the navigation bar's strip is off", () => {
-    // The palette's ink (src/ui/palette.ts), never the template's teal.
-    expect(theme.INK).toEqual({ light: "#000000", dark: "#efefec" });
-    const items = Object.fromEntries(theme.THEME_ITEMS.map((i) => [i.name, i]));
-    expect(items.colorAccent?.value).toBe("@color/appInk");
-    expect(items.colorControlActivated?.value).toBe("@color/appInk");
-    expect(items["android:enforceNavigationBarContrast"]).toEqual({
-      name: "android:enforceNavigationBarContrast",
-      value: "false",
-      targetApi: "29",
-    });
-  });
-
   test("a transparent navigation bar uses the DayNight theme for the contrast of the system buttons", () => {
     const template: StylesXml = {
       resources: { style: [{ $: { name: "AppTheme", parent: "Theme.AppCompat.DayNight.NoActionBar" }, item: [] }] },

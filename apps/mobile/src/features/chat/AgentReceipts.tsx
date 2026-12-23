@@ -10,13 +10,21 @@ import {
 } from "@agenteschat/client";
 import { listNames } from "@agenteschat/client/lib/activity";
 import { managesAgent } from "@agenteschat/client/lib/audience";
-import { failedRunFix, filesTextOnlyOf, runFailureLine } from "@agenteschat/client/lib/errors";
+import {
+  failedRunFix,
+  filesTextOnlyOf,
+  PLAN_NO_ACCESS,
+  planLinkOf,
+  runErrorText,
+  runFailureLine,
+} from "@agenteschat/client/lib/errors";
 import { sentAtLine } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { mayConnectAi, noAiReceiptLine, plansNotYoursOf } from "@agenteschat/client/lib/no-ai";
 import { can } from "@agenteschat/client/lib/permissions";
 import { deciderOf, everyoneLineOf } from "@agenteschat/client/lib/routing";
 import { helpUrl } from "@agenteschat/client/lib/server";
+import * as WebBrowser from "expo-web-browser";
 import { memo, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -34,9 +42,9 @@ import {
   useReducedMotion,
   useToast,
 } from "@/ui";
+import { openAgentView } from "../agents/AgentProfileScreen";
 import { openAgentAi, openAgentModel } from "../ai/AgentAiScreen";
-import { brainStepOf, opensAgentBrain } from "../ai/brain-flow";
-import { openAgentBrain, openConnectAi } from "../ai/NoAiCard";
+import { openConnectAi } from "../ai/NoAiCard";
 import { Note, OpenPage, usePlanHold } from "../ai/parts";
 import { ReportProblemButton } from "../report/ReportProblemButton";
 import { AgentFace, Face } from "../shared/Face";
@@ -112,12 +120,12 @@ export function FailureActions({
           label={t(fix === "useKey" ? "noAi.rightHand.useKey" : `usageCard.${fix}`)}
           onPress={() =>
             fix === "useKey"
-              ? opensAgentBrain(dir.agentById.get(failedAgent), meId, dir.memberById)
-                ? openAgentBrain(failedAgent, { at: "key" })
-                : openConnectAi({ agentId: failedAgent, intent: "api_key" })
+              ? openConnectAi({ agentId: failedAgent, intent: "api_key" })
               : fix === "changeModel"
                 ? openAgentModel(failedAgent)
-                : openAgentAi(failedAgent)
+                : fix === "chooseTools"
+                  ? openAgentView(failedAgent, "access")
+                  : openAgentAi(failedAgent)
           }
         />
       ) : null}
@@ -190,25 +198,14 @@ export const AgentReceiptLine = memo(function AgentReceiptLine({
           (notYours || noAiLine?.connect === false || !mayConnectAi(only ? dir.agentById.get(only) : null, meId, org))
         ? null
         : line.action;
-  // One agent's no-AI line, for who may change its AI: its own brain screens at the step the line asked for (the web's
-  // "Who thinks"), the message answered once it can think; else Connect, which says who connects it.
-  const connect = () => {
-    if (only && opensAgentBrain(dir.agentById.get(only), meId, dir.memberById))
-      return openAgentBrain(
-        only,
-        brainStepOf(
-          { intent: receipt?.noAi?.intent, provider: receipt?.noAi?.provider },
-          { keys: can(org, "manage_credentials"), hold: held },
-        ),
-        m.id,
-      );
+  // For the one agent the line speaks of, at the step the message asked for; answered once it can think.
+  const connect = () =>
     openConnectAi({
       from: m.id,
       ...(receipt?.noAi?.intent ? { intent: receipt.noAi.intent } : {}),
       ...(receipt?.noAi?.provider ? { provider: receipt.noAi.provider } : {}),
       ...(only ? { agentId: only } : {}),
     });
-  };
   const retry = () => {
     setRetrying(true);
     void Promise.resolve(onRetry(m)).finally(() => setRetrying(false));
@@ -262,6 +259,14 @@ export const AgentReceiptLine = memo(function AgentReceiptLine({
           </Text>
         ) : null}
       </Pressable>
+      {planLinkOf(failure) ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          label={t("receipts.openProviderLink")}
+          onPress={() => void WebBrowser.openBrowserAsync(planLinkOf(failure) as string)}
+        />
+      ) : null}
       {act && (action !== "connect" || connectInline) ? (
         <Button
           variant="ghost"
@@ -484,6 +489,8 @@ function ReceiptsSheet({
   const name = (id: string) => dir.agentById.get(id)?.name ?? t("channel.unknownAgent");
   const by = deciderOf(t, view, { agent: name });
   const mentionNeeded = view.status?.kind === "nobody" && view.status.mentionNeeded === true;
+  // A refused plan's line says the short reason: its provider's full words are here.
+  const planRefusal = Object.values(receipt?.failures ?? {}).find((f) => f.code === PLAN_NO_ACCESS);
   return (
     <>
       <SheetTitle title={t("receipts.popoverTitle")} />
@@ -531,6 +538,7 @@ function ReceiptsSheet({
           <OpenPage href={helpUrl("who-answers", language)} label={t("routing.how")} />
         </>
       ) : null}
+      {planRefusal ? <Note icon="info">{runErrorText(t, planRefusal.code, planRefusal.params)}</Note> : null}
       <Note icon="clock">{sentAtLine(t, language, m.createdAt)}</Note>
       {action ? (
         <Button

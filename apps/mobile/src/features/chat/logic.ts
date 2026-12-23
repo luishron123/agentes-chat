@@ -15,7 +15,7 @@ import type {
   WorkView,
 } from "@agenteschat/client";
 import { codingAcknowledged, codingTaskId, codingUpdateLabel } from "@agenteschat/client";
-import { actionCardOf, agentProposalOf, costlyProposalOf, stretchCardOf } from "@agenteschat/client/lib/action-cards";
+import { actionCardOf, agentProposalOf, costlyProposalOf } from "@agenteschat/client/lib/action-cards";
 import { type ActivityEntry, barEntries, type barWords, markedPieces, markInk } from "@agenteschat/client/lib/activity";
 import { splitChannelRefs } from "@agenteschat/client/lib/channel-refs";
 import { type RunPosition, runPosition } from "@agenteschat/client/lib/chat";
@@ -50,6 +50,7 @@ import { secretRequestOf } from "@agenteschat/client/lib/secret-requests";
 import { shownReceipts } from "@agenteschat/client/lib/shown-receipts";
 import type { TableColumnKind } from "@agenteschat/client/lib/table";
 import type { TalkNotice } from "@agenteschat/client/lib/talk-line";
+import { byTime, placedAt } from "@agenteschat/client/lib/timeline";
 import { usagePauseCardOf } from "@agenteschat/client/lib/usage-pause";
 import { sameByline } from "@agenteschat/client/lib/via";
 import { voiceOf } from "@agenteschat/client/lib/voice";
@@ -90,26 +91,22 @@ export function bubbleAt(run: RunPosition, index: number, count: number): RunPos
   );
 }
 
-/** Use the speaker's turn, not the joined corners: a reaction can break the join without changing speakers. */
-export function bubbleFaceAt(run: RunPosition, hasBubble: boolean) {
-  if (!hasBubble && run === "solo") return "heading";
+/**
+ * Use the speaker's turn, not the joined corners: a reaction can break the join without changing speakers. Every row
+ * keeps the face in its column whatever it holds (words, a picture, a file, a card), as the web's `Message`.
+ */
+export function bubbleFaceAt(run: RunPosition) {
   return run === "solo" || run === "end" ? "base" : "space";
 }
-/** In Bolhas, the face on the name's line of a turn with no bubble (`bubbleFaceAt`'s "heading"). */
+/** A small face on a name's line: a relayed message's in a conversation with no faces. */
 export const HEADING_FACE = 21;
 
 /**
  * In Bolhas, how far past the words' edge a line with no bubble behind it starts (a stopped reply with no words, first
- * under its name): where the name does, as the web's (components.css). In the face's lane the bubbles' words' edge
- * (`bubbleX`), a grouped row's too; with the face on the name's line, past the face and its gap (`lookRows.bubbleHead`).
- * `placement` null: no bubbles or no faces, the edge itself.
+ * under its name): where the name does, as the web's (components.css), the bubbles' words' edge (`bubbleX`) in the
+ * face's lane. `placement` null: no bubbles or no faces, the edge itself.
  */
-export function bareLineInset(
-  placement: ReturnType<typeof bubbleFaceAt> | null,
-  named: boolean,
-  bubbleX: number,
-): number {
-  if (placement === "heading") return named ? space[1] + HEADING_FACE + space[2] : 0;
+export function bareLineInset(placement: ReturnType<typeof bubbleFaceAt> | null, bubbleX: number): number {
   return placement ? bubbleX : 0;
 }
 
@@ -301,9 +298,6 @@ export const eventRowFrame = (gap: number, kind: EventLineView["kind"] = "notice
 
 // ── Timeline ─────────────────────────────────────────────────────────────────
 
-const byTime = (a: Pick<Message, "createdAt" | "id">, b: Pick<Message, "createdAt" | "id">) =>
-  a.createdAt === b.createdAt ? a.id.localeCompare(b.id) : a.createdAt < b.createdAt ? -1 : 1;
-
 /** Top-level messages plus loaded thread replies (agents answer inside the thread of the message that called them). */
 /**
  * The messages of older pages with their pin as the pins list says (`pins`, once loaded). Those pages live in the
@@ -323,11 +317,11 @@ export function pinnedAsListed(older: Message[], pins: readonly { messageId: str
 }
 
 /**
- * Messages oldest first (by time, then id): the same array when they already are, as a conversation's list always is
- * (`mergeTimeline`), else a sorted copy. ISO times order as plain strings, so `<` sorts them, never the locale's
- * collation over every pair of a whole conversation at each message.
+ * Messages oldest first (`byTime`, mine on their way last): the same array when they already are, as a conversation's
+ * list always is (`mergeTimeline`), else a sorted copy. ISO times order as plain strings, so `<` sorts them, never the
+ * locale's collation over every pair of a whole conversation at each message.
  */
-export function inTimeOrder<T extends Pick<Message, "createdAt" | "id">>(list: T[]): T[] {
+export function inTimeOrder<T extends Pick<Message, "createdAt" | "id" | "local">>(list: T[]): T[] {
   for (let i = 1; i < list.length; i++) {
     if (byTime(list[i - 1] as T, list[i] as T) > 0) return [...list].sort(byTime);
   }
@@ -491,6 +485,8 @@ export type ChatRow =
       kind: "message";
       key: string;
       message: Message;
+      /** When it stands in the conversation (`placedAt`), where that isn't its own time. */
+      placed?: string;
       grouped: boolean;
       /** The next row groups under this one (with `grouped`, its place in the run: `runPosition`). */
       continued?: boolean;
@@ -558,7 +554,7 @@ export function buildRows(
   const times = timesOnPull(style);
   const rows: ChatRow[] = [];
   let lastDay = "";
-  let lastAt = 0;
+  let lastAt = "";
   let lastAlone = false;
   let prev: Message | null = null;
   const answered = answeredNotices(messages);
@@ -573,15 +569,15 @@ export function buildRows(
       isAgentOnlyNotice(m.meta)
     )
       continue;
-    const date = new Date(m.createdAt);
-    const day = dayKey(date);
-    const at = date.getTime();
+    const at = placedAt(m, lastAt);
+    const day = dayKey(new Date(at));
+    const gap = Date.parse(at) - Date.parse(lastAt);
     if (day !== lastDay) {
-      rows.push({ kind: "day", key: `day-${day}`, iso: m.createdAt, ...(times && { at: true as const }) });
+      rows.push({ kind: "day", key: `day-${day}`, iso: at, ...(times && { at: true as const }) });
       lastDay = day;
       prev = null;
-    } else if (times && at - lastAt >= PAUSE_MS) {
-      rows.push({ kind: "day", key: `at-${messageKey(m)}`, iso: m.createdAt, at: true });
+    } else if (times && gap >= PAUSE_MS) {
+      rows.push({ kind: "day", key: `at-${messageKey(m)}`, iso: at, at: true });
       prev = null;
     }
     // A fast reply while its task works keeps its header ("enquanto trabalha"), and a reply to a message starts its
@@ -590,7 +586,7 @@ export function buildRows(
     const grouped =
       !replyOf(m.meta) &&
       (continuesReply(prev, m) ||
-        (prev !== null && !alone && !lastAlone && !isTalkerReply(m.meta) && groupsAcross(prev, m, at - lastAt)));
+        (prev !== null && !alone && !lastAlone && !isTalkerReply(m.meta) && groupsAcross(prev, m, gap)));
     const last = rows.at(-1);
     if (m.meta?.choiceReply && last?.kind === "message") {
       const id = choiceAnsweredBelow(last.message, m);
@@ -598,7 +594,14 @@ export function buildRows(
     }
     const above = grouped && last?.kind === "message" ? last : undefined;
     if (above) above.continued = true;
-    rows.push({ kind: "message", key: messageKey(m), message: m, grouped, ...(above && { above: above.message }) });
+    rows.push({
+      kind: "message",
+      key: messageKey(m),
+      message: m,
+      grouped,
+      ...(at !== m.createdAt && { placed: at }),
+      ...(above && { above: above.message }),
+    });
     lastAt = at;
     lastAlone = alone;
     prev = m;
@@ -829,7 +832,6 @@ export const hidesBody = (m: Message) =>
       cardSaysItAll(m.meta) ||
       secretRequestOf(m.meta) ||
       agentProposalOf(m.meta) ||
-      stretchCardOf(m.meta) ||
       costlyProposalOf(m.meta) ||
       usagePauseCardOf(m.meta) ||
       m.meta?.missionStart ||
@@ -913,7 +915,7 @@ export function mayStopRun(
 
 /** A continuation on any device retires the recovery row. Without permission to continue, help for a failure stays. */
 export function recoveryActions(stop: {
-  limit?: "steps" | "stuck" | "failed";
+  limit?: "failed";
   by: string | null;
   may: boolean;
   continued: string | null;
@@ -1172,6 +1174,11 @@ export function askTitleOf(card: {
   if (card.heading) return "heading";
   if (ASKING.has(card.kind) && card.lead) return "lead";
   return card.headless ? null : "kind";
+}
+
+/** Answered in a conversation, a card with a receipt shows only it until opened; in the dock or a sheet it stays whole. */
+export function foldsToReceipt(receipt: unknown, answer: unknown, inRow: boolean) {
+  return Boolean(receipt && answer && inRow);
 }
 
 /** Keep the complete reason with an approval's decision, even when its sheet can show more. */
@@ -1912,7 +1919,10 @@ function textBlocks(chunk: string, out: Block[]) {
  * would re-render the whole chat during a fling).
  */
 export function dayInView(
-  rows: readonly { index: number; item: { kind: string; iso?: string; message?: Pick<Message, "createdAt"> } }[],
+  rows: readonly {
+    index: number;
+    item: { kind: string; iso?: string; placed?: string; message?: Pick<Message, "createdAt"> };
+  }[],
   prev: string | null = null,
 ): string | null {
   let first = Infinity;
@@ -1920,7 +1930,8 @@ export function dayInView(
   for (const { index, item } of rows) {
     if (index === 0) return null;
     if (index >= first) continue;
-    const iso = item.kind === "day" ? item.iso : item.kind === "message" ? item.message?.createdAt : undefined;
+    const iso =
+      item.kind === "day" ? item.iso : item.kind === "message" ? (item.placed ?? item.message?.createdAt) : undefined;
     if (!iso) continue;
     first = index;
     next = iso;
@@ -1938,10 +1949,12 @@ export const readMark = (channelId: string, threadId: string | null | undefined)
 
 /**
  * A message link's pill before its message icon (the web's `MessageRef`): "#general ›", "@Ana ›" in a DM,
- * "#general › Thread ›" for a thread's reply.
+ * "#general › Thread ›" for a thread's reply, "Plano.pdf ›" in a file's or a task's conversation.
  */
 export const messageRefWords = (t: TFunction, card: MessageCard) =>
-  `${card.kind === "dm" ? `@${card.name}` : `#${card.name}`}${card.threadId ? ` › ${t("messageRefs.thread")}` : ""} › `;
+  card.kind === "file" || card.kind === "task"
+    ? `${card.name} › `
+    : `${card.kind === "dm" ? `@${card.name}` : `#${card.name}`}${card.threadId ? ` › ${t("messageRefs.thread")}` : ""} › `;
 
 /** Two taps this close on a message are its double tap (the thumbs up), on its words or on a receipt under them. */
 export const DOUBLE_TAP_MS = 300;

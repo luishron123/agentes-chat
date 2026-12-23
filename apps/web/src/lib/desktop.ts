@@ -1,6 +1,6 @@
 import type { AppNotification, SignInProvider } from "@agenteschat/client";
 import { deviceNoticeOf } from "@agenteschat/client/lib/devices";
-import { firstName } from "@agenteschat/client/lib/format";
+import { firstName, isUuid } from "@agenteschat/client/lib/format";
 import { noticeLine } from "@agenteschat/client/lib/island";
 import { mediaWord } from "@agenteschat/client/lib/media";
 import { openTarget, targetPath } from "@agenteschat/client/lib/notifications";
@@ -246,6 +246,17 @@ export function desktopLinkIn(hash: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The same page here on the web, for a link that opens one in the app (the browser extension's, deep_link.rs
+ * `front_page`): the extension may run on a computer without the app. Null for a link that names no page of this server.
+ */
+export function webPageOf(link: string, origins: readonly string[]): string | null {
+  if (!link.startsWith(`${APP_FRONT_LINK}?`)) return null;
+  const { server, org, agent } = Object.fromEntries(new URL(link).searchParams);
+  if (!server || !origins.includes(server) || !org || !isUuid(org) || (agent && !isUuid(agent))) return null;
+  return `/org/${org}/${agent ? `dm/agent/${agent}` : "settings/devices"}`;
 }
 
 /**

@@ -141,10 +141,11 @@ export async function codeRunning(
   orgId: string,
   agentId: string,
   granted?: Set<string>,
+  settingsOf = () => getSandboxSettings(db, orgId),
 ): Promise<{ refused: "grant" | "off" } | { refused: null; approvals: boolean }> {
   const keys = granted ?? (await grantedScopeKeys(db, orgId, agentId));
   if (!isAllowed(toolAccess(keys, RUN_CODE_TOOL))) return { refused: "grant" };
-  const settings = await getSandboxSettings(db, orgId);
+  const settings = await settingsOf();
   return settings.enabled ? { refused: null, approvals: settings.requireApproval } : { refused: "off" };
 }
 

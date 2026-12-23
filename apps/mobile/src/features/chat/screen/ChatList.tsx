@@ -536,8 +536,8 @@ export function useListPlacement({
     setReadHold,
   ]);
 
-  // Opened with something unread that isn't at its end: a reply in a thread, one link under its root, maybe far
-  // above. That root comes into view, flashed, instead of an end with nothing new (as on the web). Once, with what
+  // Opened with something unread that isn't at its end: a reply in a thread, one link under its root in the latest
+  // page. That root comes into view, flashed, instead of an end with nothing new (as on the web). Once, with what
   // was unread on opening; never over a message the screen was asked to open at, nor when asked for its end.
   const openedUnread = useRef<{ count: number; at: string | null | undefined } | undefined>(undefined);
   if (openedUnread.current === undefined && (channel || dm))
@@ -554,7 +554,8 @@ export function useListPlacement({
     threadLanded.current = true;
     if (opened.count === 0) return;
     const root = unreadThreadRootId(
-      list.filter((m) => !m.threadId),
+      // The latest page alone: older pages kept from an earlier visit would let a long-read root qualify.
+      (top.data ?? []).filter((m) => !m.threadId),
       // A thread made from a range has no root in the conversation (its marker stands there).
       (channelThreads.data?.threads ?? []).filter((x) => !x.context),
       opened.at,
@@ -570,7 +571,7 @@ export function useListPlacement({
     channelThreads.isSuccess,
     channelThreads.isFetching,
     channelThreads.data,
-    list,
+    top.data,
     meId,
     seekQuietly,
   ]);
@@ -1001,6 +1002,7 @@ export function ChatList({
                 fold={consultFolds.get(item.message.id)}
                 talk={item.talk}
                 gap={item.afterLine ? rhythm.part : rhythm.turn}
+                canWrite={canReply}
               />
             );
           // An agent took an issue made from this conversation: one quiet line, not a voice.

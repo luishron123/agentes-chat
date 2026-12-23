@@ -373,6 +373,7 @@ function appsServices(deps: AppDeps): AppsServices {
       mail: adapters.mail,
       composio: custom.composio,
       cloud: isAgentesCloud(config.PUBLIC_URL),
+      inReview: custom.inReview,
     },
     composioCallsPerMonth: config.COMPOSIO_CALLS_PER_MONTH,
     disconnect: (userId, orgId, connectionId) => disconnectConnection(deps, custom, userId, orgId, connectionId),

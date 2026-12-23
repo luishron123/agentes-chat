@@ -20,7 +20,26 @@ interface Picked {
   below: boolean;
 }
 
+/** On a file a message carries whose words may be quoted (an interactive panel): its id, the quote's source. */
+export const QUOTE_FILE = "data-quote-file";
+
 const elementOf = (node: Node | null) => (node instanceof Element ? node : (node?.parentElement ?? null));
+
+/**
+ * Where words selected at `el`, in message `messageId`, come from: a panel the message carries (its words are the
+ * panel's, not the message's), else the message.
+ */
+export function quoteSourceAt(el: Element | null, messageId: string): QuoteSource {
+  const artifactId = el?.closest(`[${QUOTE_FILE}]`)?.getAttribute(QUOTE_FILE);
+  return artifactId ? { kind: "file", artifactId } : { kind: "message", messageId };
+}
+
+/** Where the words selected now come from, when they are in message `messageId` (its right click's "Citar"). */
+export function selectionSource(messageId: string): QuoteSource {
+  const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+  const node = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).commonAncestorContainer : null;
+  return quoteSourceAt(elementOf(node), messageId);
+}
 
 /** Where the button goes for words at `box` (on screen): over them; under them on touch or at the window's top. */
 function placeAt(box: { left: number; right: number; top: number; bottom: number }): Omit<Picked, "text" | "source"> {
@@ -51,14 +70,14 @@ function pickedIn(scope: HTMLElement | null): Picked | null {
   if (!scope || !selection || selection.isCollapsed || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   const node = range.commonAncestorContainer;
-  const el = node instanceof Element ? node : node.parentElement;
+  const el = elementOf(node);
   const row = el?.closest<HTMLElement>("[data-message-id]");
   // This conversation's own list: a thread's panel beside it has its own.
   if (!el || !row || row.closest(".channel__messages") !== scope || inTextField(el)) return null;
   const text = selection.toString().trim();
   const messageId = row.dataset.messageId;
   if (!text || !messageId) return null;
-  return { text, source: { kind: "message", messageId }, ...placeAt(range.getBoundingClientRect()) };
+  return { text, source: quoteSourceAt(el, messageId), ...placeAt(range.getBoundingClientRect()) };
 }
 
 /**

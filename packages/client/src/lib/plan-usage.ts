@@ -30,10 +30,11 @@ import {
   formatShortDate,
   formatTime,
   formatTokensShort,
+  keepWhole,
   relativeTime,
 } from "./format";
 import { brainName } from "./outages";
-import { isPlanId, modelLimitOf, ownLimitsModel, planOf, planReplies } from "./plans";
+import { isPlanId, modelLimitOf, ownLimitsModel, planOf } from "./plans";
 
 /**
  * The words of the plan usage views (ADR 0063), shared by the web and the phone: a plan meter's text, an
@@ -268,6 +269,7 @@ export function planMeterText(
     const kind = WINDOW_NAMES.find((k) => k === w.kind) ?? LABEL_NAMES.get(w.label ?? "");
     return kind ? t(`aiAccounts.usage.${words}.${kind}`) : (w.label ?? t(`aiAccounts.usage.${words}.other`));
   };
+  const ago = (iso: string) => keepWhole(relativeTime(t, locale, iso, now));
   return {
     window: (w) => named(w, "window"),
     short: (w) => named(w, "short"),
@@ -291,10 +293,10 @@ export function planMeterText(
           : t("aiAccounts.usage.credits.some");
       return { name: t("aiAccounts.usage.credits.name"), amount };
     },
-    updated: (iso) => t("aiAccounts.usage.updated", { ago: relativeTime(t, locale, iso, now) }),
-    ago: (iso) => t("aiAccounts.usage.ago", { ago: relativeTime(t, locale, iso, now) }),
-    stale: (iso) => t("aiAccounts.usage.stale", { ago: relativeTime(t, locale, iso, now) }),
-    lastRead: (windows, iso) => t("aiAccounts.usage.lastRead", { windows, ago: relativeTime(t, locale, iso, now) }),
+    updated: (iso) => t("aiAccounts.usage.updated", { ago: ago(iso) }),
+    ago: (iso) => t("aiAccounts.usage.ago", { ago: ago(iso) }),
+    stale: (iso) => t("aiAccounts.usage.stale", { ago: ago(iso) }),
+    lastRead: (windows, iso) => t("aiAccounts.usage.lastRead", { windows, ago: ago(iso) }),
     group: (name) => (name === null ? t("aiAccounts.usage.allModels") : t("aiAccounts.usage.onlyModels", { name })),
   };
 }
@@ -584,18 +586,6 @@ export function servesText(t: TFunction, a: Pick<PlanAccountInfo, "serves" | "ow
 export const loginsText = (t: TFunction, a: Pick<PlanAccountInfo, "logins">) =>
   (a.logins ?? 1) > 1 ? t("usageViews.logins", { count: a.logins }) : null;
 
-/** The ⓘ of "Quem usa": what the plan's terms say about letting other people use it (`planReplies`). */
-export function servesTerms(t: TFunction, a: Pick<PlanAccountInfo, "kind" | "plan" | "provider">) {
-  const { about, text } = planReplies(t, {
-    on: true,
-    agent: null,
-    brain: a.kind,
-    plan: a.plan,
-    ...(planOf(a.provider) ? { coding: planOf(a.provider) } : {}),
-  });
-  return { about, text };
-}
-
 type AccountWindows = NonNullable<PlanAccountUsage["usage"]>;
 
 /**
@@ -719,6 +709,10 @@ export const accountName = (
 /** Who makes what an account thinks with: a coding plan's maker, else Claude Code or Codex. */
 export const brandOf = (a: Pick<PlanAccountInfo, "kind" | "provider">) =>
   planOf(a.provider)?.maker ?? brainName(a.kind);
+
+/** Who put an account on hold (`MachineAccount.hold`): a coding plan's name, Google for Gemini, else Claude. */
+export const holderOf = (a: { kind: string; provider?: string | null }) =>
+  planOf(a.provider)?.label ?? (a.kind === "antigravity" ? "Google" : "Claude");
 
 /** Why an account shows no windows: its maker doesn't tell them here, nobody used it yet, or nobody uses it. */
 export function noWindowsText(t: TFunction, account: Pick<PlanAccountUsage, "kind" | "provider" | "agents">) {

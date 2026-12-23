@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, fireEvent, userEvent, within } from "storybook/test";
 import { PHONE_QUERY } from "@/components/NavDrawer";
 import { type FakeState, seedDm } from "../../test/fake-api";
 import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen, storyI18n } from "../app";
@@ -252,5 +252,20 @@ export const ChannelThreadsPopover: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID
     );
     await userEvent.click(threads as HTMLElement);
     await expect(await page().findByRole("dialog", { name: "Threads in #eng" }, { timeout: 5000 })).toBeVisible();
+  },
+});
+
+export const SideThreadMenu: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
+  prepare: async (api) => {
+    await api.chat.post(ORG_ID, ENG_ID, { threadId: "m-1", body: "Checking now.", openThread: true });
+    await api.threads.update(ORG_ID, "m-1", { title: "Login after deployment" });
+  },
+  play: async () => {
+    if (window.matchMedia(PHONE_QUERY).matches) return;
+    const section = await page().findByRole("region", { name: "Threads" }, { timeout: 5000 });
+    const row = await within(section).findByRole("button", { name: /Login after deployment/ });
+    const bounds = row.getBoundingClientRect();
+    fireEvent.contextMenu(row, { clientX: bounds.left + 60, clientY: bounds.bottom });
+    await expect(await page().findByRole("menuitem", { name: "Close" })).toBeVisible();
   },
 });

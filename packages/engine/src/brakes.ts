@@ -25,6 +25,7 @@ import { insertMessage, type Message, messageView } from "./messages";
 import { requireActiveMembership } from "./organizations";
 import { enqueue } from "./outbox";
 import { personLocale } from "./requester";
+import { routineBriefOf } from "./routine-brief";
 import { ACTIVE_RUN_STATUSES } from "./run-inbox";
 import { deliverNoticeToRun } from "./run-resume";
 import { type AgentRun, replyThreadOf } from "./runs";
@@ -448,8 +449,9 @@ const ITEM_PATH = /\/[^/]*\d[^/]*(?:\/|$)/;
 /**
  * The item a message is about, as a stable fingerprint: its first link to one item (an issue's or an error's page,
  * without the query), else its first line with numbers, ids and hashes taken out. `alert`: it reports one item (that
- * link, or a failure line), the only kind duplicates and repeats are counted for (§4, §6); a hand-off, a question or a
- * recurring report with a dashboard's link is not one. Null when there is nothing to key on.
+ * link, or a failure line), the only kind duplicates and repeats are counted for (§4, §6); a question or a recurring
+ * report with a dashboard's link is not one, nor is what an agent hands on, whatever its words (`isHandOff`). Null
+ * when there is nothing to key on.
  */
 export function signatureOf(body: string): { key: string; title: string; alert: boolean } | null {
   const text = body.replace(/```[\s\S]*?```/g, " ");
@@ -544,11 +546,30 @@ export async function triageItem(judge: Judge, input: { orgId: string; agentId: 
 type Triage = Awaited<ReturnType<typeof triageItem>>;
 
 /**
+ * Work one agent passes to another from a run of its own (`tell_agent`, a mention), whatever it links or says: never a
+ * report of an item, so it neither links nor counts as a try at one (§4, §6). What a routine says is a report, since it
+ * fires again by itself: from its background run, in a post of its own (`hand_off`), or from the run its report wakes
+ * its agent with (`routine_handoff`). So is an agent's message with no run behind it. A run its own follow-up woke
+ * hands on as any other: coming back to pass work on is what a follow-up is for (§7's caps and the budget bound it).
+ */
+async function isHandOff(db: Executor, message: Message): Promise<boolean> {
+  if (message.authorType !== "agent" || !message.agentRunId) return false;
+  const [run] = await db
+    .select({ background: agentRuns.background, meta: messages.meta })
+    .from(agentRuns)
+    .innerJoin(messages, and(eq(messages.orgId, agentRuns.orgId), eq(messages.id, agentRuns.triggerMessageId)))
+    .where(and(eq(agentRuns.orgId, message.orgId), eq(agentRuns.id, message.agentRunId)));
+  if (!run || run.background || routineBriefOf(run.meta)) return false;
+  return (run.meta.notice as { kind?: unknown } | undefined)?.kind !== "routine_handoff";
+}
+
+/**
  * The brakes on agents' wakes from a message nobody asked for directly (its chain roots in a routine, a webhook or an
  * agent's own work): per agent, open work on the same item takes it (`linked`, a note to that run), an item it already
  * tried `LOOP_MAX` times in a day stops (`loop`, one summary to a person), noise waits for the digest (`digest`), and
  * an agent at its cap of unrequested runs, or (for a routine's or a webhook's item) whose computer has turns waiting for
- * room, looks again later (`later`). `triage: false`: work an agent handed on on purpose (`tell_agent`), never noise.
+ * room, looks again later (`later`). What an agent hands on from its own run (`isHandOff`) never links nor stops: only
+ * noise and the caps hold it. `triage: false`: work an agent handed on on purpose (`tell_agent`), never noise.
  * Returns the agents to wake now; every outcome is recorded (`autonomy_signals`).
  */
 export async function brakeWakes(
@@ -562,7 +583,9 @@ export async function brakeWakes(
   const { db } = deps;
   const root = await messageRoot(db, message.orgId, message.id);
   if (root.kind === "person") return { wake: agentIds, held };
-  const sig = signatureOf(message.body);
+  const said = signatureOf(message.body);
+  const handOff = said?.alert ? await isHandOff(db, message) : false;
+  const sig = said && handOff ? { ...said, alert: false } : said;
   const principal = sig?.alert ? await messagePrincipal(db, message.orgId, message.id) : null;
   let triage: Triage | null = null;
   // A full computer defers new work that a routine or a webhook started; agents' own chains already wait in calm
@@ -621,7 +644,8 @@ async function brakeOne(
         orgId,
         agentId,
         kind,
-        signature: sig?.key ?? null,
+        // A wake that is no alert is no try at an item: an alert about the same one never counts it.
+        signature: kind === "wake" && !sig?.alert ? null : (sig?.key ?? null),
         title: sig?.title ?? cutText(unmention(message.body), 200),
         channelId: at.channelId,
         messageId: message.id,
@@ -766,7 +790,7 @@ export const UNREQUESTED_OPEN_PER_SLOT = 5;
  * Whether an agent already has as many unrequested runs going as its settings allow. The cap bounds runs at work
  * (queued or running): one parked on a person, an approval, its plan or its computer doesn't block the next item. Parked
  * ones still count toward a looser ceiling (`UNREQUESTED_OPEN_PER_SLOT`), so a burst of distinct items can't open a card
- * for a person each. Separate items each root their own stretch, so the stretch limits don't bound this.
+ * for a person each.
  */
 async function unrequestedAtCap(db: Executor, orgId: string, agentId: string) {
   const [agent] = await db

@@ -114,7 +114,8 @@ describe("live work on the call's stage", () => {
     await click(within(work).getByRole("button", { name: "Seguir Ada" }));
     expect(within(work).getByTestId("editor").dataset.following).toBe(ADA_ID);
     await click(within(work).getByRole("button", { name: "Abrir o arquivo" }));
-    expect(document.querySelector(".lf-sheet")).not.toBeNull();
+    // This fork docks the file beside the conversation on a wide window (`FilePanel`).
+    expect(document.querySelector("aside.lf-side")).not.toBeNull();
   });
 
   test("no work: the tiles' grid as before", async () => {

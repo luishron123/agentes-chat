@@ -6,13 +6,9 @@
  */
 import type {
   ApiClient,
-  CallAudioProvider,
-  CallAudioSettings,
-  CallAudioSupport,
-  CallJoinRoom,
+  CallJoin,
   CallRecapCard,
   CallRecordingView,
-  CallSpeechSpeed,
   CallsApi,
   CallTranscriptItem,
   CallView,
@@ -84,15 +80,11 @@ export interface FakeRoom {
 }
 
 export interface FakeVoiceCalls {
-  support?: CallAudioSupport;
-  settings?: CallAudioSettings;
-  agentVoice?: CallAudioProvider;
   available: boolean;
   room?: FakeRoom;
   live: CallView[];
   voices: CallVoiceOption[];
   transcripts: Record<string, CallTranscriptItem[]>;
-  saveState?: Awaited<ReturnType<CallsApi["saveStatus"]>>;
   /** Recaps by call id: Make tasks numbers their items. */
   recaps: Record<string, CallRecapCard>;
   /**
@@ -103,8 +95,6 @@ export interface FakeVoiceCalls {
   /** Whether the server records calls (`GET …/calls/available`'s `recording`); true unless a test turns it off. */
   recordable?: boolean;
 }
-
-export const FAKE_MEDIA_URL = "wss://media.example.com";
 
 export const fakeVoiceCalls = (patch: Partial<FakeVoiceCalls> = {}): FakeVoiceCalls => ({
   available: true,
@@ -125,9 +115,9 @@ export function createFakeCalls(
   record: (method: string, ...args: unknown[]) => void,
 ): CallsApi {
   const calls = () => (state.voiceCalls ??= fakeVoiceCalls({ available: false }));
-  const join = (callId: string): CallJoinRoom => ({
-    url: FAKE_MEDIA_URL,
-    token: `fake:${callId}`,
+  const join = (): CallJoin => ({
+    kind: "sfu",
+    iceServers: [{ urls: "stun:stun.example.com:3478" }],
     expiresAt: new Date(Date.now() + 600_000).toISOString(),
   });
   const find = (callId: string) => {
@@ -144,59 +134,8 @@ export function createFakeCalls(
   const client: CallsApi = {
     available: async () => ({
       available: calls().available,
-      audio: calls().support,
       recording: calls().available && calls().recordable !== false,
     }),
-    audioSettings: async () =>
-      calls().settings ?? {
-        mode: "standard",
-        speed: 1,
-        revision: null,
-        configured: [],
-        agents: [],
-        voices: { openai: "marin", gemini: "Kore" },
-      },
-    editAudio: async (org, change) => {
-      const next = structuredClone(await client.audioSettings(org));
-      if (change.revision !== next.revision) throw new ApiError(409, "call_audio_stale", "changed");
-      next.revision = crypto.randomUUID();
-      if (change.action === "key" || change.action === "remove") {
-        record("calls.audioKey", change.action, change.provider);
-        const p = change.provider;
-        next.configured = next.configured.filter((item) => item !== p);
-        if (change.action === "key") next.configured.push(p);
-        if (next.mode === p) next.mode = "standard";
-        for (const agent of next.agents) if (agent.mode === p) agent.mode = "standard";
-      } else if (change.action === "default") {
-        record("calls.audioMode", change.mode, change.voice);
-        next.mode = change.mode;
-        if (change.speed !== undefined) next.speed = change.speed;
-        if (change.voice && change.mode !== "standard") next.voices[change.mode] = change.voice;
-      } else {
-        record("calls.agentAudio", change.agentId, change.mode, change.voice);
-        const prior = next.agents.find((a) => a.agentId === change.agentId);
-        const speed = change.speed === undefined ? prior?.speed : (change.speed ?? undefined);
-        next.agents = next.agents.filter((a) => a.agentId !== change.agentId);
-        if (change.mode || speed)
-          next.agents.push({
-            agentId: change.agentId,
-            mode: change.mode,
-            speed,
-            voices:
-              change.voice === undefined && prior?.mode === change.mode
-                ? prior.voices
-                : change.voice && change.mode
-                  ? { [change.mode]: change.voice }
-                  : {},
-          });
-      }
-      calls().settings = next;
-      return next;
-    },
-    audioVoices: async () => {
-      record("calls.audioVoices");
-      return [{ id: "abc01234567890ABCxyz", name: "Soft" }];
-    },
     live: async () => calls().live.filter((c) => c.state === "live"),
     presence: async () =>
       calls()
@@ -226,13 +165,13 @@ export function createFakeCalls(
       }
       const people = call.participants.filter((p) => !(p.kind === "person" && p.id === me()));
       call = set(call, { participants: [...people, { kind: "person", id: me(), state: "in", voice: null }] });
-      return { call, join: join(call.id) };
+      return { call, join: join() };
     },
     token: async (_orgId, callId) => {
       record("calls.token", callId);
       find(callId);
       if (calls().room?.down) throw new ApiError(503, "call.service_down", "Calls aren't answering");
-      return join(callId);
+      return join();
     },
     media: async (_orgId, callId, request) => {
       record("calls.media", callId, request.op);
@@ -241,14 +180,7 @@ export function createFakeCalls(
     leave: async (_orgId, callId) => {
       record("calls.leave", callId);
       const call = find(callId);
-      const participants = call.participants.filter((p) => !(p.kind === "person" && p.id === me()));
-      const ongoing = participants.some((p) => p.kind === "person" && (p.state === "in" || p.state === "joining"));
-      set(
-        call,
-        ongoing
-          ? { participants }
-          : { participants, state: "ended", endReason: "empty", endedAt: new Date().toISOString() },
-      );
+      set(call, { participants: call.participants.filter((p) => !(p.kind === "person" && p.id === me())) });
     },
     decline: async (_orgId, callId) => void record("calls.decline", callId),
     activity: async (_orgId, callId) => void record("calls.activity", callId),
@@ -271,11 +203,6 @@ export function createFakeCalls(
       const call = find(callId);
       return set(call, { participants: call.participants.filter((p) => !(p.kind === "agent" && p.id === agentId)) });
     },
-    setSpeechSpeed: async (_orgId, callId, agentId, speed, revision) => {
-      record("calls.setSpeechSpeed", callId, agentId, speed, revision);
-      const apply = fakeSpeedChanges.get(client);
-      if (!apply?.(callId, agentId, speed, revision)) throw new ApiError(409, "call.speed_changed", "changed");
-    },
     quietAgent: async (_orgId, callId, agentId, quiet) => {
       record("calls.quietAgent", callId, agentId, quiet);
       return find(callId);
@@ -290,15 +217,6 @@ export function createFakeCalls(
       return find(callId);
     },
     transcript: async (_orgId, callId) => ({ items: calls().transcripts[callId] ?? [] }),
-    saveStatus: async (_orgId, callId) => {
-      record("calls.saveStatus", callId);
-      return calls().saveState ?? { state: "ready" };
-    },
-    save: async (_orgId, callId) => {
-      record("calls.save", callId);
-      calls().saveState = { state: "queued" };
-      return { state: "queued" };
-    },
     makeTasks: async (_orgId, callId) => {
       record("calls.makeTasks", callId);
       const card = calls().recaps[callId];
@@ -350,11 +268,6 @@ export function createFakeCalls(
   return client;
 }
 
-const fakeSpeedChanges = new WeakMap<
-  CallsApi,
-  (id: string, agent: string, speed: CallSpeechSpeed, revision: string) => boolean
->();
-
 const fakeRooms = new WeakMap<CallsApi, { calls: () => FakeVoiceCalls; me: () => string }>();
 
 /** What each test's media did on this device: who it turned down ("Mute for me"). */
@@ -368,26 +281,16 @@ export const fakeMediaRooms: CallMediaHandlers[] = [];
  * dressed by `voiceCalls.room`; nothing is sent anywhere.
  */
 export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
-  return async (join, { on }) => {
+  return async (_join, { on, callId }) => {
     const fake = fakeRooms.get(api.calls);
     const calls = fake?.calls();
-    const call = await api.calls.get("", join.kind === "sfu" ? "" : join.token.replace(/^fake:/, ""));
+    const call = await api.calls.get("", callId);
     const room = calls?.room ?? {};
     if (room.fail) throw new CallMediaError(room.fail);
     if (room.hang) return new Promise<never>(() => {});
     fakeMediaRooms.push(on);
     let speaking = room.speaking ?? [];
     let hands = { ...room.hands };
-    let following = false;
-    let sharing: boolean | undefined;
-    const speeds = new Map<string, NonNullable<CallMember["speechSpeed"]>>();
-    if (calls?.support?.speechSpeed) {
-      for (const p of call.participants) {
-        if (p.kind !== "agent" || p.state !== "in") continue;
-        const saved = calls.settings?.agents.find((a) => a.agentId === p.id)?.speed ?? calls.settings?.speed ?? 1;
-        speeds.set(p.id, { value: saved, saved, revision: crypto.randomUUID() });
-      }
-    }
     const members = (): CallMember[] =>
       call.participants
         .filter((p) => p.state === "in")
@@ -401,24 +304,13 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
             micOn: !room.micOff?.includes(identity),
             cameraOn:
               p.kind === "agent" ? !room.cameraOff?.includes(identity) : (room.camera?.includes(identity) ?? false),
-            speechSpeed: p.kind === "agent" ? speeds.get(p.id) : undefined,
-            audioProvider: p.kind === "agent" ? calls?.agentVoice : undefined,
-            screenOn: (p.id === fake?.me() ? sharing : undefined) ?? room.screens?.includes(identity) ?? false,
-            followingScreen: p.id === fake?.me() && following,
+            screenOn: room.screens?.includes(identity) ?? false,
             activity: p.kind === "agent" ? (room.activity?.[identity] ?? "listening") : null,
             voice: p.kind === "agent" ? (room.capped ? "capped" : "on") : null,
             hand: hands[identity] ?? null,
             quiet: room.quiet?.includes(identity) ?? false,
           };
         });
-    const applySpeed = (id: string, agent: string, speed: CallSpeechSpeed, revision: string) => {
-      const target = speeds.get(agent);
-      if (!target || id !== call.id || target.revision !== revision) return false;
-      speeds.set(agent, { ...target, value: speed, revision: crypto.randomUUID() });
-      on.members(members());
-      return true;
-    };
-    fakeSpeedChanges.set(api.calls, applySpeed);
     queueMicrotask(() => {
       on.members(members());
       for (const caption of room.captions ?? []) on.caption(caption);
@@ -464,15 +356,7 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
       setCamera: async (next) => {
         if (next && room.backgroundFails && savedBackground().kind !== "off") on.backgroundFailed();
       },
-      setScreen: async (next) => {
-        sharing = next;
-        following = false;
-        on.members(members());
-      },
-      setScreenFollow: async (enabled) => {
-        following = enabled;
-        on.members(members());
-      },
+      setScreen: async () => {},
       setBackground: async (b) => {
         if (room.backgroundFails && b.kind !== "off") throw new Error("not supported");
         room.backgrounds = [...(room.backgrounds ?? []), b.id];
@@ -507,9 +391,7 @@ export function fakeCallMedia(api: ApiClient): ConnectCallMedia {
         else delete hands[mine];
         on.members(members());
       },
-      disconnect: () => {
-        if (fakeSpeedChanges.get(api.calls) === applySpeed) fakeSpeedChanges.delete(api.calls);
-      },
+      disconnect: () => {},
     };
   };
 }

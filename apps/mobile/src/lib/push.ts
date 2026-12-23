@@ -210,8 +210,6 @@ async function register({ ask, locale, token: given }: Registration): Promise<bo
   const key = registrationKey(
     device,
     places.map((p) => [p, accountsSharing(p)] as const),
-    // Re-register this exact token after an upgrade. A session cannot identify another phone's token.
-    Constants.expoConfig?.version,
   );
   const kept = readValueSync(PUSH_REGISTERED);
   if (!ask && !registrationDue(kept, key, Date.now()) && (await readValue(STORED.pushToken)) === token) return true;

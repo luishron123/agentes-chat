@@ -467,9 +467,7 @@ for (const kind of Object.keys(drivers) as (keyof typeof drivers)[]) {
       platform: "linux-x64",
       own: async () => null,
       inUse: (c) => c === kind,
-      onChange: (c) => {
-        if (c === kind) pool.retire(kind);
-      },
+      onChange: () => pool.retire(kind),
       onFetch: () => {},
       fetch: (async () => new Response(bytes)) as unknown as typeof fetch,
     });

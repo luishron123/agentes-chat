@@ -246,7 +246,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   const toggle = branch.locator(".chat-branch__toggle");
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await branch.locator(`.chat-branch__items a[href$="/dm/agent/${ids.ninaId}"]`).click();
-  await message(ids.delegation.threadId).waitFor();
+  await message(ids.dmLast).waitFor();
   assert.equal(await body.inputValue(), "");
   await sidebar(b).click();
   await message(b.marker).waitFor();
@@ -325,7 +325,7 @@ export async function namedChats({ page, ids, here, shot, report, touch, frame, 
   // Normal channel subscriptions revalidate once on return. No second full page per visit.
   assert.ok(pageReads <= measured.length, "More than one full page read per switch");
   if (engine !== "chrome") return;
-  // A direct link to a nested delivery must stay in its named conversation across reloads.
+  // A direct link to an answer must stay in its named conversation across reloads.
   const text = message(a.delivery)
     .getByText(/A sala comporta seis/)
     .first();

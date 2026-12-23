@@ -1,7 +1,6 @@
 import {
   type CallWork,
   useAgents,
-  useCallAudioSupport,
   useChannelCall,
   useChannelMembers,
   useChannels,
@@ -30,22 +29,10 @@ import {
   MediaRowButton,
   PixelSpinner,
   ScrollArea,
-  SettingNote,
-  Switch,
   useNow,
 } from "@agenteschat/ui";
 import { matchesWords } from "@agenteschat/ui/search";
-import {
-  type CSSProperties,
-  lazy,
-  type ReactNode,
-  Suspense,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, lazy, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar, AgentAvatar, PersonAvatar } from "@/components/AgentAvatar";
 import { LoadingList } from "@/components/Loading";
@@ -55,7 +42,6 @@ import { RecordingMark as VoiceBars } from "@/components/WorkingLine";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useToast } from "@/lib/toast";
 import { useCallState, useCalls } from "./CallProvider";
-import { CallSpeed } from "./CallSpeed";
 import { CallTile, useCallName } from "./CallTile";
 import { CameraPanel } from "./CameraPanel";
 import { useOpenConversation } from "./conversation";
@@ -619,9 +605,6 @@ export function CallStage({
   const { org } = useOrg();
   const work = useStageWork(useStageLinger(useChannelCall(org.id, channelId)));
   const screen = useSharedScreen(channelId);
-  const connectedHere = useCallState(
-    (s) => s.orgId === org.id && s.channelId === channelId && s.status === "connected",
-  );
   return (
     <section className="call-stage" aria-label={t("call.stage")} data-work={work ? "" : undefined}>
       <CallDrop />
@@ -637,70 +620,8 @@ export function CallStage({
           <CallGrid channelId={channelId} onMore={onMore} plain={!controls} />
         )}
       </div>
-      {controls && connectedHere && <AudioNotice />}
       <CallCaptions />
       {controls && <CallControls />}
     </section>
-  );
-}
-
-/** Publication-bound screen consent and the voice providers of agents actually present. */
-function AudioNotice() {
-  const { t } = useTranslation();
-  const { me, org } = useOrg();
-  const calls = useCalls();
-  const support = useCallAudioSupport(org.id);
-  const callId = useCallState((s) => s.callId);
-  const callOrg = useCallState((s) => s.orgId);
-  const members = useCallState((s) => s.members);
-  const toast = useToast();
-  const switchId = useId();
-  const [saving, setSaving] = useState(false);
-  if (!support || !calls) return null;
-  const agents = members.filter((m) => m.kind === "agent");
-  const mine = members.find((m) => m.kind === "person" && m.id === me.user.id);
-  const following = !!mine?.followingScreen;
-  const sharing = mine?.screenOn && (following || agents.length > 0);
-  const external = agents.filter((m) => !m.quiet && m.voice !== "capped").map((m) => m.audioProvider);
-  const names = [external.includes("gemini") ? "Google" : null, external.includes("openai") ? "OpenAI" : null].filter(
-    Boolean,
-  );
-  const reads = external.includes("elevenlabs");
-  const speed = callOrg === org.id && support.speechSpeed && agents.some((a) => a.speechSpeed && a.voice !== "capped");
-  if (!sharing && !names.length && !reads && !speed) return null;
-  return (
-    <div className="call-audio-notice">
-      {speed && callId && <CallSpeed key={callId} agents={agents} callId={callId} orgId={org.id} />}
-      {(names.length > 0 || reads) && (
-        <SettingNote icon="info" live>
-          {[
-            names.length ? t("callAudio.liveNotice", { name: names.join(", ") }) : "",
-            reads ? t("callAudio.readNotice") : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        </SettingNote>
-      )}
-      {sharing && (
-        <label className="call-audio-notice__follow" htmlFor={switchId}>
-          <Switch
-            id={switchId}
-            checked={following}
-            disabled={saving}
-            aria-label={t("callAudio.watch")}
-            onCheckedChange={(enable) => {
-              setSaving(true);
-              void calls
-                .setScreenFollow(enable)
-                .catch(() => toast.show(t("callAudio.watchError"), "error"))
-                .finally(() => setSaving(false));
-            }}
-          />
-          <span>
-            <strong>{t("callAudio.watch")}</strong> {t(following ? "callAudio.watching" : "callAudio.once")}
-          </span>
-        </label>
-      )}
-    </div>
   );
 }

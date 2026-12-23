@@ -4,16 +4,10 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import { cleanup } from "@testing-library/react";
-import { systemOfParam } from "@/components/install/system";
 import { createFakeApi, fakeMachinesOf, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
-
-test("the download address accepts only a supported system name", () => {
-  for (const system of ["mac", "windows", "linux"] as const) expect(systemOfParam(system)).toBe(system);
-  for (const other of [undefined, null, "android", "MAC", ["mac"], false]) expect(systemOfParam(other)).toBeUndefined();
-});
 
 /** `/download` signed out, with the newest build on the fake server for every system. */
 async function open(path: string) {

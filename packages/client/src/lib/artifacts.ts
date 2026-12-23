@@ -1,4 +1,4 @@
-import type { ArtifactContent, ArtifactKind, ArtifactRef, Message } from "../api/types";
+import type { ArtifactContent, ArtifactKind, ArtifactRef } from "../api/types";
 import { isLiveFileKind } from "../live/types";
 import { mediaKindOfArtifact, mediaKindOfType } from "./files";
 
@@ -99,10 +99,7 @@ export function artifactRefs(meta: Record<string, unknown> | undefined): Artifac
 export function talkFileOf(
   refs: ArtifactRef[],
   artifactOf: (id: string) => Parameters<typeof mediaKindOfArtifact>[0],
-  message?: Pick<Message, "author" | "meta">,
 ): string | null {
-  // Explicit /thread keeps its own replies, even before an agent has posted the first one.
-  if (message?.author.type === "person" && message.meta?.askThread === true) return null;
   const [one, ...rest] = refs;
   if (!one || rest.length > 0 || one.deleted) return null;
   return (mediaKindOfType(one.contentType) ?? mediaKindOfArtifact(artifactOf(one.id))) ? one.id : null;

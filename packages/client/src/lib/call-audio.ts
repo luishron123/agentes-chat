@@ -96,13 +96,13 @@ export function rttOfStats(stats: Iterable<Record<string, unknown>>): number | n
 }
 
 /**
- * Prefer one channel with echo cancellation. Automatic gain can turn a quiet room into a loud interruption.
- * The selected noise mode controls the other filters independently.
+ * The microphone's processing asked of the browser: echo cancellation and gain always (a web view need not turn them
+ * on by itself), noise suppression and voice isolation (filtering out other people in the room, where the system has
+ * it) unless the person turned suppression off.
  */
 export const micConstraints = (noise: NoiseSuppression) => ({
   echoCancellation: true,
-  autoGainControl: false,
-  channelCount: 1,
+  autoGainControl: true,
   noiseSuppression: noise !== "off",
   voiceIsolation: noise !== "off",
 });

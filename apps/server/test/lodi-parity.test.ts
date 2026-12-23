@@ -36,14 +36,10 @@ const INSTALL = "install-level settings of the server (self-hosted), not a works
 const OWN_WORDS = "the person's own words in the chat: Lodi speaks as itself, never as the person";
 
 const LODI_APP_ONLY: Record<string, string> = {
-  "PUT /call-audio": "Only a workspace administrator in the app can supply keys or authorize paid call audio.",
-  "POST /call-audio/voices": "Only a person can request the external voice library with the workspace key.",
-  "POST /calls/:callId/save": "Only a person who joined may save a private copy of the call notes.",
   "POST /agent-conversations": "Only the person starts a separate private chat in the conversation picker.",
   "PATCH /agent-conversations/:channelId": "Only the person renames, archives, trashes or restores a private chat.",
   "POST /agent-conversations/empty-trash":
     "Only the owner confirms permanent removal of the listed private chats in the app.",
-  "POST /agents/:agentId/brain/models": "User-initiated refresh of the current credential’s model picker.",
   "PUT /captcha": WORKSPACE_SWITCH,
   "POST /captcha/:attemptId/cancel": WORKSPACE_SWITCH,
   "POST /api/app/account/email": PROVES_WHO,
@@ -221,7 +217,6 @@ const LODI_APP_ONLY: Record<string, string> = {
   "POST /calls/:callId/people": AT_THE_SCREEN,
   "DELETE /calls/:callId/agents/:agentId": AT_THE_SCREEN,
   "POST /calls/:callId/agents/:agentId/quiet": AT_THE_SCREEN,
-  "POST /calls/:callId/agents/:agentId/speed": AT_THE_SCREEN,
   "DELETE /calls/:callId/people/:userId": AT_THE_SCREEN,
   "POST /calls/:callId/people/:userId/mute": AT_THE_SCREEN,
   "POST /calls/:callId/recordings": AT_THE_SCREEN,
@@ -238,7 +233,6 @@ const LODI_APP_ONLY: Record<string, string> = {
   "PUT /me/avatar": UPLOAD,
   "DELETE /me/avatar": SCREEN_STATE,
   "PUT /me/chat": SCREEN_STATE,
-  "PUT /me/extensions": SCREEN_STATE, // Only the member can install or change their private shortcuts.
   "PUT /me/issues-view": SCREEN_STATE,
   "PUT /me/right-hand-place": SCREEN_STATE,
   "PATCH /me/sidebar": SCREEN_STATE,

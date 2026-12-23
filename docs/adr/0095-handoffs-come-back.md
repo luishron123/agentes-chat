@@ -244,22 +244,6 @@ the deeper ones (lead to helper) nowhere, each opening only its own exchange.
 - **The right hand's prompt** says to hand work for an agent that leads others to that agent once and let it bring in
   its team, never to hand work to its helpers itself.
 
-### Concurrent hand-offs and reports (2026-12-13)
-
-Agents share a private conversation for many requests. Matching the person alone cannot establish that a new
-question belongs to the current request. The sender's channel and thread must match too. Two copies of
-already posted mentions by the same agent for the same person can still share one open note on the same
-main timeline (ADR 0032). That exception excludes threaded messages, background runs and delegated work.
-
-A delivery locks the sending turn first and the recipient second, within that transaction. This also covers two
-calls made at once on separate servers. The same words for two helpers give one work and one heads-up. For one
-recipient, the open work of peers on the same request and other branches of a common lead counts too. Questions
-are still allowed. Checks of audience, allowed contacts, authority and channel access continue to apply.
-
-A thread keeps the hand-offs on its root, including live updates received before the first reply or during a read.
-The copy of a helper's report for the person stays at its message id so a direct link can open it. Opening a
-nested exchange requires access to the conversation that received it and gives access only to that exchange.
-
 ## Addendum (2026-12-15): a hand-off stays where the person asked
 
 In use, "one subject, one thread" sent the person's conversation into threads: the agent they talked to in a DM

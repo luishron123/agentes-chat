@@ -6,7 +6,7 @@ import type {
   BetaTextBlockParam,
   BetaTool,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { effortWithin, listedEffort, MODEL_CATALOG, requestEffortInfo } from "./catalog";
+import { effortWithin, listedEffort, MODEL_CATALOG } from "./catalog";
 import {
   type ContentBlock,
   deniedError,
@@ -133,13 +133,12 @@ export function createAnthropicProvider(
       // while the model thinks, so that answer goes without thinking, or unforced on a model that always thinks.
       const thinkingOff = (request.effort === "none" || forced) && info?.leastThinking === "off";
       const asked = thinkingOff && compat ? undefined : request.effort === "none" ? "low" : request.effort;
-      const level =
+      const effort =
         compat?.efforts && asked
           ? listedEffort(asked, compat.efforts)
           : compat && asked === "medium"
             ? "high"
-            : effortWithin(asked, compat ? info : requestEffortInfo(request));
-      const effort = level === "persistent" || level === "ultra" || level === "minimal" ? undefined : level;
+            : effortWithin(asked, info);
       const partial: PartialUsage = {
         inputTokens: null,
         cacheReadTokens: 0,

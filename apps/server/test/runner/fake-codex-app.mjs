@@ -178,14 +178,6 @@ function appServer() {
       case "model/list":
         if (!process.env.FAKE_CODEX_MODELS)
           return send({ id, error: { code: -32601, message: `unknown method ${method}` } });
-        if (process.env.FAKE_CODEX_MODELS === "pages") {
-          if (params.cursor === "more")
-            return ok({
-              data: [{ id: "gpt-future", supportedReasoningEfforts: [{ reasoningEffort: "persistent" }] }],
-              nextCursor: "more",
-            });
-          return ok({ data: [{ id: "gpt-simple", supportedReasoningEfforts: [] }], nextCursor: "more" });
-        }
         return ok({
           data: [
             { id: "gpt-9-nova", model: "gpt-9-nova", displayName: "GPT-9 Nova", hidden: false, isDefault: true },

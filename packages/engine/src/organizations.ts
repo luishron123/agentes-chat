@@ -924,7 +924,7 @@ export async function setAgentStyle(db: Database, userId: string, orgId: string,
 export async function setChatPrefs(db: Database, userId: string, orgId: string, patch: ChatPrefs, pubsub?: PubSub) {
   await requirePermission(db, userId, orgId, "read");
   // A conversation's own background changes one at a time (`setConversationWallpaper`): the map is never replaced.
-  const { wallpapers: _one, extensions: _extensions, ...known } = chatPrefsOf(patch);
+  const { wallpapers: _one, ...known } = chatPrefsOf(patch);
   assertOwnWallpaper(known.wallpaper, userId);
   const prefs = (await saveChatPrefs(db, orgId, userId, known)) ?? {};
   // My other devices take it at once (`chat.prefs` on my topic).

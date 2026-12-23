@@ -69,11 +69,6 @@ export async function serve(kind) {
         else result();
         break;
       case "session/prompt":
-        if (text.includes("MOCKSILENTREPORT")) {
-          say("NO_REPLY");
-          end(id);
-          break;
-        }
         if (text.includes("DENIED_NATIVE")) {
           const toolCall = {
             toolCallId: "native-1",

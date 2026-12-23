@@ -80,7 +80,7 @@ export interface OpenTalk {
  */
 export function messageTalkFile(qc: QueryClient, orgId: string, m: Message): string | null {
   if (m.threadId || m.local) return null;
-  return talkFileOf(artifactRefs(m.meta), (id) => qc.getQueryData<Artifact>(keys.artifact(orgId, id)), m);
+  return talkFileOf(artifactRefs(m.meta), (id) => qc.getQueryData<Artifact>(keys.artifact(orgId, id)));
 }
 
 /** Pushes a file's conversation by the file's id, made on first use: `useOpenFileTalk` with no file screen under it. */

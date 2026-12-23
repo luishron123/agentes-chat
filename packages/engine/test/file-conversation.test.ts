@@ -612,26 +612,6 @@ describe("a message of one picture, video, PDF or page talks in its comments (AD
     expect((await runsIn(f.general.id)).length).toBe(0);
   });
 
-  test("/thread with a picture keeps the first reply and the agent in the requested thread", async () => {
-    f = await setup({ reply: () => ({ chunks: ["Pronto."] }) });
-    const deps = { db: f.db, pubsub: f.pubsub };
-    const picture = await upload("capa.png", PNG);
-    const ask = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
-      body: "/thread @dev revise a capa",
-      attachments: [picture.id],
-    });
-    expect(await metaOf(ask.id)).toMatchObject({ askThread: true });
-    expect((await runsIn(f.general.id))[0]).toMatchObject({ replyInThread: true, threadRootId: ask.id });
-    const first = await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
-      body: "Mantenha a cor.",
-      threadId: ask.id,
-    });
-    expect([first.channelId, first.threadId]).toEqual([f.general.id, ask.id]);
-    await drainOutbox(f.db, f.handlers);
-    const agent = (await repliesIn(f.general.id)).filter((m) => m.authorType === "agent");
-    expect(agent.map((m) => m.threadId)).toEqual([ask.id]);
-  });
-
   test("two files, another kind of file, or a thread already under it: the reply stays in the message's thread", async () => {
     f = await setup();
     const deps = { db: f.db, pubsub: f.pubsub };

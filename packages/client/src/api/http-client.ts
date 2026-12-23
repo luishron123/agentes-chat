@@ -1,4 +1,3 @@
-import type { ExtensionEdit, ExtensionShelf, ModuleReport } from "@agenteschat/extensions";
 import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
 import { createCallsApi } from "../calls/api";
 import { createCodeApi } from "../code/api";
@@ -921,10 +920,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       setAgentStyle: async (orgId, style) =>
         (await request<{ style: AgentStyle }>(`${org(orgId)}/me/agent-style`, { method: "PUT", json: { style } }))
           .style,
-      extensions: (orgId) => request<ExtensionShelf>(`${org(orgId)}/me/extensions`),
-      editExtensions: (orgId, edit: ExtensionEdit) =>
-        request<ExtensionShelf>(`${org(orgId)}/me/extensions`, { method: "PUT", json: edit }),
-      extensionModules: (orgId) => request<ModuleReport>(`${org(orgId)}/me/extensions/modules`),
       setChatPrefs: (orgId, patch) => request<ChatPrefs>(`${org(orgId)}/me/chat`, { method: "PUT", json: patch }),
       setConversationWallpaper: (orgId, channelId, wallpaper) =>
         request<ChatPrefs>(
@@ -1227,8 +1222,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         ).channels,
       brain: (orgId, agentId, scope) =>
         request<AgentBrain>(`${org(orgId)}/agents/${enc(agentId)}/brain${scope ? `?scope=${scope}` : ""}`),
-      refreshModels: (orgId, agentId) =>
-        request<AgentBrain>(`${org(orgId)}/agents/${enc(agentId)}/brain/models`, { method: "POST" }),
       setBrain: (orgId, agentId, input) =>
         request<AgentBrain>(`${org(orgId)}/agents/${enc(agentId)}/brain`, { method: "PUT", json: input }),
       brainMachines: async (orgId) =>
@@ -2003,7 +1996,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         return `${base}${org(orgId)}/artifacts/${enc(id)}/file${qs ? `?${qs}` : ""}`;
       },
       thumbUrl: (orgId, id, { version, width }) =>
-        `${base}${org(orgId)}/artifacts/${enc(id)}/thumb?preview=2&version=${version}&w=${width}`,
+        `${base}${org(orgId)}/artifacts/${enc(id)}/thumb?version=${version}&w=${width}`,
       upload: (orgId, file, options = {}, upload) => {
         const form = new FormData();
         form.append("file", file, file.name);
@@ -2020,7 +2013,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         return files.upload<ArtifactDetail>(`${org(orgId)}/artifacts/${enc(id)}/files`, form);
       },
       fileBlob: (orgId, id, version) =>
-        files.blob(`${org(orgId)}/artifacts/${enc(id)}/file${version ? `?version=${version}&preview=2` : ""}`),
+        files.blob(`${org(orgId)}/artifacts/${enc(id)}/file${version ? `?version=${version}` : ""}`),
       create: (orgId, input) => request<ArtifactDetail>(`${org(orgId)}/artifacts`, { json: input }),
       update: (orgId, id, input) =>
         request<ArtifactDetail>(`${org(orgId)}/artifacts/${enc(id)}/versions`, { json: input }),

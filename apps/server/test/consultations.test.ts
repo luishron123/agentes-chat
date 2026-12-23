@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
 import { insertMessage, openAgentDm, traceHandOff } from "@agenteschat/engine";
-import { browser, createTestServer, joinByInvitation, seedOrg, signUp, type TestServer } from "./harness";
-import { seedDelegation } from "./shifts-seed";
+import { browser, createTestServer, seedOrg, signUp, type TestServer } from "./harness";
 
 let t: TestServer;
 beforeEach(async () => {
@@ -12,7 +11,7 @@ afterEach(() => t.close());
 
 type Opened = {
   consultation: { id: string; kind: string; consultedRunId: string | null; status: string; waiting: string | null };
-  messages: { id: string; body: string; channelId: string }[];
+  messages: { body: string; channelId: string }[];
 };
 
 test("an opened question: its part of the agents' DM, to whoever reads the conversation that asked", async () => {
@@ -213,157 +212,3 @@ test("a hand-off opens from the DM of the agent it was handed to, where it left 
     (await owner(`/api/app/organizations/${orgId}/channels/${devDm.channelId}/consultations/${row.id}`)).status,
   ).toBe(404);
 });
-
-for (const home of ["dm", "thread"] as const) {
-  test(`a two-level hand-off stays in its ${home} and only readers can open the exchange`, async () => {
-    const owner = browser(t);
-    await signUp(owner, "organizer@example.com");
-    const { orgId, agentId, channelId, credentialId } = await seedOrg(owner);
-    const prefix = `/api/app/organizations/${orgId}`;
-    const [user] = await t.db.select({ id: schema.users.id }).from(schema.users);
-    if (!user) throw new Error("Missing fixture reader");
-    const make = async (name: string) => {
-      const response = await owner(`${prefix}/agents`, {
-        json: { name, handle: name.toLowerCase(), credentialId, model: "claude-sonnet-5-5" },
-      });
-      return ((await response.json()) as { id: string }).id;
-    };
-    const { channelId: dm } = (await (await owner(`${prefix}/dms`, { json: { agentId } })).json()) as {
-      channelId: string;
-    };
-    const team = await seedDelegation(t, orgId, user.id, dm, agentId, await make("Otto"), await make("Clara"), home);
-    const member = await joinByInvitation(t, owner, orgId, "another@example.com");
-    const inbox = `${prefix}/channels/${dm}`;
-    const request = `${inbox}/messages${team.threadId ? `?threadId=${team.threadId}` : ""}`;
-    const response = await owner(request);
-    expect(response.status).toBe(200);
-    type Row = { id: string; threadId: string | null; handedWorks?: { handedBy: { consultationId: string } }[] };
-    const { messages } = (await response.json()) as { messages: Row[] };
-    const handOffs = (row: Row) => row.handedWorks?.map((w) => w.handedBy.consultationId) ?? [];
-    if (home === "thread") {
-      if (!team.threadId) throw new Error("Missing explicit thread");
-      expect(messages[0]?.id).toBe(team.threadId);
-      expect(messages.flatMap(handOffs)).toEqual([team.first, team.second]);
-      expect(messages.slice(1).some((m) => m.handedWorks?.length)).toBe(false);
-    } else {
-      expect(team.threadId).toBeNull();
-      expect(messages.filter((m) => m.handedWorks?.length).map(handOffs)).toEqual([[team.first], [team.second]]);
-    }
-    expect(messages.filter((m) => m.id === team.delivery).map((m) => m.threadId)).toEqual([team.threadId]);
-    expect((await member(request)).status).toBe(403);
-    for (const suffix of ["", "?whole=1"]) {
-      const talk = `/consultations/${team.second}${suffix}`;
-      const opened = await owner(inbox + talk);
-      expect(opened.status).toBe(200);
-      const data = (await opened.json()) as Opened;
-      expect(data.consultation.id).toBe(team.second);
-      expect(data.messages.map((m) => m.body)).toEqual([
-        "Confira a capacidade da sala.",
-        "A sala comporta seis pessoas.",
-      ]);
-      expect(data.messages.every((m) => m.channelId !== dm)).toBe(true);
-      expect((await member(inbox + talk)).status).toBe(403);
-      expect((await owner(`${prefix}/channels/${channelId}${talk}`)).status).toBe(404);
-    }
-    // The original the reader's copy points to may fall outside this window. A different post
-    // with the same words does not replace it or grant access to the missing message.
-    await t.db
-      .update(schema.messages)
-      .set({ meta: { handedReport: { fromMessageId: crypto.randomUUID() } } })
-      .where(eq(schema.messages.id, team.delivery));
-    const again = (await (await owner(`${inbox}/consultations/${team.second}`)).json()) as Opened;
-    expect(again.messages.filter((m) => m.body === "A sala comporta seis pessoas.")).toHaveLength(2);
-    expect(again.messages.some((m) => m.id === team.delivery)).toBe(true);
-  });
-}
-
-test("two named chats and the primary DM can use the same delegation chain without sharing an exchange", async () => {
-  const owner = browser(t);
-  await signUp(owner, "organizer@example.com");
-  const { orgId, agentId, credentialId } = await seedOrg(owner);
-  const prefix = `/api/app/organizations/${orgId}`;
-  const [user] = await t.db.select({ id: schema.users.id }).from(schema.users);
-  if (!user) throw new Error("Missing fixture reader");
-  const make = async (name: string) => {
-    const result = await owner(`${prefix}/agents`, {
-      json: { name, handle: name.toLowerCase(), credentialId, model: "claude-sonnet-5-5" },
-    });
-    return ((await result.json()) as { id: string }).id;
-  };
-  const organizer = await make("Otto");
-  const reviewer = await make("Clara");
-  const add = async (title: string) => {
-    const response = await owner(`${prefix}/agent-conversations`, {
-      json: { agentId, title, requestId: crypto.randomUUID() },
-    });
-    expect(response.status).toBe(200);
-    return ((await response.json()) as { channelId: string }).channelId;
-  };
-  const a = await add("Studio");
-  const b = await add("Catalog");
-  const { channelId: main } = (await (await owner(`${prefix}/dms`, { json: { agentId } })).json()) as {
-    channelId: string;
-  };
-  const names = (await (await owner(`${prefix}/agent-conversations`)).json()) as {
-    enabled: boolean;
-    conversations: { channelId: string }[];
-  };
-  expect(names.enabled).toBe(true);
-  expect(new Set(names.conversations.map((c) => c.channelId))).toEqual(new Set([a, b]));
-  const list = (await (await owner(`${prefix}/dms`)).json()) as { dms: { channelId: string }[] };
-  expect(list.dms.filter((d) => [a, b, main].includes(d.channelId)).map((d) => d.channelId)).toEqual([main]);
-  const member = await joinByInvitation(t, owner, orgId, "other@example.com");
-  const request = `${prefix}/agent-conversations`;
-  expect(await (await member(request)).json()).toMatchObject({ conversations: [] });
-  expect((await member(`${request}/${a}`, { method: "PATCH", json: { revision: 0, action: "trash" } })).status).toBe(
-    404,
-  );
-  const disposable = await add("Temporary");
-  const bin = `${request}/empty-trash`;
-  const snapshot = { agentId, rooms: [{ channelId: disposable, revision: 1 }] };
-  expect((await owner(bin, { json: snapshot })).status).toBe(409);
-  expect(
-    (await owner(`${request}/${disposable}`, { method: "PATCH", json: { revision: 0, action: "trash" } })).status,
-  ).toBe(200);
-  expect((await member(bin, { json: snapshot })).status).toBe(409);
-  expect((await owner(bin, { json: { ...snapshot, rooms: [] } })).status).toBe(400);
-  expect((await owner(bin, { json: { ...snapshot, agentId: organizer } })).status).toBe(409);
-  expect(
-    (await owner(bin, { json: { ...snapshot, rooms: [...snapshot.rooms, { channelId: main, revision: 0 }] } })).status,
-  ).toBe(409);
-  expect(await (await owner(bin, { json: snapshot })).json()).toEqual({ removed: [disposable] });
-  expect(
-    (await owner(`${request}/${disposable}`, { method: "PATCH", json: { revision: 1, action: "restore" } })).status,
-  ).toBe(404);
-  const rename = await owner(`${request}/${b}`, {
-    method: "PATCH",
-    json: { revision: 0, action: "rename", title: "Shots" },
-  });
-  expect(await rename.json()).toMatchObject({ title: "Shots", revision: 1 });
-  const teams = [];
-  for (const id of [main, a, b])
-    teams.push(await seedDelegation(t, orgId, user.id, id, agentId, organizer, reviewer, id === a ? "dm" : "thread"));
-  for (const team of teams) {
-    const base = `${prefix}/channels/${team.channelId}`;
-    const url = `${base}/messages${team.threadId ? `?threadId=${team.threadId}` : ""}`;
-    const timeline = await owner(url);
-    expect(timeline.status).toBe(200);
-    const data = (await timeline.json()) as { messages: { id: string; threadId: string | null }[] };
-    expect(data.messages.filter((m) => m.id === team.delivery).map((m) => m.threadId)).toEqual([team.threadId]);
-    for (const other of teams) {
-      const talk = `${base}/consultations/${other.second}?whole=1`;
-      const res = await owner(talk);
-      if (team === other) {
-        expect(res.status).toBe(200);
-        expect(((await res.json()) as Opened).messages.map((m) => m.body)).toEqual([
-          "Confira a capacidade da sala.",
-          "A sala comporta seis pessoas.",
-        ]);
-      } else {
-        expect(res.status).toBe(404);
-        expect(JSON.stringify(data)).not.toContain(other.delivery);
-      }
-      expect([403, 404]).toContain((await member(talk)).status);
-    }
-  }
-}, 30000);

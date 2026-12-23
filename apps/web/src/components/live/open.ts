@@ -1,10 +1,9 @@
 import type { ArtifactKind } from "@agenteschat/client";
 import { isLiveFileKind, keys } from "@agenteschat/client";
-import { slotEnabled } from "@agenteschat/extensions";
 import type { QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { createContext, useCallback, useContext } from "react";
-import { useOrg, useOrgIfAny } from "@/components/org-context";
+import { useOrg } from "@/components/org-context";
 
 type Navigate = ReturnType<typeof useNavigate>;
 
@@ -19,13 +18,6 @@ export const FilePanelContext = createContext<((fileId: string, version?: number
  * docking there closes the thread: there it opens in its window, the thread and its draft staying open.
  */
 export const PageFileBesideContext = createContext(true);
-
-/** The optional page and block shortcuts only. Live editors and open panels keep the native context. */
-export function useExtraFilePanel() {
-  const beside = useContext(FilePanelContext);
-  const prefs = useOrgIfAny()?.org.chatPrefs?.extensions;
-  return slotEnabled(prefs, "files.openBeside") ? beside : null;
-}
 
 /** Opens a live file from a preview: beside the conversation when there is one, else on its own page. */
 export function useOpenLive() {

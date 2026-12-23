@@ -1,9 +1,6 @@
 {
   "app": {
     "pt-BR": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "connectors.store.apps",
       "call.page.chat",
       "agentPage.voice.looks.natural",
@@ -385,14 +382,9 @@
       "usageOverview.bar.days",
       "usageOverview.bar.daysHours",
       "routines.script.title",
-      "agentPackage.skillsOf",
-      "extensions.plugins",
-      "extensions.module.agy"
+      "agentPackage.skillsOf"
     ],
     "es": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "approval.planAsk.no",
       "call.page.chat",
       "agentPage.voice.looks.natural",
@@ -715,15 +707,9 @@
       "usageOverview.bar.hoursMinutes",
       "usageOverview.bar.days",
       "usageOverview.bar.daysHours",
-      "routines.script.title",
-      "extensions.module.agy"
+      "routines.script.title"
     ],
     "fr": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
-      "agentPage.work.brain.efforts.minimal",
-      "agentPage.work.brain.effortsLower.minimal",
       "call.voice.noise.standard",
       "connectors.store.suggestions",
       "call.page.chat",
@@ -1304,18 +1290,9 @@
       "routines.script.title",
       "call.background.choice.agents",
       "agentPackage.agents",
-      "agentPackage.instructions",
-      "shell.extensions",
-      "extensions.modules",
-      "extensions.version",
-      "extensions.module.agy"
+      "agentPackage.instructions"
     ],
     "de": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
-      "agentPage.work.brain.efforts.minimal",
-      "agentPage.work.brain.effortsLower.minimal",
       "connectors.store.apps",
       "call.page.chat",
       "call.page.agent",
@@ -1882,17 +1859,9 @@
       "wiki.scene.live",
       "usageOverview.bar.budget",
       "agentPackage.name",
-      "agentPackage.skillsOf",
-      "extensions.plugins",
-      "extensions.version",
-      "extensions.module.agy",
-      "extensions.status.offline",
-      "extensions.server"
+      "agentPackage.skillsOf"
     ],
     "it": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "call.voice.noise.standard",
       "approval.planAsk.no",
       "call.page.chat",
@@ -2342,15 +2311,9 @@
       "usageOverview.bar.minutes",
       "usageOverview.bar.hours",
       "usageOverview.bar.hoursMinutes",
-      "routines.script.title",
-      "extensions.module.agy",
-      "extensions.status.offline",
-      "extensions.server"
+      "routines.script.title"
     ],
     "nl": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "call.voice.camera",
       "call.camera.device",
       "call.camera.numbered",
@@ -3102,16 +3065,9 @@
       "routines.script.title",
       "call.background.choice.agents",
       "agentPackage.agents",
-      "agentPackage.skillsOf",
-      "extensions.modules",
-      "extensions.module.agy",
-      "extensions.status.offline",
-      "extensions.server"
+      "agentPackage.skillsOf"
     ],
     "ja": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "live.sheet.args.k",
       "live.sheet.args.x",
@@ -3305,13 +3261,9 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions",
-      "extensions.module.agy"
+      "format.tokensBillions"
     ],
     "ko": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "live.sheet.args.k",
       "live.sheet.args.x",
@@ -3499,13 +3451,9 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions",
-      "extensions.module.agy"
+      "format.tokensBillions"
     ],
     "zh-Hans": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "channel.tooLong.fileName",
       "devices.system.android",
@@ -3683,15 +3631,9 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "format.tokensBillions",
-      "extensions.module.agy"
+      "format.tokensBillions"
     ],
     "id": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
-      "agentPage.work.brain.efforts.minimal",
-      "agentPage.work.brain.effortsLower.minimal",
       "call.page.chat",
       "artifacts.versionShort",
       "coding.branch",
@@ -4059,14 +4001,9 @@
       "settings.sounds.volume",
       "settings.sounds.volumeNormal",
       "agentPage.camera.scenes.studio",
-      "agentPackage.edit",
-      "extensions.module.agy",
-      "extensions.server"
+      "agentPackage.edit"
     ],
     "tr": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
       "live.canvas.inspector.model",
@@ -4299,13 +4236,9 @@
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
       "plugins.heygen.name",
-      "settings.sounds.volumeNormal",
-      "extensions.module.agy"
+      "settings.sounds.volumeNormal"
     ],
     "pl": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "call.page.agent",
       "artifacts.versionShort",
       "surface.approval.pullRequest",
@@ -4665,13 +4598,9 @@
       "live.conversation.what.element",
       "usageOverview.chart.limit",
       "agentPage.camera.scenes.studio",
-      "usageOverview.bar.minutes",
-      "extensions.module.agy"
+      "usageOverview.bar.minutes"
     ],
     "ru": [
-      "agentPage.work.brain.efforts.ultra",
-      "agentPage.work.brain.effortsLower.ultra",
-      "agentPage.work.brain.effortsLower.persistent",
       "artifacts.versionShort",
       "live.canvas.sizes.short.s",
       "live.canvas.sizes.short.m",
@@ -4857,8 +4786,7 @@
       "plugins.telegram.name",
       "plugins.appStoreConnect.name",
       "plugins.googlePlay.name",
-      "plugins.heygen.name",
-      "extensions.module.agy"
+      "plugins.heygen.name"
     ]
   },
   "mobile-base": {

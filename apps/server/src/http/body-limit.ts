@@ -42,8 +42,6 @@ const SKILL_ZIP_BYTES = SKILL_ZIP_BASE64_CHARS + MIB;
 const LIMITS: [RegExp, number][] = [
   // Signing in and up: read before anyone is known, and never more than a few fields.
   [/^\/api\/auth\//, 256 * KIB],
-  // A shortcut pack is at most 8 KiB, plus a small command envelope.
-  [/\/organizations\/[^/]+\/me\/extensions\/?$/, 12 * KIB],
   [/\/organizations\/[^/]+\/skills\/import$/, SKILL_ZIP_BYTES],
   // A batch of notes: the web app keeps one under 8 Mi characters of JSON, and a character is up to 3 bytes on the wire.
   [/\/organizations\/[^/]+\/wiki\/import$/, 32 * MIB],

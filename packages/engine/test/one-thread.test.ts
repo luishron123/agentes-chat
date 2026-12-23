@@ -12,7 +12,6 @@ import {
   postPersonMessage,
   type ToolContext,
 } from "../src";
-import { startOrJoinRun } from "../src/dispatch";
 import { reachOf, settleReach } from "../src/reach";
 import { replyThreadOf } from "../src/runs";
 import { addMember, type Fixture, setup } from "./fixtures";
@@ -54,16 +53,6 @@ async function devRun(body: string, channelId = f.general.id) {
     })
     .returning();
   if (!run) throw new Error("no run");
-  return run;
-}
-
-/** Use the actual request path to distinguish an explicit thread from an ordinary hand-off. */
-async function askedInThread(body: string) {
-  const root = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
-    body: `/thread @dev ${body}`,
-  });
-  const [run] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, root.id));
-  if (!run?.replyInThread) throw new Error("Missing requested thread");
   return run;
 }
 
@@ -331,137 +320,5 @@ describe("a lead still waiting on its helpers", () => {
     expect(rows.find((c) => c.id === toMila?.id)?.status).toBe("open");
     const devRuns = (await f.db.select().from(schema.agentRuns)).filter((r) => r.agentId === f.agent.id);
     expect(devRuns).toHaveLength(2);
-  });
-});
-
-describe("coordination at the boundaries of a job", () => {
-  test("a hand-off thread from before the upgrade accepts follow-ups without pulling the main DM into it", async () => {
-    f = await setup({ askAgent: true });
-    await addAgent("Atlas");
-    const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
-    const dev = await devRun("Plan the workshop.", dm.id);
-    // Stored by the old hand-off transaction. New deliveries must preserve that existing destination.
-    await f.db
-      .update(schema.messages)
-      .set({ meta: { handOffThread: true } })
-      .where(eq(schema.messages.id, dev.triggerMessageId));
-    await f.db.update(schema.agentRuns).set({ replyInThread: true }).where(eq(schema.agentRuns.id, dev.id));
-    await tell(dev, "@atlas", "Find the room.");
-    expect((await works())[0]?.handedThreadId).toBe(dev.triggerMessageId);
-    const send = async (body: string, threadId?: string) =>
-      f.db.transaction(async (tx) => {
-        const message = await insertMessage(tx, {
-          orgId: f.org.id,
-          channelId: dm.id,
-          threadId,
-          author: { type: "person", userId: f.owner.id },
-          body,
-        });
-        return startOrJoinRun(tx, message, dev.agentId, "dm");
-      });
-    expect(await send("For six people.", dev.triggerMessageId)).toEqual({ joined: dev.id });
-    expect(await send("Draft the new brief.")).toHaveProperty("created");
-  });
-
-  test("a question and a hand-off racing in the main conversation both stay there", async () => {
-    f = await setup({ askAgent: true });
-    const events = f.listen(f.general.id);
-    await addAgent("Atlas");
-    await addAgent("Mila");
-    const dev = await devRun("@dev prepare the outline");
-    await Promise.all([
-      call(dev, "ask_agent", { agent: "@mila", question: "Who attends?" }),
-      tell(dev, "@atlas", "Draft the outline."),
-    ]);
-    expect((await runOf(dev.id)).replyInThread).toBe(false);
-    expect(events.filter((e) => e.type === "agent.thinking" && e.runId === dev.id)).toHaveLength(0);
-    expect(
-      events
-        .filter((e) => e.type === "agent.consulting" && e.runId === dev.id)
-        .map((e) => "threadId" in e && e.threadId),
-    ).toEqual([null, null]);
-  });
-
-  test("two equal parallel hand-offs from a lead to different helpers start only one job", async () => {
-    f = await setup({ askAgent: true });
-    await addAgent("Atlas");
-    await addAgent("Mila");
-    const dev = await devRun("@dev draft the manual");
-    await Promise.all([tell(dev, "@atlas", "Draft the manual."), tell(dev, "@mila", "DRAFT THE MANUAL!")]);
-    expect(await works()).toHaveLength(1);
-    expect((await consultations()).filter((c) => c.closeReason === "delivered")).toHaveLength(1);
-  });
-
-  test("two explicit threads handed to one helper by the same person keep distinct work and replies", async () => {
-    f = await setup({ askAgent: true });
-    await addAgent("Atlas");
-    const first = await askedInThread("draft the script");
-    const second = await askedInThread("check the drawings");
-    await tell(first, "@atlas", "Draft the script.");
-    await tell(second, "@atlas", "Review the drawings.");
-    const [a, b] = await consultations();
-    expect(a?.targetRunId).toBeTruthy();
-    expect(b?.targetRunId).toBeTruthy();
-    expect(b?.targetRunId).not.toBe(a?.targetRunId);
-    const all = await works();
-    expect(all.map((w) => w.handedThreadId).sort()).toEqual([first.triggerMessageId, second.triggerMessageId].sort());
-    for (const request of [first, second]) {
-      const [root] = await listMessages(f.db, f.owner.id, f.org.id, request.channelId, {
-        threadId: request.triggerMessageId,
-      });
-      expect(root?.handedWorks?.map((w) => w.homeThreadId)).toEqual([request.triggerMessageId]);
-    }
-  });
-  test("a lead and its delegate handing off concurrently only start one work for the helper", async () => {
-    f = await setup({ askAgent: true });
-    await addAgent("Atlas");
-    const helper = await addAgent("Mila");
-    const dev = await devRun("@dev prepare the guide");
-    await tell(dev, "@atlas", "Prepare the guide.");
-    const atlas = await runOf((await consultations())[0]?.targetRunId);
-    const replies = await Promise.all([
-      tell(dev, "@mila", "Check the guide for missing details."),
-      tell(atlas, "@mila", "Check the guide for omissions."),
-    ]);
-    const jobs = (await consultations()).filter((c) => c.targetAgentId === helper.id);
-    expect(jobs).toHaveLength(1);
-    expect(replies.filter((o) => o?.content.includes("already on this job"))).toHaveLength(1);
-  });
-  test("two agents called by the same message cannot start the same helper twice", async () => {
-    f = await setup({ askAgent: true });
-    const peer = await addAgent("Atlas");
-    const helper = await addAgent("Mila");
-    const dev = await devRun("@dev @atlas organize the guide");
-    const [other] = await f.db
-      .insert(schema.agentRuns)
-      .values({
-        orgId: dev.orgId,
-        agentId: peer.id,
-        channelId: dev.channelId,
-        threadRootId: dev.threadRootId,
-        triggerMessageId: dev.triggerMessageId,
-        trigger: "mention",
-        hop: 1,
-        stretchId: dev.stretchId,
-      })
-      .returning();
-    if (!other) throw new Error("Missing second lead");
-    await Promise.all([tell(dev, "@mila", "Check the outline."), tell(other, "@mila", "Review the outline.")]);
-    expect((await consultations()).filter((c) => c.targetAgentId === helper.id)).toHaveLength(1);
-  });
-
-  test("two helpers of a common lead cannot give the same third helper a second job on that request", async () => {
-    f = await setup({ askAgent: true });
-    await addAgent("Atlas");
-    await addAgent("Mila");
-    const reviewer = await addAgent("Rio");
-    const dev = await devRun("@dev prepare the guide");
-    await tell(dev, "@atlas", "Prepare the guide.");
-    await tell(dev, "@mila", "Prepare its layout.");
-    const [a, b] = await consultations();
-    await tell(await runOf(a?.targetRunId), "@rio", "Review the guide.");
-    const out = await tell(await runOf(b?.targetRunId), "@rio", "Check the guide for omissions.");
-    expect((await consultations()).filter((c) => c.targetAgentId === reviewer.id)).toHaveLength(1);
-    expect(out?.data).toMatchObject({ agentNote: { duplicate: true, through: "atlas" } });
   });
 });

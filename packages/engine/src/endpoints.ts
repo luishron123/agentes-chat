@@ -350,11 +350,10 @@ export const endpointPricesToUsd = (p: NonNullable<EndpointModel["prices"]>) => 
 /** What the pickers add for an endpoint's model (ADR 0146): whose credential, its name, and whether it has prices. */
 export function pickerEndpoint(id: string, info: ModelInfo) {
   const credentialId = parseCustomModel(id)?.credentialId;
-  const levels = info.efforts ? { efforts: REASONING_EFFORTS.filter((e) => info.efforts?.includes(e)) } : {};
-  if (!credentialId) return info.effortsByKey ? { ...levels, effortsByKey: info.effortsByKey } : levels;
+  if (!credentialId) return {};
   return {
     endpoint: { credentialId, name: info.endpoint ?? "" },
-    ...levels,
+    ...(info.efforts ? { efforts: REASONING_EFFORTS.filter((e) => info.efforts?.includes(e)) } : {}),
     ...(info.unpriced ? { unpriced: true } : {}),
   };
 }

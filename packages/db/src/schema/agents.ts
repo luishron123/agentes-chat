@@ -46,9 +46,6 @@ export interface StoredEndpoint {
  * the catalog lacks runs at an estimated price (`estimatedModelInfo` in `@agenteschat/providers`).
  */
 export interface StoredModelList {
-  /** Last successful response when the latest attempt failed. */
-  stale?: boolean;
-  lastGood?: string;
   at: string;
   models: {
     id: string;

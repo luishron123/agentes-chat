@@ -80,7 +80,6 @@ import {
 } from "@agenteschat/client/lib/sidebar-view";
 import { badgeCount, looksUnread } from "@agenteschat/client/lib/unread";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
-import { slotEnabled } from "@agenteschat/extensions";
 import {
   Avatar,
   Button,
@@ -439,10 +438,9 @@ export const Sidebar = memo(function Sidebar() {
   const dms = useDms(orgId);
   const rooms = useAgentConversations(orgId).data?.conversations;
   const byAgent = useMemo(() => roomsByAgent(rooms), [rooms]);
-  const quickRooms = slotEnabled(org.chatPrefs?.extensions, "sidebar.conversations");
-  // If the optional branch is hidden, keep its unread indicator on the agent instead.
+  // The narrow rail draws no branch: it keeps the unread mark of an agent's extra conversations on the agent.
   const agentUnread = (id: string, direct: number) => {
-    if (quickRooms && !rail) return direct;
+    if (!rail) return direct;
     return (
       direct + (byAgent.get(id)?.reduce((count, room) => count + (room.state === "active" ? room.unread : 0), 0) ?? 0)
     );
@@ -451,7 +449,7 @@ export const Sidebar = memo(function Sidebar() {
     const group = byAgent.get(id);
     // A collapsed branch only has something to expand while a chat is active.
     // Archives and trash stay reachable through the main chat's picker.
-    return !rail && quickRooms && group?.some((room) => room.state === "active") ? (
+    return !rail && group?.some((room) => room.state === "active") ? (
       <ConversationBranch key={id} rooms={group} agentId={id}>
         {row}
       </ConversationBranch>

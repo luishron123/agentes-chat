@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, NOW, ORG_ID, screen } from "../app";
 import { dialogOpen } from "../plays";
-import { edited, openAccountMenu, openNav } from "./shell";
+import { edited, openNav } from "./shell";
 
 const meta = {
   title: "Web/Shell/Sidebar overlays",
@@ -157,9 +157,10 @@ export const ArchivedChannels: StoryObj = {
 
 /** Edit profile from the account menu, then Change photo there: the face to build or a picture to upload. */
 export const ChangePhoto: StoryObj = screen(HOME, {
-  play: async (context) => {
-    await openAccountMenu(context);
-    await userEvent.click(await page().findByRole("menuitem", { name: /^Walter\b/ }, { timeout: 5000 }));
+  play: async () => {
+    await openNav();
+    await userEvent.click(await visible(/^Account: /));
+    await userEvent.click(await page().findByRole("menuitem", { name: "Edit profile" }, { timeout: 5000 }));
     const profile = await dialogOpen("Your profile in this workspace");
     await userEvent.click(within(profile).getByRole("button", { name: "Change photo" }));
     await dialogOpen("How do you want to appear?");

@@ -35,7 +35,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useCallPresence } from "../calls/queries";
 import { useDirectory, useMeId, useNow, useOrgId } from "../shared/hooks";
-import { dmAgentLine, dmStatusWords, personLine, type StatusWords } from "./logic";
+import { dmAgentLine, personLine, type StatusWords } from "./logic";
 
 /**
  * Who is how (ADR 0084): people's presence and line (`GET …/people`) and agents' (`GET …/agent-status`, an agent
@@ -278,7 +278,7 @@ export function useDmStatusLine(
     const face = agentFaceWord(t, presence);
     // Its line after our icon (never an emoji), else what it does now or its role.
     if (a.line) return dmAgentLine(t, presence, face, a.line, a.status?.status);
-    return dmStatusWords(face, null, doing ?? rest);
+    return [face, doing ?? rest].filter(Boolean).join(" · ");
   }
   const p = of.person(who.id);
   if (!p) return undefined;

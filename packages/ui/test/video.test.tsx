@@ -50,27 +50,6 @@ const player = (props: Partial<VideoPlayerProps> = {}) =>
   render(<VideoPlayer src="/f?version=2" name="abertura.mp4" labels={labels} {...props} />);
 
 describe("VideoPlayer", () => {
-  test("ten tiles probe two headers at a time and the selected tile plays without waiting", () => {
-    for (let i = 0; i < 10; i++) player({ src: `/v${i}`, name: `${i}.mp4` });
-    const all = Array.from(document.querySelectorAll("video"));
-    const sources = () => all.filter((v) => v.hasAttribute("src")).length;
-    expect(sources()).toBe(2);
-    let attempted = "";
-    const last = all[9] as HTMLVideoElement;
-    last.play = async () => {
-      attempted = last.getAttribute("src") ?? "";
-    };
-    fireEvent.click(screen.getByRole("button", { name: "Tocar: 9.mp4" }));
-    expect(attempted).toBe("/v9#t=0.001");
-    expect(sources()).toBe(3);
-    fireEvent.loadedMetadata(all[1] as HTMLVideoElement);
-    expect(sources()).toBe(4);
-    fireEvent.error(all[0] as HTMLVideoElement);
-    expect(sources()).toBe(5);
-    cleanup();
-    player();
-    expect(document.querySelector("video")?.hasAttribute("src")).toBe(true);
-  });
   test("a tile far from the screen loads nothing, not even its first frame; a viewer loads at once", () => {
     far = true;
     player();

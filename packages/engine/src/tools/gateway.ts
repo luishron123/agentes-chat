@@ -71,7 +71,6 @@ import { recordRead } from "../outbound";
 import { ownerOnlyPerson, personalLostNote } from "../personal-use";
 import { localizePlaces, namesPlace, place } from "../places";
 import { connectorToolUsed, productEventsOn } from "../product-events";
-import { endsWithSentinel } from "../reply-policy";
 import { lineLocale, relayedRefusal, routineCreatorOf } from "../requester";
 import { isRightHand, RIGHT_HAND_NOT_OFFERED } from "../right-hand";
 import { type RoutineBrief, routineBriefOf } from "../routine-brief";
@@ -1223,8 +1222,8 @@ export function createToolGateway(deps: {
     return row ?? null;
   }
 
-  /** Durable restrictions on a routine's last turn, including calls from cached CLI tool lists. */
-  async function routineStep(ctx: ToolContext, marker: "scriptAsked" | "reportOnly") {
+  /** Whether the run was asked about its routine's script (the executor's `scriptAsked` step, ADR 0317 §1). */
+  async function askedForScript(ctx: ToolContext) {
     if (!ctx.runId) return false;
     const [row] = await ctx.db
       .select({ id: agentRunSteps.id })
@@ -1234,10 +1233,7 @@ export function createToolGateway(deps: {
           eq(agentRunSteps.orgId, ctx.orgId),
           eq(agentRunSteps.runId, ctx.runId),
           eq(agentRunSteps.kind, "context"),
-          // Keep distinct statements. The habits check can be measured independently of report recovery.
-          marker === "scriptAsked"
-            ? sql`${agentRunSteps.data} ? 'scriptAsked'`
-            : sql`${agentRunSteps.data} ? 'reportOnly'`,
+          sql`${agentRunSteps.data} ? 'scriptAsked'`,
         ),
       )
       .limit(1);
@@ -1688,26 +1684,6 @@ export function createToolGateway(deps: {
       // does, with its reason, so the approval it meets below is the one a person gave for this run.
       const named = all.get(call.name);
       const widget = authority?.kind === "routine" && authority.brief?.widget;
-      // A missing report gets one chance to speak, never a second chance to do the work. Check
-      // before a directory, alias or approved action can turn a stale tool call into a write.
-      if (
-        authority?.kind === "routine" &&
-        authority.brief?.report === "always" &&
-        !widget &&
-        (await routineStep(ctx, "reportOnly")) &&
-        (!named ||
-          !isBuiltIn(named) ||
-          named.name !== "hand_off" ||
-          call.input.wake_me ||
-          call.input.gif ||
-          typeof call.input.message !== "string" ||
-          endsWithSentinel(call.input.message))
-      ) {
-        return {
-          type: "result",
-          output: { isError: true, content: "Only hand_off with the final report is available now." },
-        };
-      }
       // A script's reads must still be reads when invoked. A connector or directory may have changed
       // since the host listed tools. The only writes it may deliver are our own hand_off and update_widget.
       if (ctx.scriptDelivery) {
@@ -1978,7 +1954,7 @@ export function createToolGateway(deps: {
         authority?.kind === "routine" &&
         authority.brief?.scripts &&
         !scriptAnswerAllows(tool) &&
-        (await routineStep(ctx, "scriptAsked"))
+        (await askedForScript(ctx))
       ) {
         return finish(
           { content: REFUSALS.scriptAnswer, isError: true, data: { code: "tool.not_allowed", refusal: "policy" } },

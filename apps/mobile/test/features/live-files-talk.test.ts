@@ -448,7 +448,7 @@ describe("a message whose talk is its file's comments (ADR 0199, addendum of 202
   test("one picture, video, PDF or page: only its comments line, and Responder opens them", () => {
     const row = src("features/chat/MessageRow.tsx");
     // Its thread's link and "is replying in the thread" give way to the comments line its files draw.
-    expect(row).toContain("const talkFile = talkFileOf(artifactRefs(meta), () => oneFile, m);");
+    expect(row).toContain("const talkFile = talkFileOf(artifactRefs(meta), () => oneFile);");
     expect(row).toContain("const thread = talkFile ? undefined : threadIn;");
     expect(row).toContain("const replying = talkFile ? undefined : replyingIn;");
     // Only a file selected for Reply opens its comments.

@@ -8,11 +8,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./catalog": "./src/catalog.ts",
-    "./call-voices": "./src/call-voices.ts",
     "./coding": "./src/coding.ts",
     "./plans": "./src/plans.ts",
     "./cli-floors": "./src/cli-floors.ts",
-    "./cli-releases": "./src/cli-releases.ts",
     "./cli-pins": "./src/cli-pins.ts",
     "./context-limits": "./src/context-limits.ts",
     "./images": "./src/images.ts",

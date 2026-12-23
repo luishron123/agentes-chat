@@ -20,13 +20,7 @@ import {
   ownSignInName,
   signInOf,
 } from "@agenteschat/client/lib/ai-accounts";
-import {
-  type AiChoice,
-  type AiChoiceRow,
-  accountChange,
-  giveBackLogin,
-  loginHolders,
-} from "@agenteschat/client/lib/ai-choice";
+import { type AiChoice, type AiChoiceRow, giveBackLogin, loginHolders } from "@agenteschat/client/lib/ai-choice";
 import { brainLine, thinksWith } from "@agenteschat/client/lib/brain";
 import { advancedContents, effortLevelsFor, viewSpeedFits } from "@agenteschat/client/lib/brain-advanced";
 import { computerNameOf } from "@agenteschat/client/lib/computer";
@@ -76,7 +70,7 @@ import { PushedHeader } from "../shared/parts";
 import { AgentAccountPicker } from "./AgentAccountPicker";
 import { openAgentAddAccount } from "./AgentAddAccountScreen";
 import { openAgentAdvanced } from "./AgentAdvancedScreen";
-import { AiChoiceFields, confirmAccountChoice } from "./AiChoice";
+import { AiChoiceFields } from "./AiChoice";
 import { agentAiHref, agentSignInHref } from "./brain-flow";
 import { CliFetchNote } from "./CliFetchNote";
 import { answerOnce } from "./connect-flow";
@@ -339,19 +333,14 @@ function AgentAiPage({ agentId, from, adding: addingNow = false }: AgentAiProps)
     );
   };
   // A login made for one agent thinks for one. Undo gives it back after releasing it here.
-  const choose = (a: MachineAccount | null, row?: AiChoiceRow) =>
+  const choose = (a: MachineAccount | null) =>
     runSwitch(async () => {
       const before = hadNow();
       if (!view || !before || !view.canEdit) return;
       if (view.brain !== "model" && (a?.id ?? null) === view.account) return;
-      const next = a && row?.account ? { ...row, account: { ...row.account, ...a } } : undefined;
-      const change = next ? accountChange(next, choice.current, choice.models(next, t)) : undefined;
-      if (next && change?.confirm && !(await confirmAccountChoice(t, i18n.language, next, change.confirm))) return;
-      const had = beforeKeyChange(choice.current, agent?.hasCredential);
       setTapped({ account: a?.id ?? null });
       const others = a ? takenFrom(a, name) : [];
-      const plan = { ...(a ? { brain: a.kind } : kind ? { brain: kind } : {}), ...accountInput(view, a) };
-      const input = change?.confirm ? { ...plan, model: "auto", effort: "auto" as const } : plan;
+      const input = { ...(a ? { brain: a.kind } : kind ? { brain: kind } : {}), ...accountInput(view, a) };
       const left = current;
       const giveBack =
         a && others.length > 0 ? await giveBackLogin(api.agents, orgId, loginHolders(a, agentId)) : undefined;
@@ -367,7 +356,6 @@ function AgentAiPage({ agentId, from, adding: addingNow = false }: AgentAiProps)
             ? ownSignInName(t, view.ownSignIn && view.canUsePlans, computer, kind)
             : "",
         before,
-        ...(before.brain === "model" ? (had ? { undoTo: had } : { undoable: false }) : {}),
         ...(giveBack ? { giveBack } : {}),
         target: { brain: saved.brain, account: saved.account },
         team: teamOn(left, a),
@@ -381,10 +369,8 @@ function AgentAiPage({ agentId, from, adding: addingNow = false }: AgentAiProps)
       const before = hadNow();
       if (!before || r.selected || !view?.canEdit) return;
       const had = beforeKeyChange(choice.current, agent?.hasCredential);
-      const change = accountChange(r, choice.current, choice.models(r, t));
-      if (change.confirm && !(await confirmAccountChoice(t, i18n.language, r, change.confirm))) return;
       setTapped({ key: r.key });
-      await choice.save(change.choice);
+      await choice.save(choice.choose(r));
       await brain.refetch({ cancelRefetch: false });
       const label = r.apiKey?.label ?? "";
       announce({
@@ -505,7 +491,6 @@ function AgentAiPage({ agentId, from, adding: addingNow = false }: AgentAiProps)
     setSwitched(null);
     if (undoTo) {
       await choice.save(undoTo);
-      await giveBack?.();
       await brain.refetch({ cancelRefetch: false });
     } else {
       const restored = await save(
@@ -644,7 +629,7 @@ function AgentAiPage({ agentId, from, adding: addingNow = false }: AgentAiProps)
         ? {}
         : {
             onPress: () => {
-              if (act === "use" || act === "move") void choose(a, r);
+              if (act === "use" || act === "move") void choose(a);
               else signIn(a, act === "also" ? "also" : "again");
             },
           }),

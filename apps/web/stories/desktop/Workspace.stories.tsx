@@ -5,7 +5,7 @@ import { fakeMachinesOf } from "../../test/fake-api";
 import { notification } from "../../test/fakes/notifications";
 import { ADA_ID, ENG_ID, ORG_ID, screen, storyI18n } from "../app";
 import { dialogOpen, press, rightClick } from "../plays";
-import { edited, openAccountMenu, openWorkspaceMenu } from "../shell/shell";
+import { edited, openAccountMenu, openNav, openWorkspaceMenu } from "../shell/shell";
 
 // The workspace in the desktop app's main window: the page draws the window's title bar (desktop.css), with room for
 // a Mac's window buttons, which the system draws over its left end and no picture shows. On Windows the page draws the
@@ -124,27 +124,29 @@ SidebarToggled.name = "Sidebar toggled from the title bar";
 export const PersonalSidebarToggled: StoryObj = screen(path, { state: personal, desktop: {}, play: toggleSidebar });
 PersonalSidebarToggled.name = "Personal sidebar toggled from the title bar";
 
-/** On a team, the account menu includes this Mac's settings, which the app draws in its own layer. */
+/** The settings tile: the workspace's settings, or This Mac's, which the app draws in its own layer. */
 export const SettingsTile: StoryObj = screen(path, {
   desktop: {},
-  play: async (context) => {
-    await openAccountMenu(context);
-    const name = storyI18n(context).t("sidebarColumn.settingsDevice");
-    await expect(await page().findByRole("menuitem", { name }, { timeout: 5000 })).toBeVisible();
+  play: async () => {
+    await openNav();
+    const [tile] = await page().findAllByRole("button", { name: "Settings" }, { timeout: 5000 });
+    await userEvent.click(tile as HTMLElement);
+    await expect(await page().findByText("This Mac", {}, { timeout: 5000 })).toBeVisible();
   },
 });
-SettingsTile.name = "Account menu with This Mac";
+SettingsTile.name = "Settings tile with This Mac";
 
 /** The same on the server the app runs on this Mac: "This server", its settings being the server's too. */
 export const SettingsTileServerHere: StoryObj = screen(path, {
   desktop: { status: { local: true } },
-  play: async (context) => {
-    await openAccountMenu(context);
-    const name = storyI18n(context).t("sidebarColumn.settingsServer");
-    await expect(await page().findByRole("menuitem", { name }, { timeout: 5000 })).toBeVisible();
+  play: async () => {
+    await openNav();
+    const [tile] = await page().findAllByRole("button", { name: "Settings" }, { timeout: 5000 });
+    await userEvent.click(tile as HTMLElement);
+    await expect(await page().findByText("This server", {}, { timeout: 5000 })).toBeVisible();
   },
 });
-SettingsTileServerHere.name = "Account menu on the server this Mac runs";
+SettingsTileServerHere.name = "Settings tile on the server this Mac runs";
 
 const otherServers = {
   status: { local: true },

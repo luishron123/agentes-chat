@@ -16,7 +16,7 @@ import {
   tryXactLock,
 } from "@agenteschat/db";
 import { audienceSql } from "./audience";
-import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal, UUID } from "./authority";
+import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal } from "./authority";
 import { agentLineRank, frontOfLine } from "./computer-queue";
 import { dmAgents, isAgentOnlyDm } from "./dms";
 import { getMessage, type Message } from "./messages";
@@ -28,8 +28,6 @@ import { holdsMessages } from "./run-hold";
 import { ACTIVE_RUN_STATUSES, queueOnRun } from "./run-inbox";
 import {
   type Arrival,
-  askedThreadSql,
-  inChannelRun,
   joinsRun,
   mainArrival,
   parkedLong,
@@ -75,7 +73,7 @@ type Trigger = Pick<
   Message,
   "id" | "orgId" | "channelId" | "threadId" | "hop" | "stretchId" | "authorAgentId" | "authorUserId" | "agentRunId"
 > &
-  /** One picture, video, PDF or page skips the channel's default thread unless explicitly requested (ADR 0214). */
+  /** Its files: a message of one picture, video, PDF or page is never answered in a thread under it (ADR 0214). */
   Partial<Pick<Message, "meta">>;
 
 /**
@@ -157,9 +155,6 @@ export async function startOrJoinRun(
 ): Promise<{ created: AgentRun } | { joined: string } | null> {
   const place = options.after ? placeAfter(options.after, message) : null;
   const threadRootId = place?.threadRootId ?? message.threadId ?? message.id;
-  // A person's "/thread" in a channel's main timeline (`threadAsk`): its runs answer in the thread under it.
-  const askedThread =
-    !place && !message.threadId && message.authorUserId ? askedThreadSql(message.orgId, message.id) : false;
   // Where the message reaches the agent's runs from (`joinsRun`): the main timeline, new there or handed on from a run
   // that answered there; otherwise only its own conversation, a thread or the one handed on into the thread under it.
   const main: Arrival | null =
@@ -167,7 +162,7 @@ export async function startOrJoinRun(
       ? null
       : place
         ? { main: "inline" }
-        : mainArrival(message.authorUserId, Boolean(options.several), message.meta, askedThread);
+        : mainArrival(message.authorUserId, Boolean(options.several), message.meta);
   // One active run per agent and conversation (background runs hold no slot): the message goes to it, read at its next step, instead of a second run.
   if (!options.background) {
     // Several runs may be active (in the agents' DM one per person behind them; elsewhere a person's run
@@ -290,8 +285,7 @@ export async function startOrJoinRun(
       channelId: message.channelId,
       threadRootId,
       triggerMessageId: message.id,
-      replyInThread:
-        place?.replyInThread ?? repliesInThreadSql(message.channelId, message.threadId, message.meta, askedThread),
+      replyInThread: place?.replyInThread ?? repliesInThreadSql(message.channelId, message.threadId, message.meta),
       trigger,
       hop: options.granted ? 1 : wakeHop(message, agentId),
       stretchId: options.granted ?? stretchOf(message),
@@ -592,51 +586,7 @@ export async function mayJoin(
     .select({ kind: channels.kind, dmKey: channels.dmKey })
     .from(channels)
     .where(and(eq(channels.orgId, message.orgId), eq(channels.id, message.channelId)));
-  const agentsDm = !!channel && isAgentOnlyDm(channel);
-  if (!(await samePrincipal(tx, message.orgId, message.id, runId, { origin: agentsDm }))) return false;
-  if (!agentsDm) return true;
-  const [author] = await tx
-    .select({
-      type: messages.authorType,
-      userId: messages.authorUserId,
-      runId: messages.agentRunId,
-      consultation: sql<boolean>`${messages.meta} ? 'consultation'`,
-      mention: sql<boolean>`coalesce(${messages.meta} -> 'agentNote' ->> 'mention' = 'true', false)`,
-    })
-    .from(messages)
-    .where(and(eq(messages.orgId, message.orgId), eq(messages.id, message.id)));
-  if (!author?.consultation || !author.runId) return true;
-  // A pair of agents shares one DM across requests. Each request keeps its original destination.
-  // Two copies of already posted @mentions by the same sender in one main timeline may still
-  // share an answer (ADR 0032).
-  const priorMain = inChannelRun(sql`prior`);
-  const incomingMain = inChannelRun(sql`incoming`);
-  const sameTimeline = author.mention
-    ? sql`(prior.agent_id = incoming.agent_id and c.kind = 'note' and c.status = 'open'
-        and ${priorMain} and ${incomingMain}
-        and exists (select 1 from ${channels} home where home.org_id = c.org_id
-          and home.id = prior.channel_id and (home.kind = 'channel' or (home.kind = 'dm' and home.dm_key like '%u:%')))
-        and prior.work_id is null and incoming.work_id is null and not prior.background and not incoming.background
-        and exists (select 1 from ${messages} original where original.org_id = c.org_id
-          and original.channel_id = c.channel_id and original.id = c.message_id
-          and original.meta -> 'agentNote' ->> 'mention' = 'true'))`
-    : sql`false`;
-  // A question or note follows the request identified by its root. For already published
-  // mentions, distinguish a post on the main timeline from a comment under that post.
-  const sameThread = author.mention
-    ? sql`(prior.thread_root_id = incoming.thread_root_id and ${priorMain} = ${incomingMain})`
-    : sql`prior.thread_root_id = incoming.thread_root_id`;
-  const [sameSubject] = rowsOf<{ id: string }>(
-    await tx.execute(sql`
-      select c.id from ${agentConsultations} c
-      join ${agentRuns} prior on prior.id = c.asker_run_id and prior.org_id = c.org_id
-      join ${agentRuns} incoming on incoming.id = ${author.runId}::uuid and incoming.org_id = c.org_id
-      where c.org_id = ${message.orgId}::uuid and c.target_run_id = ${runId}::uuid
-        and prior.channel_id = incoming.channel_id
-        and (${sameThread} or ${sameTimeline})
-      limit 1`),
-  );
-  return !!sameSubject;
+  return samePrincipal(tx, message.orgId, message.id, runId, { origin: !!channel && isAgentOnlyDm(channel) });
 }
 
 /** Active agents among `agentIds` that are members of the channel, or the right hand there (re-checked at dispatch time). */
@@ -698,21 +648,8 @@ export async function dispatchMentions(
 ): Promise<DispatchResult> {
   const message = await getMessage(db, input.orgId, input.messageId);
   if (!message) return { runs: [], skipped: "message_missing" };
-  // A typed answer already resumed the asking agent's run. Unlike a new run it has a different
-  // trigger message, so deduplication on (trigger, agent) cannot catch its delayed mention.
-  const question = message.meta.answersQuestionId;
-  let resumed: string | undefined;
-  if (message.authorType === "person" && typeof question === "string" && UUID.test(question)) {
-    const q = schema.agentQuestions;
-    const [answered] = await db
-      .select({ agentId: q.agentId })
-      .from(q)
-      .where(and(eq(q.orgId, message.orgId), eq(q.channelId, message.channelId), eq(q.id, question)));
-    resumed = answered?.agentId;
-  }
   const candidates = message.mentionedAgentIds.filter(
-    (id) =>
-      id !== message.authorAgentId && id !== resumed && (!options.onlyAgentIds || options.onlyAgentIds.includes(id)),
+    (id) => id !== message.authorAgentId && (!options.onlyAgentIds || options.onlyAgentIds.includes(id)),
   );
   if (candidates.length === 0) return { runs: [], skipped: "no_mentions" };
   if (await hopLimitReached(db, message, options.maxHops)) return { runs: [], skipped: "hop_limit" };

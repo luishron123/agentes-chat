@@ -34,7 +34,6 @@
     "@agenteschat/adapters": "workspace:*",
     "@agenteschat/analytics": "workspace:*",
     "@agenteschat/client": "workspace:*",
-    "@agenteschat/extensions": "workspace:*",
     "@agenteschat/i18n": "workspace:*",
     "@agenteschat/live": "workspace:*",
     "@agenteschat/ui": "workspace:*",

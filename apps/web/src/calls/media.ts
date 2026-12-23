@@ -7,10 +7,9 @@ import { mediaViews } from "@agenteschat/client/lib/call-views";
 import { createContext } from "react";
 
 /**
- * The media side of a call on this device (ADR 0297), of the kind core's join names: a room on the media server
- * (`media-room.ts`), or a forwarding unit signaled through core (`media-sfu.ts`). Either is loaded only when a call
- * starts, so the first page load carries none of it; tests and stories pass their own through `CallProvider`'s
- * `connect`.
+ * The media side of a call on this device (ADR 0297): a forwarding unit signaled through core (`media-sfu.ts`), loaded
+ * only when a call starts, so the first page load carries none of it; tests and stories pass their own through
+ * `CallProvider`'s `connect`.
  */
 
 export type CallMediaStatus = "reconnecting" | "connected" | "lost" | "gone" | "ended" | "removed" | "moved";
@@ -31,13 +30,12 @@ export interface CallMediaHandlers {
   speaking(): void;
   /** My microphone went off: I turned it off, or an owner or admin did for everyone. */
   micOff(): void;
-  screenOff?(): void;
   /** My camera turned on plain: the background picked for it couldn't start on this device. */
   backgroundFailed(): void;
   /** I have been talking with my microphone off. */
   mutedSpeech(): void;
-  /** Strong filtering could not start, or a rejected device change left the indicated mode in effect. */
-  noiseFellBack(kept?: NoiseSuppression): void;
+  /** Strong noise suppression couldn't start on this device: the microphone runs standard suppression from now on. */
+  noiseFellBack(): void;
   /** My connection has been poor for a while (or is fine again); my camera sends nothing though it is on. */
   link(link: { poor: boolean; cameraStuck: boolean }): void;
 }
@@ -46,7 +44,6 @@ export interface CallMedia {
   setMic(on: boolean): Promise<void>;
   setCamera(on: boolean): Promise<void>;
   setScreen(on: boolean): Promise<void>;
-  setScreenFollow?(on: boolean): Promise<void>;
   /** What shows behind me on my camera, now and whenever it turns on in this call. */
   setBackground(background: CallBackground): Promise<void>;
   /**
@@ -123,15 +120,11 @@ export const isMicBlocked = (error: unknown) =>
 
 export const connectRoomMedia: ConnectCallMedia = async (join, options) => {
   if (webrtcMissing()) throw new CallMediaError("no_webrtc");
-  if (join.kind === "sfu") {
-    const { connectSfu } = await import("./media-sfu");
-    return connectSfu(join, options);
-  }
-  const { connectRoom } = await import("./media-room");
-  return connectRoom(join, options);
+  const { connectSfu } = await import("./media-sfu");
+  return connectSfu(join, options);
 };
 
-/** How calls reach the media server: the real room, or a test's and a story's stand-in (`AppServices.connectCall`). */
+/** How calls reach the media server: the real one, or a test's and a story's stand-in (`AppServices.connectCall`). */
 export const CallMediaContext = createContext<ConnectCallMedia>(connectRoomMedia);
 
 /** The camera background this device keeps between calls. */

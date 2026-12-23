@@ -7,22 +7,7 @@
 import { withoutTrailingSlashes } from "./product-analytics";
 
 /** `recording`: whether it can film calls (absent: no). */
-export type VoiceServiceConfig = {
-  calls: "off" | "on";
-  orgs: "all" | string[];
-  recording?: "on" | "off";
-  /** The service can consume the private, per-turn streaming audio bridge. Absent on older servers. */
-  audioProfiles?: 1;
-  /** The service posts a queued answer to the call chat itself if it cannot finish speaking it. */
-  unsaidToChat?: 1;
-  /** Agent desktop tiles. Independent of a person sharing their own screen with an agent. */
-  agentScreen?: 1;
-  /** Supports an agent's saved tempo and room-only overrides on outgoing speech. */
-  speechSpeed?: 1;
-  /** Public display names only. Never endpoints, identifiers of people or keys. */
-  transcriptionModel?: string;
-  speechModel?: string;
-};
+export type VoiceServiceConfig = { calls: "off" | "on"; orgs: "all" | string[]; recording?: "on" | "off" };
 
 /** What the service needs to film a call: the hidden viewer's page and its secret, and the longest it may run. */
 export type VoiceRecordingStart = { recordingId: string; viewUrl: string; token: string; maxMs: number };
@@ -30,13 +15,10 @@ export type VoiceRecordingStart = { recordingId: string; viewUrl: string; token:
 export type IceServer = { urls: string | string[]; username?: string; credential?: string };
 
 /**
- * What an app needs to join a call, by the media the voice service hosts it on. `room`: a media room it connects to
- * with `url` and `token`. `sfu`: a forwarding media server reached with standard WebRTC, offers and answers going
+ * What an app needs to join a call: a forwarding media server reached with standard WebRTC, offers and answers going
  * through `POST /calls/{callId}/media`. `expiresAt` is ISO time.
  */
-export type CallJoin =
-  | { kind: "room"; url: string; token: string; expiresAt: string }
-  | { kind: "sfu"; iceServers: IceServer[]; expiresAt: string };
+export type CallJoin = { kind: "sfu"; iceServers: IceServer[]; expiresAt: string };
 
 export type TrackName = "mic" | "camera" | "screen";
 /** A camera's simulcast layer: full, half and quarter size. */
@@ -178,18 +160,11 @@ export interface VoiceService {
   removePerson(orgId: string, callId: string, identity: string): Promise<void>;
   /** Stops an agent speaking and keeps it quiet (it still listens and answers in the chat), or lets it speak again. */
   quietAgent(orgId: string, callId: string, agentId: string, quiet: boolean): Promise<void>;
-  /** Changes only this agent in this room. The revision comes from its media participant. */
-  setSpeechSpeed?(
-    orgId: string,
-    callId: string,
-    agentId: string,
-    input: { identity: string; speed: number; revision: string },
-  ): Promise<void>;
   /**
    * Shows the agent's computer screen on its tile in the call, or stops showing it: on while its work for the call
    * uses its browser or desktop, off once that work is over or the agent stops sharing. A no-op when it isn't there.
    */
-  shareAgent(orgId: string, callId: string, agentId: string, on: boolean): Promise<boolean>;
+  shareAgent(orgId: string, callId: string, agentId: string, on: boolean): Promise<void>;
   /** Turns a person's (`u:<id>`) microphone off for everyone; they turn it back on themselves. A no-op when they aren't in the call. */
   mutePerson(orgId: string, callId: string, identity: string): Promise<void>;
   /**
@@ -304,13 +279,6 @@ export function createVoiceService(options: {
       if (!res.ok && res.status !== 404)
         throw new VoiceServiceError(`voice service remove person: ${res.status}`, res.status);
     },
-    async setSpeechSpeed(orgId, callId, agentId, input) {
-      await json("POST", `${call(callId)}/agents/${encodeURIComponent(agentId)}/speed`, {
-        orgId,
-        body: input,
-        retry: false,
-      });
-    },
     async quietAgent(orgId, callId, agentId, quiet) {
       await json("POST", `${call(callId)}/agents/${encodeURIComponent(agentId)}/quiet`, { orgId, body: { quiet } });
     },
@@ -321,7 +289,6 @@ export function createVoiceService(options: {
       });
       if (!res.ok && res.status !== 404)
         throw new VoiceServiceError(`voice service share agent: ${res.status}`, res.status);
-      return res.ok;
     },
     async mutePerson(orgId, callId, identity) {
       const res = await send("POST", `${call(callId)}/people/${encodeURIComponent(identity)}/mute`, { orgId });
@@ -379,11 +346,9 @@ export function createVoiceService(options: {
   };
 }
 
-/** The service's join as core hands it on: anything but an `sfu` join is a media room's (older services send no `kind`). */
 function asJoin(raw: Record<string, unknown>): CallJoin {
-  const expiresAt = String(raw.expiresAt ?? "");
-  if (raw.kind === "sfu") return { kind: "sfu", iceServers: (raw.iceServers ?? []) as IceServer[], expiresAt };
-  return { kind: "room", url: String(raw.url ?? ""), token: String(raw.token ?? ""), expiresAt };
+  if (raw.kind !== "sfu") throw new VoiceServiceError(`voice service join: unsupported kind ${String(raw.kind)}`, 502);
+  return { kind: "sfu", iceServers: (raw.iceServers ?? []) as IceServer[], expiresAt: String(raw.expiresAt ?? "") };
 }
 
 function jitter() {
@@ -400,7 +365,6 @@ export type FakeVoiceService = VoiceService & {
   said: { callId: string; agentId: string; text: string; voiceId?: string | null; unposted?: true }[];
   /** Agents kept quiet, as `callId:agentId`. */
   quiet: Set<string>;
-  speedChanges: { callId: string; agentId: string; identity: string; speed: number; revision: string }[];
   /** Agents' screens turned on or off by `shareAgent`, in order. */
   shared: { callId: string; agentId: string; on: boolean }[];
   /** Microphones turned off by `mutePerson`, in order. */
@@ -413,8 +377,6 @@ export type FakeVoiceService = VoiceService & {
   /** What `startRecording` answers from now on. */
   setRecordingAnswer(answer: "starting" | "busy" | "off"): void;
   recordings: (VoiceRecordingStart & { callId: string; stopped: boolean })[];
-  /** What `token` answers: a media room's join (the default) or an `sfu` one. */
-  joinKind: CallJoin["kind"];
   /** Every media step asked for, in order. */
   mediaSteps: { callId: string; identity: string; op: MediaRequest["op"] }[];
   /** Each call's media list as the fake keeps it. */
@@ -534,7 +496,6 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
     agentsIn: new Map(),
     said: [],
     quiet: new Set(),
-    speedChanges: [],
     shared: [],
     muted: [],
     tokens: [],
@@ -544,7 +505,6 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
     setRecordingAnswer: (next) => {
       recordingAnswer = next;
     },
-    joinKind: "room",
     mediaSteps: [],
     mediaLists: new Map(),
     setConfig: (next) => {
@@ -563,15 +523,7 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
       if (!fake.rooms.has(callId)) throw new VoiceServiceError("no such call", 404);
       fake.tokens.push({ callId, identity: input.identity, kind: input.kind });
       const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
-      if (fake.joinKind === "sfu") {
-        return { kind: "sfu", iceServers: [{ urls: "stun:stun.example.com:3478" }], expiresAt };
-      }
-      return {
-        kind: "room",
-        url: "wss://media.example.com",
-        token: `fake-token-${callId}-${input.identity}`,
-        expiresAt,
-      };
+      return { kind: "sfu", iceServers: [{ urls: "stun:stun.example.com:3478" }], expiresAt };
     },
     async media(_orgId, callId, input) {
       if (!fake.rooms.has(callId)) throw new VoiceServiceError("no such call", 404);
@@ -601,19 +553,13 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
     async removePerson(_orgId, callId, identity) {
       fake.removed.push({ callId, identity });
     },
-    async setSpeechSpeed(_orgId, callId, agentId, input) {
-      if (!fake.agentsIn.get(callId)?.has(agentId)) throw new VoiceServiceError("no such agent in the call", 404);
-      fake.speedChanges.push({ callId, agentId, ...input });
-    },
     async quietAgent(_orgId, callId, agentId, quiet) {
       if (!fake.agentsIn.get(callId)?.has(agentId)) throw new VoiceServiceError("no such agent in the call", 404);
       if (quiet) fake.quiet.add(`${callId}:${agentId}`);
       else fake.quiet.delete(`${callId}:${agentId}`);
     },
     async shareAgent(_orgId, callId, agentId, on) {
-      if (!fake.agentsIn.get(callId)?.has(agentId)) return false;
-      fake.shared.push({ callId, agentId, on });
-      return true;
+      if (fake.agentsIn.get(callId)?.has(agentId)) fake.shared.push({ callId, agentId, on });
     },
     async mutePerson(_orgId, callId, identity) {
       fake.muted.push({ callId, identity });

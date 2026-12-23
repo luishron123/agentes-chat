@@ -71,7 +71,6 @@ import {
   proposeChannelMove,
   publishAgentsChanged,
   publishMachineAgentsChanged,
-  refreshListedModels,
   removeCredentialCopies,
   requireAgentManager,
   requirePermission,
@@ -2294,25 +2293,6 @@ export function agentRoutes(deps: AppDeps) {
 
   app.openapi(
     createRoute({
-      method: "post",
-      path: "/organizations/{orgId}/agents/{agentId}/brain/models",
-      tags,
-      security,
-      summary: "Refresh only the API key in use by this agent, without starting a conversation",
-      request: { params: AgentParams },
-      responses: { 200: json(AgentBrain), ...errors },
-    }),
-    async (c) => {
-      const { orgId, agentId } = c.req.valid("param");
-      const userId = c.get("user").id;
-      const view = await getAgentBrain({ db }, userId, orgId, agentId);
-      if (view.canEdit && view.keyId) await refreshListedModels(db, orgId, true, view.keyId);
-      return c.json(await getAgentBrain({ db }, userId, orgId, agentId), 200);
-    },
-  );
-
-  app.openapi(
-    createRoute({
       method: "put",
       path: "/organizations/{orgId}/agents/{agentId}/brain",
       tags,
@@ -2324,14 +2304,6 @@ export function agentRoutes(deps: AppDeps) {
         body: body(
           z.object({
             scope: BrainScope.optional(),
-            apiChoice: z
-              .object({
-                revision: z.string().length(64),
-                model: z.string().trim().min(1).max(512).optional(),
-                credentialId: z.uuid().nullable().optional(),
-              })
-              .strict()
-              .optional(),
             brain: BrainKind.optional(),
             model: z.string().max(100).nullable().optional().openapi({
               description:

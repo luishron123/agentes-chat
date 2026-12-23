@@ -210,10 +210,3 @@ comments alone.
   page opens by its link, the channel's Details → Threads lists it on the web, and the message's menu opens it on the
   phone ("Abrir thread").
 - Messages with two or more files, or with a live file or any other kind, keep their thread.
-
-### Explicit thread requests (ADR 0214)
-
-A person who sends a file with `/thread` has chosen the message's thread. The run and the first reply stay in that
-thread even if the reply arrives before the agent responds. The clients honor the server's `askThread` marker only on
-a person's message. With no explicit request, one picture, video, PDF or page keeps the comments behavior above.
-The web context menu on an agent's attachment distinguishes a quoted reply in the conversation from opening comments.

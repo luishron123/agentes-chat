@@ -818,19 +818,8 @@ export interface RelayedAnswer<T extends RelayRow = RelayRow> {
   consultation: RunConsultation;
 }
 
-/** These posts belong to the reader. A handedReport is the final copy placed in the original chat by endWork.
- * Folding it into the pair row as well as hiding the duplicate notice would hide the entire delivery. */
-const FOR_PEOPLE = [
-  "approvalId",
-  "question",
-  "secretRequest",
-  "notice",
-  "files",
-  "artifacts",
-  "media",
-  "actionCard",
-  "handedReport",
-];
+/** What a consulted run posts for the person rather than for the agent that asked: a request, a file, a card. */
+const FOR_PEOPLE = ["approvalId", "question", "secretRequest", "notice", "files", "artifacts", "media", "actionCard"];
 
 /** Words only, nothing the person acts on or opens: they can go into the asker's quote. */
 const relayable = (row: RelayRow) =>
@@ -842,7 +831,7 @@ const relayable = (row: RelayRow) =>
  * passes them on in its next message close below (`CONSULT_NEAR_ROWS`): that message opens with them as a quote,
  * which opens the two agents' conversation (where the words stay whole). With no such message (not yet, or farther
  * away) the first of that question's words is its slim pair row (`standIns`), opening the same conversation, and the
- * rest draw nothing. Requests, files, cards and final reports copied home for the person keep their own rows.
+ * rest draw nothing. Requests, files and cards the consulted run posts are for the person and always stay.
  * `rows`: the conversation's messages in order. `relays`: by the asker's message id; `relayed`: every folded id;
  * `standIns`: by message id, the question whose pair row takes that message's place.
  */
@@ -890,8 +879,6 @@ export interface ConsultPlaces {
   folds: ReadonlyMap<string, ConsultNoticeFold>;
   relayed: ReadonlySet<string>;
   standIns: ReadonlyMap<string, RunConsultation>;
-  /** The actual asker of a copied report, including hand-offs made in an agent-only conversation. */
-  byReport: ReadonlyMap<string, Pick<RunConsultation, "id" | "agentId">>;
   /** By the id of the first work a message's lines draw: the exchanges right above that its line stands for. */
   earlier: ReadonlyMap<string, readonly ConsultPairItem[]>;
 }
@@ -913,12 +900,7 @@ export function placeConsults(
   rootId?: string,
 ): ConsultPlaces {
   const byId = new Map(list.map((c) => [c.id, c] as const));
-  // A report copied home for the reader stays an addressable delivery in this thread. Folding it
-  // into the lead's quote would leave a message link pointing at a row that never renders.
-  const { relays, relayed, standIns } = relayedAnswers(
-    rootId ? rows.filter((r) => r.id !== rootId && !r.meta?.handedReport) : rows,
-    list,
-  );
+  const { relays, relayed, standIns } = relayedAnswers(rootId ? rows.filter((r) => r.id !== rootId) : rows, list);
   const folds = consultNoticeFolds(
     rows.filter((r) => !relayed.has(r.id)),
     list,
@@ -928,13 +910,11 @@ export function placeConsults(
   const reached = new Set(rows.flatMap((r) => [...reachHandoffs(r.meta)]));
   /** How many rows people see come before each one: what draws nothing of its own doesn't count. */
   const before = new Map<string, number>();
-  const authors = new Map<string, string>();
   const firstOf = new Map<string, string>();
   const lastOf = new Map<string, string>();
   let count = 0;
   for (const r of rows) {
     before.set(r.id, count);
-    if (rootId && r.meta?.handedReport && r.author.type === "agent" && r.author.id) authors.set(r.id, r.author.id);
     if (!relayed.has(r.id) && !folds.has(r.id)) count++;
     if (!r.agentRunId || isMediaAfterReply(r.meta)) continue;
     if (!firstOf.has(r.agentRunId)) firstOf.set(r.agentRunId, r.id);
@@ -945,13 +925,9 @@ export function placeConsults(
 
   // Two pages of one conversation may each carry a work, on their own last message of its run: the newer one's.
   const handed = new Map<string, { work: WorkView; home: string }>();
-  for (const r of rows) {
-    for (const work of r.handedWorks ?? []) {
-      // A thread's index of hand-offs stays on the root across pagination and later replies.
-      const onRoot = rootId && (work.homeThreadId === rootId || handed.get(work.id)?.home === rootId);
-      handed.set(work.id, { work, home: onRoot ? rootId : (r.agentRunId && lastOf.get(r.agentRunId)) || r.id });
-    }
-  }
+  for (const r of rows)
+    for (const work of r.handedWorks ?? [])
+      handed.set(work.id, { work, home: (r.agentRunId && lastOf.get(r.agentRunId)) || r.id });
   const elsewhere = new Set(reached);
   for (const { work } of handed.values()) if (work.handedBy) elsewhere.add(work.handedBy.consultationId);
 
@@ -965,16 +941,10 @@ export function placeConsults(
     else landed.add(c.id);
   }
   const works = new Map<string, WorkView[]>();
-  const byReport = new Map<string, Pick<RunConsultation, "id" | "agentId">>();
   for (const { work, home } of handed.values()) {
     const id = work.handedBy?.consultationId;
-    const report = work.status === "done" ? work.resultMessageId : null;
-    // The channel's consultations only list direct questions. The thread's own index can identify
-    // the next pair without loading private conversations or attributing a different run's answer.
-    if (rootId && work.homeThreadId === rootId && report && work.handedBy && authors.get(report) === work.agentId) {
-      byReport.set(report, { id: work.handedBy.consultationId, agentId: work.handedBy.agentId });
-    }
     if (id && reached.has(id)) continue;
+    const report = work.status === "done" ? work.resultMessageId : null;
     const c = id ? list.find((x) => x.id === id) : undefined;
     const quoted = [...relays.values()].some((x) => x.message.id === report);
     if (c && report && relayed.has(report) && !quoted && far(home, report)) standIns.set(report, c);
@@ -990,7 +960,7 @@ export function placeConsults(
     else landed.add(id);
   }
   for (const id of landed) elsewhere.add(id);
-  const places = { works, elsewhere, folds, relayed, standIns, byReport };
+  const places = { works, elsewhere, folds, relayed, standIns };
   const anchorOf = anchor === "first" ? firstOf : lastOf;
   return { ...places, earlier: foldIntoHandOffs(rows, list, live, anchorOf, places) };
 }

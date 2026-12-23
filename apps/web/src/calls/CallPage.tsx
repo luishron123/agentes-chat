@@ -200,12 +200,11 @@ export function CallPage({ channelId }: { channelId: string }) {
     if (left) openConversation(channelId, undefined, { replace: true });
   }, [left, channelId, openConversation]);
   const channel = useChannels(org.id).data?.find((c) => c.id === channelId);
-  const place = useConversationName()(channelId).trim();
+  const place = useConversationName()(channelId);
   const dm = useIsDm()(channelId);
-  // A ring can arrive before the channel it refers to is in the list.
-  const title = !place ? t("call.ring.dm") : dm ? t("call.withName", { name: place }) : place;
+  const title = dm ? t("call.withName", { name: place }) : place;
   // The tab reads as the conversation's own does: "#eng", or a DM's "Call with Ada".
-  usePageTitle([!place || dm || isPersonal(org) ? title : `#${title}`]);
+  usePageTitle(title ? [dm || isPersonal(org) ? title : `#${title}`] : null);
   const page = useRef<HTMLElement>(null);
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const full = useFullScreen(page);

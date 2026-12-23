@@ -121,12 +121,11 @@ import {
   widenDmHowTos,
 } from "@agenteschat/engine";
 import { type AgentesModule, type Edition, type ModuleContext, resolveAdapters } from "@agenteschat/modules";
-import { createModelProviders, enableOpenRouterModels, officialEfforts } from "@agenteschat/providers";
+import { createModelProviders, enableOpenRouterModels } from "@agenteschat/providers";
 import { DRIVE_FILE_BYTES } from "@agenteschat/tokens/files";
 import { createApp } from "./app";
 import { approvalWording } from "./approval-words";
 import { createAuth } from "./auth";
-import { livePinsModule } from "./cli-live";
 import { clientVitals } from "./client-vitals";
 import { buildEngine } from "./engine";
 import { watchEventLoopLag } from "./event-loop-lag";
@@ -496,13 +495,8 @@ async function boot(
   shareCacheInvalidations(adapters.pubsub);
   // OpenRouter's public model list (ADR 0087): read only while a workspace has an OpenRouter key.
   enableOpenRouterModels(fetch);
-  // Each workspace key's own model list (openai, anthropic, gemini, deepseek, moonshot), refreshed by workers and by the picker.
-  enableModelListing({
-    keyWrappers: () => [adapters.keyWrapper],
-    fetch,
-    endpointFetch,
-    supplement: officialEfforts(fetch),
-  });
+  // Each workspace key's own model list (openai, anthropic, gemini, deepseek, moonshot), read at most hourly per key.
+  enableModelListing({ keyWrappers: () => [adapters.keyWrapper], fetch, endpointFetch });
   applyBootSwitches(config);
   enableAccountContacts(config.PUBLIC_URL, adapters.email);
   // Product analytics: queued only with a collector to send it to.
@@ -663,8 +657,6 @@ async function boot(
   // A worker (`SERVER_ROLE=worker`) runs jobs only: no app, API, sockets or usage report, its health check alone. Its
   // runs reach computers through the process that holds their socket (`machine_rpc`).
   const worker = config.SERVER_ROLE === "worker";
-  const pins = livePinsModule(engine.machineHub, (message) => log.warn(message));
-  await pins.onStart?.(ctx);
   const slots = { quick: config.OUTBOX_QUICK_SLOTS, long: config.OUTBOX_MAX_IN_FLIGHT - config.OUTBOX_QUICK_SLOTS };
   const memoryBytes = memoryBudget({
     limitBytes: process.constrainedMemory() || totalmem(),
@@ -947,7 +939,6 @@ async function boot(
     stopping = true;
     log.info("shutting down", { signal });
     // No new jobs, from now on: one started during the delay below would be cut by the drain.
-    await pins.onStop?.();
     workers.stop();
     // The lists are the process's: a server started after this one sets its own.
     allowOutbound();

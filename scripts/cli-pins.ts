@@ -17,14 +17,13 @@ import {
   CLI_PINS,
   type CliBuild,
   type CliPin,
-  PIN_PLATFORMS,
   type PinCli,
   type PinPlatform,
 } from "../packages/providers/src/cli-pins";
 
-import { release, stablePin } from "../packages/providers/src/cli-releases";
-
 const FILE = path.join(import.meta.dir, "../packages/providers/src/cli-pins.ts");
+const GITHUB = "https://api.github.com/repos";
+
 const headers = (): Record<string, string> =>
   process.env.GITHUB_TOKEN
     ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" }
@@ -52,6 +51,91 @@ async function sha256Of(url: string): Promise<string> {
 }
 
 const sha256 = (value: string) => ({ algorithm: "sha256" as const, value });
+
+/** A GitHub release's assets with their sha256 (`digest: "sha256:…"`). */
+async function release(repo: string): Promise<{ tag: string; assets: Map<string, { url: string; sha256: string }> }> {
+  const r = await json<{
+    tag_name: string;
+    assets: { name: string; browser_download_url: string; digest?: string | null }[];
+  }>(`${GITHUB}/${repo}/releases/latest`, { headers: headers() });
+  const assets = new Map<string, { url: string; sha256: string }>();
+  for (const a of r.assets) {
+    const d = /^sha256:([0-9a-f]{64})$/.exec(a.digest ?? "");
+    if (d?.[1]) assets.set(a.name, { url: a.browser_download_url, sha256: d[1] });
+  }
+  return { tag: r.tag_name, assets };
+}
+
+async function claude(): Promise<CliPin> {
+  const base = "https://downloads.claude.ai/claude-code-releases";
+  const version = await text(`${base}/stable`);
+  const manifest = await json<{ platforms: Record<string, { checksum: string }> }>(`${base}/${version}/manifest.json`);
+  const builds: CliPin["builds"] = {};
+  for (const platform of Object.keys(CLI_PINS.claude.builds) as PinPlatform[]) {
+    const checksum = manifest.platforms[platform]?.checksum;
+    if (!checksum) continue;
+    const exe = platform.startsWith("win32") ? "claude.exe" : "claude";
+    builds[platform] = {
+      url: `${base}/${version}/${platform}/${exe}`,
+      hash: sha256(checksum),
+      archive: "file",
+      executable: exe,
+    };
+  }
+  return { version, builds };
+}
+
+/** Codex's packages per system (its Linux ones are musl builds, which run on any libc). */
+const CODEX_TARGETS: Record<string, PinPlatform[]> = {
+  "aarch64-apple-darwin": ["darwin-arm64"],
+  "x86_64-apple-darwin": ["darwin-x64"],
+  "x86_64-unknown-linux-musl": ["linux-x64", "linux-x64-musl"],
+  "aarch64-unknown-linux-musl": ["linux-arm64", "linux-arm64-musl"],
+  "x86_64-pc-windows-msvc": ["win32-x64"],
+  "aarch64-pc-windows-msvc": ["win32-arm64"],
+};
+
+async function codex(): Promise<CliPin> {
+  const r = await release("openai/codex");
+  const version = r.tag.replace(/^rust-v/, "");
+  const builds: CliPin["builds"] = {};
+  for (const [target, platforms] of Object.entries(CODEX_TARGETS)) {
+    const asset = r.assets.get(`codex-package-${target}.tar.gz`);
+    if (!asset) continue;
+    const exe = target.includes("windows") ? "bin/codex.exe" : "bin/codex";
+    for (const p of platforms) {
+      builds[p] = { url: asset.url, hash: sha256(asset.sha256), archive: "tar.gz", executable: exe };
+    }
+  }
+  return { version, builds };
+}
+
+const OPENCODE_ASSETS: Record<PinPlatform, string> = {
+  "darwin-arm64": "opencode-darwin-arm64.zip",
+  "darwin-x64": "opencode-darwin-x64.zip",
+  "linux-x64": "opencode-linux-x64.tar.gz",
+  "linux-arm64": "opencode-linux-arm64.tar.gz",
+  "linux-x64-musl": "opencode-linux-x64-musl.tar.gz",
+  "linux-arm64-musl": "opencode-linux-arm64-musl.tar.gz",
+  "win32-x64": "opencode-windows-x64.zip",
+  "win32-arm64": "opencode-windows-arm64.zip",
+};
+
+async function opencode(): Promise<CliPin> {
+  const r = await release("sst/opencode");
+  const builds: CliPin["builds"] = {};
+  for (const [platform, name] of Object.entries(OPENCODE_ASSETS) as [PinPlatform, string][]) {
+    const asset = r.assets.get(name);
+    if (!asset) continue;
+    builds[platform] = {
+      url: asset.url,
+      hash: sha256(asset.sha256),
+      archive: name.endsWith(".zip") ? "zip" : "tar.gz",
+      executable: platform.startsWith("win32") ? "opencode.exe" : "opencode",
+    };
+  }
+  return { version: r.tag.replace(/^v/, ""), builds };
+}
 
 async function cursor(): Promise<CliPin> {
   const script = await text("https://cursor.com/install");
@@ -93,6 +177,38 @@ async function cursor(): Promise<CliPin> {
   return { version, builds };
 }
 
+/** The Antigravity CLI: the manifest per platform its installers read (`install.sh`, `install.ps1`), with its sha512. */
+const AGY_MANIFESTS = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests";
+async function antigravity(): Promise<CliPin> {
+  const systems: [PinPlatform, string][] = [
+    ["darwin-arm64", "darwin_arm64"],
+    ["darwin-x64", "darwin_amd64"],
+    ["linux-x64", "linux_amd64"],
+    ["linux-arm64", "linux_arm64"],
+    ["linux-x64-musl", "linux_amd64_musl"],
+    ["linux-arm64-musl", "linux_arm64_musl"],
+    ["win32-x64", "windows_amd64"],
+    ["win32-arm64", "windows_arm64"],
+  ];
+  const builds: CliPin["builds"] = {};
+  let version = "";
+  for (const [platform, name] of systems) {
+    const m = await json<{ version: string; url: string; sha512: string }>(`${AGY_MANIFESTS}/${name}.json`);
+    if (version && m.version !== version) throw new Error(`antigravity: ${name} is at ${m.version}, others ${version}`);
+    version = m.version;
+    if (!m.url.startsWith("https://") || !/^[0-9a-f]{128}$/i.test(m.sha512)) throw new Error(`antigravity: ${name}`);
+    const exe = platform.startsWith("win32");
+    builds[platform] = {
+      url: m.url,
+      hash: { algorithm: "sha512", value: m.sha512.toLowerCase() },
+      archive: exe ? "file" : "tar.gz",
+      executable: exe ? "agy.exe" : "antigravity",
+    };
+  }
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`antigravity: unexpected version "${version}"`);
+  return { version, builds };
+}
+
 /**
  * The Devin CLI: the manifest its installer reads (`cli.devin.ai/install.sh`), each platform's bundle with its sha256.
  * No Windows build is pinned (ADR 0253).
@@ -121,7 +237,7 @@ async function devin(): Promise<CliPin> {
 
 /** Git for Windows' portable build (MinGit), Claude Code's shell on Windows: its release assets' sha256. */
 async function git(): Promise<CliPin> {
-  const r = await release("git-for-windows/git", headers());
+  const r = await release("git-for-windows/git");
   const version = /^v(\d+\.\d+\.\d+)\.windows\.\d+$/.exec(r.tag)?.[1];
   if (!version) throw new Error(`git: unexpected tag "${r.tag}"`);
   const builds: CliPin["builds"] = {};
@@ -139,6 +255,26 @@ async function git(): Promise<CliPin> {
       executable: "usr/bin/bash.exe",
       from: "usr/bin/sh.exe",
     };
+  }
+  return { version, builds };
+}
+
+async function grok(): Promise<CliPin> {
+  const version = (await text("https://x.ai/cli/stable")).split("\n")[0]?.trim() ?? "";
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`grok: unexpected version "${version}"`);
+  if (version === CLI_PINS.grok.version) return CLI_PINS.grok;
+  const builds: CliPin["builds"] = {};
+  const systems: [PinPlatform, string, string][] = [
+    ["darwin-arm64", "macos-aarch64", "grok"],
+    ["darwin-x64", "macos-x86_64", "grok"],
+    ["linux-x64", "linux-x86_64", "grok"],
+    ["linux-arm64", "linux-aarch64", "grok"],
+    ["win32-x64", "windows-x86_64.exe", "grok.exe"],
+    ["win32-arm64", "windows-aarch64.exe", "grok.exe"],
+  ];
+  for (const [platform, name, exe] of systems) {
+    const url = `https://x.ai/cli/grok-${version}-${name}`;
+    builds[platform] = { url, hash: sha256(await sha256Of(url)), archive: "file", executable: exe };
   }
   return { version, builds };
 }
@@ -164,12 +300,12 @@ function render(cli: PinCli, pin: CliPin): string {
 }
 
 const FETCHERS: Record<PinCli, () => Promise<CliPin>> = {
-  claude: () => stablePin("claude", new Set(PIN_PLATFORMS), CLI_PINS.claude, headers()),
-  codex: () => stablePin("codex", new Set(PIN_PLATFORMS), CLI_PINS.codex, headers()),
+  claude,
+  codex,
   cursor,
-  opencode: () => stablePin("opencode", new Set(PIN_PLATFORMS), CLI_PINS.opencode, headers()),
-  grok: () => stablePin("grok", new Set(PIN_PLATFORMS), CLI_PINS.grok, headers()),
-  antigravity: () => stablePin("antigravity", new Set(PIN_PLATFORMS), CLI_PINS.antigravity, headers()),
+  opencode,
+  grok,
+  antigravity,
   devin,
   git,
 };

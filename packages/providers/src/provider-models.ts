@@ -1,6 +1,5 @@
 import { isOlderModelLine, MODEL_CATALOG } from "./catalog";
 import { readModelList } from "./custom";
-import { readModelLimits } from "./model-limits";
 
 /**
  * Providers whose models a workspace's own key lists live (`listProviderModels`): a model they add shows the same day,
@@ -15,7 +14,6 @@ export interface ListedModel {
   label?: string;
   contextWindow?: number;
   maxOutputTokens?: number;
-  efforts?: string[];
 }
 
 /** What a key is sent with besides itself (`provider_credentials.workspace_id` and `options`). */
@@ -37,7 +35,7 @@ const DATED = /-(\d{8}|\d{4}-\d{2}-\d{2})$/;
 const CHAT: Record<ListedProvider, (id: string) => boolean> = {
   openai: (id) =>
     /^(gpt-|o\d)/.test(id) &&
-    !/(audio|realtime|^gpt-live(?:-|$)|tts|transcribe|image|search|embedding|moderation|deep-research|-pro\b)/.test(id),
+    !/(audio|realtime|tts|transcribe|image|search|embedding|moderation|deep-research|-pro\b)/.test(id),
   anthropic: (id) => id.startsWith("claude-"),
   gemini: (id) => id.startsWith("gemini-") && !/(embedding|image|tts|audio|live)/.test(id),
   deepseek: (id) => id.startsWith("deepseek-"),
@@ -95,8 +93,7 @@ export function parseProviderModels(provider: ListedProvider, body: unknown): Li
     const raw = typeof r.id === "string" ? r.id : typeof r.name === "string" ? r.name.replace(/^models\//, "") : "";
     if (!MODEL_ID.test(raw) || !CHAT[provider](raw) || isOlderModelLine(provider, raw) || out.has(raw)) continue;
     const methods = r.supportedGenerationMethods;
-    if (Array.isArray(methods) && !methods.some((m) => m === "generateContent" || m === "interactions")) continue;
-    const { efforts } = readModelLimits(r);
+    if (Array.isArray(methods) && !methods.includes("generateContent")) continue;
     const label = text(r.display_name) ?? text(r.displayName);
     const window = positive(r.max_input_tokens) ?? positive(r.inputTokenLimit) ?? positive(r.context_length);
     const output = positive(r.max_tokens) ?? positive(r.outputTokenLimit);
@@ -104,7 +101,6 @@ export function parseProviderModels(provider: ListedProvider, body: unknown): Li
       id: raw,
       ...(label ? { label } : {}),
       ...(window ? { contextWindow: window } : {}),
-      ...(efforts ? { efforts } : {}),
       ...(output ? { maxOutputTokens: output } : {}),
     });
   }
@@ -117,29 +113,5 @@ export function parseProviderModels(provider: ListedProvider, body: unknown): Li
 /** The chat models a provider lists for this key (`parseProviderModels`); throws a `ProviderError` when it can't. */
 export async function listProviderModels(provider: ListedProvider, key: ListKey, http: typeof fetch) {
   const { url, headers } = LIST[provider](key);
-  // Read pages as one list with one timeout. A bad continuation must never replace the last good result.
-  const signal = AbortSignal.timeout(10_000);
-  const rows: unknown[] = [];
-  const seen = new Set<string>();
-  const endpoint = new URL(url);
-  for (;;) {
-    const page = obj(await readModelList(endpoint.href, { ...headers, accept: "application/json" }, http, signal));
-    const batch = page?.data ?? page?.models;
-    if (!Array.isArray(batch)) return [];
-    for (const row of batch) rows.push(row);
-    const more =
-      provider === "gemini"
-        ? page?.nextPageToken
-        : provider === "anthropic" && page?.has_more === true
-          ? page.last_id
-          : null;
-    if (more == null || more === "") {
-      if (provider === "anthropic" && page?.has_more === true) return [];
-      return parseProviderModels(provider, { data: rows });
-    }
-    if (typeof more !== "string" || more.length > 4096 || seen.has(more) || seen.size >= 3) return [];
-    // Never accept a URL or host from the response, including when a cursor looks like one.
-    endpoint.searchParams.set(provider === "gemini" ? "pageToken" : "after_id", more);
-    seen.add(more);
-  }
+  return parseProviderModels(provider, await readModelList(url, { ...headers, accept: "application/json" }, http));
 }

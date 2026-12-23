@@ -498,8 +498,6 @@ export type ChatRow =
       above?: Message;
       /** A consulted agent's words no message of its asker quotes: its question's pair row in their place. */
       standIn?: RunConsultation;
-      /** Who asked for the report copied into this thread. */
-      reportSource?: Pick<RunConsultation, "id" | "agentId">;
       /** The works its run handed over whose cards it draws (`placeConsults`). */
       works?: readonly WorkView[];
       /** Its run's questions drawn elsewhere here, space-joined: its pair row leaves them out. */

@@ -15,7 +15,6 @@ export const CALLS_AVAILABLE_REFRESH_MS = 60_000;
 export const callKeys = {
   all: (orgId: string) => ["org", orgId, "calls"] as const,
   available: (orgId: string) => ["org", orgId, "calls", "available"] as const,
-  audio: (orgId: string) => ["org", orgId, "calls", "audio"] as const,
   live: (orgId: string) => ["org", orgId, "calls", "live"] as const,
   /** Under `live`, so what asks the live calls again asks this too. */
   presence: (orgId: string) => ["org", orgId, "calls", "live", "presence"] as const,
@@ -41,22 +40,6 @@ function useAvailableAnswer(orgId: string | null | undefined) {
 /** False until the server says yes: nothing about calls shows before. */
 export function useCallsAvailable(orgId: string | null | undefined): boolean {
   return useAvailableAnswer(orgId)?.available === true;
-}
-
-export function useCallAudioSupport(orgId: string | null | undefined) {
-  const result = useAvailableAnswer(orgId);
-  return result?.available ? result.audio : undefined;
-}
-
-export function useCallAudioSettings(orgId: string, enabled: boolean) {
-  const api = useApi();
-  return useQuery({
-    queryKey: callKeys.audio(orgId),
-    queryFn: () => api.calls.audioSettings(orgId),
-    enabled,
-    retry: false,
-    meta: { quiet: true },
-  });
 }
 
 /** Whether the server records calls: false (or a server from before) hides Record. */

@@ -256,11 +256,7 @@ test("the tools' order: each person's own, per workspace, every tool once, besid
     "dashboards",
     "code",
     "taskManager",
-    "extensions",
   ];
-  // A tab open during an update can still submit a retired tool in the middle of the list.
-  const previous = ["drive", "reviews", ...driveFirst.slice(1, -1)];
-  expect(await (await put({ order: previous })).json()).toEqual({ order: driveFirst });
   const saved = await put({ order: driveFirst });
   expect(saved.status).toBe(200);
   expect(await saved.json()).toEqual({ order: driveFirst });

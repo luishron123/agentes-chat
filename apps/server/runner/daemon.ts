@@ -158,14 +158,7 @@ import {
 } from "./egress-relay";
 import { EgressShare } from "./egress-share";
 import { NetworkChangingError, RUNNER_VERSION, RunnerError } from "./errors";
-import {
-  cachedExecutors,
-  EXECUTORS_TTL_MS,
-  type ExecutorRun,
-  type ExecutorsCache,
-  inHomeDirs,
-  setCodexForAgents,
-} from "./executors";
+import { cachedExecutors, EXECUTORS_TTL_MS, type ExecutorRun, inHomeDirs, setCodexForAgents } from "./executors";
 import { systemGitCache } from "./git";
 import { closeIdleUnderPressure, type HandlerContext, type RequestObserver, type RequestOutcome } from "./handlers";
 import { Holds } from "./holds";
@@ -468,7 +461,7 @@ export interface DaemonOptions {
   fetch?: FetchFn;
   /** Tests: an address observation without network or a real agent process. */
   probeEgress?: typeof probeEgress;
-  executors?: (() => RunnerInfo["executors"]) & Partial<Pick<ExecutorsCache, "fresh" | "known">>;
+  executors?: () => RunnerInfo["executors"];
   /** App mode: takes the login shell's PATH again before "Check again" looks for the coding CLIs. */
   refreshPath?: () => void;
   /** Tests: how the coding CLIs' looks run (the background cache stays real). */
@@ -629,7 +622,7 @@ export class RunnerDaemon implements RequestObserver {
   private readonly localTools: LocalToolsSeen;
   /** False until the first look on a new install: `hello` then leaves the CLIs out, so the server keeps "unknown". */
   private readonly executorsKnown: () => boolean;
-  private readonly executorsFresh: ExecutorsCache["fresh"];
+  private readonly executorsFresh: () => Promise<unknown>;
   private readonly now: () => number;
   /** The computer brains' accounts (ADR 0041): machine-wide, kept across pairings and sessions. */
   readonly accounts: AccountManager;
@@ -768,12 +761,7 @@ export class RunnerDaemon implements RequestObserver {
       for (const kind of ["grok", "antigravity", "cursor"] as const) {
         const models = this.accounts?.listedModels(kind);
         const entry = found[kind];
-        if (entry && models)
-          found[kind] = {
-            ...entry,
-            models,
-            ...(kind !== "cursor" ? { modelIndices: this.accounts.modelIndices(kind, models) } : {}),
-          };
+        if (entry && models) found[kind] = { ...entry, models };
       }
       // Each family's variants stay here: the turns pick one (`devinTurnModel`).
       const devin = this.accounts?.listedModels("devin")?.map(({ variants: _v, ...m }) => m);
@@ -781,8 +769,8 @@ export class RunnerDaemon implements RequestObserver {
       if (found.codex && codexSandbox) found.codex = codexSandbox(found.codex, this.access().tools.codex);
       return found;
     };
-    this.executorsKnown = () => exec.known ?? true;
-    this.executorsFresh = exec.fresh ?? (async () => this.executors());
+    this.executorsKnown = () => !("known" in exec) || exec.known === true;
+    this.executorsFresh = (exec as { fresh?: () => Promise<unknown> }).fresh ?? (async () => this.executors());
     const lent = system
       ? (opts.systemAccounts ?? {
           root: SYSTEM_ACCOUNTS_ROOT,
@@ -793,28 +781,27 @@ export class RunnerDaemon implements RequestObserver {
       : null;
     // Every CLI the runner starts, the person's own or its copy, stays the version it was checked at (ADR 0228 §6).
     holdCliSelfUpdates();
-    // System mode checks the version the agents can reach and sends each worker the selected executable.
+    // In system mode only where the agents reach no copy at all, whatever its version: the computer's setup installs
+    // theirs (the Cloud's image), and those update themselves.
     this.copies = opts.cliCopies
       ? new CliCopies({
           home: system ? SYSTEM_RUNNER_DIR : opts.home,
           ...(system
             ? {
                 shared: { bin: path.dirname(SYSTEM_LAUNCHER) },
-                own: async (cli: PinCli) => {
-                  const version = await agentsCopy(CLI_COMMAND[cli], opts.home, opts.agentsRun);
-                  return version ? { file: CLI_COMMAND[cli], version } : null;
-                },
+                own: async (cli: PinCli, pinned: string) =>
+                  (await agentsCopy(CLI_COMMAND[cli], opts.home, opts.agentsRun)) === null
+                    ? null
+                    : { file: CLI_COMMAND[cli], version: pinned },
               }
             : {}),
           log: opts.log,
           // Git for Windows is wanted where Claude Code is, on Windows: its bash is Claude Code's shell there.
           inUse: (cli) =>
             this.accounts.snapshot()?.some((a) => CLI_OF_BRAIN[a.kind] === (cli === "git" ? "claude" : cli)) ?? false,
-          onChange: (cli) => {
-            if (cli === "codex") this.session?.codexApp.retireBinary();
-            this.session?.drivers.binaryChanged(cli);
-            this.session?.supervisor?.stateChanged();
-            void this.clisLook("picked").then(() => this.accounts.refresh(true).catch(() => undefined));
+          onChange: () => {
+            this.session?.drivers.binaryChanged();
+            void this.clisLook().then(() => this.accounts.refresh(true).catch(() => undefined));
           },
           onFetch: (cli, fetch) => this.send({ type: "cli.fetch", cli, fetch }),
           ...(typeof opts.cliCopies === "object" ? opts.cliCopies : {}),
@@ -1445,7 +1432,6 @@ export class RunnerDaemon implements RequestObserver {
     return {
       access: this.access(),
       paused: this.pauseState(),
-      ...(this.copies?.forAgents ? { cliPicks: this.copies.workerPicks() } : {}),
       privateNetwork: Boolean(
         (this.session?.network ?? c)?.networkLauncher || (this.session?.network ?? c)?.networkMark,
       ),
@@ -2019,7 +2005,7 @@ export class RunnerDaemon implements RequestObserver {
       ...(this.holds && agentUser ? { keep: this.keepOps(this.holds, agentUser) } : {}),
       xcodeFix: (req) => this.xcodeFixer().handle(req),
       clisCheck: async () => {
-        await Promise.all([this.clisLook(), this.accounts.refresh().catch(() => undefined)]);
+        await this.clisLook();
         return { executors: this.executors() };
       },
       cliInstall: (req) => this.cliInstaller().handle(req),
@@ -2875,9 +2861,9 @@ export class RunnerDaemon implements RequestObserver {
   }
 
   /** The PATH read again and the coding CLIs looked up now; a change reaches the server (`executors.changed`). */
-  private async clisLook(reason?: "picked") {
+  private async clisLook() {
     this.refreshPath?.();
-    await this.executorsFresh(reason);
+    await this.executorsFresh();
   }
 
   /** Installing a coding CLI from the apps; once installed, looked up again at once, so the apps move on by themselves. */

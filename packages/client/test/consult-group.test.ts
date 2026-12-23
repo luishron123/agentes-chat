@@ -789,67 +789,6 @@ describe("one question or hand-off is one row (placeConsults)", () => {
     expect(drawn([row("r", "lodi", "lodi"), notice("n")], list)).toEqual(["r pair q1"]);
   });
 
-  test("a thread keeps both levels on the root and its reader's report at the original message link", () => {
-    const first = work("q1", { homeThreadId: "root", agentId: "atlas", status: "done", resultMessageId: "end" });
-    const next = work("q2", {
-      homeThreadId: "root",
-      agentId: "iris",
-      status: "done",
-      resultMessageId: "nested",
-      askerRunId: "atlas-run",
-      handedBy: { agentId: "atlas", consultationId: "q2" },
-    });
-    const rows = [
-      row("root", "ana", null, { handedWorks: [first, next] }),
-      ...chat(12),
-      row("nested", "iris", "iris-run", { meta: { handedReport: { fromMessageId: "second" } } }),
-      row("end", "atlas", "atlas-run", { meta: { handedReport: { fromMessageId: "private" } } }),
-      row("later", "lodi", "lodi", { handedWorks: [first] }),
-    ];
-    for (const anchor of ["first", "last"] as const) {
-      const result = placeConsults(rows, [ask({ ...answered, kind: "note" })], new Set(), anchor, "root");
-      expect([...result.works]).toEqual([["root", [first, next]]]);
-      expect(result.relayed.has("end")).toBe(false);
-      expect(result.standIns.has("end")).toBe(false);
-      expect(result.byReport.get("end")).toEqual({ id: "q1", agentId: "lodi" });
-      expect(result.byReport.get("nested")).toEqual({ id: "q2", agentId: "atlas" });
-      expect(placeConsults(rows, [], new Set(), anchor, "another").byReport.size).toBe(0);
-      const mismatch = rows.map((r) => (r.id === "nested" ? { ...r, author: { type: "agent", id: "other" } } : r));
-      expect(placeConsults(mismatch, [], new Set(), anchor, "root").byReport.has("nested")).toBe(false);
-    }
-  });
-
-  test("a delivered hand-off stays visible in the original chat before and after a later follow-up", () => {
-    const done = work("q1", { agentId: "atlas", status: "done", resultMessageId: "report" });
-    const list = [ask({ ...answered, kind: "note" })];
-    const delivery = row("report", "atlas", "atlas-run", {
-      body: "[Open the itinerary](https://example.org/itinerary)",
-      meta: { handedReport: { fromMessageId: "private" }, workEnd: { id: done.id, status: "done" } },
-    });
-    const rows = [
-      row("assigned", "lodi", "lodi", { handedWorks: [done] }),
-      row("request", "ana", null),
-      row("promise", "lodi", "another"),
-      row("progress", "atlas", "atlas-run", { meta: { workUpdate: { id: done.id, seq: 1 } } }),
-      delivery,
-      notice("notice"),
-    ];
-    for (const anchor of ["first", "last"] as const) {
-      for (const page of [rows, [...rows, row("later", "ana", null), row("reply", "lodi", "again")]]) {
-        const placed = placeConsults(page, list, new Set(), anchor);
-        expect(placed.relayed.has(delivery.id)).toBe(false);
-        expect(placed.standIns.has(delivery.id)).toBe(false);
-        expect(placed.relayed.has("progress")).toBe(true);
-        expect(placed.folds.get("notice")?.fold).toBe("hide");
-        expect(drawn(page, list, anchor)).toEqual(["assigned work q1"]);
-      }
-      // Only the result and the next message have been loaded. The link must still have its own row.
-      const paged = placeConsults([delivery, row("next", "lodi", "later")], list, new Set(), anchor);
-      expect(paged.relayed.has(delivery.id)).toBe(false);
-      expect(paged.standIns.has(delivery.id)).toBe(false);
-    }
-  });
-
   test("handed work that reported far below: its row is where the report landed; a failed one stays", () => {
     const done = (over: Partial<WorkView> = {}) => [
       row("r", "lodi", "lodi", { handedWorks: [work("q1", { status: "done", resultMessageId: "end", ...over })] }),

@@ -5,7 +5,6 @@ import {
   applyVoiceEvents,
   CALL_ASK_GUIDANCE,
   type CallsEngine,
-  callMedia,
   callScreenIdle,
   callScreenInUse,
   createCallVoiceToolSource,
@@ -25,7 +24,6 @@ import {
   voiceHandoff,
 } from "../src";
 import { saidWhole, voiceChat } from "../src/calls/bridge";
-import { callFeature } from "../src/calls/calls";
 import { isAgentOnlyNotice } from "../src/notices";
 import { activeRunsIn } from "../src/recovery";
 import { sayNowApplies } from "../src/say-now";
@@ -62,7 +60,7 @@ afterAll(() => f.close());
 
 beforeEach(() => {
   forgetVoiceConfig();
-  voice = createFakeVoiceService({ agentScreen: 1, unsaidToChat: 1 });
+  voice = createFakeVoiceService();
   calls = {
     db: f.db,
     pubsub: f.pubsub,
@@ -81,42 +79,10 @@ async function callWithAgent(name: string) {
   const { call } = await startOrJoinCall(calls, f.owner.id, f.org.id, room.id);
   await inviteAgent(calls, f.owner.id, f.org.id, call.id, f.agent.id);
   await applyVoiceEvents(calls, [
-    {
-      id: `${name}-caller`,
-      type: "participant",
-      callId: call.id,
-      identity: `u:${f.owner.id}`,
-      joined: true,
-      at: new Date().toISOString(),
-    },
     { id: `${name}-in`, type: "agent_state", callId: call.id, agentId: f.agent.id, state: "joined", voice: "on" },
   ]);
-  await callMedia(calls, f.owner.id, f.org.id, call.id, { micOn: true, screenOn: false, cameraOn: false });
   return { room, call };
 }
-
-test("a late task after mute or departure cannot wake the agent, even with a saved call participant", async () => {
-  const { room, call } = await callWithAgent("asks-late");
-  const request = {
-    callId: call.id,
-    agentId: f.agent.id,
-    speaker: `u:${f.owner.id}`,
-    text: "Ask the editor for an update.",
-  };
-  await callMedia(calls, f.owner.id, f.org.id, call.id, { micOn: false, screenOn: false, cameraOn: false });
-  await expect(voiceHandoff(calls, request)).rejects.toMatchObject({ code: "call.speaker" });
-  await f.db
-    .update(schema.callParticipants)
-    .set({ state: "left", micOn: true })
-    .where(and(eq(schema.callParticipants.callId, call.id), eq(schema.callParticipants.userId, f.owner.id)));
-  await expect(voiceHandoff(calls, request)).rejects.toMatchObject({ code: "call.speaker" });
-  const notices = await f.db
-    .select({ meta: schema.messages.meta })
-    .from(schema.messages)
-    .where(eq(schema.messages.channelId, room.id));
-  expect(notices.some((row) => isAgentOnlyNotice(row.meta as Record<string, unknown>))).toBe(false);
-  await endCall(calls, call.id, "empty");
-});
 
 test("work asked out loud wakes the agent's own run for who said it, and nothing is posted as them", async () => {
   const { room, call } = await callWithAgent("asks-run");
@@ -152,7 +118,6 @@ test("work asked out loud wakes the agent's own run for who said it, and nothing
   expect(notice.text).toContain("[1:01] ");
   expect(notice.text).toContain(": Did the deploy go out?");
   expect(notice.text).toContain(CALL_ASK_GUIDANCE);
-  expect(CALL_ASK_GUIDANCE).toContain("wait for a receipt before saying anything was sent");
   // In a call the agent works as it would anywhere: only posting elsewhere waits for someone to ask.
   expect(CALL_ASK_GUIDANCE).toContain("Don't post in other conversations unless they asked for that.");
   expect(CALL_ASK_GUIDANCE).not.toMatch(/memories|tasks|message people/);
@@ -411,8 +376,6 @@ test("an agent in a call stops sharing its screen when asked, and can't show one
   const on = await share.execute({ show: true }, ctx);
   expect(on.isError).toBe(true);
   expect(voice.shared).toHaveLength(1);
-  voice.shareAgent = async () => false;
-  expect((await share.execute({ show: false }, ctx)).isError).toBe(true);
   await endCall(calls, call.id, "empty");
 });
 
@@ -424,76 +387,6 @@ const chatOf = async (channelId: string) =>
       .from(schema.messages)
       .where(and(eq(schema.messages.channelId, channelId), eq(schema.messages.authorType, "agent")))
   ).filter((m) => !m.meta.notice);
-
-test("the two voice contracts are independent and limited to the listed workspace", async () => {
-  voice.setConfig({ calls: "on", orgs: [f.org.id], unsaidToChat: 1 });
-  expect(await callFeature(calls, f.org.id, "unsaidToChat")).toBe(true);
-  expect(await callFeature(calls, f.org.id, "agentScreen")).toBe(false);
-  expect(await callFeature(calls, crypto.randomUUID(), "unsaidToChat")).toBe(false);
-  forgetVoiceConfig();
-  voice.config = async () => {
-    throw new Error("offline");
-  };
-  expect(await callFeature(calls, f.org.id, "unsaidToChat")).toBe(false);
-  expect(await callFeature(calls, f.org.id, "agentScreen")).toBe(false);
-});
-
-test("accepting a short line into a muted voice queue cannot lose the written answer or repeat it", async () => {
-  voice.setConfig({ calls: "on", orgs: "all", audioProfiles: 1 });
-  const { room, call } = await callWithAgent("asks-muted");
-  const { messageId } = await voiceHandoff(calls, {
-    callId: call.id,
-    agentId: f.agent.id,
-    speaker: `u:${f.owner.id}`,
-    text: "What is the status?",
-  });
-  const [run] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, messageId));
-  if (!run) throw new Error("no run");
-  await voice.quietAgent(f.org.id, call.id, f.agent.id, true);
-  const handlers = createJobHandlers({ ...f.jobDeps, calls });
-  await drainOutbox(f.db, handlers);
-  await drainOutbox(f.db, handlers);
-  expect(voice.quiet.has(`${call.id}:${f.agent.id}`)).toBe(true);
-  expect((await chatOf(room.id)).map((m) => [m.body, m.threadId, m.agentRunId])).toEqual([["Sure.", null, run.id]]);
-  expect(voice.said.filter((s) => s.callId === call.id)).toHaveLength(1);
-  expect(voice.said.at(-1)?.unposted).toBeUndefined();
-  await endCall(calls, call.id, "empty");
-});
-
-test("a service without an agent screen never offers or turns one on, even for desktop work", async () => {
-  voice.setConfig({ calls: "on", orgs: "all", audioProfiles: 1 });
-  const { room, call } = await callWithAgent("asks-no-tile");
-  const { messageId } = await voiceHandoff(calls, {
-    callId: call.id,
-    agentId: f.agent.id,
-    speaker: `u:${f.owner.id}`,
-    text: "What is the status?",
-  });
-  const [run] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, messageId));
-  if (!run) throw new Error("no run");
-  const ctx = {
-    db: f.db,
-    orgId: f.org.id,
-    agentId: f.agent.id,
-    channelId: room.id,
-    runId: run.id,
-    triggerMessageId: messageId,
-  };
-  await callScreenInUse(voice, ctx, "desktop_click");
-  expect(voice.shared).toEqual([]);
-  const offered = await createCallVoiceToolSource(voice).tools(ctx as ToolContext);
-  expect(offered.some((t) => t.name === "share_call_screen")).toBe(false);
-  expect(offered).toHaveLength(1);
-  await drainOutbox(f.db, createJobHandlers({ ...f.jobDeps, calls }));
-  expect(
-    await f.db
-      .select()
-      .from(schema.outbox)
-      .where(eq(schema.outbox.dedupeKey, `call.screen_off:${run.id}`)),
-  ).toHaveLength(0);
-  expect((await chatOf(room.id)).map((m) => m.body)).toEqual(["Sure."]);
-  await endCall(calls, call.id, "empty");
-});
 
 test("an answer said whole stays out of the call's chat: the call says it, and posts it only if it can't", async () => {
   const { room, call } = await callWithAgent("asks-quiet");
@@ -525,16 +418,10 @@ test("an answer said whole stays out of the call's chat: the call says it, and p
     .set({ state: "left" })
     .where(and(eq(schema.callParticipants.callId, call.id), eq(schema.callParticipants.agentId, f.agent.id)));
   const said = voice.said.length;
-  const finish = () => sayRunAnswer(calls, { callId: call.id, agentId: f.agent.id, runId: run.id, text: "Sure." });
-  await Promise.all([finish(), finish()]);
+  await sayRunAnswer(calls, { callId: call.id, agentId: f.agent.id, runId: run.id, text: "Sure." });
   expect(voice.said).toHaveLength(said);
   expect((await chatOf(room.id)).map((m) => [m.body, m.agentRunId])).toEqual([["Sure.", run.id]]);
-  const [saved] = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.id, run.id));
-  expect(saved?.replyMessageId).toBe((await chatOf(room.id))[0]?.id);
   await endCall(calls, call.id, "empty");
-  // The worker lost its acknowledgement after commit. A repeated job must not post a second copy.
-  await finish();
-  expect((await chatOf(room.id)).map((m) => [m.body, m.agentRunId])).toEqual([["Sure.", run.id]]);
   // The voice service posts one it didn't say as the agent leaves or the call ends: still taken.
   await voiceChat(calls, { callId: call.id, agentId: f.agent.id, text: "The build is green." });
   expect((await chatOf(room.id)).map((m) => m.body)).toContain("The build is green.");

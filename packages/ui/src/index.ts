@@ -294,7 +294,7 @@ export {
   MessageText,
   MessageVia,
 } from "./components/Message";
-export { queueVideoProbe, stopPlayback } from "./components/media-playback";
+export { stopPlayback } from "./components/media-playback";
 export { NightGround } from "./components/NightGround";
 export {
   type OptionLinkItem,

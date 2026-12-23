@@ -142,7 +142,6 @@ import { tellBudgetPause } from "./budget-pause";
 import { resolveEarlierBudgetPaused } from "./budget-paused-rows";
 import { typingLogFor, waitWhileTyping } from "./burst";
 import { type CallsEngine, callHears, saidWhole, spokenRunEnded } from "./calls/bridge";
-import { callFeature } from "./calls/calls";
 import {
   isShutdown,
   REROUTED,
@@ -238,7 +237,6 @@ import {
   teammatesNowAgain,
   thisTurnParts,
   type WorkspaceComputer,
-  withApprovalSnapshot,
   zoneOf,
 } from "./context";
 import { RunCompaction } from "./context/compaction";
@@ -313,7 +311,7 @@ import { cutMarked, cutText, dropRestated, hasQuestionMark, withoutShown } from 
 import type { ModelGateway } from "./gateway";
 import { type CodeSetup, codeStart } from "./git/machine";
 import { agentRepositoryList, repositoriesPrompt } from "./git/repos";
-import { askVerdict, HAND_OFF_TOOL, handOffHolds, repeatedAsk, saysNeedsNothing } from "./hand-off";
+import { askVerdict, handOffHolds, repeatedAsk, saysNeedsNothing } from "./hand-off";
 import { announceIntent } from "./intent-line";
 import { UPDATE_ISSUE_TOOL } from "./issue-tools";
 import { linkRunToIssue, mirrorReplyToIssue } from "./issues";
@@ -365,14 +363,7 @@ import {
   notifyPlanResetUnknown,
   resolveRunFailed,
 } from "./notification-producers";
-import {
-  approvalClaimCheck,
-  approvalContext,
-  CARD_UNKNOWN,
-  openRequestNudge,
-  openRequestsOf,
-  WITHDRAW_REQUEST_TOOL,
-} from "./open-requests";
+import { openRequestNudge, openRequestsOf, WITHDRAW_REQUEST_TOOL } from "./open-requests";
 import { forgetRunReads, holdsRunReads } from "./outbound";
 import { enqueue, jobsOfRun, PermanentJobError } from "./outbox";
 import { type OutsideMemo, personWords, runReadOutside } from "./outside";
@@ -614,7 +605,6 @@ import {
   WORK_LIMITS,
   wakeQueuedRun,
   workEligible,
-  workHomeThreadOf,
   workQueued,
   workQueueWaitId,
   workTopic,
@@ -773,8 +763,6 @@ export type RunExecutorDeps = EngineDeps;
  * and prompt caches stay valid.
  */
 export interface Transcript {
-  /** Server-only eligibility for refreshing live approvals, even with an empty first snapshot. */
-  refreshApprovals?: boolean;
   /** Results that expand can reopen after a summary, outside the provider conversation. */
   savedTools?: SavedTool[];
   /** The approval card refused these calls. A tool returning error text cannot supply this mark. */
@@ -893,8 +881,6 @@ export interface Transcript {
   continuation?: ContinuationState;
   /** A routine run's record of the turns before a continue: its ledger and report keep what they found. */
   routineRecord?: string;
-  /** One final answer to an empty mandatory report. No replay, only hand_off or final text. */
-  reportOnlyEnds?: number;
   /**
    * Its firing's work done, it was asked whether to write the routine's script (`scriptAsk`, ADR 0317): its firing
    * ends with `routineRecord`, whatever this last turn says or however it ends.
@@ -2179,12 +2165,7 @@ async function executeRunInner(
     await finishBackground(transcript.routineRecord ?? "");
     return true;
   };
-  const fail = async (
-    reason: string,
-    ledger?: { code: string; detail?: string },
-    model?: string,
-    missingFrom?: string,
-  ) => {
+  const fail = async (reason: string, ledger?: { code: string; detail?: string }, model?: string) => {
     if (await endScriptAnswer("failed", reason)) return;
     // A reply its output limit cut whose next call failed: what it wrote so far goes out, then the failure shows.
     if (postCutReply && transcript?.cutReply?.trim() && reason !== "agent_archived" && !standingErrorDetail(reason))
@@ -2205,44 +2186,10 @@ async function executeRunInner(
       reason,
       ...(reason === NO_AI && ledger?.detail ? { code: ledger.detail, ...(model ? { model } : {}) } : {}),
     });
-    const markFailed = (tx: Executor) =>
-      transitionRun(tx, run.id, "running", "failed", {
-        error: reason,
-        ...(brainFailure ? { failure: brainFailure } : {}),
-      });
-    // The status event disappears on reconnect. Close a public progress line or a returned consultation in
-    // the same place, only if this worker won the transition. This is neither an answer nor another delivery.
-    const { failed, note } = missingFrom
-      ? await db
-          .transaction(async (tx) => {
-            const stopped = await markFailed(tx);
-            if (!stopped || stopped.replyMessageId || !(await sayNowApplies(tx, stopped)))
-              return { failed: stopped, note: null };
-            const note = await insertMessage(tx, {
-              orgId: stopped.orgId,
-              channelId: stopped.channelId,
-              threadId: replyThreadOf(stopped),
-              author: {
-                type: "agent",
-                agentId: stopped.agentId,
-                runId: null,
-                hop: stopped.hop,
-                stretchId: runStretchOf(stopped),
-                forRunId: stopped.id,
-              },
-              body: "The response stopped before finishing. Ask again to continue.",
-              meta: { ...bodyCode("brain_interrupted", { brain: missingFrom }), replyMissing: { runId: stopped.id } },
-            });
-            return { failed: stopped, note };
-          })
-          .catch(async () => {
-            // An unavailable destination (e.g. archived in the meantime) must never cause the work to be replayed.
-            const failed = await markFailed(db);
-            if (failed) await addRunStep(db, run, "error", { reason: "reply_notice_unavailable" }).catch(() => {});
-            return { failed, note: null };
-          })
-      : { failed: await markFailed(db), note: null };
-    if (note) await publishMessageCreated(deps.pubsub, messageView(note));
+    const failed = await transitionRun(db, run.id, "running", "failed", {
+      error: reason,
+      ...(brainFailure ? { failure: brainFailure } : {}),
+    });
     if (failed) await closeRoutine({ status: "failed", ...(ledger ?? routineFailureEnd(reason)) });
     await publishChannelEvent(deps.pubsub, event("failed", reason));
     await finished("failed", reason);
@@ -3283,18 +3230,7 @@ async function executeRunInner(
   // Resumed (its computer back, a decision, an answer): its teammates as they are after the wait.
   if (transcript) {
     const ai = { db, gateway: deps.gateway, machines: deps.machines };
-    const [system, cards] = await Promise.all([
-      teammatesNowAgain(ai, run.orgId, transcript.system),
-      transcript.refreshApprovals
-        ? approvalContext(db, {
-            orgId: run.orgId,
-            channelId: run.channelId,
-            agentId: run.agentId,
-            personId: triggerMessage?.authorType === "person" ? triggerMessage.authorUserId : null,
-          }).catch(() => CARD_UNKNOWN)
-        : null,
-    ]);
-    transcript.system = withApprovalSnapshot(system, cards);
+    transcript.system = await teammatesNowAgain(ai, run.orgId, transcript.system);
   }
   if (!transcript) {
     const contextDeps = deps.context;
@@ -3632,7 +3568,6 @@ async function executeRunInner(
     transcript = {
       // What doesn't change during the run first (prompt cache), the per-turn blocks last.
       system: stableFirst(system),
-      ...(context.refreshApprovals ? { refreshApprovals: true } : {}),
       messages: context.messages,
       notesAt: context.messages.length - 1,
       ...(capped
@@ -6609,8 +6544,6 @@ async function executeRunInner(
       // with its record, as it would have without the question.
       if (transcript.scriptAsked && run.turns >= (transcript.scriptAnswerEnds ?? maxTurns))
         return finishBackground(transcript.routineRecord ?? "");
-      if (run.background && transcript.reportOnlyEnds !== undefined && run.turns >= transcript.reportOnlyEnds)
-        return finishBackground(transcript.routineRecord ?? "");
       if (run.turns >= maxTurns) {
         const stuck = transcript.stuck?.endAt !== undefined;
         if (run.background) return fail(stuck ? STUCK_ERROR : "too_many_tool_calls");
@@ -6712,11 +6645,7 @@ async function executeRunInner(
           later(() => addRunStep(db, run, "context", { wrapUp: true }));
         }
       }
-      const availableTools = firstTurn ? tools : await listRunTools(deps, ctx);
-      const turnTools =
-        transcript.reportOnlyEnds !== undefined
-          ? availableTools.filter((tool) => tool.name === HAND_OFF_TOOL && !tool.connectionId && tool.scope === "")
-          : availableTools;
+      const turnTools = firstTurn ? tools : await listRunTools(deps, ctx);
       firstTurn = false;
       const toolScope: RunToolScope | null = deps.tools
         ? { deps: { db, pubsub: deps.pubsub, judge }, tools: deps.tools, ctx, where, turnTools }
@@ -8044,10 +7973,9 @@ async function executeRunInner(
         // Its hand_off already spoke (the routine run is `reported`): that was its last act, and it fires again on
         // its own schedule, so a "next time I'll check" in its record is no unkept promise.
         const routineRunId = routineRunIdOf(triggerMessage?.meta);
-        const brief = routineBriefOf(triggerMessage?.meta);
         const [routineRun] = routineRunId
           ? await db
-              .select({ status: routineRuns.status, code: routineRuns.code, finishedAt: routineRuns.finishedAt })
+              .select({ status: routineRuns.status, code: routineRuns.code })
               .from(routineRuns)
               .where(and(eq(routineRuns.id, routineRunId), eq(routineRuns.orgId, run.orgId)))
           : [];
@@ -8061,17 +7989,9 @@ async function executeRunInner(
           bound: run.turns + 1 >= maxTurns ? "turn_cap" : routineRun?.status === "reported" ? "reported" : null,
           // A good update made the run `reported`; one with `failed` left its code (ADR 0135 §5).
           widgetOwed:
-            Boolean(brief?.widget) &&
+            Boolean(routineBriefOf(triggerMessage?.meta)?.widget) &&
             (routineRun?.status === "starting" || routineRun?.status === "started") &&
             routineRun.code !== WIDGET_FAILURES.agentReported,
-          reportOwed:
-            brief?.report === "always" &&
-            !brief.widget &&
-            !ctx.confidential &&
-            !transcript.routineRecord &&
-            !anythingPosted &&
-            (routineRun?.status === "starting" || routineRun?.status === "started") &&
-            !routineRun.finishedAt,
           quiet: !record,
           decided: null,
           unanswered: false,
@@ -8123,10 +8043,7 @@ async function executeRunInner(
               ? {
                   nudged: decision.judgeError
                     ? "unchecked"
-                    : decision.rule === "untried" ||
-                        decision.rule === "unbacked" ||
-                        decision.rule === "widget" ||
-                        decision.rule === "report_owed"
+                    : decision.rule === "untried" || decision.rule === "unbacked" || decision.rule === "widget"
                       ? decision.rule
                       : "promise",
                 }
@@ -8140,12 +8057,6 @@ async function executeRunInner(
           .filter(Boolean)
           .join("\n\n");
         if (decision.outcome === "continue" && nudge) {
-          if (decision.rule === "report_owed") {
-            // Write the restriction before any new bridge token can be issued. Cached directory tools
-            // and calls that ignore the model's list must obey it too.
-            transcript.reportOnlyEnds = run.turns + 1;
-            await addRunStep(db, run, "context", { reportOnly: true });
-          }
           transcript.routineRecord = kept;
           appendUserText(transcript, nudge);
           if (plan.kind !== "model") nextPrompt = nudge;
@@ -8155,7 +8066,6 @@ async function executeRunInner(
         // Its firing's work done, a routine a script could do asks it once whether to write one (ADR 0317 §1), in the
         // same session: the work is fresh and the question is the only thing left. Never past its step cap.
         const ask =
-          transcript.reportOnlyEnds === undefined &&
           decision.rule !== "turn_cap" &&
           run.turns + SCRIPT_ASK_TURNS < maxTurns &&
           !ctx.confidential &&
@@ -8374,64 +8284,9 @@ async function executeRunInner(
           machine.pairedByUserId === triggerMessage.authorUserId,
       );
       const localPaths = theirs ? [] : cited;
-      // Only a final draft, never the lead of a real card (postPauseCards). Ordinary
-      // replies pay no query. A stale hand-off is rewritten at most once.
-      const staleCard =
-        fresh && !betweenAgents && !ctx.confidential && !run.background && !plan.missionId && !t.repo
-          ? await approvalClaimCheck(
-              db,
-              {
-                orgId: run.orgId,
-                channelId: run.channelId,
-                agentId: run.agentId,
-                personId: triggerMessage?.authorType === "person" ? triggerMessage.authorUserId : null,
-              },
-              fresh,
-              request,
-            )
-          : null;
       const work = await workDone(t);
       const checker = turnEndJudge();
       const relayed = channelRow?.kind === "task" && Boolean(await asksThroughAsker(db, run).catch(() => null));
-      // A verbatim repeat can also be a closing note or the status of a check that already succeeded.
-      // In those cases keep the ordinary follow-through rules, including the guard against retrying
-      // the same call. Silence, a failed command and a returned consultation never use this shortcut.
-      const repeatedStatus = async () => {
-        if (!repeatsLastPost(said) || triggerNotice || own.some((c) => c.result?.isError)) return false;
-        if ((t.executedCalls ?? 0) > work && work <= (state.executedAtNudge ?? 0)) return true;
-        if (t.executedCalls || t.saidNow?.length) return false;
-        if (saysNeedsNothing(said)) return true;
-        // A job in a thread can also be mentioned in its parent. Only a literal reference to its
-        // title in the same conversation can explain that status, never another job of this agent.
-        const phrase = (s: string) =>
-          ` ${s
-            .normalize("NFKC")
-            .toLowerCase()
-            .replace(/[^\p{L}\p{N}]+/gu, " ")
-            .trim()} `;
-        const line = phrase(said);
-        const active = await liveWorksHere(db, run).catch(() => []);
-        return active.some((job) => {
-          if (job.requestedByUserId && job.requestedByUserId !== triggerMessage?.authorUserId) return false;
-          if (workHomeThreadOf(job) !== replyThreadId || !job.title) return false;
-          const title = phrase(job.title);
-          return title.trim().length > 0 && line.includes(title);
-        });
-      };
-      // A public promise increments postedCount, as does an actual delivery. Only the former still
-      // owes a result. A delivered file, report or new message stands on its own.
-      const promiseOwed =
-        t.addsTo === "promise" &&
-        !text &&
-        !silent &&
-        !t.mediaSent &&
-        !t.reported &&
-        !viaRoutine &&
-        !betweenAgents &&
-        !run.workId &&
-        !run.background &&
-        !callAsk &&
-        !(await repeatedStatus());
       let decision = await decideTurnEnd({
         state,
         kind: betweenAgents ? "agents_dm" : "conversation",
@@ -8440,29 +8295,15 @@ async function executeRunInner(
         openRequest,
         namedTools,
         localPaths,
-        missingCard: staleCard?.nudge,
         executed: work,
         bound: t.stuck?.endAt !== undefined ? "stuck" : t.wrapUpNoted ? "step_limit" : null,
         quiet: silent && !judged,
         decided: decided && !silent && !said && !capped && !closingSummary(t) ? decided : null,
-        promiseOwed,
         unanswered:
           !silent &&
           !viaRoutine &&
           !words &&
           (sentinelOnly || Boolean(noReply) || (!text && (!anythingPosted || pendingOffer))),
-        failedCommand:
-          !betweenAgents &&
-          !callAsk &&
-          !isRightHand(agent) &&
-          own.some(
-            (c) =>
-              c.result?.isError &&
-              ((turnPlan.kind === "antigravity" && c.name === "run_command") ||
-                (turnPlan.kind === "grok" && (c.name === "run_terminal_cmd" || c.name === "run_terminal_command"))),
-          )
-            ? { canRunCode: turnTools.some((tool) => tool.name === "run_code" && !tool.connectionId) }
-            : undefined,
         unreached,
         judged: owesAnswer && !capped ? judged : "",
         mission: Boolean(plan.missionId),
@@ -8553,17 +8394,6 @@ async function executeRunInner(
       // A card holds one short question: a longer reply is never one (its closing question may be, below).
       if (decision.outcome === "ask_card" && (text || judged).length > QUESTION_MAX_CHARS)
         decision = { outcome: "done", rule: "ask_long", verdict: decision.verdict };
-      // If the rewrite repeats the claim or no turn fits, never turn it into an
-      // unrelated ask_user card, or post the person a button that does not exist.
-      if (
-        staleCard &&
-        (state.cardNudged || decision.rule === "stuck" || decision.rule === "step_limit") &&
-        (decision.outcome !== "continue" ||
-          !["secret", "unbacked", "decision", "answer", "pause", "untried"].includes(decision.rule))
-      ) {
-        text = staleCard.fallback;
-        decision = { outcome: "done", rule: "card_not_available" };
-      }
       // A long reply that ends asking a person for what only they can give (a decision, a go), judged done or too long
       // for a card, still waits on them where they look: its last question becomes the card (inbox, the waiting mark, a
       // push) and the rest is posted above it. Otherwise the run reads as done and the question, under all that text,
@@ -8606,7 +8436,6 @@ async function executeRunInner(
         secret: "secret",
         unbacked: "unbacked",
         open_request: "open_request",
-        missing_card: "missing_card",
         tool_names: "tool_names",
         local_paths: "local_paths",
         pause: "pause",
@@ -8629,11 +8458,14 @@ async function executeRunInner(
       let keep: string | null = null;
       let addsTo: Transcript["addsTo"];
       if (decision.outcome === "continue" && decision.nudge) {
-        // Only a foreground reply that actually goes out may tell the next turn the person already read it.
-        // Calls and agents' DMs hold an untried answer. Work keeps its draft and files for one report below.
+        // A foreground reply can already be visible while the agent tries again or keeps a promise.
+        // Calls and agents' DMs hold an untried reply. A background job keeps its draft and files
+        // together below, so its next turn must never be told the person has already read that draft.
         const holdUntried = decision.rule === "untried" && (betweenAgents || Boolean(callAsk));
         const shown =
           (decision.rule === "untried" || decision.rule === "promise") && !betweenAgents && !callAsk && !run.workId;
+        // A reply beside a return of its own waits for the work it goes on with now (`RETURN_MEANWHILE_NUDGE`); held
+        // again later with what that work added, it keeps its mark (`heldMeanwhile`).
         if (holdUntried || decision.rule === "meanwhile") t.held = text;
         if (decision.rule === "meanwhile") t.heldMeanwhile = true;
         // A check that couldn't run says so in its own nudge (`uncheckedNudge`).
@@ -8658,7 +8490,6 @@ async function executeRunInner(
           decision.rule === "meanwhile" ||
           decision.rule === "secret" ||
           decision.rule === "unbacked" ||
-          decision.rule === "missing_card" ||
           decision.rule === "tool_names" ||
           decision.rule === "local_paths" ||
           decision.rule === "pause"
@@ -8666,17 +8497,13 @@ async function executeRunInner(
           // Its text is never picked up again as unposted words: as the closing line of a turn that writes nothing, in
           // what a stopped run wrote, or by the restart sweep. A give-up judged untried still goes out if nothing better
           // comes (`held`), and so does a reply held for its wording (`heldWording`).
-          if (["secret", "unbacked", "missing_card", "tool_names", "local_paths", "pause"].includes(decision.rule))
+          if (["secret", "unbacked", "tool_names", "local_paths", "pause"].includes(decision.rule))
             t.postedUpTo = t.messages.length;
           // Held for its wording only, it is still an answer: posted wherever the run ends before its next words. Its
           // text already carries a reply held back before it (`heldWords`). A later reply held for what it says
           // (secret, unbacked) leaves it standing and is never posted itself.
           // Kept as `post` would publish it: a fallback outside this process (a stop while parked, the restart sweep)
           // posts it as it is.
-          if (decision.rule === "missing_card" && staleCard) {
-            t.heldWording = await publishable(db, replyThreadId, staleCard.fallback);
-            delete t.held;
-          }
           if (decision.rule === "tool_names" || decision.rule === "local_paths") {
             t.heldWording = await publishable(db, replyThreadId, text);
             delete t.held;
@@ -8690,26 +8517,13 @@ async function executeRunInner(
       }
       // No words after being asked for them: a computer brain's CLI answered nothing (`cli_empty`, whose line says to
       // ask again and check that program there); the API's model fails saying how its last call ended.
-      if (!text && !silent && (!anythingPosted || (promiseOwed && decision.outcome === "done")))
+      if (!text && !anythingPosted && !silent)
         return fail(
           isComputerBrain(plan.kind)
             ? `cli_empty: ${BRAIN_NAMES[plan.kind]}`
             : result.stopReason === "max_tokens"
               ? "empty_reply_limit"
               : "empty_reply",
-          undefined,
-          undefined,
-          !betweenAgents &&
-            !viaRoutine &&
-            !callAsk &&
-            !ctx.confidential &&
-            !run.background &&
-            !run.workId &&
-            (promiseOwed || t.saidNow?.length || triggerNotice === "consult_reply")
-            ? isComputerBrain(plan.kind)
-              ? BRAIN_NAMES[plan.kind]
-              : agent.name
-            : undefined,
         );
       // Its first short reply, and the person is typing the rest of what they want: it waits for that, so the reply is
       // rewritten with it (overtaken, below) rather than greeting a conversation that has moved on.
@@ -8796,16 +8610,6 @@ async function executeRunInner(
       }
       // A move made since (a computer brain's tool, through the bridge): the report goes home, or it waits in line.
       if (await workWaitsInLine()) return parkQueuedWork();
-      // Never hold a transaction while fetching the voice contract. Older rooms can drop queued speech on mute,
-      // timeout or departure, so persist the answer before they try to say it.
-      const canKeepOutOfChat =
-        text &&
-        callAsk &&
-        !run.replyMessageId &&
-        !t.postedCount &&
-        !ctx.confidential &&
-        deps.calls &&
-        (await callFeature(deps.calls, run.orgId, "unsaidToChat"));
       const { reply, handOffResult } = await db.transaction(async (tx) => {
         // Told to wrap up near its cap, or found stuck twice: this is where it stands, and Continuar under it goes
         // on from here.
@@ -8821,7 +8625,7 @@ async function executeRunInner(
         unsaid =
           text &&
           callAsk &&
-          canKeepOutOfChat &&
+          !ctx.confidential &&
           !t.wrapUpNoted &&
           t.stuck?.endAt === undefined &&
           !(t.artifacts ?? []).length &&
@@ -9127,7 +8931,6 @@ function brainTurnOf(
     ...(options.personId ? { personId: options.personId } : {}),
     ...(options.personWaiting ? { personWaiting: true } : {}),
     ...(plan.kind !== "model" && t.scriptAsked ? { scriptAnswer: true as const } : {}),
-    ...(plan.kind !== "model" && t.reportOnlyEnds !== undefined ? { reportOnly: true as const } : {}),
   };
 }
 

@@ -71,7 +71,7 @@ import {
   planOf,
   speedFits,
 } from "@agenteschat/providers/plans";
-import { type Agent, getAgent, rememberAgentSetup, setupOfAgent, updateAgent } from "./agents";
+import { type Agent, getAgent, rememberAgentSetup, setupOfAgent } from "./agents";
 import { accountServes, accountsServing } from "./ai-accounts/serves";
 import {
   type AgentAudience,
@@ -89,7 +89,6 @@ import { BRAIN_NAMES, type BrainKind, brainRunsOn, type ComputerBrainKind, isCom
 import { caches } from "./cache";
 import { fetchesCli } from "./cli-fetch";
 import { defaultCredentials, modelInfoFor, providerKeyOf } from "./credentials";
-import { sha256 } from "./crypto";
 import { ConflictError, ForbiddenError, isForeignKeyViolation, NotFoundError, ValidationError } from "./errors";
 import {
   accountDisplayName,
@@ -183,7 +182,7 @@ export interface BrainModelOption {
   inPlan?: boolean;
   /** OpenCode (ADR 0132): a model of OpenCode's free tier (no key, no cost). Devin (ADR 0253): one its plan serves at no cost. */
   free?: boolean;
-  /** Effort levels advertised by this computer for this model. */
+  /** Devin (ADR 0253): the effort levels its variants run at (absent: every level). */
   efforts?: BrainEffort[];
   /** Devin: it has a faster variant, which Velocidade's "Rápida" runs. */
   fast?: boolean;
@@ -192,7 +191,7 @@ export interface BrainModelOption {
 /**
  * The Devin CLI's models (ADR 0253): the families its accounts listed on the agent's computer (`devin models list`),
  * else `DEVIN_MODELS`; each runs at the level the agent's effort names, on the variant the runner picks. Its levels as
- * the apps' efforts (the model default stays separate), its window, whether the plan serves it at
+ * the apps' efforts (`none` and `minimal` aren't offered: low is the least), its window, whether the plan serves it at
  * no cost, and whether Velocidade has a faster variant to run.
  */
 export function devinModels(
@@ -206,10 +205,7 @@ export function devinModels(
   }[] = [],
 ): BrainModelOption[] {
   return (listed.length ? listed : DEVIN_MODELS).map((m) => {
-    const efforts =
-      "efforts" in m && Array.isArray(m.efforts)
-        ? m.efforts.filter(isBrainEffort).filter((e) => e !== "ultra" && e !== "persistent")
-        : [];
+    const efforts = "efforts" in m && Array.isArray(m.efforts) ? m.efforts.filter(isBrainEffort) : [];
     const window = "contextWindow" in m && typeof m.contextWindow === "number" ? m.contextWindow : 0;
     return {
       value: m.id,
@@ -418,17 +414,8 @@ function modelChoices(
   machine?: { executors?: schema.MachineExecutors | null } | null,
   current?: string | null,
 ) {
-  if (kind === "claude_code" || kind === "codex") {
-    const listed = (kind === "codex" ? machine?.executors?.codex : machine?.executors?.claude)?.models;
-    const fallback = kind === "codex" ? codexModels() : CLAUDE_CODE_MODELS;
-    return withListed(fallback, listed, current).map((option) => {
-      const levels = listed?.find((m) => m.id === option.value)?.efforts;
-      const efforts = levels
-        ?.filter(isBrainEffort)
-        .filter((e) => kind === "codex" || (e !== "ultra" && e !== "persistent" && e !== "minimal"));
-      return efforts ? { ...option, efforts } : option;
-    });
-  }
+  if (kind === "claude_code") return withListed(CLAUDE_CODE_MODELS, machine?.executors?.claude?.models, current);
+  if (kind === "codex") return withListed(codexModels(), machine?.executors?.codex?.models, current);
   if (kind === "cursor") return cursorModels(machine?.executors?.cursor?.models);
   if (kind === "opencode") return opencodeModels(machine?.executors?.opencode?.models);
   if (kind === "grok") return grokModels(machine?.executors?.grok?.models);
@@ -451,38 +438,6 @@ export function defaultBrainModel(kind: BrainKind): string | null {
     return null;
   const options = brainModelOptions(kind);
   return (options.find((o) => o.recommended) ?? options[0])?.value ?? (kind === "codex" ? "gpt-6.2-sol" : "sonnet");
-}
-
-/** A long-running request is a choice for one connection and one model. */
-function carriedEffort(value: string | null | undefined, switching: boolean) {
-  return switching && (value === "persistent" || value === "ultra") ? null : value;
-}
-
-/** A long-running mode is opt-in. A previous selection, a new model or a fallback cannot turn one on. */
-function checkedEffort(
-  kind: BrainKind,
-  model: string | null | undefined,
-  machine: { executors?: schema.MachineExecutors | null } | null | undefined,
-  value: string | null | undefined,
-  explicit: boolean,
-) {
-  if (value !== "ultra" && value !== "persistent" && value !== "minimal") return value ?? null;
-  if (kind === "model" && (value === "minimal" || (value === "persistent" && model === "gpt-6.3-astra"))) return value;
-  if (
-    kind === "codex" &&
-    machine?.executors?.codex?.models?.some(
-      (m) => m.id === (model ?? defaultBrainModel(kind)) && m.efforts?.includes(value),
-    )
-  )
-    return value;
-  if (
-    kind === "devin" &&
-    value === "minimal" &&
-    machine?.executors?.devin?.models?.some((m) => m.id === model && m.efforts?.includes(value))
-  )
-    return value;
-  if (!explicit) return null;
-  throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
 }
 
 /** The model id behind a stored value (an alias resolved; anything else as is). */
@@ -808,10 +763,6 @@ export interface RightHandWorkspaceAi {
 }
 
 export interface AgentBrainView {
-  /** Discovery describes where the list came from, never a guarantee of the plan's entitlement. */
-  modelList?: { source: "catalog" | "key" | "cli"; at?: string; stale?: boolean };
-  /** Optimistic concurrency token for a combined API account, model and effort change. */
-  choiceRevision?: string;
   agentId: string;
   /** The team's right hand only: which of its AIs this is. */
   scope?: BrainScope;
@@ -849,7 +800,7 @@ export interface AgentBrainView {
    * The accounts on its computer it may think with, both kinds ([] without a computer): its owner's, every one that
    * serves the whole workspace (ADR 0059 §3), and the one it thinks with; emails only of the caller's own.
    */
-  accounts: (MachineAccountView & { modelOptions?: BrainModelOption[] })[];
+  accounts: MachineAccountView[];
   /**
    * The caller may add an account there for this agent: its owner or who manages it (their own plan, lent to it), on a
    * computer where they add accounts.
@@ -894,7 +845,7 @@ export interface AgentBrainView {
 
 /** The account part of the brain view. */
 interface BrainAccounts {
-  accounts: (MachineAccountView & { modelOptions?: BrainModelOption[] })[];
+  accounts: MachineAccountView[];
   canManageAccounts: boolean;
   accountsSupported: boolean;
   /** The account it thinks with answers only the agent's owner ("Atender todos"), which older apps show as `onlyOwner`. */
@@ -918,7 +869,7 @@ async function brainAccounts(
   userId: string,
   orgId: string,
   agent: Pick<Agent, "ownerUserId" | "ownerRoleId" | "brainAccountId" | "builtin">,
-  machine: Pick<MachineRow, "id" | "protocol" | "pairedByUserId" | "kind" | "executors"> | null,
+  machine: Pick<MachineRow, "id" | "protocol" | "pairedByUserId" | "kind"> | null,
   manages = false,
   roleIds: readonly string[] = [],
 ): Promise<BrainAccounts> {
@@ -943,7 +894,7 @@ async function brainAccounts(
     replyOwnerOnly: current?.replyMode === "owner",
     accounts: accounts
       .filter((a) => serving.has(a.id) || a.id === agent.brainAccountId)
-      .map((a) => ({ ...a, ...accountChoicesFor(machine, a), usable: serving.has(a.id) })),
+      .map((a) => ({ ...a, usable: serving.has(a.id) })),
     canManageAccounts: supported && (manages || ownsAgent(agent, userId, roleIds)) && mayAddAccounts(machine, userId),
     accountsSupported: supported,
   };
@@ -1034,34 +985,6 @@ async function agentMachine(db: Database, orgId: string, machineId: string | nul
   return machine && !machine.deletedAt ? machine : null;
 }
 
-/** A machine may serve two different subscriptions. Do not offer the other one's model by accident. */
-export function accountModelList<
-  T extends { models?: { id: string; label?: string }[]; modelIndices?: Record<string, number[]> },
->(entry: T, id: string) {
-  if (!entry.modelIndices) return entry;
-  const indices = new Set(entry.modelIndices[id] ?? []);
-  return { ...entry, models: entry.models?.filter((_, i) => indices.has(i)) ?? [] };
-}
-
-/** A model picker can be on a second account before that account is saved. Only send its own choices.
- * The runner's full map can include people outside this user's scope and must never be serialized here. */
-function accountChoicesFor(machine: Pick<MachineRow, "executors">, account: MachineAccountView) {
-  const kind = account.kind;
-  if (kind !== "grok" && kind !== "antigravity") return {};
-  const cli = machine.executors?.[kind];
-  if (!cli?.modelIndices) return {};
-  const scoped = accountModelList(cli, account.id);
-  return { modelOptions: brainModelOptions(kind, { executors: { ...machine.executors, [kind]: scoped } }) };
-}
-
-function accountMachine(machine: MachineRow | null, agent: Agent) {
-  const kind = agent.brain;
-  if (!agent.brainAccountId || (kind !== "grok" && kind !== "antigravity")) return machine;
-  const cli = machine?.executors?.[kind];
-  if (!machine || !cli?.modelIndices) return machine;
-  return { ...machine, executors: { ...machine.executors, [kind]: accountModelList(cli, agent.brainAccountId) } };
-}
-
 function view(
   agent: Agent,
   machine: MachineRow | null,
@@ -1084,7 +1007,7 @@ function view(
     computer: machine
       ? { machineId: machine.id, name: machine.name, online: shownOnline(machine), os: machine.os }
       : null,
-    options: brainOptions(accountMachine(machine, agent), { chat: isRightHand(agent), current: agent.brainModel }),
+    options: brainOptions(machine, { chat: isRightHand(agent), current: agent.brainModel }),
     machines,
     canEdit: true,
     account: agent.brainAccountId,
@@ -1193,7 +1116,6 @@ async function keyInUse(db: Database, agent: Agent) {
         id: schema.providerCredentials.id,
         provider: schema.providerCredentials.provider,
         label: schema.providerCredentials.label,
-        listed: sql<schema.StoredModelList | null>`${schema.providerCredentials.options}->'listed'`,
         revokedAt: schema.providerCredentials.revokedAt,
       })
       .from(schema.providerCredentials)
@@ -1351,19 +1273,14 @@ async function setPersonalBrain(
         ? carried
         : (current?.brainModel ?? null);
   if (input.effort !== undefined && input.effort !== null && !isBrainEffortSetting(input.effort)) {
-    throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
+    throw new ValidationError("Choose auto, low, medium, high, xhigh or max", "brain.invalid_effort");
   }
-  const effort = checkedEffort(
-    brain,
-    model,
-    machine,
+  const effort =
     input.effort !== undefined
       ? (input.effort as BrainEffortSetting | null)
       : kindChanged
         ? null
-        : carriedEffort(current?.brainEffort, changed || current?.brainModel !== model),
-    input.effort !== undefined,
-  );
+        : current?.brainEffort;
   const accountChanged = current?.brainAccountId !== account.id;
   const lentBy = !lent ? null : accountChanged ? userId : (current?.brainAccountLentBy ?? userId);
   const values = {
@@ -1458,7 +1375,7 @@ async function setPersonalSignIn(
   }
   const kindChanged = current?.brain !== brain;
   if (input.effort !== undefined && input.effort !== null && !isBrainEffortSetting(input.effort)) {
-    throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
+    throw new ValidationError("Choose auto, low, medium, high, xhigh or max", "brain.invalid_effort");
   }
   const model =
     input.model !== undefined
@@ -1468,17 +1385,12 @@ async function setPersonalSignIn(
           ? AUTO_MODEL
           : null
         : (current?.brainModel ?? null);
-  const effort = checkedEffort(
-    brain,
-    model,
-    machine,
+  const effort =
     input.effort !== undefined
       ? (input.effort as BrainEffortSetting | null)
       : kindChanged
         ? null
-        : carriedEffort(current?.brainEffort, current?.machineId !== machine.id || current?.brainModel !== model),
-    input.effort !== undefined,
-  );
+        : current?.brainEffort;
   const values = {
     brain,
     brainModel: model,
@@ -1497,13 +1409,6 @@ async function setPersonalSignIn(
 }
 
 /** `GET …/agents/{id}/brain`: the choice, the computer and what it can offer. */
-// Only the fields that determine a choice. Unrelated edits must not invalidate an open picker.
-function choiceRevision(a: Agent) {
-  return sha256(
-    JSON.stringify([a.id, a.brain, a.brainModel, a.brainAccountId, a.credentialId, a.model, a.brainEffort]),
-  );
-}
-
 export async function getAgentBrain(
   deps: BrainDeps,
   userId: string,
@@ -1529,20 +1434,10 @@ export async function getAgentBrain(
       .where(and(eq(providerCredentials.orgId, orgId), isNull(providerCredentials.revokedAt))),
     brainOf(agent.brain) === "model" ? keyInUse(deps.db, agent) : null,
   ]);
-  const kind = brainOf(agent.brain);
-  const reported = accountMachine(machine, agent)?.executors;
-  const cli = kind === "model" ? undefined : reported?.[kind === "claude_code" ? "claude" : kind];
-  const list = inUse?.listed;
   return {
     ...view(agent, machine, machines, accounts, userId, roleIds, admin),
-    modelList: list
-      ? { source: "key", at: list.stale ? list.lastGood : list.at, stale: !!list.stale }
-      : cli?.models?.length
-        ? { source: "cli", at: reported?.detectedAt }
-        : { source: "catalog" },
     keys,
     keyId: inUse?.id ?? null,
-    choiceRevision: choiceRevision(access.agent),
     ...(access.scope ? { workspaceAi: await workspaceAi(deps.db, access.agent, userId) } : {}),
   };
 }
@@ -1561,7 +1456,6 @@ export async function newAgentBrainMachines(
 }
 
 export interface AgentBrainInput {
-  apiChoice?: { revision: string; model?: string; credentialId?: string | null };
   /** The team's right hand: `mine` (the caller's own AI) or `workspace` (the default). Ignored for any other agent. */
   scope?: unknown;
   brain?: unknown;
@@ -1636,47 +1530,6 @@ export async function setAgentBrain(
     onPlanOpened?: () => void;
   } = {},
 ): Promise<AgentBrainView> {
-  const choice = input.apiChoice;
-  if (choice) {
-    // Keep PATCH's authorization, endpoint qualification and validation. The outer transaction also covers the
-    // brain switch, effort, audit and remembered setup. An out-of-date tab cannot undo a newer selection.
-    if (input.brain !== "model" || input.model !== undefined)
-      throw new ValidationError("Invalid API choice", "brain.invalid");
-    const { agents } = schema;
-    try {
-      await deps.db.transaction(async (raw) => {
-        const db = raw as unknown as Database;
-        const [locked] = await db
-          .select()
-          .from(agents)
-          .where(and(eq(agents.orgId, orgId), eq(agents.id, agentId), isNull(agents.deletedAt)))
-          .for("update");
-        if (!locked) throw new NotFoundError("Agent not found");
-        const { scope } = await agentBrainAccess(db, userId, orgId, agentId, input.scope);
-        if (scope === "mine") throw new ForbiddenError();
-        if (choice.revision !== choiceRevision(locked))
-          throw new ConflictError("The AI choice changed. Reload and try again.");
-        if (choice.model !== undefined || choice.credentialId !== undefined)
-          await updateAgent(
-            db,
-            userId,
-            orgId,
-            agentId,
-            {
-              ...(choice.model !== undefined ? { model: choice.model } : {}),
-              ...(choice.credentialId !== undefined ? { credentialId: choice.credentialId } : {}),
-            },
-            { remember: options.remember },
-          );
-        const { apiChoice: _choice, ...rest } = input;
-        await setAgentBrain({ ...deps, db }, userId, orgId, agentId, rest, options);
-      });
-    } finally {
-      caches.agents.delete(`${orgId}:${agentId}`);
-      caches.agents.delete(`${orgId}:team`);
-    }
-    return getAgentBrain(deps, userId, orgId, agentId, input.scope);
-  }
   const access = await agentBrainAccess(deps.db, userId, orgId, agentId, input.scope);
   const { admin, membership } = access;
   const { roleIds } = membership;
@@ -1754,17 +1607,9 @@ export async function setAgentBrain(
   // The plan changes hands (someone else's given now, or back from one): it starts as on a new plan.
   const ownerSwitch = accountChanged && (lentBy !== null || agent.brainAccountLentBy != null);
   if (input.effort !== undefined && input.effort !== null && !isBrainEffortSetting(input.effort)) {
-    throw new ValidationError("Choose an effort supported by this model", "brain.invalid_effort");
+    throw new ValidationError("Choose auto, low, medium, high, xhigh or max", "brain.invalid_effort");
   }
-  const effort = checkedEffort(
-    brain,
-    brain === "model" ? agent.model : model,
-    machine,
-    input.effort === undefined
-      ? carriedEffort(agent.brainEffort, changed || accountChanged || model !== agent.brainModel)
-      : (input.effort as BrainEffortSetting | null),
-    input.effort !== undefined,
-  );
+  const effort = input.effort === undefined ? agent.brainEffort : (input.effort as BrainEffortSetting | null);
   if (input.speed !== undefined && !isBrainSpeed(input.speed)) {
     throw new ValidationError("Choose standard or fast", "brain.invalid_speed");
   }
@@ -2551,7 +2396,7 @@ export interface OwnSignIn {
 
 export interface AiAccountsView {
   /** The caller's own accounts, on every computer, each with where it is. */
-  accounts: (MachineAccountView & { machineId: string; computer: string; modelOptions?: BrainModelOption[] })[];
+  accounts: (MachineAccountView & { machineId: string; computer: string })[];
   computers: AiComputer[];
 }
 
@@ -2567,7 +2412,7 @@ export async function listAiAccounts(deps: BrainDeps, userId: string, orgId: str
     rows.map(async (m) =>
       (await listMachineAccounts(deps, orgId, m.id, userId))
         .filter((a) => a.mine)
-        .map((a) => ({ ...a, ...accountChoicesFor(m, a), machineId: m.id, computer: m.name })),
+        .map((a) => ({ ...a, machineId: m.id, computer: m.name })),
     ),
   );
   return {

@@ -562,6 +562,7 @@ const PLAIN_LINE = new Set([
   "call.not_here",
   "call.agent_not_in",
   "call.no_model",
+  "call.speaker",
   "call.who_failed",
   "call.who_off",
   // A name an agent was asked aloud to invite: only the voice service meets these, and the agent says the line.

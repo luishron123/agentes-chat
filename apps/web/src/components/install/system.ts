@@ -1,7 +1,6 @@
 import type { Platform } from "@agenteschat/client/lib/machines";
 
-// The router checks the parameter on startup. Keep the illustrated guide and its styles on the download page.
-/** The systems as the `/download` page's address names them (`?system=`). */
+// The router validates URLs at startup. Keep the guide and its styles in the download page's chunk.
 export type InstallSystem = Platform;
 export const INSTALL_SYSTEMS: InstallSystem[] = ["mac", "windows", "linux"];
 

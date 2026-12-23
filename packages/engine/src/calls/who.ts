@@ -24,8 +24,8 @@ const RULES = `How to decide:
 - Relay: when the speaker asks agent A to ask or tell agent B something ("A, ask B ...", "A pergunta pro B ..."), both answer, A first: A asks B aloud, then B answers aloud. When the speaker tells a person to ask an agent, that agent answers.
 - About an agent: a line about an agent that calls on its knowledge or action ("X set that up, she knows better", "does he still have the numbers") gets that agent; small talk or jokes about it get nobody.
 - A line that names a person (one of the people) is for that person, even when it holds an approval or a question an agent could answer.
-- Usually pick a single speaker. Use everyone only for an explicit round, such as "todos os agentes, respondam um de cada vez". Ordinary greetings and room checks get at most one answer. For an explicit list of addressees, keep their spoken order. Never add a second opinion just because another agent could help.
 - A line that calls by name someone who is not one of the agents (a person outside the call, an assistant or a tool that is not in it) is for them: nobody.
+- Everyone: a greeting to the whole room or a roll call gets every agent, in the order they are listed. So does a question each agent must answer for itself.
 - Nobody: opening a standup or a round ("let's go, what did everyone do yesterday") is said to the people, who report in turn. So are people talking among themselves, thinking aloud, jokes to the room, recapping the plan to the people, and wrapping up the meeting ("anything else?", thanks and goodbyes).
 - Keep out: when the line tells the agents to stop talking or stay out ("let's keep this between us", "we'll sort this one out ourselves"), or the people say they are discussing it among themselves, nobody answers and the agents keep out of the talk until someone calls one of them by name.`;
 
@@ -38,8 +38,7 @@ const EXAMPLES: { recent?: string; from: string; line: string; answer: ("Ada" | 
     answer: ["Max"],
   },
   { from: "Luísa", line: "ada pergunta pro max quanto custou o servidor novo", answer: ["Ada", "Max"] },
-  { from: "Tom", line: "morning all can everyone hear me", answer: ["Ada"] },
-  { from: "Tom", line: "both of you, please take turns", answer: "everyone" },
+  { from: "Tom", line: "morning all can everyone hear me", answer: "everyone" },
   { from: "Luísa", line: "bora gente rapidinho cada um fala o que fez ontem", answer: [] },
   { from: "Inés", line: "tom tú revisaste el contrato del proveedor", answer: [] },
   { from: "Inés", line: "oye maks se cayó la web otra vez", answer: ["Max"] },
@@ -232,85 +231,6 @@ export function whoAnswer(
     .sort(([a], [b]) => (p[b] ?? 0) - (p[a] ?? 0))
     .map(([, id]) => id);
   return { answer: [first, ...also], reason: `agent ${round(p[pick])}${also.length ? ` +${also.length}` : ""}` };
-}
-
-const words = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .match(/[\p{L}\p{N}]+/gu) ?? [];
-
-/** Both judges can return multiple close matches. Narrow a choice, never add an agent the judge didn't select.
- * Only invite multiple voices for an explicit round, a paired address or a direct relay. A bare greeting, a
- * passing mention of a second name and an indirect quote must not broadcast the microphone to the whole room. */
-export function turnSpeakers(input: WhoInput, proposed: string[]) {
-  const known = new Set(input.agents.map((a) => a.agentId));
-  const ids = [...new Set(proposed.filter((id) => known.has(id)))];
-  const one = ids.slice(0, 1);
-  const address = input.turn
-    .split(",")
-    .map((part) => words(part).join(" "))
-    .filter(Boolean)
-    .join(" , ")
-    .replace(/^(?:(?:oi|ola|hey|please|por favor|oye) (?:, )?)+/, "");
-  const line = address.replaceAll(" , ", " ");
-  const people = new Set(input.people.map((name) => words(name)[0]).filter((name) => name && name.length > 1));
-  if (people.has(line.split(" ")[0])) return [];
-  // "No" introducing a Portuguese location ("o que tem no Drive") is not a refusal.
-  // Keep the conservative reading for English, Spanish and an ambiguous standalone "no".
-  const portuguese = /\b(?:pergunt[ae]|pro|pra|voces|o que|respondam|digam|falem|quero que|acham)\b/.test(line);
-  const negative =
-    /\b(?:nao|nunca|not|don t|never)\b/.test(line) ||
-    (/\bno\b/.test(line) && (!portuguese || /(?:^|, )no\b|\bno$/.test(address)));
-  if (ids.length < 2 || /["“”«»]/.test(input.turn) || negative) return one;
-
-  // Match the beginning of the address, including names in a relay. Prefer a unique full name to a first name.
-  const aliases = new Map<string, string | null>();
-  for (const agent of input.agents) {
-    const tokens = words(agent.name);
-    for (const name of new Set([tokens.join(" "), tokens[0]])) {
-      if (name && name.length > 1 && !people.has(name)) aliases.set(name, aliases.has(name) ? null : agent.agentId);
-    }
-  }
-  const named: string[] = [];
-  let rest = address;
-  let afterComma = false;
-  for (let i = 0; i < ids.length; i++) {
-    const match = [...aliases]
-      .filter(([name]) => rest === name || rest.startsWith(`${name} `))
-      .sort(([a], [b]) => b.length - a.length)[0];
-    if (!match) break;
-    const [name, id] = match;
-    if (!id || !ids.includes(id) || named.includes(id)) return one;
-    rest = rest.slice(name.length).trimStart();
-    // A comma can enumerate names, but "Ada, Bruno wrote this" addresses Ada alone.
-    if (afterComma && rest && !/^(?:,|e|y|and) /.test(rest)) break;
-    named.push(id);
-    afterComma = rest.startsWith(", ");
-    if (afterComma) rest = rest.slice(2);
-    const link =
-      /^(?:(?:e|y|and|depois|then|luego|agora) |(?:pergunt[ae]|peca|diga|fala|ask|tell|pregunta|dile) (?:(?:pro|para|pra|ao|a|o|to) )*)/.exec(
-        rest,
-      );
-    if (!link) {
-      if (afterComma) continue;
-      break;
-    }
-    afterComma = false;
-    rest = rest.slice(link[0].length);
-  }
-  if (named.length) return named;
-  if (
-    /\b(um (?:de cada|por) vez|um por um|cada um de voces|both of you|one (?:by one|at a time)|take turns|uno por uno|por turnos|cada uno de ustedes)\b/.test(
-      line,
-    ) ||
-    /^(?:(?:quero que |peco que )?(?:tod[ao]s (?:os |as )?(?:agentes |bots )?|ambos |voces dois |everyone |every agent |all agents )(?:respond|dig|fal|opin|coment|give |answer|say |tell |speak |share |conteste)|(?:respondam|digam|falem|opinem|comentem) tod[ao]s\b)/.test(
-      line,
-    )
-  )
-    return ids;
-  return one;
 }
 
 const round = (n: number | undefined) => (n ?? 0).toFixed(2);

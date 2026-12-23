@@ -382,7 +382,7 @@ describe("HTTP client: drive, storage, issues, routines, calendar, custom MCP, i
         status: 413,
         body: { error: { code: "artifact.file_too_large", message: "The file is too large (max 256 MB)" } },
       },
-      [`GET ${org}/artifacts/a1/file?version=1&preview=2`]: { status: 200, body: { raw: true } },
+      [`GET ${org}/artifacts/a1/file?version=1`]: { status: 200, body: { raw: true } },
     });
     const api = createHttpApi({ fetch });
     const file = new File(["oi"], "nota.txt", { type: "text/plain" });
@@ -397,9 +397,6 @@ describe("HTTP client: drive, storage, issues, routines, calendar, custom MCP, i
     expect(tooLarge).toMatchObject({ status: 413, code: "artifact.file_too_large" });
     expect(((calls[1] as Call).init.body as FormData).get("note")).toBe("v2");
     expect(await (await api.artifacts.fileBlob("o1", "a1", 1)).text()).toBe('{"raw":true}');
-    expect(api.artifacts.thumbUrl("o1", "a1", { version: 1, width: 480 })).toBe(
-      `${org}/artifacts/a1/thumb?preview=2&version=1&w=480`,
-    );
   });
 
   test("connected computers: the device code, desktop release and access reduce (ADR 0036)", async () => {

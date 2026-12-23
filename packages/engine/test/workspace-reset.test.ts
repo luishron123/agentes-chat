@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { and, eq, isNull, like, rowsOf, schema, sql } from "@agenteschat/db";
 import {
-  createCallAudioSettings,
   createDriveLink,
   createFileArtifact,
   drainOutbox,
@@ -215,21 +214,6 @@ describe("workspace reset", () => {
 
   test("keeps the workspace, its people, AI accounts and usage, and starts it over", async () => {
     f = await setup({ rightHand: true });
-    const audio = createCallAudioSettings(f.db, [f.keyWrapper]);
-    const key = await audio.change(f.org.id, f.owner.id, {
-      revision: null,
-      action: "key",
-      provider: "gemini",
-      apiKey: "synthetic-no-network",
-    });
-    await audio.change(f.org.id, f.owner.id, {
-      revision: key.revision,
-      action: "agent",
-      agentId: f.agent.id,
-      mode: "gemini",
-      voice: "Kore",
-    });
-    expect(await audio.enabled(f.org.id)).toEqual(["gemini"]);
     const bia = await addMember(f.db, f.org.id, "member", "bia");
     await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, { body: "oi" });
     const file = await createFileArtifact(f.artifactDeps, { type: "person", userId: f.owner.id }, f.org.id, {
@@ -269,12 +253,6 @@ describe("workspace reset", () => {
     expect(org?.onboardingStep).toBe("context");
     expect(await count("organization_members")).toBe(2);
     expect(await count("provider_credentials")).toBe(1);
-    expect(await audio.view(f.org.id, f.owner.id)).toMatchObject({
-      mode: "standard",
-      configured: ["gemini"],
-      agents: [],
-    });
-    expect(await audio.enabled(f.org.id)).toEqual([]);
     expect(await count("usage_records")).toBe(1);
     expect(await count("artifacts")).toBe(0);
     expect(await count("artifact_versions")).toBe(0);

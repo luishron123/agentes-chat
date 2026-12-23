@@ -219,7 +219,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
   };
 
   const takeList = (next: CallMediaList) => {
-    if (closed || next.version < list.version) return;
+    if (next.version < list.version) return;
     list = { version: next.version, members: next.members, tracks: next.tracks, marks: next.marks ?? {} };
     lists.emit(list);
     scheduleSync();
@@ -247,20 +247,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     ...(p.layers ? { layers: p.layers.map((l) => l.rid) } : {}),
   });
 
-  // Hangup is immediate, even while a join or an offer is in flight. Only a close may go out afterwards.
-  const send = (request: MediaRequest) => {
-    if (closed) throw new Error("closed");
-    return deps.media(request);
-  };
-  const releaseSession = async (sid: string) => {
-    try {
-      await deps.media({ op: "close", sessionId: sid });
-    } catch {
-      // The relay may already have forgotten this session.
-    }
-  };
   const openSession = async () => {
-    if (closed) throw new Error("closed");
     const next = deps.createPeer(ice.iceServers);
     next.addEventListener("connectionstatechange", onConnection);
     pc = next;
@@ -270,12 +257,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     const replaces = sessionId ? { sessionId } : {};
     let request: MediaRequest = { op: "open", ...replaces };
     if (mine.length) request = { op: "open", ...replaces, offer: await offerOf(next), tracks: mine.map(named) };
-    const res = (await send(request)) as Extract<MediaResponse, { op: "open" }>;
-    if (closed) {
-      // close() only knew the previous id. The replacement arrived after it, and is ours to close.
-      await releaseSession(res.sessionId);
-      throw new Error("closed");
-    }
+    const res = (await deps.media(request)) as Extract<MediaResponse, { op: "open" }>;
     sessionId = res.sessionId;
     if (res.answer) await next.setRemoteDescription(res.answer);
     takeList(res);
@@ -292,7 +274,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     if (!missing.length) return;
     const p = peer();
     const offer = await offerOf(p);
-    const res = (await send({ op: "publish", sessionId, offer, tracks: missing.map(named) })) as { answer: Sdp };
+    const res = (await deps.media({ op: "publish", sessionId, offer, tracks: missing.map(named) })) as { answer: Sdp };
     await p.setRemoteDescription(res.answer);
   };
 
@@ -318,8 +300,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     const drop = [...subs].filter(([key, s]) => want.get(key)?.gen !== s.gen || stale.has(key));
     stale.clear();
     if (drop.length) {
-      await send({ op: "unsubscribe", sessionId, mids: drop.map(([, s]) => s.mid) });
-      if (closed) return;
+      await deps.media({ op: "unsubscribe", sessionId, mids: drop.map(([, s]) => s.mid) });
       for (const [key, s] of drop) {
         subs.delete(key);
         tracks.emit(s.identity, s.name, null);
@@ -328,17 +309,16 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     for (const [key, w] of want) {
       const s = subs.get(key);
       if (!s || !w.layer || s.layer === w.layer) continue;
-      await send({ op: "layer", sessionId, mid: s.mid, layer: w.layer });
+      await deps.media({ op: "layer", sessionId, mid: s.mid, layer: w.layer });
       s.layer = w.layer;
     }
     const add = [...want].filter(([key]) => !subs.has(key)).map(([, w]) => w);
     if (!add.length) return;
-    const res = (await send({
+    const res = (await deps.media({
       op: "subscribe",
       sessionId,
       tracks: add.map((w) => ({ identity: w.identity, name: w.name, ...(w.layer ? { layer: w.layer } : {}) })),
     })) as Extract<MediaResponse, { op: "subscribe" }>;
-    if (closed) return;
     const fresh: Sub[] = [];
     // A track the media server doesn't know yet (an agent's, just announced) is asked again shortly, not at the next list.
     if (res.tracks.some((t) => !t.mid && t.error !== "not_found")) {
@@ -358,8 +338,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     await p.setRemoteDescription(res.offer);
     await p.setLocalDescription(await p.createAnswer());
     await gathered(p);
-    await send({ op: "answer", sessionId, answer: local(p) });
-    if (closed) return;
+    await deps.media({ op: "answer", sessionId, answer: local(p) });
     halfDone = false;
     const byMid = new Map(p.getTransceivers().map((t) => [t.mid, t]));
     for (const s of fresh) {
@@ -415,7 +394,6 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
   const refreshIce = async () => {
     if (!deps.refresh) return;
     const next = await deps.refresh();
-    if (closed) return;
     ice = { iceServers: next.iceServers, expiresAt: Date.parse(next.expiresAt) };
     try {
       pc?.setConfiguration?.({ iceServers: ice.iceServers });
@@ -430,7 +408,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     iceTimer = setTimeout(
       () =>
         void refreshIce().catch((error) => {
-          if (!closed && !over(error)) iceTimer = setTimeout(planIce, 60_000);
+          if (!over(error)) iceTimer = setTimeout(planIce, 60_000);
         }),
       Math.max(0, ice.expiresAt - ICE_EARLY_MS - Date.now()),
     );
@@ -472,13 +450,8 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
             if (ENDED.has(String(codeOf(error))) || codeOf(error) === REPLACED) throw error;
           });
         }
-        if (closed) return;
-        const opened = await openSession();
-        if (closed) return;
-        await republishMissing(opened);
-        if (closed) return;
+        await republishMissing(await openSession());
         await sync();
-        if (closed) return;
         const old = held;
         held = null;
         old?.pc?.close();
@@ -506,8 +479,8 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
   const sendState = () => {
     if (closed) return;
     run(async () => {
-      if (closed || rebuilding) return;
-      const res = (await send({ op: "state", sessionId, ...state })) as Extract<MediaResponse, { op: "state" }>;
+      if (rebuilding) return;
+      const res = (await deps.media({ op: "state", sessionId, ...state })) as Extract<MediaResponse, { op: "state" }>;
       takeList(res);
     }).catch((error) => {
       // A heartbeat that didn't arrive is sent again in 10 s; only a lost or taken session, or an ended call, matter.
@@ -530,8 +503,6 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
     stopTimers();
     closed = true;
     pc?.close();
-    // The peer can reject the answer after the relay has already assigned an id. No caller has a handle yet.
-    if (sessionId) void releaseSession(sessionId);
     throw error;
   }
   planIce();
@@ -561,7 +532,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
         addTo(pcNow, p);
         try {
           const offer = await offerOf(pcNow);
-          const res = (await send({
+          const res = (await deps.media({
             op: "publish",
             sessionId,
             offer,
@@ -582,12 +553,11 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
         p.transceiver.stop();
         const pcNow = peer();
         const offer = await offerOf(pcNow);
-        const res = (await send({ op: "unpublish", sessionId, offer, mids: [mid] })) as { answer: Sdp };
+        const res = (await deps.media({ op: "unpublish", sessionId, offer, mids: [mid] })) as { answer: Sdp };
         await pcNow.setRemoteDescription(res.answer);
       }),
     replace: (name, track) =>
       run(async () => {
-        if (closed) return;
         const p = published.get(name);
         if (!p) return;
         // A rebuild adds `p.track` to its new connection, so the old connection's sender may refuse meanwhile.
@@ -624,7 +594,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
       const sid = sessionId;
       pc?.close();
       held?.pc?.close();
-      await releaseSession(sid);
+      await deps.media({ op: "close", sessionId: sid }).catch(() => {});
     },
   };
 }

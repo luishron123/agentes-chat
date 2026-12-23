@@ -251,32 +251,12 @@ describe("Velocidade (ADR 0149)", () => {
     expect(effortWithModel("opus", "auto")).toBe("auto");
     expect(effortWithModel("opus", "high")).toBe("high");
     expect(effortWithModel("auto", "high")).toBe("auto");
-    expect(effortWithModel("gpt-new", "persistent")).toBe("auto");
-    expect(effortWithModel("gpt-new", "ultra")).toBe("auto");
   });
 
   test("each model offers the levels its catalog row lists, else up to high; a stored level shows as stored", () => {
     expect(effortLevelsOf("model", "claude-sonnet-5-5")).toEqual(["low", "medium", "high", "xhigh", "max"]);
     expect(effortLevelsOf("claude_code", "claude-opus-5-5[1m]")).toEqual(["low", "medium", "high", "xhigh", "max"]);
-    expect(effortLevelsOf("model", "gpt-6.2-sol")).toEqual(["low", "medium", "high", "xhigh", "max"]);
-    const api = ["low", "medium", "high", "xhigh", "max", "persistent"] as const;
-    expect(effortLevelsOf("model", "gpt-6.3-astra")).toEqual(api);
-    expect(effortLevelsOf("model", "gemini-helium")).toEqual(["minimal", "low", "medium", "high", "xhigh"]);
-    const levels = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] as const;
-    const computer = [
-      {
-        kind: "codex" as const,
-        defaultModel: "gpt-new",
-        models: [
-          { value: "gpt-new", label: "GPT", efforts: [...levels] },
-          { value: "gpt-small", label: "Small", efforts: ["low", "medium"] as ("low" | "medium")[] },
-        ],
-      },
-    ];
-    expect(effortLevelsFor("codex", null, computer)).toEqual([...levels]);
-    expect(effortLevelsFor("codex", "gpt-small", computer)).toEqual(["low", "medium"]);
-    expect(effortChoiceOf("codex", false, levels, "persistent")).toBe("persistent");
-    expect(effortChoiceOf("codex", false, ["low", "medium"], "persistent")).toBe("auto");
+    expect(effortLevelsOf("model", "gpt-6.2-sol")).toEqual(["low", "medium", "high"]);
     expect(effortLevelsOf("claude_code", "some-plan-model")).toEqual(["low", "medium", "high"]);
     expect(effortLevelsOf("codex", "gpt-6.2-sol")).toEqual(["low", "medium", "high"]);
     expect(effortLevelsOf("antigravity", "gemini-4-argon-high")).toEqual([]);

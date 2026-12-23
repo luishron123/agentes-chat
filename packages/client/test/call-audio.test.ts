@@ -67,18 +67,16 @@ test("the round trip comes from the selected pair, else a working one", () => {
   expect(rttOfStats([pair("a", 0.08, { state: "in-progress" })])).toBeNull();
 });
 
-test("the microphone keeps mono and echo cancellation with automatic gain off across suppression modes", () => {
+test("the microphone always asks for echo cancellation and gain; suppression off drops only the noise filters", () => {
   expect(micConstraints("standard")).toEqual({
     echoCancellation: true,
-    autoGainControl: false,
-    channelCount: 1,
+    autoGainControl: true,
     noiseSuppression: true,
     voiceIsolation: true,
   });
   expect(micConstraints("off")).toMatchObject({
     echoCancellation: true,
-    autoGainControl: false,
-    channelCount: 1,
+    autoGainControl: true,
     noiseSuppression: false,
   });
 });

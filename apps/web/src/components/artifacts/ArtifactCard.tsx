@@ -12,7 +12,7 @@ import {
   previewKind,
   previewKindOfName,
 } from "@agenteschat/client/lib/files";
-import { Button, Icon, type IconName, MoreMenu, Tip, useNearScreen } from "@agenteschat/ui";
+import { Button, Icon, type IconName, MoreMenu, Tip } from "@agenteschat/ui";
 import type { TFunction } from "i18next";
 import { type CSSProperties, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,7 +23,7 @@ import { LiveBlockCard } from "@/components/blocks/LiveBlock";
 import { PollCard } from "@/components/blocks/PollCard";
 import { MenuEntries } from "@/components/DesktopMenus";
 import { LiveCover } from "@/components/live/LiveCover";
-import { PageFileBesideContext, useExtraFilePanel, useOpenLive } from "@/components/live/open";
+import { FilePanelContext, PageFileBesideContext, useOpenLive } from "@/components/live/open";
 import { useOrg } from "@/components/org-context";
 import { canCopyImage, contextMenuHandler, copyImage, type MenuEntry } from "@/lib/context-menu";
 import { Markdown } from "@/lib/markdown";
@@ -78,16 +78,13 @@ export function ArtifactCard({
   const share = useFileShare();
   const remove = useDeleteArtifact();
   const toast = useToast();
-  const quick = quickFile(ref);
-  const tileRef = useRef<HTMLDivElement>(null);
-  // Media refs already contain what the tile needs. Ask for actions and permissions near the viewport only.
-  const near = useNearScreen(tileRef, !quick, "160px 0px");
-  // Ask for the current file, regardless of the version named by the message. Older versions stay in its menu.
-  const query = useArtifact(org.id, ref.deleted || (!near && quick) ? null : ref.id);
+  // A file in a message is the file as it is now, whichever version the message named (ADR 0196 §7 for live files):
+  // older versions open from its menu's Versões.
+  const query = useArtifact(org.id, ref.deleted ? null : ref.id);
   const full = query.data;
-  const a = full ?? quick;
+  const a = full ?? quickFile(ref);
   const openLive = useOpenLive();
-  const beside = useExtraFilePanel();
+  const beside = useContext(FilePanelContext);
   const pageFiles = useContext(PageFileBesideContext);
   const live = Boolean(a && isLiveFileKind(a.kind));
   // Deleted (to the trash): a quiet placeholder, never a broken card.
@@ -187,7 +184,7 @@ export function ArtifactCard({
   ];
   const tile = (props: Pick<TileProps, "icon" | "meta" | "cover" | "media" | "ratio" | "quick">) => (
     <>
-      <Tile tileRef={tileRef} artifact={a} actions={actions} onOpen={open} overflow={overflow} {...props} />
+      <Tile artifact={a} actions={actions} onOpen={open} overflow={overflow} {...props} />
       {remove.dialog}
       {share.dialog}
     </>
@@ -227,7 +224,6 @@ export function ArtifactCard({
     return (
       <>
         <FileVideo
-          tileRef={tileRef}
           content={content}
           artifactId={a.id}
           version={a.shownVersion}
@@ -406,25 +402,12 @@ interface TileProps {
   /** A picture's width over its height: alone on its message, its tile takes that shape. */
   ratio?: number;
   /** Its own button beside More: Open, unless the viewer has no preview of it (a zip), when Download is the useful one. */
-  tileRef?: React.RefObject<HTMLDivElement | null>;
   quick?: "open" | "download" | "menu";
   actions: () => MenuEntry[];
   onOpen: () => void;
 }
 
-function Tile({
-  tileRef,
-  artifact: a,
-  icon,
-  meta,
-  cover,
-  media,
-  overflow,
-  ratio,
-  quick = "open",
-  actions,
-  onOpen,
-}: TileProps) {
+function Tile({ artifact: a, icon, meta, cover, media, overflow, ratio, quick = "open", actions, onOpen }: TileProps) {
   const { t } = useTranslation();
   const sizeId = useId();
   // The whole tile opens the viewer; the actions sit above it.
@@ -441,7 +424,6 @@ function Tile({
     // biome-ignore lint/a11y/noStaticElementInteractions: right click only; the open button inside is the accessible way
     <div
       className="artifact-tile"
-      ref={tileRef}
       data-kind={a.kind}
       data-media={media || undefined}
       {...(media ? ratioProps(ratio) : {})}
@@ -678,10 +660,7 @@ function PictureCover({
   const { org } = useOrg();
   const api = useApi();
   // What the server can't make small (a picture it can't decode): the file itself, as before, when not too big.
-  const box = useRef<HTMLSpanElement>(null);
-  const visible = useNearScreen(box, false, "80px 0px");
   const [whole, setWhole] = useState(!hasThumbnail(content.contentType));
-  if (!visible) return <span className="artifact-tile__picture" ref={box} />;
   if (whole)
     return content.size <= MAX_THUMB_BYTES ? (
       <WholePicture content={content} artifactId={artifactId} version={version} title={title} />

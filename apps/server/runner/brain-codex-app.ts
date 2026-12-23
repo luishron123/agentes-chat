@@ -168,7 +168,7 @@ interface ThreadTokenUsage {
   last: TokenUsageBreakdown;
 }
 /** `ThreadStartResponse` / `ThreadResumeResponse` / `TurnStartResponse` (the fields read). */
-type ThreadResponse = { thread: { id: string }; reasoningEffort?: string | null };
+type ThreadResponse = { thread: { id: string } };
 type TurnStartResponse = { turn: Turn };
 
 const text = (t: string): UserInput => ({ type: "text", text: t, text_elements: [] });
@@ -868,7 +868,6 @@ export async function decideApproval(
 type SteerMessage = BrainSteerRequest["messages"][number];
 
 interface AppLive {
-  generation: number;
   key: string;
   /** Also the MCP bridge's id (`mcp --run <id>`). */
   id: string;
@@ -880,8 +879,6 @@ interface AppLive {
   client: CodexAppClient;
   sig: string;
   threadId: string | null;
-  /** Codex carries an override into subsequent turns, even when the next request omits it. */
-  extendedEffort?: boolean;
   /** Its thread was started new (`thread/start`): its first turn reads `promptFresh` when the request has one. */
   fresh?: boolean;
   /** The tool names its thread opened with (`mcp.tools`): what its Codex listed, once. */
@@ -942,13 +939,6 @@ export class CodexAppServers implements CodexAppRunner {
 
   constructor(private readonly opts: CodexAppServersOptions) {
     this.log = opts.log ?? (() => {});
-  }
-
-  private generation = 0;
-  retireBinary() {
-    this.generation++;
-    this.broken.clear();
-    for (const live of this.live.values()) if (!live.busy) this.drop(live);
   }
 
   setLimits(limits: { idleMs?: number; maxProcesses?: number }) {
@@ -1123,7 +1113,6 @@ export class CodexAppServers implements CodexAppRunner {
     input: CodexTurnInput & { version: string },
     opts: CodexTurnOptions,
   ): Promise<AppLive | null> {
-    const generation = this.generation;
     const id = randomUUID();
     const token = newMcpToken();
     const base: NodeJS.ProcessEnv = {
@@ -1210,7 +1199,6 @@ export class CodexAppServers implements CodexAppRunner {
     };
     this.opts.runs.set(id, bridge);
     const live: AppLive = {
-      generation,
       key,
       id,
       agentId: input.agentId ?? "",
@@ -1272,8 +1260,7 @@ export class CodexAppServers implements CodexAppRunner {
       live.turn = null;
       live.lastUsed = Date.now();
       if (live.bridge && this.opts.runs.has(live.id)) this.opts.runs.set(live.id, live.bridge);
-      if (live.generation !== this.generation) this.drop(live);
-      else if (this.live.get(live.key) === live) this.armIdle(live);
+      if (this.live.get(live.key) === live) this.armIdle(live);
       this.trim(live.agentId);
     }
   }
@@ -1295,7 +1282,6 @@ export class CodexAppServers implements CodexAppRunner {
           excludeTurns: true,
         });
         live.threadId = str(r?.thread?.id) || stored;
-        live.extendedEffort = r.reasoningEffort === "persistent" || r.reasoningEffort === "ultra";
         return true;
       } catch (err) {
         if (client.exited) return { died: true };
@@ -1314,7 +1300,6 @@ export class CodexAppServers implements CodexAppRunner {
       const id = str(r?.thread?.id);
       if (!id) throw new CodexRpcError(0, "Codex started a thread without an id");
       live.threadId = id;
-      live.extendedEffort = r.reasoningEffort === "persistent" || r.reasoningEffort === "ultra";
       live.fresh = true;
       opts.threads.set(live.threadKey, id);
       return true;
@@ -1338,10 +1323,9 @@ export class CodexAppServers implements CodexAppRunner {
       ...(input.model ? { model: input.model } : {}),
       ...(opts.redact ? { redact: opts.redact } : {}),
     });
-    const effort = isBrainEffort(input.effort) ? codexEffort(input.effort) : live.extendedEffort ? "medium" : undefined;
     const overrides = {
       ...(input.model ? { model: input.model } : {}),
-      ...(effort ? { effort } : {}),
+      ...(isBrainEffort(input.effort) ? { effort: codexEffort(input.effort) } : {}),
       serviceTier: input.speed === "fast" ? "fast" : null,
     };
     return new Promise<AppOutcome>((resolve) => {
@@ -1446,8 +1430,6 @@ export class CodexAppServers implements CodexAppRunner {
         client.request("turn/interrupt", { threadId, turnId: id }, STEER_RPC_MS).catch(() => undefined);
       const startTurn = (clientId: string, texts: string[]) => {
         turnId = null;
-        const extended = effort === "persistent" || effort === "ultra";
-        if (extended) live.extendedEffort = true;
         client
           .request<TurnStartResponse>("turn/start", {
             threadId,
@@ -1456,7 +1438,6 @@ export class CodexAppServers implements CodexAppRunner {
             ...overrides,
           })
           .then((r) => {
-            if (!settled) live.extendedEffort = extended;
             if (!turnId) turnId = str(r?.turn?.id) || null;
             if (canceled && turnId) void interrupt(turnId);
           })

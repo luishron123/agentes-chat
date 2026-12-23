@@ -23,7 +23,6 @@ import { CodexAppServers } from "./brain-codex-app";
 import { idleCliCandidate, reclaimIdleCli } from "./brain-route";
 import { BrowserManager, type BrowserManagerOptions, launchChrome } from "./browser";
 import type { BrowserPorts } from "./browser-ports";
-import { holdCliSelfUpdates } from "./cli-copies";
 import { type Dial, RunnerConnection, type SocketHandlers } from "./connection";
 import { DEFAULT_LIMITS, machineOs, prepareWorkspace } from "./daemon";
 import { type DelegatedBridge, DelegatedTools, delegatedTask, parseBridge, type ToolNotice } from "./delegated-tools";
@@ -31,7 +30,6 @@ import { DesktopManager, type DesktopManagerOptions } from "./desktop";
 import { taskRoomNow } from "./desktop-session";
 import { setEgressProxy } from "./egress-relay";
 import { RUNNER_VERSION, RunnerError, toMachineError } from "./errors";
-import { setCliPick } from "./executors";
 import type { CacheFill, CloneSlots } from "./git";
 import { type HandlerContext, handleRequest } from "./handlers";
 import { currentProcess, isCompiled, selfCommand } from "./launch";
@@ -129,13 +127,6 @@ function parseWorkerState(f: Record<string, unknown>): WorkerState | null {
         paused,
         limits,
         desktopViewers: viewers,
-        ...(f.cliPicks && typeof f.cliPicks === "object"
-          ? {
-              cliPicks: Object.fromEntries(
-                Object.entries(f.cliPicks).filter(([, v]) => typeof v === "string" && path.isAbsolute(v)),
-              ),
-            }
-          : {}),
         ...(f.browserKept === true ? { browserKept: true } : {}),
         privateNetwork: f.privateNetwork === true,
         egressProxy,
@@ -559,7 +550,6 @@ export class WorkerLink {
 
 /** Runs the worker until the supervisor goes away; its background tasks keep running (ADR 0029). */
 export async function runWorker(o: WorkerOptions): Promise<number> {
-  holdCliSelfUpdates();
   const { home, log } = o;
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const workspaceReal = prepareWorkspace(o.dir);
@@ -872,13 +862,6 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
   });
   live = connection;
   link.onState = (next) => {
-    for (const command of ["claude", "codex", "agy", "grok", "opencode"]) {
-      const file = next.cliPicks?.[command];
-      if (file === state.cliPicks?.[command]) continue;
-      setCliPick(command, file);
-      if (command === "codex") codexApp.retireBinary();
-      drivers.binaryChanged(command);
-    }
     const browserOff = state.access.tools.browser === true && next.access.tools.browser !== true;
     // Desktop use needs both switches: its helpers stop with either.
     const use = (s: WorkerState) => s.access.tools.desktop === true && s.access.tools.commands;

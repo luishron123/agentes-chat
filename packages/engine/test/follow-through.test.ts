@@ -1830,22 +1830,6 @@ describe("a turn end's reads and judgment", () => {
     return { d, ms: performance.now() - started };
   };
 
-  test("a missing required report uses the one routine nudge and never wins over delivery or a bound", async () => {
-    const t = turn({ kind: "routine", reportOwed: true, quiet: true, judged: "", executed: 8 });
-    const d = await decideTurnEnd(t);
-    expect(d).toMatchObject({ outcome: "continue", rule: "report_owed" });
-    expect(d.nudge).toContain("Do not redo");
-    expect(await decideTurnEnd({ ...t, state: advance(t.state, d, t.executed) })).toEqual({
-      outcome: "done",
-      rule: "quiet",
-    });
-    for (const bound of ["reported", "turn_cap"] as const)
-      expect(await decideTurnEnd({ ...t, bound })).toEqual({ outcome: "done", rule: bound });
-    expect((await decideTurnEnd({ ...t, reportOwed: false })).rule).toBe("quiet");
-    expect((await decideTurnEnd({ ...t, kind: "conversation" })).rule).toBe("quiet");
-    expect((await decideTurnEnd({ ...t, widgetOwed: true })).rule).toBe("widget");
-  });
-
   test("overlap: what the judgment reads starts beside `wakes_later`; `comes_back` is read only after a continue", async () => {
     let prepared = 0;
     let judgedAt = 0;

@@ -2999,18 +2999,6 @@ export class AccountManager {
     return all.size > 0 ? [...all.values()] : undefined;
   }
 
-  /** Keep the combined list for older clients. Current clients get just their account's subset. */
-  modelIndices(kind: "grok" | "antigravity", models: CursorModelInfo[]) {
-    const index = new Map(models.map((m, i) => [m.id, i]));
-    const result: Record<string, number[]> = {};
-    for (const [id, list] of this.listedBy(kind)) {
-      if (!id || !existsSync(this.dirOf(kind, id))) continue;
-      result[id] = list.map((m) => index.get(m.id)).filter((n): n is number => n !== undefined);
-      if (Object.keys(result).length >= 64) break;
-    }
-    return result;
-  }
-
   /** An account's list from its look: kept (the older runner's single list goes), and the server told if it changed. */
   private keepListed(kind: ListingKind, id: string, list: CursorModelInfo[]) {
     if (list.length === 0) return;
@@ -3029,7 +3017,7 @@ export class AccountManager {
     } catch {
       // kept in memory until the next look
     }
-    if (kind === "antigravity" || kind === "grok" || JSON.stringify(this.listedModels(kind)) !== shown) this.changed();
+    if (JSON.stringify(this.listedModels(kind)) !== shown) this.changed();
   }
 
   private async lookAll(): Promise<RunnerAccountInfo[]> {

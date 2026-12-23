@@ -1,33 +1,24 @@
-import type { CallSpeechSpeed } from "@agenteschat/providers/call-voices";
 import { enc, type Requester } from "../api/http";
 import { withoutTrailingSlashes } from "../lib/server";
 import type {
-  CallAudioEdit,
-  CallAudioSettings,
-  CallAvailability,
   CallJoin,
   CallMediaState,
   CallPresence,
   CallPreviewLang,
   CallRecapCard,
   CallRecordingView,
-  CallSaveView,
   CallStarted,
   CallTranscriptItem,
   CallView,
   CallVoiceOption,
   MediaRequest,
   MediaResponse,
-  VoiceListing,
 } from "./types";
 
 /** The calls routes (ADR 0297), `/api/app/organizations/{orgId}/…`. */
 export interface CallsApi {
   /** Whether calls show at all in this workspace (the voice service is set up and on for it, and it is paying). */
-  available(orgId: string): Promise<CallAvailability>;
-  audioSettings(orgId: string): Promise<CallAudioSettings>;
-  editAudio(orgId: string, change: CallAudioEdit & { revision: string | null }): Promise<CallAudioSettings>;
-  audioVoices(orgId: string, revision: string): Promise<VoiceListing[]>;
+  available(orgId: string): Promise<{ available: boolean; recording?: boolean }>;
   /** Live calls in conversations I can read: the sidebar's rosters. */
   live(orgId: string): Promise<CallView[]>;
   /** Who is in a live call now; the call's channel only where I may see it (never a DM). */
@@ -49,14 +40,6 @@ export interface CallsApi {
   /** Rings a person into the call on every device of theirs (added to the channel first when I may add them). */
   invitePerson(orgId: string, callId: string, userId: string): Promise<CallView>;
   removeAgent(orgId: string, callId: string, agentId: string): Promise<CallView>;
-  /** Change how fast one agent speaks for everyone in this call, against the last observed room revision. */
-  setSpeechSpeed(
-    orgId: string,
-    callId: string,
-    agentId: string,
-    speed: CallSpeechSpeed,
-    revision: string,
-  ): Promise<void>;
   /** Stops an agent speaking in the call for everyone (it still listens and answers in the chat), or lets it speak. */
   quietAgent(orgId: string, callId: string, agentId: string, quiet: boolean): Promise<CallView>;
   /** Takes a person out of the call (owners and admins). */
@@ -64,8 +47,6 @@ export interface CallsApi {
   /** Turns a person's microphone off for everyone (owners and admins); they turn it back on themselves. */
   mutePerson(orgId: string, callId: string, userId: string): Promise<CallView>;
   transcript(orgId: string, callId: string): Promise<{ items: CallTranscriptItem[] }>;
-  saveStatus(orgId: string, callId: string): Promise<CallSaveView>;
-  save(orgId: string, callId: string): Promise<CallSaveView>;
   /** "Make tasks" on a recap: one task per action item, once. */
   makeTasks(orgId: string, callId: string): Promise<CallRecapCard>;
   /** Starts recording the call for everyone in it; the server refuses with the cause (`recording.*`). */
@@ -87,12 +68,7 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
   const base = withoutTrailingSlashes(options.base ?? "");
   const call = (orgId: string, callId: string) => `${org(orgId)}/calls/${enc(callId)}`;
   return {
-    available: (orgId) => request<CallAvailability>(`${org(orgId)}/calls/available`),
-    audioSettings: (orgId) => request<CallAudioSettings>(`${org(orgId)}/call-audio`),
-    editAudio: (orgId, change) =>
-      request<CallAudioSettings>(`${org(orgId)}/call-audio`, { method: "PUT", json: change }),
-    audioVoices: (orgId, revision) =>
-      request<VoiceListing[]>(`${org(orgId)}/call-audio/voices`, { json: { revision } }),
+    available: (orgId) => request<{ available: boolean; recording?: boolean }>(`${org(orgId)}/calls/available`),
     live: (orgId) => request<CallView[]>(`${org(orgId)}/calls/live`),
     presence: (orgId) => request<CallPresence[]>(`${org(orgId)}/calls/presence`),
     get: (orgId, callId) => request<CallView>(call(orgId, callId)),
@@ -108,8 +84,6 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
     invitePerson: (orgId, callId, userId) => request<CallView>(`${call(orgId, callId)}/people`, { json: { userId } }),
     removeAgent: (orgId, callId, agentId) =>
       request<CallView>(`${call(orgId, callId)}/agents/${enc(agentId)}`, { method: "DELETE" }),
-    setSpeechSpeed: (orgId, callId, agentId, speed, revision) =>
-      request<void>(`${call(orgId, callId)}/agents/${enc(agentId)}/speed`, { json: { speed, revision } }),
     quietAgent: (orgId, callId, agentId, quiet) =>
       request<CallView>(`${call(orgId, callId)}/agents/${enc(agentId)}/quiet`, { json: { quiet } }),
     removePerson: (orgId, callId, userId) =>
@@ -117,8 +91,6 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
     mutePerson: (orgId, callId, userId) =>
       request<CallView>(`${call(orgId, callId)}/people/${enc(userId)}/mute`, { json: {} }),
     transcript: (orgId, callId) => request<{ items: CallTranscriptItem[] }>(`${call(orgId, callId)}/transcript`),
-    saveStatus: (orgId, callId) => request<CallSaveView>(`${call(orgId, callId)}/save`),
-    save: (orgId, callId) => request<CallSaveView>(`${call(orgId, callId)}/save`, { json: {} }),
     makeTasks: (orgId, callId) => request<CallRecapCard>(`${call(orgId, callId)}/recap/tasks`, { json: {} }),
     startRecording: (orgId, callId, input) =>
       request<CallRecordingView>(`${call(orgId, callId)}/recordings`, { json: input }),

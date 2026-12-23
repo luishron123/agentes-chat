@@ -10,7 +10,6 @@ import { CallClock, CallControls, CallDrop, useStageMembers } from "./CallStage"
 import { useCallName } from "./CallTile";
 import { useConversationName, useIsDm, useOpenCall } from "./conversation";
 import { RecordingBadge } from "./recording";
-import { SaveCall } from "./SaveCall";
 
 const PROBLEM_KEY = {
   mic_blocked: "call.problem.micBlocked",
@@ -164,13 +163,9 @@ export function ConversationCall({ channelId, voice = false }: { channelId: stri
     void calls.start(channelId);
   };
   // Why it ended here, when that needs saying: moved to another device or taken out, always; ended for quiet or for
-  // everyone, unless a call goes on here now. Leaving as the last person keeps redial and the private notes.
-  // A call still going shows who is in it and how to join, never a save button for the live call.
+  // everyone, unless a call goes on here now. Never my own leaving: a call still going shows to join, with who is in it.
   const ended =
-    mine &&
-    (s.ended === "moved" ||
-      s.ended === "removed" ||
-      ((s.ended === "idle" || s.ended === "ended" || (s.ended === "left" && s.finished?.orgId === org.id)) && !live))
+    mine && (s.ended === "moved" || s.ended === "removed" || ((s.ended === "idle" || s.ended === "ended") && !live))
       ? s.ended
       : null;
   if (ended) {
@@ -178,9 +173,6 @@ export function ConversationCall({ channelId, voice = false }: { channelId: stri
       <div className="call-notice" role="status">
         <p>{t(`call.ended.${ended}`)}</p>
         <div className="call-notice__acts">
-          {s.finished?.orgId === org.id && s.ended !== "removed" && s.ended !== "moved" && (
-            <SaveCall key={s.finished.id} callId={s.finished.id} compact />
-          )}
           <Button size="sm" icon={"call"} onClick={join}>
             {t(ended === "moved" ? "call.ended.joinHere" : "call.ended.again")}
           </Button>

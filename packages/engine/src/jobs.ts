@@ -43,7 +43,6 @@ import {
   recordingLimitReached,
   recordingStartTimedOut,
 } from "./calls/recordings";
-import { finishCallSave, SAVE_CALL_JOB } from "./calls/save";
 import { callScreenIdle } from "./calls/tools";
 import { CHANNEL_DELETE_JOB, CONVERSATION_DELETE_JOB, purgeChannel } from "./channel-deletion";
 import { announceJoins, CHANNEL_JOINED_JOB } from "./channel-joins";
@@ -257,7 +256,6 @@ export interface JobDeps extends RunExecutorDeps {
   presence?: Presence | null;
   /** This server's address, sent with phone pushes (`PushDeps.server`, ADR 0154). */
   pushServer?: string | null;
-  callTransport?: "sfu" | "livekit";
   /** GIF search (ADR 0091): an agent's GIF after its reply (job `agents.media`); absent = its own stickers only. */
   gifs?: GifProvider | null;
   /** Org storage (job `storage.migrate`). */
@@ -1117,10 +1115,6 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
         String(job.payload.routineRunId),
       );
     },
-    [SAVE_CALL_JOB]: async (job) => {
-      if (!deps.artifacts) throw new Error("Files are unavailable");
-      await finishCallSave(deps.artifacts, orgOf(job), String(job.payload.id), job.attempts >= job.maxAttempts);
-    },
     [CALL_RECAP_JOB]: async (job) => {
       if (!deps.calls) return;
       const recap = { ...deps.calls, resolveModel: deps.calls.recapModel };
@@ -1510,14 +1504,7 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
     // A notification for a person's phones and browsers (ADR 0035, 0071): skipped if read, done or snoozed meanwhile.
     "push.send": async (job) => {
       await deliverPush(
-        {
-          db: deps.db,
-          push: deps.push,
-          webPush: deps.webPush,
-          presence: deps.presence,
-          server: deps.pushServer,
-          callTransport: deps.callTransport,
-        },
+        { db: deps.db, push: deps.push, webPush: deps.webPush, presence: deps.presence, server: deps.pushServer },
         String(job.payload.notificationId),
         { held: job.payload.held === true },
       );

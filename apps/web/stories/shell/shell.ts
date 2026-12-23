@@ -51,7 +51,5 @@ export const openAccountMenu = async (context: { loaded: Record<string, unknown>
     { timeout: 5000 },
   );
   await userEvent.click(button as HTMLElement);
-  await waitFor(() => expect(page().getByRole("menuitem", { name: t("shell.settings") })).toBeVisible(), {
-    timeout: 5000,
-  });
+  await waitFor(() => expect(page().getByRole("menuitem", { name: t("shell.editProfile") })).toBeVisible());
 };

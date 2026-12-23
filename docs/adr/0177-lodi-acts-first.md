@@ -440,15 +440,3 @@ The right hand watches how each agent works and speaks only of an outlier, never
   the usual `propose_instruction_change` or `propose_settings_change` card. Dismiss puts it away.
 - The agent's page (Atividade on the web, the profile on the phone) shows the same numbers as "Desempenho", to its
   owner and who manages it (as its runs). Cost only to who may see usage.
-
-## Retirement of the separate private follow-up worker
-
-The optional personal follow-up feature introduced with migration 0482 is retired. Its clients, routes, model
-calls, connector reads, periodic and message-driven jobs, and publication handler are gone. The right hand's
-existing cards, the member's settings, explicit reminders and reports delivered to a conversation by another
-agent are independent of that worker.
-
-Stop old producers and consumers before the upgrade. Migration 0483 invalidates active profiles, clears review
-times and closes only the two retired kinds of open jobs. Historical rows remain scoped to the member, are
-erased by workspace reset, and are not a source for the right hand. Old private notices stay out of app feeds.
-For rollback, use a build with the full applied migration history and leave private follow-ups disabled.

@@ -64,13 +64,6 @@ const KNOWN = {
   // Calls with agents (ADR 0298).
   "call.ended": "errors.call.ended",
   "call.unavailable": "errors.call.unavailable",
-  "call.speaker": "errors.call.notIn",
-  "call.busy": "errors.said.changed",
-  call_audio_locked: "callAudio.locked",
-  call_audio_incomplete: "callAudio.incomplete",
-  call_audio_busy: "callAudio.busy",
-  call_audio_stale: "errors.said.changed",
-  call_audio_library: "callAudio.libraryError",
   // A phone app too old to join calls (its version, `joinsCalls` on the server).
   "app.update_required": "errors.call.updateApp",
   "call.agent_not_here": "errors.call.agentNotHere",
@@ -86,7 +79,6 @@ const KNOWN = {
   "call.voice_not_found": "errors.said.gone",
   "call.no_recap": "errors.said.gone",
   "call.retry": "errors.said.changed",
-  "call.speed_changed": "callAudio.speedFailed",
   "call.not_in": "errors.call.notIn",
   // Recording a call: who may, and what the server or the workspace's storage can't take.
   "recording.forbidden": "errors.call.recording.forbidden",

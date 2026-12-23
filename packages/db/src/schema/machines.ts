@@ -87,7 +87,7 @@ export interface MachineExecutors {
      * The models it lists (runner protocol 110): its stream-json `initialize` answer. `resolved`: what an alias runs now;
      * `overflow`: an older model it lists apart.
      */
-    models?: { id: string; label?: string; resolved?: string; overflow?: boolean; efforts?: string[] }[];
+    models?: { id: string; label?: string; resolved?: string; overflow?: boolean }[];
   };
   /**
    * `path`: the copy its runner starts, the newest it found. `loggedIn`/`authMethod`/`plan`: its own sign-in as its
@@ -104,17 +104,17 @@ export interface MachineExecutors {
     sandbox?: "mxc" | "unelevated" | "none";
     /** As Claude Code's. */
     outSince?: string;
-    /** Models and supported reasoning efforts from the app-server's `model/list`. */
-    models?: { id: string; label?: string; efforts?: string[] }[];
+    /** The models it lists (runner protocol 110): its app-server's `model/list`. */
+    models?: { id: string; label?: string }[];
   };
   /** Cursor's CLI (protocol 36, ADR 0114) and the models its sign-in lists; `inPlan`: the CLI said the plan includes it. */
   cursor?: { version: string; models?: { id: string; label?: string; inPlan?: boolean }[] };
   /** OpenCode's CLI (protocol 39, ADR 0132) and the models it lists; `free`: OpenCode's free tier. */
   opencode?: { version: string; models?: { id: string; label?: string; free?: boolean }[] };
   /** Grok Build, xAI's CLI (protocol 43, ADR 0142), and the models it lists. */
-  grok?: { version: string; models?: { id: string; label?: string }[]; modelIndices?: Record<string, number[]> };
+  grok?: { version: string; models?: { id: string; label?: string }[] };
   /** Google's Antigravity CLI (protocol 44, ADR 0143), and the models it lists. */
-  antigravity?: { version: string; models?: { id: string; label?: string }[]; modelIndices?: Record<string, number[]> };
+  antigravity?: { version: string; models?: { id: string; label?: string }[] };
   /**
    * Cognition's Devin CLI (protocol 89, ADR 0253), and the model families its accounts list: each one's levels, whether
    * it has a faster variant, its window, and whether the plan serves it at no cost.

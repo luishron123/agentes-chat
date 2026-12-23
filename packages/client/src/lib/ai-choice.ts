@@ -20,7 +20,7 @@ import { type EffortLevel, effortLevelsFor } from "./brain-advanced";
 import { type ModelRow, modelRows } from "./brain-picker";
 import { firstName } from "./format";
 import { isPlanId, planOf } from "./plans";
-import { AUTO, isAuto, modelOnKey } from "./providers";
+import { AUTO, isAuto } from "./providers";
 
 /*
  * The one "account + model + effort" choice (web and phone): which AI a target thinks with, built from "Contas de IA"
@@ -89,8 +89,6 @@ export interface AiChoiceContext {
   machineId?: string | null;
   /** The accounts that may think for the target as the server says (an agent's "Quem pensa", `usable`). */
   usable?: ReadonlySet<string>;
-  /** An agent's sign-ins, or one's own on a new agent. The hub only has their names and permissions. */
-  modelAccounts?: readonly Pick<AiHubAccount, "id" | "modelOptions">[];
   /** A mission's brains (it picks a brain and a model, never an account). */
   brains?: readonly BrainOption[];
 }
@@ -175,13 +173,12 @@ export function aiChoiceRows(hub: AiHub | null | undefined, ctx: AiChoiceContext
     }));
     for (const { logins, first } of firsts) {
       const why = blocked(first, ctx);
-      const scoped = ctx.modelAccounts?.find((a) => a.id === first.id)?.modelOptions;
       rows.push({
         key: first.id,
         type: "plan",
         group: first.mine ? "yours" : "others",
         brain: first.kind,
-        account: scoped ? { ...first, modelOptions: scoped } : first,
+        account: first,
         usable: why === null,
         ...(why ? { reason: why } : {}),
         selected: !!current?.account && logins.some((l) => l.id === current.account),
@@ -230,26 +227,12 @@ export function aiChoiceModels(
   if (row.type === "key") {
     const k = row.apiKey;
     const chosen = same ? (ctx.current?.model ?? AUTO) : AUTO;
-    const available = ctx.models.filter((m) =>
-      k?.endpoint
-        ? m.endpoint?.credentialId === k.id
-        : m.provider === k?.provider && (!m.listedBy || (!!k && m.listedBy.includes(k.id))),
+    const list = ctx.models.filter((m) =>
+      k?.endpoint ? m.endpoint?.credentialId === k.id : m.provider === k?.provider && m.pick !== false,
     );
-    // Google lists Helium under two ids. Keep an existing selection verbatim.
-    const list =
-      k?.provider === "gemini" && available.some((m) => m.id === "gemini-helium")
-        ? available.filter((m) => m.id !== "gemini-4-helium" || chosen === m.id)
-        : available;
     return [
       { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint"), checked: isAuto(chosen) },
-      ...(!isAuto(chosen) && !list.some((m) => m.id === chosen)
-        ? [{ value: chosen, label: t("modelChoice.missingModel", { model: chosen }), checked: true, unlisted: true }]
-        : []),
-      ...list.map((m) => ({
-        value: m.id,
-        label: m.estimated ? t("modelChoice.estimated", { model: m.label }) : m.label,
-        checked: m.id === chosen,
-      })),
+      ...list.map((m) => ({ value: m.id, label: m.label, checked: m.id === chosen })),
     ];
   }
   return modelRows(
@@ -273,74 +256,26 @@ export const aiChoiceEfforts = (
   row: AiChoiceRow,
   model: string | null | undefined,
   options: readonly BrainOption[],
-  catalog?: readonly Pick<Model, "id" | "efforts" | "effortsByKey">[],
+  catalog?: readonly Pick<Model, "id" | "efforts">[],
 ): readonly EffortLevel[] =>
   row.type === "workspace"
     ? []
-    : effortLevelsFor(row.brain, model, options, { catalog, provider: row.account?.provider, keyId: row.apiKey?.id });
+    : effortLevelsFor(row.brain, model, options, { catalog, provider: row.account?.provider });
 
 /** The choice a row makes, keeping the model and effort when the brain (and API key) stays. */
 export function aiChoiceOf(row: AiChoiceRow, current: AiChoice | null): AiChoice {
   // Lodi's "A do workspace": the workspace's own AI, nothing of the person's to carry.
   if (row.type === "workspace") return { brain: "model" };
   const sameKey = row.type === "key" && !!row.apiKey && !!current && keyChosen(current, row.apiKey);
-  const unavailable =
-    row.type === "plan" &&
-    row.account &&
-    row.account.id !== current?.account &&
-    current?.model &&
-    !isAuto(current.model) &&
-    row.account.modelOptions &&
-    !row.account.modelOptions.some((m) => m.value === current.model || m.modelId === current.model);
-  const keep = current?.brain === row.brain && !unavailable && (row.type !== "key" || sameKey);
-  const extended = current?.effort === "persistent" || current?.effort === "ultra";
-  const accountChanged = row.type !== "key" && (row.account?.id ?? null) !== (current?.account ?? null);
+  const keep = current?.brain === row.brain && (row.type !== "key" || sameKey);
   const rest = keep
-    ? { model: current?.model ?? null, effort: extended && accountChanged ? null : (current?.effort ?? null) }
+    ? { model: current?.model ?? null, effort: current?.effort ?? null }
     : { model: row.type === "key" && current?.brain === "model" ? AUTO : null, effort: null };
   if (row.type === "plan" && row.account)
-    return {
-      brain: row.brain,
-      account: row.account.id,
-      machineId: row.account.machineId,
-      ...rest,
-      ...(unavailable && current?.brain === row.brain ? { model: AUTO, effort: AUTO } : {}),
-    };
+    return { brain: row.brain, account: row.account.id, machineId: row.account.machineId, ...rest };
   if (row.type === "key")
     return { brain: "model", key: row.apiKey?.isDefault ? null : (row.apiKey?.id ?? null), ...rest };
   return { brain: row.brain, ...rest };
-}
-
-/** Picking a different key does not mean abandoning a model. Check its own list, never
- * the previous key's retained (unlisted) row. Both pickers ask before changing a fixed choice. */
-export function accountChange(
-  row: AiChoiceRow,
-  current: AiChoice | null,
-  available: readonly ModelRow[],
-): { choice: AiChoice; confirm?: string } {
-  const choice = aiChoiceOf(row, current);
-  if (!current?.model || isAuto(current.model) || current.brain !== row.brain) return { choice };
-  if (row.type === "plan" && choice.model === AUTO) return { choice, confirm: AUTO };
-  if (row.type !== "key" || !row.apiKey) return { choice };
-  const canKeep = available.some((m) => m.value === current.model && !m.unlisted);
-  if (canKeep) {
-    const extended = current.effort === "persistent" || current.effort === "ultra";
-    return {
-      choice: {
-        ...choice,
-        model: current.model,
-        effort: extended && !keyChosen(current, row.apiKey) ? null : current.effort,
-      },
-    };
-  }
-  if (row.apiKey.endpoint) {
-    const qualified = modelOnKey(row.apiKey, current.model, []).model;
-    const model =
-      available.find((m) => !m.unlisted && m.value === qualified) ??
-      available.find((m) => !m.unlisted && !isAuto(m.value));
-    if (model) return { choice: { ...choice, model: model.value, effort: null }, confirm: model.label };
-  }
-  return { choice: { ...choice, model: AUTO, effort: AUTO }, confirm: AUTO };
 }
 
 /** What an agent's or Lodi's "Quem pensa" saves for a choice (`PUT …/agents/{id}/brain`). */

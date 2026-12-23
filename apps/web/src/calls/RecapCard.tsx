@@ -31,7 +31,6 @@ import { useMaybeArtifactViewer } from "@/components/artifacts/viewer-context";
 import { LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { useToast } from "@/lib/toast";
-import { SaveCall } from "./SaveCall";
 
 const minutesOf = (card: CallRecapCard) => Math.max(1, Math.round(card.durationMs / 60_000));
 /** Faces the recap's head shows before "+N". */
@@ -144,7 +143,7 @@ function RecapDialog({
   first?: "recap" | "transcript";
 }) {
   const { t } = useTranslation();
-  const { org, me } = useOrg();
+  const { org } = useOrg();
   const [tab, setTab] = useState<"recap" | "transcript">(first);
   const transcript = useCallTranscript(org.id, card.callId, open && tab === "transcript");
   const nameOf = (speaker: string) => {
@@ -206,11 +205,6 @@ function RecapDialog({
             <Notice>{t("callRecap.noTranscript")}</Notice>
           ) : (
             <div className="call-recap__lines">
-              {open &&
-                tab === "transcript" &&
-                card.participants.some((p) => p.kind === "person" && p.id === me.user.id) && (
-                  <SaveCall key={card.callId} callId={card.callId} />
-                )}
               <div className="ac-acts">
                 <Button size="sm" icon="download" onClick={() => download("txt")}>
                   {t("callRecap.downloadText")}

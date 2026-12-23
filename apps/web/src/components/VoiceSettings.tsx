@@ -1,6 +1,5 @@
 import type { LocalSpeech, SpeechKey, SpeechProvider } from "@agenteschat/client";
 import {
-  useCallAudioSupport,
   useInstallSpeechLocal,
   useRemoveSpeechKey,
   useRemoveSpeechLocal,
@@ -31,7 +30,6 @@ import {
 } from "@agenteschat/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CallVoiceSettings } from "@/calls/CallVoiceSettings";
 import { ErrorState, LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { copyText } from "@/lib/context-menu";
@@ -67,17 +65,6 @@ export function firstVoiceWay(view: SpeechKey, local: LocalSpeech | null): Voice
 
 /** Configurações › Voz (ADR 0100). Who configures the workspace changes it; everyone else reads it. */
 export function VoiceSettingsSection() {
-  const { org } = useOrg();
-  const support = useCallAudioSupport(org.id);
-  if (!support || !can(org, "administrator")) return <MessageSettings />;
-  return (
-    <CallVoiceSettings key={org.id} support={support}>
-      <MessageSettings />
-    </CallVoiceSettings>
-  );
-}
-
-function MessageSettings() {
   const { t } = useTranslation();
   const { org } = useOrg();
   const settings = useSettings(org.id);

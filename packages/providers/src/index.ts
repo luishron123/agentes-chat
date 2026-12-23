@@ -8,9 +8,6 @@ import { createOpenRouterProvider } from "./openrouter";
 import type { ModelProvider } from "./types";
 
 export * from "./anthropic";
-export * from "./call-audio";
-export * from "./call-audio-usage";
-export * from "./call-voices";
 export * from "./catalog";
 export * from "./commandcode";
 export * from "./context-limits";
@@ -19,7 +16,6 @@ export * from "./embeddings";
 export * from "./gemini";
 export * from "./images";
 export * from "./key-check";
-export { officialEfforts } from "./official-efforts";
 export * from "./openai";
 export * from "./openrouter";
 export * from "./provider-models";

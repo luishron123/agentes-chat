@@ -247,18 +247,9 @@ thread and hand-offs between agents. No history is copied or rewritten.
   matching typed option when a single asking run has one visible question offering it. A bare reply with
   two asking runs settles neither. A quote of a live progress card narrows the choice to that job. Two
   questions on the same job offering that option still need a specific question. A removed, moved or
-  expired card cannot take an option. These rules follow the job into its card’s thread and back.
-  Foreground questions and a single open-ended question inside a
-  thread still accept free text. A check-in in a thread leaves a background choice open. A direct
-  reply to the question can qualify the answer, and a single leading mention can address a typed option.
-  An answer resumes the asking agent once. Other agents explicitly mentioned still receive their turns.
-  In a shared channel, a new request naming the agent from someone else must not answer a room-wide
-  question. They can answer the card, reply directly to it or name the agent with one matching option.
-  A question addressed to one person still accepts only that person's answer. For a legacy foreground
-  question without a card or options, a direct mention is the only way another person can answer.
-  The answer belongs to that person, which revokes access to the original requester's connections.
-  An older work that owns a thread must not hold an unrelated message behind an open question. A reply
-  turn answers it in that thread. The work keeps its original report destination.
+  expired card cannot take an option. These rules follow a job into its card's thread and back. Another
+  request in that thread can start its own task while the first question remains open. Foreground
+  questions and jobs started inside existing threads still accept free text.
 - **One report.** A draft reopened by a correction or a turn-end check stays private until the run ends.
   A revised report replaces it. If the agent ends silently the saved wording still goes out with the files.
   For short requests read during the work, check whether the same visible report explicitly covers each one

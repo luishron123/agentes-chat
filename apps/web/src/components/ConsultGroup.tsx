@@ -66,7 +66,6 @@ const EMPTY: ConsultGroups = {
   live: new Set(),
   open: null,
   helping: new Map(),
-  byReport: new Map(),
   works: new Map(),
   elsewhere: new Set(),
   folds: new Map(),
@@ -105,7 +104,6 @@ export function useConsultGroups(
   rows: readonly Message[],
   active: ReadonlySet<string>,
   open: string | null = null,
-  rootId?: string,
 ): ConsultGroups {
   const { org } = useOrg();
   const qc = useQueryClient();
@@ -143,9 +141,9 @@ export function useConsultGroups(
       live,
       open,
       helping,
-      ...placeConsults(rows, all, live, "last", rootId),
+      ...placeConsults(rows, all, live),
     };
-  }, [list.data, rows, live, open, helping, rootId]);
+  }, [list.data, rows, live, open, helping]);
 }
 
 /** A question's state in words, in the dialog and in place ("A Iris espera uma aprovação"). */
@@ -341,7 +339,7 @@ export function ConsultAnswerLine({ message, consultation: c }: { message: Messa
  * On a card the consulted agent posted here (its approval, question or secret request): whom it is helping, and
  * "Ver conversa" opening the two agents' conversation over the channel ("ajudando o Theo  Ver conversa").
  */
-export function ConsultHelpingTag({ consultation: c }: { consultation: Pick<RunConsultation, "id" | "agentId"> }) {
+export function ConsultHelpingTag({ consultation: c }: { consultation: RunConsultation }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const dir = useDirectory(org.id);

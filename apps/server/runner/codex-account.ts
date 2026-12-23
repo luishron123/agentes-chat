@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { BRAIN_EFFORTS, CURSOR_MODEL_LIMITS, type CursorModelInfo } from "@agenteschat/adapters/machine-protocol";
+import { CURSOR_MODEL_LIMITS, type CursorModelInfo } from "@agenteschat/adapters/machine-protocol";
 import { CodexAppClient, codexAtLeast } from "./brain-codex-app";
 import { type CodexSignIn, codexAccountOf } from "./codex-sign-in";
 import { codexLaunch } from "./codex-windows";
@@ -57,7 +57,7 @@ export async function readCodexAccount(opts: {
     );
     client.notify("initialized");
     const signIn = codexAccountOf(await client.request("account/read", { refreshToken: false }, ms));
-    const models = await listedCodexModels(client, ms);
+    const models = parseCodexModels(await client.request("model/list", {}, ms).catch(() => null));
     return signIn && models.length ? { ...signIn, models } : signIn;
   } catch {
     return null;
@@ -66,54 +66,15 @@ export async function readCodexAccount(opts: {
   }
 }
 
-/** One time budget for all pages. A repeated cursor must not trap a runner on an older app-server. */
-async function listedCodexModels(client: CodexAppClient, ms: number): Promise<CursorModelInfo[]> {
-  const seen = new Set<string>();
-  const models = new Map<string, CursorModelInfo>();
-  const deadline = Date.now() + ms;
-  let cursor: string | undefined;
-  while (models.size < CURSOR_MODEL_LIMITS.models && seen.size < 8) {
-    const left = deadline - Date.now();
-    if (left <= 0) break;
-    const page = await client.request("model/list", cursor ? { cursor } : {}, left).catch(() => null);
-    for (const m of parseCodexModels(page)) {
-      if (!models.has(m.id)) models.set(m.id, m);
-      if (models.size >= CURSOR_MODEL_LIMITS.models) break;
-    }
-    const next = (page as { nextCursor?: unknown } | null)?.nextCursor;
-    if (typeof next !== "string" || !next || next.length > 2048 || seen.has(next)) break;
-    cursor = next;
-    seen.add(next);
-  }
-  return [...models.values()];
-}
-
 /** Codex's `model/list` answer (`data[]`: `model`, `displayName`, `hidden`): the models it offers, hidden ones left out. */
 export function parseCodexModels(result: unknown): CursorModelInfo[] {
   const data = (result as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) return [];
   const out: CursorModelInfo[] = [];
-  for (const m of data as {
-    model?: unknown;
-    id?: unknown;
-    displayName?: unknown;
-    hidden?: unknown;
-    supportedReasoningEfforts?: unknown;
-  }[]) {
+  for (const m of data as { model?: unknown; id?: unknown; displayName?: unknown; hidden?: unknown }[]) {
     const id = m?.model ?? m?.id;
     if (typeof id !== "string" || m.hidden === true) continue;
-    const advertised = m.supportedReasoningEfforts;
-    const levels = Array.isArray(advertised)
-      ? advertised.map((v) => (typeof v === "string" ? v : v?.reasoningEffort))
-      : [];
-    const efforts = BRAIN_EFFORTS.filter((level) =>
-      levels.some((e) => typeof e === "string" && e.toLowerCase() === level),
-    );
-    out.push({
-      id,
-      ...(typeof m.displayName === "string" ? { label: m.displayName } : {}),
-      ...(Array.isArray(advertised) ? { efforts } : {}),
-    });
+    out.push({ id, ...(typeof m.displayName === "string" ? { label: m.displayName } : {}) });
     if (out.length >= CURSOR_MODEL_LIMITS.models) break;
   }
   return out;

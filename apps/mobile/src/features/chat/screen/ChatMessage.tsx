@@ -127,7 +127,6 @@ export const ChatMessage = memo(function ChatMessage({
       works={item.works}
       before={item.before}
       elsewhere={item.elsewhere}
-      reportSource={item.reportSource}
       linedTasks={item.linedTasks}
       answeredChoiceId={item.answeredChoiceId}
       meId={meId}

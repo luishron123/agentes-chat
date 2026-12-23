@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import {
   parseAside,
   parseWho,
-  turnSpeakers,
   WHO_INSTRUCTIONS,
   WHO_SYSTEM,
   type WhoInput,
@@ -90,8 +89,7 @@ test("the rules every decider reads, with examples in three languages", () => {
   expect(WHO_SYSTEM).toContain('"bora gente rapidinho cada um fala o que fez ontem" → {"answer":[]}');
   expect(WHO_SYSTEM.endsWith("Reply with the JSON only.")).toBe(true);
   expect(WHO_INSTRUCTIONS).toContain('"ada pergunta pro max quanto custou o servidor novo" → Ada, then Max');
-  expect(WHO_INSTRUCTIONS).toContain('"morning all can everyone hear me" → Ada');
-  expect(WHO_INSTRUCTIONS).toContain('"both of you, please take turns" → everyone');
+  expect(WHO_INSTRUCTIONS).toContain('"morning all can everyone hear me" → everyone');
 });
 
 test("the router's judge: one choice over the agents, everyone and nobody; the turn and the call in the state", () => {
@@ -145,36 +143,6 @@ test("the judge's pick becomes the agents that answer, in order", () => {
   ]);
 });
 
-test("a broad greeting, a role question or a close second score cannot start a round", () => {
-  const limit = (turn: string) => turnSpeakers({ ...input, turn }, [...ids, ada.agentId, "unknown"]);
-  for (const line of [
-    "Bom dia, pessoal!",
-    "O que vocês acham?",
-    "Do we have all the invoices?",
-    "Ada, você viu o texto do Bruno?",
-    "Ada, o Bruno vai responder a todos?",
-    "Não quero que todos respondam",
-    "Ela disse “todos respondam”",
-  ])
-    expect(limit(line)).toEqual([ada.agentId]);
-  expect(limit("Bruno e Ada, como foi?")).toEqual([bruno.agentId, ada.agentId]);
-  expect(limit("Ada pergunta pro Bruno quando começam")).toEqual(ids);
-  expect(limit("Respondam um de cada vez, por favor")).toEqual(ids);
-  expect(limit("Todos os agentes, digam uma coisa cada um")).toEqual(ids);
-  expect(limit("Both of you, please take turns")).toEqual(ids);
-  expect(limit("Uno por uno, por favor")).toEqual(ids);
-  expect(turnSpeakers(input, [])).toEqual([]);
-});
-
-test("a second name in a room is not a second authorization", () => {
-  const query = { ...input, turn: "Ada e Bruno, o que acharam?" };
-  expect(turnSpeakers(query, [ada.agentId])).toEqual([ada.agentId]);
-  expect(turnSpeakers({ ...query, people: ["Bruno Demo"] }, ids)).toEqual([ada.agentId]);
-  expect(turnSpeakers({ ...query, agents: [...agents, { ...ada, agentId: "copy" }] }, ids)).toEqual([ada.agentId]);
-  expect(turnSpeakers({ ...query, turn: "Maya, responde pra mim?" }, ids)).toEqual([]);
-  expect(turnSpeakers({ ...query, turn: "Maya, pode enviar isso?" }, [ada.agentId])).toEqual([]);
-});
-
 test("a turn keeping the agents out: nobody answers, and both deciders say so", () => {
   const { keys } = whoQuestion(input);
   expect(whoAnswer({ choice: "aside", probabilities: { aside: 0.8 } }, keys, ids)).toEqual({
@@ -198,23 +166,4 @@ test("a turn keeping the agents out: nobody answers, and both deciders say so", 
 test("an agent named like the keep-out option keeps an option of its own", () => {
   const { keys } = whoQuestion({ ...input, agents: [{ ...ada, name: "aside" }, bruno] });
   expect([...keys.keys()]).toEqual(["aside (2)", "Bruno"]);
-});
-
-test("Portuguese locations and comma-separated calls keep only explicit, selected speakers", () => {
-  const more = [...agents, { name: "Léo", agentId: "leo", role: "" }];
-  const all = [...ids, "leo"];
-  const pick = (turn: string, proposed = all) => turnSpeakers({ ...input, turn, agents: more }, proposed);
-  expect(pick("Ada, pergunta pro Bruno o que tem no Drive")).toEqual(ids);
-  expect(pick("Ada, Bruno e Léo, o que acham?")).toEqual(all);
-  expect(pick("Léo, Bruno, Ada, falem um por vez.")).toEqual([...all].reverse());
-  expect(pick("Ada, Bruno e Léo, o que acham?", [ada.agentId])).toEqual([ada.agentId]);
-  expect(pick("Ada, Bruno escreveu no Drive?")).toEqual([ada.agentId]);
-  expect(pick("Ada, o que tem no Drive do Bruno?")).toEqual([ada.agentId]);
-  for (const line of [
-    "Ada y Bruno, no hablen.",
-    "Ada e Bruno, não respondam.",
-    "Ada and Bruno, no more answers.",
-    "No, both of you stop.",
-  ])
-    expect(pick(line)).toEqual([ada.agentId]);
 });

@@ -248,25 +248,6 @@ describe("saved endpoint lists", () => {
     expect(saved?.contextTokens).toBe(120_000);
   });
 
-  test("refreshing the selected account skips other endpoints and throttles repeat clicks", async () => {
-    f = await setup();
-    const key = await addEndpoint(f, [{ id: flash }]);
-    let reads = 0;
-    listing(async () => {
-      reads++;
-      return Response.json({ data: [remote] });
-    });
-    await refreshListedModels(f.db, f.org.id, true, f.credential.id);
-    expect(reads).toBe(0);
-    await refreshListedModels(f.db, f.org.id, true, key.id);
-    expect(reads).toBe(1);
-    await refreshListedModels(f.db, f.org.id, true, key.id);
-    expect(reads).toBe(1);
-    const model = customModelId(key.id, flash);
-    expect((await modelInfoFor(f.db, model, f.org.id))?.efforts).toEqual(["low", "high", "max"]);
-    expect(reads).toBe(1);
-  });
-
   test("a failed read is throttled, a changed selection refreshes, and checking the key preserves the list", async () => {
     f = await setup({ reply: () => ({ chunks: [], toolUses: [{ name: "report_status", input: { ok: true } }] }) });
     const key = await addEndpoint(f, [{ id: flash }]);

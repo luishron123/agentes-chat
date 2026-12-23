@@ -4,7 +4,7 @@ import { browserOnDesktop } from "../browser/handoff";
 import { clockOf } from "../format";
 import type { ToolContext, ToolDefinition, ToolSource } from "../tools/types";
 import { untrustedBlock } from "../untrusted";
-import { CALL_SCREEN_OFF_JOB, callFeature } from "./calls";
+import { CALL_SCREEN_OFF_JOB } from "./calls";
 import { callChannel, callTranscript, markedLine } from "./recap";
 
 const { agents, agentRuns, calls, callParticipants, messages } = schema;
@@ -101,7 +101,7 @@ const SHOWN_RUNS_MAX = 2000;
  * shows its computer, so the tile follows the computer rather than what the agent said it would do. Once per run.
  */
 export async function callScreenInUse(
-  voice: VoiceService,
+  voice: Pick<VoiceService, "shareAgent">,
   ctx: Pick<ToolContext, "db" | "orgId" | "agentId" | "runId" | "triggerMessageId">,
   tool: string,
 ) {
@@ -109,8 +109,7 @@ export async function callScreenInUse(
   if (shownRuns.size >= SHOWN_RUNS_MAX) shownRuns.clear();
   shownRuns.add(ctx.runId);
   const callId = await callOfRun(ctx.db, ctx);
-  if (callId && (await callFeature({ voice }, ctx.orgId, "agentScreen")) && (await screenShows(ctx, tool)))
-    await voice.shareAgent(ctx.orgId, callId, ctx.agentId, true);
+  if (callId && (await screenShows(ctx, tool))) await voice.shareAgent(ctx.orgId, callId, ctx.agentId, true);
 }
 
 /**
@@ -118,11 +117,11 @@ export async function callScreenInUse(
  * unless other work of its in that conversation still runs (that one's end turns it off).
  */
 export async function callScreenIdle(
-  deps: { db: Executor; voice: VoiceService },
+  deps: { db: Executor; voice: Pick<VoiceService, "shareAgent"> },
   input: { orgId: string; callId: string; agentId: string; runId: string },
 ) {
   const live = await liveCallOf(deps.db, input.orgId, input.agentId, { id: input.callId });
-  if (!live || !(await callFeature(deps, input.orgId, "agentScreen"))) return;
+  if (!live) return;
   const [busy] = await deps.db
     .select({ id: agentRuns.id })
     .from(agentRuns)
@@ -163,7 +162,7 @@ const VOICE_KINDS = new Set(["feminine", "masculine"]);
  * deeper voice"), saved as chosen, so no automatic pick takes it back. Listed only in a run in a conversation whose live
  * call the agent is in: its answer is then spoken in the new voice (`sayRunAnswer`).
  */
-export function createCallVoiceToolSource(voice: VoiceService): ToolSource {
+export function createCallVoiceToolSource(voice: Pick<VoiceService, "voices" | "shareAgent">): ToolSource {
   const tool: ToolDefinition = {
     name: SET_CALL_VOICE_TOOL,
     description:
@@ -225,24 +224,20 @@ export function createCallVoiceToolSource(voice: VoiceService): ToolSource {
       const show = input.show !== false;
       const live = await liveCallOf(ctx.db, ctx.orgId, ctx.agentId, { channelId: ctx.channelId });
       if (!live) return { content: "You aren't in a call in this conversation now.", isError: true };
-      if (!(await callFeature({ voice }, ctx.orgId, "agentScreen")))
-        return { content: "This call cannot show your computer screen.", isError: true };
       if (show && !(await screenShows(ctx, ""))) {
         return {
           content: "Your browser works out of sight, so your screen can't show in calls. Say so in a few words.",
           isError: true,
         };
       }
-      if (!(await voice.shareAgent(ctx.orgId, live.id, ctx.agentId, show)))
-        return { content: "Your screen is unavailable in this call.", isError: true };
+      await voice.shareAgent(ctx.orgId, live.id, ctx.agentId, show);
       return { content: show ? "Your screen shows in the call now." : "Your screen no longer shows in the call." };
     },
   };
   return {
     name: "call-voice",
     async tools(ctx) {
-      if (!(await liveCallOf(ctx.db, ctx.orgId, ctx.agentId, { channelId: ctx.channelId }))) return [];
-      return (await callFeature({ voice }, ctx.orgId, "agentScreen")) ? [tool, share] : [tool];
+      return (await liveCallOf(ctx.db, ctx.orgId, ctx.agentId, { channelId: ctx.channelId })) ? [tool, share] : [];
     },
   };
 }

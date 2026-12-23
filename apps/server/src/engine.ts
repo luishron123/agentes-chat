@@ -52,7 +52,6 @@ import {
   createBrowserLive,
   createBrowserToolSource,
   createCalendarToolSource,
-  createCallAudioSettings,
   createCallVoiceToolSource,
   createCaptchaReports,
   createChatToolSource,
@@ -872,7 +871,7 @@ export function buildEngine(o: EngineOptions) {
    * script, its firing's work done, has our tools alone (ADR 0317 §1), which the gateway keeps to reads and the script.
    */
   const turnPermissions = async (turn: BrainTurn): Promise<BrainTurnRequest["permissions"]> => {
-    if (turn.scriptAnswer || turn.reportOnly) return RIGHT_HAND_TURN;
+    if (turn.scriptAnswer) return RIGHT_HAND_TURN;
     const agent = await getAgentCached(db, turn.orgId, turn.agentId);
     const lock = await turnLock(db, agent, { ...turn, machineId: turn.session?.machineId, computer: true });
     const asks = () => approvalsLevelOf(db, turn.orgId, turn.agentId).then(asksOf);
@@ -1037,7 +1036,6 @@ export function buildEngine(o: EngineOptions) {
         db,
         pubsub: adapters.pubsub,
         voice: adapters.voice,
-        ...(!isAgentesCloud(config.PUBLIC_URL) ? { audio: createCallAudioSettings(db, keyWrappers) } : {}),
         gateway,
         replyModel: (orgId) => smallModelFor({ db, gateway }, orgId, smallModels),
         judge: context.judge,
@@ -1097,7 +1095,6 @@ export function buildEngine(o: EngineOptions) {
     presence: adapters.presence,
     // Phones signed in to several servers open the push's workspace on this one (ADR 0154).
     pushServer: new URL(config.PUBLIC_URL).origin,
-    callTransport: config.VOICE_SERVICE_TRANSPORT,
     storage,
     artifacts,
     // The numbers people named that a database query reads (`kpis.ts`), when the server has a driver.

@@ -72,8 +72,6 @@ export interface CliBuild {
 }
 
 export interface CliPin {
-  /** Operator lock. Prefer the verified build even over a newer user installation. */
-  exact?: boolean;
   version: string;
   builds: Partial<Record<PinPlatform, CliBuild>>;
 }
@@ -107,106 +105,106 @@ const sha512 = (value: string) => ({ algorithm: "sha512" as const, value });
  */
 export const CLI_PINS: CliPins = {
   claude: {
-    version: "2.1.346",
+    version: "2.1.325",
     builds: {
       "darwin-arm64": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/darwin-arm64/claude",
-        hash: sha256("65f4f3b6c732e4207d2aec33a56242f7d56174de531c76ac7ac5af402dc62136"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/darwin-arm64/claude",
+        hash: sha256("84590fefe6338be9087f5814b61f9a54c5f21524163a4c127cb5a808e31009f2"),
         archive: "file",
         executable: "claude",
       },
       "darwin-x64": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/darwin-x64/claude",
-        hash: sha256("f82a20200d901a49b42fcfba618eabcce33c6f51858f96220ab3c6634bc63fba"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/darwin-x64/claude",
+        hash: sha256("af9760c59f947044e2a0d5072343de563f31efb68bd18ccee4f43c5240570de7"),
         archive: "file",
         executable: "claude",
       },
       "linux-x64": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/linux-x64/claude",
-        hash: sha256("b76dfbed1b73751a5485bb8d44ea15325854909ac82010a77143b6210c220d06"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/linux-x64/claude",
+        hash: sha256("0dc4f4a9a165fc60746d7ae8489712e5fc352f1e7ad4eb22e7141bd0812eb0cf"),
         archive: "file",
         executable: "claude",
       },
       "linux-arm64": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/linux-arm64/claude",
-        hash: sha256("da5e5a2b886c5d1322ceaeb7f187007f7fb43bed5420e570d8de7f136d2f9efb"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/linux-arm64/claude",
+        hash: sha256("7b6e484b1989a5a14a4b354709ccc8672518a3ec5b9ccd7981fc6254327fde67"),
         archive: "file",
         executable: "claude",
       },
       "linux-x64-musl": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/linux-x64-musl/claude",
-        hash: sha256("8c07fd11c7a81970e15fd44fc94ebd1cb5afe83ffd013ef35fceab64185a15d2"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/linux-x64-musl/claude",
+        hash: sha256("a5e3bd36dce97db0429705aa5c3573eea346a77938a89104b9c28fce409b20cd"),
         archive: "file",
         executable: "claude",
       },
       "linux-arm64-musl": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/linux-arm64-musl/claude",
-        hash: sha256("316c7820a6f841eb7cffb2613ac39fe37d921d8e440a47d4b8f9c003c67ccbb5"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/linux-arm64-musl/claude",
+        hash: sha256("14dc17cd958f62d82fb2ff6276368fc611a88be303e0ae1a8cca580495964efe"),
         archive: "file",
         executable: "claude",
       },
       "win32-x64": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/win32-x64/claude.exe",
-        hash: sha256("04bb534359956e47bd24441143fa86687b55054b6fc4ed7951ae7428589a655a"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/win32-x64/claude.exe",
+        hash: sha256("87e0cb6ae0f4775da388cd3043f4d8097ef961dcddbf55fe90bc61ffc3f57a30"),
         archive: "file",
         executable: "claude.exe",
       },
       "win32-arm64": {
-        url: "https://downloads.claude.ai/claude-code-releases/2.1.346/win32-arm64/claude.exe",
-        hash: sha256("7bd754eda3b3f11d2a35920055bfdfeea2b5b9d8a7dd9d3cbbc0e3313b0fe7fe"),
+        url: "https://downloads.claude.ai/claude-code-releases/2.1.325/win32-arm64/claude.exe",
+        hash: sha256("45c1d546a0048dcdde3433ada6c10f7f23bd71a96868b9d75e28f1ac266f1a25"),
         archive: "file",
         executable: "claude.exe",
       },
     },
   },
   codex: {
-    version: "0.177.3",
+    version: "0.172.0",
     builds: {
       "darwin-arm64": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-aarch64-apple-darwin.tar.gz",
-        hash: sha256("5cd7fc4752b7f9043fcbbf006ebe3bc733c7171ee5cdbf116fd43df1949b9736"),
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-aarch64-apple-darwin.tar.gz",
+        hash: sha256("0970016d48209a09c4039139629ed79b4a31c5e3d864e792c043419d98fa6466"),
         archive: "tar.gz",
         executable: "bin/codex",
       },
       "darwin-x64": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-x86_64-apple-darwin.tar.gz",
-        hash: sha256("40db519595fe38ed193029cbb00d49234d612f4a661cb53e6678db6d4e93a389"),
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-x86_64-apple-darwin.tar.gz",
+        hash: sha256("b5e94828f45171f13d81de2b96cae05c0b7e6a7f2f7d3c9d4e748be3d3906c02"),
         archive: "tar.gz",
         executable: "bin/codex",
       },
       "linux-x64": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-x86_64-unknown-linux-musl.tar.gz",
-        hash: sha256("385ad23ba6e5c83fecd3dba8e01f03b1aa3f86d183e0828a0e7af8699f0db850"),
-        archive: "tar.gz",
-        executable: "bin/codex",
-      },
-      "linux-x64-musl": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-x86_64-unknown-linux-musl.tar.gz",
-        hash: sha256("385ad23ba6e5c83fecd3dba8e01f03b1aa3f86d183e0828a0e7af8699f0db850"),
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-x86_64-unknown-linux-musl.tar.gz",
+        hash: sha256("63e3b00065ed7f62166d0522e17f663cb866a31d80d03e63365482ed34a1d991"),
         archive: "tar.gz",
         executable: "bin/codex",
       },
       "linux-arm64": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-aarch64-unknown-linux-musl.tar.gz",
-        hash: sha256("a2cc80cb84f729216d0c52304acb358cde6f0899b15306bbc81e995ecee55002"),
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-aarch64-unknown-linux-musl.tar.gz",
+        hash: sha256("faf17b8071927f33346a805dc8cb45de4e08c0d75cf0e5e68cecddca28b8861e"),
+        archive: "tar.gz",
+        executable: "bin/codex",
+      },
+      "linux-x64-musl": {
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-x86_64-unknown-linux-musl.tar.gz",
+        hash: sha256("63e3b00065ed7f62166d0522e17f663cb866a31d80d03e63365482ed34a1d991"),
         archive: "tar.gz",
         executable: "bin/codex",
       },
       "linux-arm64-musl": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-aarch64-unknown-linux-musl.tar.gz",
-        hash: sha256("a2cc80cb84f729216d0c52304acb358cde6f0899b15306bbc81e995ecee55002"),
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-aarch64-unknown-linux-musl.tar.gz",
+        hash: sha256("faf17b8071927f33346a805dc8cb45de4e08c0d75cf0e5e68cecddca28b8861e"),
         archive: "tar.gz",
         executable: "bin/codex",
       },
       "win32-x64": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-x86_64-pc-windows-msvc.tar.gz",
-        hash: sha256("e3998128143b607e284d83064d700ed927c6993615d0124207054b93928a64db"),
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-x86_64-pc-windows-msvc.tar.gz",
+        hash: sha256("b723674d7caf26a3f55121a02d6cad8f3ac8ddf5860747a6edde1c904cf593af"),
         archive: "tar.gz",
         executable: "bin/codex.exe",
       },
       "win32-arm64": {
-        url: "https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-aarch64-pc-windows-msvc.tar.gz",
-        hash: sha256("1c18df80213e31280a230e0e99025e48bc4036d7c26d1a25043cb8626855ba9c"),
+        url: "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-aarch64-pc-windows-msvc.tar.gz",
+        hash: sha256("6aa686d9ac16cc171b8207273ac20eb9321bf3963f2801722045e906c00ea804"),
         archive: "tar.gz",
         executable: "bin/codex.exe",
       },
@@ -263,162 +261,162 @@ export const CLI_PINS: CliPins = {
     },
   },
   opencode: {
-    version: "2.5.1",
+    version: "2.4.1",
     builds: {
       "darwin-arm64": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-darwin-arm64.zip",
-        hash: sha256("f24bb17c7176a9064827b5098d953583aed4df89b01432ae99abfe3e6068e5ca"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-darwin-arm64.zip",
+        hash: sha256("95a101eda95108478f1db43cff8fcbd4811f6c0e79af1e167301843c6a48d731"),
         archive: "zip",
         executable: "opencode",
       },
       "darwin-x64": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-darwin-x64.zip",
-        hash: sha256("efc0f085c91830c1de26c9022b1e0f4e620695a66f0ff4dc6070afa0236d14a2"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-darwin-x64.zip",
+        hash: sha256("a7a4c758a32488138531ab2d82be86e2a1438c35c017664f83daa1d5b63bb82c"),
         archive: "zip",
         executable: "opencode",
       },
       "linux-x64": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz",
-        hash: sha256("44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-linux-x64.tar.gz",
+        hash: sha256("9ddd18e3faf64eaeccf6a0fcbc96a5c7a14520ae5fd5b61e5be51d894f478b47"),
         archive: "tar.gz",
         executable: "opencode",
       },
       "linux-arm64": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-arm64.tar.gz",
-        hash: sha256("6afc1b953127381518082622e338aec53d4f11f4840d99c3123e3b8845f23372"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-linux-arm64.tar.gz",
+        hash: sha256("cb28cf94541aeb62a4b2ea5997a99b5dd6bae595a772f36fbe279299f2032a4f"),
         archive: "tar.gz",
         executable: "opencode",
       },
       "linux-x64-musl": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64-musl.tar.gz",
-        hash: sha256("f63eb18f629813fa5a79585c054964bbb85d28423a70ca2602d1949b43c16ed2"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-linux-x64-musl.tar.gz",
+        hash: sha256("3d8d0ba66d33e1631ebe61b5539cd2ef971a724ff68eb286554093bf55ba5c9f"),
         archive: "tar.gz",
         executable: "opencode",
       },
       "linux-arm64-musl": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-arm64-musl.tar.gz",
-        hash: sha256("befa94dd732dbb13cfc10c01bb5c84cba25885ee82b4fa8edf656d6958ff96d7"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-linux-arm64-musl.tar.gz",
+        hash: sha256("814d92dc6ce172a382090797df7072b7fe0f2840f2440838228196789c0e352f"),
         archive: "tar.gz",
         executable: "opencode",
       },
       "win32-x64": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-windows-x64.zip",
-        hash: sha256("0072544b2a8bc9c8abbd866c7989bf41e70e8ff003b077acec8edbe63e7fe430"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-windows-x64.zip",
+        hash: sha256("831e00806531fabb184533ef85fead96eb92287cab2d0f21db7daaa494e75083"),
         archive: "zip",
         executable: "opencode.exe",
       },
       "win32-arm64": {
-        url: "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-windows-arm64.zip",
-        hash: sha256("a541edc0d6fd12d8ce5c3c768edbbeb92810dc0bb7b56e44b7909a2f3b8f759c"),
+        url: "https://github.com/sst/opencode/releases/download/v2.4.1/opencode-windows-arm64.zip",
+        hash: sha256("03ccc3d6a9b46ab082cbf7f5f86ff07c4bfcd7b802dbafe1614c257b1a96df8e"),
         archive: "zip",
         executable: "opencode.exe",
       },
     },
   },
   grok: {
-    version: "1.0.106",
+    version: "1.0.92",
     builds: {
       "darwin-arm64": {
-        url: "https://x.ai/cli/grok-1.0.106-macos-aarch64",
-        hash: sha256("3ee7ba24e3c1b8252882d5ccd4e30c3b0d0c245527266f81447a1ba20e80ae42"),
+        url: "https://x.ai/cli/grok-1.0.92-macos-aarch64",
+        hash: sha256("8b5f67b24f2cc9a4341d8e2eb7f67e3228d7d647ed04752a4f932f7133e5ab08"),
         archive: "file",
         executable: "grok",
       },
       "darwin-x64": {
-        url: "https://x.ai/cli/grok-1.0.106-macos-x86_64",
-        hash: sha256("2dfc822e957803ccd70e5836fb74fef2b79f3aba4f232f333a6bfae631581644"),
+        url: "https://x.ai/cli/grok-1.0.92-macos-x86_64",
+        hash: sha256("66b7a3ef1d647280ac649b68d89b5a3d4800b1ae9df76707c011e2d400858ea9"),
         archive: "file",
         executable: "grok",
       },
       "linux-x64": {
-        url: "https://x.ai/cli/grok-1.0.106-linux-x86_64",
-        hash: sha256("73e6e0dcb737e85ead1f463073fae12662262493e4bbc4df5368042ae0bfa1cd"),
+        url: "https://x.ai/cli/grok-1.0.92-linux-x86_64",
+        hash: sha256("add4d201dbf2c0bd6077a36feb55a76939de30bae48dbb06f16b2307d38ceacb"),
         archive: "file",
         executable: "grok",
       },
       "linux-arm64": {
-        url: "https://x.ai/cli/grok-1.0.106-linux-aarch64",
-        hash: sha256("235612a56544557bef8cac1b4384a1c17e817df857e640f3f945a2d848fdec13"),
+        url: "https://x.ai/cli/grok-1.0.92-linux-aarch64",
+        hash: sha256("8c74f1dc6cdc1befff6b9faada06bec4cf6759d04f2a60cdc28ece5ff696b44f"),
         archive: "file",
         executable: "grok",
       },
       "win32-x64": {
-        url: "https://x.ai/cli/grok-1.0.106-windows-x86_64.exe",
-        hash: sha256("80d2bde377c06d205cabf823505a0f603321c3f1b5c19d728bba7d3ea39fd206"),
+        url: "https://x.ai/cli/grok-1.0.92-windows-x86_64.exe",
+        hash: sha256("060e51f93743b540e59c5cf9c81c0ce7b48b61c263f09235d981a6ababb1c9d7"),
         archive: "file",
         executable: "grok.exe",
       },
       "win32-arm64": {
-        url: "https://x.ai/cli/grok-1.0.106-windows-aarch64.exe",
-        hash: sha256("5a392dcdf30d6f3558add9a90a112f19744a8758d6785a2f161fc531b7205ed9"),
+        url: "https://x.ai/cli/grok-1.0.92-windows-aarch64.exe",
+        hash: sha256("5fe563f7edb357a81d7f42022f5a23a471f43efbc62c5d595c592e0fe1c0b2f4"),
         archive: "file",
         executable: "grok.exe",
       },
     },
   },
   antigravity: {
-    version: "1.5.30",
+    version: "1.5.16",
     builds: {
       "darwin-arm64": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/darwin-arm/cli_mac_arm64.tar.gz",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/darwin-arm/cli_mac_arm64.tar.gz",
         hash: sha512(
-          "e6fcb2c45c73fb3865dd7e15c41a42d93c2d20133dd99899f74e369f9e2580a40cd42b231c047948e2d41aef7400808a6a64b65002a321a5ae330f6c64c039c6",
+          "33f5617dc74fea606d47b2483c6d271c850c9f3c9c55b724c664c3c0d4b82100d819fbcf55714f851765f6628d4296883ac8939b4fdeb55d5e6b9ce923135d18",
         ),
         archive: "tar.gz",
         executable: "antigravity",
       },
       "darwin-x64": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/darwin-x64/cli_mac_x64.tar.gz",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/darwin-x64/cli_mac_x64.tar.gz",
         hash: sha512(
-          "8ac994f0f24e0817e5641ebfd51517d392f629570f8462cbdbc08a26df79609bdc939806670ce1e10fa0dd44d1e26f528b85f4fffd3b5812088cca99cbfadfec",
+          "b3eae073ee633032e9d473cdc7725c30bdfe2e09436bc36cfb3422e7e5fa3733de9591a7f78d02362294e7bf87e345d70e5d839689e526129a6f3fc041857a05",
         ),
         archive: "tar.gz",
         executable: "antigravity",
       },
       "linux-x64": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-x64/cli_linux_x64.tar.gz",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/linux-x64/cli_linux_x64.tar.gz",
         hash: sha512(
-          "de52a594377781005cf96e28736e15f9e198abec6c473a366ada3c96072798d37a6327c8af4e6297e9bada5f3a1419c686588d85d09ac59a38335525d99dc868",
+          "3dee9f26e298156db673f6ce2a0f5dfed5b30006e04ceb9809c68070e7b717587b33a3da0f8bc2eda45af81a50bc8b14c82b28ae5832bcfe3e7fd49397117b31",
         ),
         archive: "tar.gz",
         executable: "antigravity",
       },
       "linux-arm64": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-arm/cli_linux_arm64.tar.gz",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/linux-arm/cli_linux_arm64.tar.gz",
         hash: sha512(
-          "9d8cd240217558b6bfd78d1128f61972266e2da8461f1c0a099e211042847863c50bc9873232f3927b123901585faa8513375b614cd4318817452b41562f0e83",
+          "23c193151499a4986fd5fa0d8132665cc8ffbad6cc0b3ff4fd53a2cb68abb76b149a992b836d53063443cd89add335f14d8134fb02abdcecbf6e1eaef6c53d33",
         ),
         archive: "tar.gz",
         executable: "antigravity",
       },
       "linux-x64-musl": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-x64-musl/cli_linux_x64_musl.tar.gz",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/linux-x64-musl/cli_linux_x64_musl.tar.gz",
         hash: sha512(
-          "a0e4dca2cfb9b745bc8ece3724529438ab9ec970b316c97d4765e0bee8d018425d466892d5e31e415615849143858a9cd0935ebfdfb4a295ccc9e8bd1562ba6c",
+          "9f868c13f308557192b8c3fa30f1251283167b7e551e9f0f05ed0fa2640e91e02accaeacd41692a0422e8de90c1cc0b6e327f2b6befbd11080a4881d45bf61b1",
         ),
         archive: "tar.gz",
         executable: "antigravity",
       },
       "linux-arm64-musl": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-arm-musl/cli_linux_arm64_musl.tar.gz",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/linux-arm-musl/cli_linux_arm64_musl.tar.gz",
         hash: sha512(
-          "5bd84a425bcf2a6c7491c741ba26cf2446f121912ee5bbb484cb45413a72d66da0461defe6f26798460ea9e02aae43fec8ed34e507a719eb594d5d95d3398c7b",
+          "4bc5c802c97ca19404c666136f1e74dc880a3b0346e7c6950ad4e217056c6cc86ae5afa633aa5989a260600f49cb6e71db438558c4f2d44e5f5bdab8bb38980c",
         ),
         archive: "tar.gz",
         executable: "antigravity",
       },
       "win32-x64": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/windows-x64/cli_windows_x64.exe",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/windows-x64/cli_windows_x64.exe",
         hash: sha512(
-          "734b2590ffa9b23b9f8a0e8328d9a74ed0daa9f46e6552c3abdc945827365235e4323d7d4d782c8e748d4653cba4763bef5b29c881c62e7022b2cf5ccee4d31d",
+          "058a85911c40a0beba24d0ae4e3227ea5060388060d4746aa6b48722ff43516c16fbffe6d30e31e2c266d5b47495a7886f072cc4e0143b26eb3cd9a007578c83",
         ),
         archive: "file",
         executable: "agy.exe",
       },
       "win32-arm64": {
-        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/windows-arm/cli_windows_arm64.exe",
+        url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.16-5250855658717184/windows-arm/cli_windows_arm64.exe",
         hash: sha512(
-          "835ab6307b474dbf91a449461304f5200349c8100bf2079fffd1e63f3ee5502b74c10392d869a45395219375768714a77eade61317ab01fd4b51989c93524b99",
+          "a3d961732875eedc8cf9b946c542290616d41508ebc9144cb38787615f95b48ddfc9d3edd5bee06eaae061a0fa000a03c3db9efafcd046d90ec021ec4c54eea9",
         ),
         archive: "file",
         executable: "agy.exe",
@@ -501,7 +499,7 @@ export function pinPlatformOf(platform: string, arch: string, musl: boolean): Pi
 
 /** The person's own copy runs when it is at the pinned version or newer (a line with no version never does). */
 export const ownCopyServes = (pin: CliPin, versionLine: string | null | undefined) =>
-  !pin.exact && cliVersionAtLeast(versionLine, pin.version) === true;
+  cliVersionAtLeast(versionLine, pin.version) === true;
 
 const HEX = { sha256: /^[0-9a-f]{64}$/, sha512: /^[0-9a-f]{128}$/ } as const;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -517,7 +515,6 @@ export function parseCliPins(v: unknown): Partial<CliPins> | null {
   for (const cli of PIN_CLIS) {
     const pin = v[cli];
     if (!isObj(pin) || typeof pin.version !== "string" || !/^[\w.+-]{1,60}$/.test(pin.version)) continue;
-    if (cli !== "cursor" && !/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/.test(pin.version)) continue;
     if (!isObj(pin.builds)) continue;
     const builds: CliPin["builds"] = {};
     for (const platform of PIN_PLATFORMS) {
@@ -551,8 +548,7 @@ export function parseCliPins(v: unknown): Partial<CliPins> | null {
         ...(typeof b.from === "string" ? { from: b.from } : {}),
       };
     }
-    if (Object.keys(builds).length)
-      out[cli] = { version: pin.version, builds, ...(pin.exact === true ? { exact: true } : {}) };
+    if (Object.keys(builds).length) out[cli] = { version: pin.version, builds };
   }
   return Object.keys(out).length ? out : null;
 }

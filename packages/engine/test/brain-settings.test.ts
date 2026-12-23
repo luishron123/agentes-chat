@@ -23,7 +23,6 @@ import {
   deleteAccount,
   ForbiddenError,
   getAgentBrain,
-  listAiAccounts,
   NO_PERSON,
   newAgentBrainMachines,
   releaseAgents,
@@ -37,7 +36,6 @@ import {
   ValidationError,
 } from "../src";
 import {
-  accountModelList,
   brainModelId,
   brainModelLabel,
   brainModelOptions,
@@ -169,40 +167,6 @@ describe("brain settings", () => {
     expect(brainModelId("claude_code", "opus")).toBe("claude-opus-5-5");
     expect(brainModelId("claude_code", null)).toBe("claude-sonnet-5-5");
     expect(brainModelId("codex", "gpt-6.1-codex")).toBe("gpt-6.1-codex");
-  });
-
-  test("machine efforts for new models, catalog models and aliases survive discovery", () => {
-    const machine = {
-      executors: {
-        claude: {
-          version: "2.1.0",
-          models: [
-            { id: "opus", resolved: "claude-opus-5-5", efforts: ["medium", "high"] },
-            { id: "zephyr", efforts: [] },
-          ],
-        },
-        codex: {
-          version: "0.179.0",
-          models: [
-            { id: "gpt-6.3-astra", efforts: ["low", "high", "max", "ultra", "persistent", "unknown"] },
-            { id: "gpt-next", efforts: ["low", "xhigh"] },
-          ],
-        },
-      },
-    };
-    const codex = brainModelOptions("codex", machine);
-    expect(codex.find((m) => m.value === "gpt-6.3-astra")?.efforts).toEqual([
-      "low",
-      "high",
-      "max",
-      "ultra",
-      "persistent",
-    ]);
-    expect(codex.find((m) => m.value === "gpt-next")?.efforts).toEqual(["low", "xhigh"]);
-    const claude = brainModelOptions("claude_code", machine);
-    expect(claude.find((m) => m.value === "opus")?.efforts).toEqual(["medium", "high"]);
-    expect(claude.find((m) => m.value === "zephyr")?.efforts).toEqual([]);
-    expect(brainModelOptions("codex").find((m) => m.value === "gpt-6.3-astra")?.efforts).toBeUndefined();
   });
 
   test("Claude Code and Codex: what the computer's CLI lists joins their own list, so a newer model shows", () => {
@@ -774,43 +738,6 @@ describe("Velocidade (ADR 0149)", () => {
     expect((await setAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id, { brain: "model" })).speed).toBe("fast");
     expect(await row()).toMatchObject({ brain: "model", brainSpeed: "fast" });
   });
-});
-
-test("Codex effort survives a save and reload, is refused where absent and never follows an implicit switch", async () => {
-  const { fx, deps, machineId, row } = await world();
-  const model = "gpt-6.3-astra";
-  const second = "gpt-test-future";
-  await fx.db
-    .update(schema.machines)
-    .set({
-      executors: {
-        codex: {
-          version: "0.179.0",
-          loggedIn: true,
-          models: [
-            { id: model, efforts: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] },
-            { id: second, efforts: ["high", "persistent"] },
-            { id: "gpt-test-basic", efforts: ["low", "high"] },
-          ],
-        },
-        detectedAt: new Date().toISOString(),
-      },
-    })
-    .where(eq(schema.machines.id, machineId));
-  const args = [deps, fx.owner.id, fx.org.id, fx.agent.id] as const;
-  const saved = await setAgentBrain(...args, { brain: "codex", model, effort: "persistent" });
-  expect(saved).toMatchObject({ model, effort: "persistent" });
-  expect(await getAgentBrain(...args)).toMatchObject({ model, effort: "persistent" });
-  await expect(setAgentBrain(...args, { model: "gpt-test-basic", effort: "persistent" })).rejects.toBeInstanceOf(
-    ValidationError,
-  );
-  expect(await row()).toMatchObject({ brainModel: model, brainEffort: "persistent" });
-  await setAgentBrain(...args, { model: second });
-  expect((await row()).brainEffort).toBeNull();
-  await setAgentBrain(...args, { effort: "persistent" });
-  expect((await row()).brainEffort).toBe("persistent");
-  await setAgentBrain(...args, { brain: "model" });
-  expect((await row()).brainEffort).toBeNull();
 });
 
 describe("a plan answers its owner until it answers other people (Atende outras pessoas)", () => {
@@ -1569,93 +1496,4 @@ describe("the key an agent on the API thinks with (the picker's Conta)", () => {
     const onPlan = await getAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id);
     expect(onPlan.apiModel).toBeNull();
   });
-});
-
-describe("one API choice", () => {
-  test("the picker reads the API model, a failed effort rolls back the model and stale tabs lose", async () => {
-    const { fx, deps, row } = await world();
-    const args = [deps, fx.owner.id, fx.org.id, fx.agent.id] as const;
-    const before = await getAgentBrain(...args);
-    expect(before.apiModel).toBe((await row()).model);
-    const revision = before.choiceRevision ?? "";
-    const apiChoice = { revision, model: "claude-sonnet-5-5" };
-    await expect(setAgentBrain(...args, { brain: "model", apiChoice, effort: "turbo" })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    expect(await row()).toMatchObject({ model: before.apiModel, brainEffort: before.effort });
-    const saved = await setAgentBrain(...args, { brain: "model", apiChoice, effort: "high" });
-    expect(saved).toMatchObject({ apiModel: "claude-sonnet-5-5", effort: "high" });
-    expect(saved.choiceRevision).not.toBe(revision);
-    await expect(setAgentBrain(...args, { brain: "model", apiChoice, effort: "low" })).rejects.toBeInstanceOf(
-      ConflictError,
-    );
-    expect(await getAgentBrain(...args)).toMatchObject({ apiModel: "claude-sonnet-5-5", effort: "high" });
-    await setAgentBrain(...args, {
-      brain: "model",
-      apiChoice: { revision: saved.choiceRevision ?? "", model: "auto" },
-      effort: "auto",
-    });
-    expect(await row()).toMatchObject({ model: "auto", brainEffort: "auto" });
-  });
-
-  test("locking the row does not give a member permission to edit it", async () => {
-    const { fx, deps, bia, row } = await world();
-    const before = await getAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id);
-    await expect(
-      setAgentBrain(deps, bia.id, fx.org.id, fx.agent.id, {
-        brain: "model",
-        apiChoice: { revision: before.choiceRevision ?? "", model: "auto" },
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    expect(before.apiModel).toBe((await row()).model);
-  });
-});
-
-test("the picker scopes the machine's list to the selected sign-in", () => {
-  const models = [{ id: "shared" }, { id: "restricted" }];
-  const cli = { models, modelIndices: { guest: [0], full: [0, 1] } };
-  expect(accountModelList(cli, "guest").models).toEqual(models.slice(0, 1));
-  expect(accountModelList(cli, "removed").models).toEqual([]);
-  expect(accountModelList(cli, "full").models).toEqual(models);
-  expect(accountModelList({ models }, "legacy").models).toEqual(models);
-});
-
-test("an account's choices stay on that account before switching, after saving and for new agents", async () => {
-  const { fx, deps, machineId, account } = await world();
-  await account(ANAS, fx.owner.id);
-  await account(BIAS, fx.owner.id);
-  await fx.db
-    .update(schema.machineAccounts)
-    .set({ kind: "grok", shared: true })
-    .where(eq(schema.machineAccounts.machineId, machineId));
-  await fx.db
-    .update(schema.machines)
-    .set({
-      os: "linux",
-      protocol: ANTIGRAVITY_MAC_PROTOCOL,
-      executors: {
-        detectedAt: new Date().toISOString(),
-        grok: {
-          version: "1.0.106",
-          models: [{ id: "grok-4.6" }, { id: "grok-4.7" }],
-          modelIndices: { [ANAS]: [0], [BIAS]: [1] },
-        },
-      },
-    })
-    .where(eq(schema.machines.id, machineId));
-  const before = await listAiAccounts(deps, fx.owner.id, fx.org.id);
-  expect(before.accounts.find((a) => a.id === ANAS)?.modelOptions?.map((o) => o.value)).toEqual(["grok-4.6"]);
-  expect(before.accounts.find((a) => a.id === BIAS)?.modelOptions?.map((o) => o.value)).toEqual(["grok-4.7"]);
-  for (const [id, want] of [
-    [ANAS, "grok-4.6"],
-    [BIAS, "grok-4.7"],
-  ] as const) {
-    const saving = await setAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id, { brain: "grok", account: id });
-    const fresh = await getAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id);
-    for (const view of [saving, fresh]) {
-      expect(view.options.find((o) => o.kind === "grok")?.models.map((o) => o.value)).toEqual([want]);
-      expect(view.accounts.find((a) => a.id === id)?.modelOptions?.map((o) => o.value)).toEqual([want]);
-      expect(JSON.stringify(view)).not.toContain("modelIndices");
-    }
-  }
 });

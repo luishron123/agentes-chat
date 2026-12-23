@@ -188,7 +188,6 @@ function RecorderCalls({
       rtt: async () => null,
       toggleCamera: () => {},
       toggleScreen: () => {},
-      setScreenFollow: async () => {},
       toggleCaptions: () => {},
       toggleHand: () => {},
       silence: () => {},

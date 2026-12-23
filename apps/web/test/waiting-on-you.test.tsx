@@ -116,16 +116,6 @@ describe("Esperando você", () => {
     expect(nav().querySelector(`a[href="/org/${ORG_ID}/waiting"]`)).toBeNull();
   });
 
-  test("a saved review queue link opens pending decisions in the same workspace", async () => {
-    const state = seedState({ notifications: inbox(), proposals: [] });
-    const { router } = await renderApp(`/org/${ORG_ID}/reviews`, { api: createFakeApi(state) });
-    await settle(8);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/notifications`);
-    expect(router.state.location.search).toEqual({ filter: "waiting" });
-    expect(document.querySelector(".ib-filter")?.textContent).toBe("Esperando você");
-    expect(nav().querySelector('a[href$="/reviews"]')).toBeNull();
-  });
-
   test("nothing waiting: the entry stays in sight with no count, and the filter says so in one sentence", async () => {
     const state = seedState({ notifications: [], proposals: [] });
     const { router } = await renderApp(`/org/${ORG_ID}/waiting`, { api: createFakeApi(state) });

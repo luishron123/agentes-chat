@@ -6,24 +6,21 @@ import { join } from "node:path";
 import { createTestServer } from "../../apps/server/test/harness";
 import { seed } from "../../apps/server/test/shifts-seed";
 
-const [directory, web, version] = process.argv.slice(2);
-if (!directory || !web || !version) throw new Error("expected fixtures directory, web dist and label");
+const [directory, web] = process.argv.slice(2);
+if (!directory || !web) throw new Error("expected the browsers' directory and the web dist");
 const origin = "http://127.0.0.1:3998";
 const t = await createTestServer({ webDir: web, signedBlobs: false, env: { PUBLIC_URL: origin } });
 const server = Bun.serve({
   port: 3998,
-  // Keep the fixture alive across deliberately delayed media reads on shared CI hosts.
+  // Keep the fixture alive across deliberately delayed reads on shared CI hosts.
   idleTimeout: 60,
   hostname: "127.0.0.1",
   fetch: (req, srv) => t.realtime.fetch(req, srv, (r) => t.app.fetch(r)),
   websocket: t.realtime.websocket,
 });
 try {
-  const ids = await seed(t, origin, {
-    fast: await Bun.file(join(directory, "fast.mp4")).bytes(),
-    tail: await Bun.file(join(directory, "tail.mp4")).bytes(),
-  });
-  const child = Bun.spawn(["node", join(import.meta.dir, "review-browser.mjs"), directory, version], {
+  const ids = await seed(t, origin, { extra: true });
+  const child = Bun.spawn(["node", join(import.meta.dir, "review-browser.mjs"), directory], {
     stdin: new Blob([JSON.stringify({ origin, ids })]),
     stdout: "inherit",
     stderr: "inherit",

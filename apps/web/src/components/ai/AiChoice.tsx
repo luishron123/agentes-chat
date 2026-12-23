@@ -6,13 +6,12 @@ import {
   type AiChoiceGroup,
   type AiChoiceRow,
   type AiChoiceTarget,
-  accountChange,
   accountShortName,
+  aiChoiceOf,
   keyChosen,
   reasonText,
 } from "@agenteschat/client/lib/ai-choice";
 import {
-  changedEffort,
   type EffortChoice,
   effortChoiceOf,
   effortChoices,
@@ -25,12 +24,10 @@ import { planMeterText } from "@agenteschat/client/lib/plan-usage";
 import { planModelById, planName } from "@agenteschat/client/lib/plans";
 import { AUTO, isAuto, providerLabel } from "@agenteschat/client/lib/providers";
 import {
-  Button,
   cx,
   Field,
   Icon,
   matchesWords,
-  Notice,
   ProviderLogo,
   planLine,
   SearchSelect,
@@ -240,13 +237,11 @@ export function useAiChoicePick(
   {
     value,
     onChange,
-    onAccount,
     onSaved,
     disabled = false,
   }: {
     value?: AiChoice | null | undefined;
     onChange?: ((choice: AiChoice, row: AiChoiceRow) => void) | undefined;
-    onAccount?: ((row: AiChoiceRow, choice: AiChoice) => void) | undefined;
     onSaved?: ((choice: AiChoice) => void) | undefined;
     disabled?: boolean | undefined;
   } = {},
@@ -254,22 +249,15 @@ export function useAiChoicePick(
   const { t } = useTranslation();
   const toast = useToast();
   const [pending, setPending] = useState<AiChoice | null>(null);
-  const [proposal, setProposal] = useState<{ choice: AiChoice; row: AiChoiceRow; text: string } | null>(null);
   const currentKey = JSON.stringify(state.current);
   // What the server says now replaces what was just picked, once it has it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when what is saved changes
-  useEffect(() => {
-    setPending(null);
-    setProposal(null);
-  }, [currentKey]);
+  useEffect(() => setPending(null), [currentKey]);
   const shown = value ?? pending ?? state.current;
   const row = rowOfChoice(state.rows, shown) ?? (shown ? undefined : state.selected) ?? undefined;
-  const locked = disabled || !state.canEdit || state.saving || state.loading;
+  const locked = disabled || !state.canEdit || state.saving;
 
   const commit = (next: AiChoice, at: AiChoiceRow) => {
-    setProposal(null);
-    // The agent dialog owns sign-in and undo, but it still needs the same compatibility checks.
-    if (onAccount && at.key !== row?.key) return onAccount(at, next);
     if (onChange) return onChange(next, at);
     setPending(next);
     state.save(next).then(
@@ -304,16 +292,6 @@ export function useAiChoicePick(
   ];
   const pickModel = (v: string) => {
     if (!row || !shown || v === model) return;
-    const adjusted = changedEffort(row.brain, v, state.efforts(row, v), shown.effort);
-    if (adjusted !== null)
-      return setProposal({
-        choice: { ...shown, model: v, effort: effortToSave(adjusted) },
-        row,
-        text: t("modelChoice.changeEffort", {
-          model: models.find((m) => m.value === v)?.label ?? v,
-          effort: effortName(adjusted),
-        }),
-      });
     const effort = effortWithModel(v, shown.effort);
     commit({ ...shown, model: v, ...(effort !== undefined ? { effort } : {}) }, row);
   };
@@ -330,40 +308,11 @@ export function useAiChoicePick(
     if (!row || !shown || v === effort) return;
     commit({ ...shown, effort: effortToSave(v as EffortChoice) }, row);
   };
-  const selectAccount = (next: AiChoiceRow) => {
-    const { choice, confirm } = accountChange(next, shown ?? null, state.models(next, t));
-    if (confirm)
-      return setProposal({
-        choice,
-        row: next,
-        text: isAuto(confirm)
-          ? t("modelChoice.changeAccount", { account: rowName(t, next) })
-          : t("modelChoice.changeEffort", { model: confirm, effort: effortName("") }),
-      });
-    commit(choice, next);
-  };
-  const confirmation = proposal && (
-    <Notice
-      action={
-        <div className="ac-acts">
-          <Button size="sm" disabled={locked} onClick={() => setProposal(null)}>
-            {t("common.cancel")}
-          </Button>
-          <Button size="sm" variant="primary" disabled={locked} onClick={() => commit(proposal.choice, proposal.row)}>
-            {t("modelChoice.useChoice")}
-          </Button>
-        </div>
-      }
-    >
-      {proposal.text}
-    </Notice>
-  );
   return {
     shown,
     row,
     locked,
-    selectAccount,
-    confirmation,
+    commit,
     /** Modelo's list as the row gives it (empty: a model of its own on a plan without a list, or nothing picked). */
     models,
     model,
@@ -407,7 +356,7 @@ export function AiChoiceFields({
   parts?: readonly AiChoicePart[];
   value?: AiChoice | null;
   onChange?: (choice: AiChoice, row: AiChoiceRow) => void;
-  onAccount?: (row: AiChoiceRow, choice: AiChoice) => void;
+  onAccount?: (row: AiChoiceRow) => void;
   /** A change saved (not with `onChange`). */
   onSaved?: (choice: AiChoice) => void;
   /** What the Modelo field's ⓘ says (a mission's: when it can change). */
@@ -426,14 +375,12 @@ export function AiChoiceFields({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const toast = useToast();
   const id = useId();
   const {
     shown,
     row,
     locked,
-    selectAccount,
-    confirmation,
+    commit,
     models,
     model,
     modelOptions,
@@ -444,7 +391,7 @@ export function AiChoiceFields({
     effortOptions,
     effortPlaceholder,
     pickEffort,
-  } = useAiChoicePick(state, { value, onChange, onAccount, onSaved, disabled });
+  } = useAiChoicePick(state, { value, onChange, onSaved, disabled });
 
   // The viewer's own account that signed out: picking it signs in again, where the caller offers that.
   const again = (r: AiChoiceRow) => !!onAgain && r.reason === "signed_out" && r.account?.mine === true;
@@ -477,7 +424,8 @@ export function AiChoiceFields({
     const next = state.rows.find((r) => r.key === key);
     if (next && onAgain && again(next)) return onAgain(next);
     if (!next || next.key === row?.key) return;
-    selectAccount(next);
+    if (onAccount) return onAccount(next);
+    commit(aiChoiceOf(next, shown ?? null), next);
   };
 
   const showAccount = parts.includes("account");
@@ -592,7 +540,7 @@ export function AiChoiceFields({
                 : {})}
             >
               <SearchSelect
-                value={state.loading && !shown ? undefined : model}
+                value={model}
                 onValueChange={pickModel}
                 options={modelOptions}
                 disabled={locked || models.length === 0}
@@ -619,34 +567,6 @@ export function AiChoiceFields({
           )}
         </div>
       )}
-      {showModel && !onChange && state.modelList && state.refreshModels && (
-        <div className="aa-list-source ac-actline">
-          <span title={t("modelChoice.access")}>
-            {state.modelList.stale ? t("modelChoice.lastGood") : t(`modelChoice.${state.modelList.source}`)}
-            {state.modelList.at && Number.isFinite(Date.parse(state.modelList.at)) && (
-              <time dateTime={state.modelList.at}>
-                {new Date(state.modelList.at).toLocaleString(undefined, {
-                  day: "2-digit",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </time>
-            )}
-          </span>
-          <Button
-            size="sm"
-            disabled={locked}
-            loading={state.refreshing}
-            onClick={() => {
-              void state.refreshModels?.().catch((e: unknown) => toast.show(errorText(t, e), "error"));
-            }}
-          >
-            {t("modelChoice.refresh")}
-          </Button>
-        </div>
-      )}
-      {confirmation}
     </div>
   );
 }

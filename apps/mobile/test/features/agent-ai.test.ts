@@ -1033,10 +1033,8 @@ describe("the agent's AI", () => {
     expect(screen.indexOf('target={{ kind: "agent", agentId }}')).toBeGreaterThan(accountAt);
     // An account of another maker switches what thinks too.
     expect(screen).toContain(
-      "const plan = { ...(a ? { brain: a.kind } : kind ? { brain: kind } : {}), ...accountInput(view, a) };",
+      "const input = { ...(a ? { brain: a.kind } : kind ? { brain: kind } : {}), ...accountInput(view, a) };",
     );
-    expect(screen).toContain("await confirmAccountChoice(");
-    expect(screen).toContain("await choice.save(change.choice)");
     // A confirmed move still transfers the login in the same save.
     expect(screen).toContain("save(others.length > 0 ? { ...input, moveAccount: true } : input, null)");
     expect(screen).not.toContain("Alert.alert");

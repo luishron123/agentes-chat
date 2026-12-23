@@ -191,15 +191,3 @@ id-free `calls.changed`.
   said in calls; deleting a workspace deletes everything.
 - The adapter (`voice-service.ts`) and the bridge's OpenAPI document are the whole contract between the two parts: a
   voice service of one's own can be written against them.
-
-## Compatible phone calls on self-hosted rooms (2026-12-20)
-
-A phone needs the client for the actual room type. The forwarding unit remains the default and requires mobile
-0.1.30 or later. An operator whose service exclusively issues LiveKit URL and token pairs may set
-`VOICE_SERVICE_TRANSPORT=livekit` to admit clients from 0.1.28. Availability, start, token refresh, live rings and
-phone push use the same version check. The switch leaves room permissions, membership and recording controls intact.
-Change it back to `sfu` before moving to forwarding-unit rooms.
-
-An availability check identifies a session. Only a device registration associates an app version with a push token.
-Checking from a second phone must preserve the first phone's version. Updated native clients register again when
-the app version changes. On a previous build an old registration may remain until that phone checks in again.

@@ -4,7 +4,6 @@ import { agentPresenceShown, agentWhyKey, STATUS_SUGGESTIONS, statusEndNote } fr
 import {
   availabilityOf,
   dmAgentLine,
-  dmStatusWords,
   draftOf,
   inputOf,
   isSuggestion,
@@ -185,18 +184,5 @@ describe("how a status reads in a row, a pill and a profile", () => {
     // Out of office and held keep their faces.
     expect(agentPresenceShown(row("out"), true)).toBe("out");
     expect(agentPresenceShown(row("offline", true), true, true)).toBe("offline");
-  });
-});
-
-test("the conversation names one status once and keeps a useful step or a custom line", () => {
-  expect(dmStatusWords("Trabalhando", null, "Trabalhando")).toBe("Trabalhando");
-  expect(dmStatusWords("Working", null, "working ")).toBe("Working");
-  expect(dmStatusWords("作業中", { icon: null, text: "作業中" })).toBe("作業中");
-  expect(dmStatusWords("Working", null, "Checking files")).toBe("Working · Checking files");
-  expect(dmStatusWords("Free", null)).toBe("Free");
-  expect(dmStatusWords("Free", { icon: null, text: "Design" }, "Idle")).toEqual({
-    lead: "Free · ",
-    icon: null,
-    text: "Design",
   });
 });

@@ -43,7 +43,7 @@ export function RecentPlaceRow({ place: p, divider }: { place: RecentPlace; divi
       divider={divider}
       unread={p.unread}
       leading={leading}
-      title={recentName(p, t)}
+      title={recentName(p)}
       time={listTime(t, i18n.language, p.at, new Date(now))}
       over={
         <Text variant="footnote" tone="faint" numberOfLines={1}>
@@ -52,7 +52,7 @@ export function RecentPlaceRow({ place: p, divider }: { place: RecentPlace; divi
       }
       {...(line ? { sub: lead ? t("threads.lastLine", { name: lead, text: line }) : line, subLines: 1 } : {})}
       accessibilityRole="button"
-      accessibilityLabel={[recentName(p, t), where, p.unread ? t("recents.unread") : null].filter(Boolean).join(", ")}
+      accessibilityLabel={[recentName(p), where, p.unread ? t("recents.unread") : null].filter(Boolean).join(", ")}
       opens={!inPane(p)}
       {...chatPress}
       onTouchStart={isChat(p) ? () => prefetch(p.channelId, p.threadId) : undefined}

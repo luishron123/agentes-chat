@@ -144,7 +144,6 @@ const busctl = (args: string[]) =>
 
 /** What a worker must know about its computer, sent after each hello and when it changes. */
 export interface WorkerState {
-  cliPicks?: Record<string, string>;
   privateNetwork?: boolean;
   /** ADR 0237: the computer's loopback proxy its agents use now (`setEgressProxy`); null or absent: none. */
   egressProxy?: { port: number; direct: string[]; only?: boolean } | null;

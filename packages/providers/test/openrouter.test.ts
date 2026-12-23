@@ -621,18 +621,18 @@ describe("the list in memory", () => {
     expect(modelInfo("z-ai/glm-5.3")?.label).toBe("Z.ai: GLM 5.3");
   });
 
-  test("a list over fifteen minutes old answers while one read refreshes it; a model not in it waits for a read", async () => {
+  test("a list over an hour old answers while one read refreshes it; a model not in it waits for a read", async () => {
     const { f, reads } = counting();
     enableOpenRouterModels(f);
     setSystemTime(new Date("2026-10-30T10:00:00Z"));
     await ensureOpenRouterModels();
-    setSystemTime(new Date("2026-10-30T10:14:00Z"));
+    setSystemTime(new Date("2026-10-30T10:30:00Z"));
     await ensureOpenRouterModels("z-ai/glm-5.3");
     expect(reads()).toBe(1);
     // A model it doesn't have, with a list over a minute old: read again, waited for.
     await ensureOpenRouterModels("acme/new-model");
     expect(reads()).toBe(2);
-    setSystemTime(new Date("2026-10-30T10:30:00Z"));
+    setSystemTime(new Date("2026-10-30T12:00:00Z"));
     const pending = ensureOpenRouterModels("z-ai/glm-5.3");
     await pending;
     expect(modelInfo("z-ai/glm-5.3")).toBeDefined();

@@ -108,7 +108,6 @@ import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machin
 import { withContinued } from "../realtime/steer";
 import type { ApiClient } from "./client";
 import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
-import { accountWithConcurrentEdits, keepExtensionRevision } from "./extensions";
 import { ApiError, type UploadOptions } from "./http";
 import { keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
@@ -492,12 +491,7 @@ export const meQuery = (api: ApiClient) =>
   // Kept for good: the device snapshot (`snapshot.ts`) is dropped when `me` leaves the cache.
   queryOptions({
     queryKey: keys.me,
-    queryFn: async ({ client }) => {
-      const read = () => client.getQueryData<Me | null>(keys.me);
-      const before = read();
-      const result = await api.account.me();
-      return accountWithConcurrentEdits(before, read(), result);
-    },
+    queryFn: () => api.account.me(),
     staleTime: 30_000,
     gcTime: Number.POSITIVE_INFINITY,
   });
@@ -1363,13 +1357,7 @@ export const useTeam = (orgId: string) => {
 
 export const useModels = () => {
   const api = useApi();
-  const models = useQuery({
-    queryKey: keys.models,
-    queryFn: () => api.agents.models(),
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
-    refetchOnWindowFocus: true,
-  });
+  const models = useQuery({ queryKey: keys.models, queryFn: () => api.agents.models(), staleTime: 10 * 60_000 });
   if (models.data?.planModels) learnPlanModels(models.data.planModels);
   return models;
 };
@@ -2599,7 +2587,7 @@ export function cacheMessage(qc: ReturnType<typeof useQueryClient>, orgId: strin
     void qc.invalidateQueries({ queryKey: keys.conversationCoding(orgId, landed.channelId) });
   }
   // A run that handed work over before this message of it came: its lines go under it.
-  const handed = landed.agentRunId && !landed.threadId ? handedByRun.get(`${orgId}:${landed.agentRunId}`) : undefined;
+  const handed = landed.agentRunId ? handedByRun.get(`${orgId}:${landed.agentRunId}`) : undefined;
   const message = handed && !landed.handedWorks ? { ...landed, handedWorks: handed } : landed;
   const channelKey = keys.messages(orgId, message.channelId);
   const key = message.threadId ? keys.thread(orgId, message.channelId, message.threadId) : channelKey;
@@ -4770,15 +4758,13 @@ export function useSetChatPrefs(orgId: string) {
         ? {
             ...me,
             organizations: me.organizations.map((o) =>
-              o.id === orgId
-                ? { ...o, chatPrefs: keepExtensionRevision(o.chatPrefs, { ...o.chatPrefs, ...patch }) }
-                : o,
+              o.id === orgId ? { ...o, chatPrefs: { ...o.chatPrefs, ...patch } } : o,
             ),
           }
         : me,
     );
   return useMutation({
-    mutationFn: (patch: Omit<ChatPrefs, "extensions">) => api.orgs.setChatPrefs(orgId, patch),
+    mutationFn: (patch: ChatPrefs) => api.orgs.setChatPrefs(orgId, patch),
     onMutate: async (patch) => {
       await qc.cancelQueries({ queryKey: keys.me });
       const before = qc.getQueryData<Me | null>(keys.me);
@@ -4786,9 +4772,7 @@ export function useSetChatPrefs(orgId: string) {
       return { before };
     },
     onError: (_e, _patch, ctx) => {
-      const org = ctx?.before?.organizations.find((o) => o.id === orgId);
-      if (org && qc.getQueryData<Me | null>(keys.me)?.user.id === ctx?.before?.user.id)
-        putChatPrefs(qc, orgId, org.chatPrefs ?? {});
+      if (ctx?.before !== undefined) qc.setQueryData(keys.me, ctx.before);
     },
     onSuccess: put,
   });
@@ -4797,14 +4781,7 @@ export function useSetChatPrefs(orgId: string) {
 /** My choices here as the server answered them (another device's change, or a conversation's background). */
 function putChatPrefs(qc: QueryClient, orgId: string, chatPrefs: ChatPrefs) {
   qc.setQueryData<Me | null>(keys.me, (me) =>
-    me
-      ? {
-          ...me,
-          organizations: me.organizations.map((o) =>
-            o.id === orgId ? { ...o, chatPrefs: keepExtensionRevision(o.chatPrefs, chatPrefs) } : o,
-          ),
-        }
-      : me,
+    me ? { ...me, organizations: me.organizations.map((o) => (o.id === orgId ? { ...o, chatPrefs } : o)) } : me,
   );
 }
 
@@ -5919,22 +5896,6 @@ export function cacheMessageActions(
  */
 const handedByRun = new BoundedMap<string, WorkView[]>(500);
 
-// Only during a read. A work event may beat the HTTP response, even on a thread's first opening.
-// The query object scopes these events to one account's cache and one exact conversation.
-const threadWorkDuringRead = new WeakMap<object, Map<string, WorkView>>();
-
-/** A threaded hand-off belongs to the root even if its asker speaks only in a private agent DM. */
-function withThreadWork(list: Message[], work: WorkView): Message[] {
-  const root = list.findIndex((m) => m.id === work.homeThreadId);
-  if (root < 0) return list;
-  return list.map((m, i) => {
-    if (i !== root) return m;
-    const works = [...(m.handedWorks ?? []).filter((w) => w.id !== work.id), work];
-    works.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
-    return { ...m, handedWorks: works };
-  });
-}
-
 /**
  * A handed work in a cached list: where it already is, else under the last message here of the run that handed it.
  * Unchanged when that run has no message here yet.
@@ -6064,23 +6025,14 @@ export function cacheMessageWork(
   channelId: string,
   work: WorkView,
 ) {
-  if (work.askerRunId && work.homeThreadId) {
-    const key = keys.thread(orgId, channelId, work.homeThreadId);
-    const query = qc.getQueryCache().find({ queryKey: key, exact: true });
-    if (!query) return;
-    threadWorkDuringRead.get(query)?.set(work.id, work);
-    qc.setQueryData<Message[]>(key, (list) => list && withThreadWork(list, work));
-    return;
-  }
   if (work.askerRunId) {
     const key = `${orgId}:${work.askerRunId}`;
     handedByRun.set(key, [...(handedByRun.get(key) ?? []).filter((w) => w.id !== work.id), work]);
-    qc.setQueryData<Message[]>(keys.messages(orgId, channelId), (list) => list && withHandedWork(list, work));
-    return;
   }
   qc.setQueriesData({ queryKey: ["org", orgId, "channel", channelId] }, (data: unknown) => {
     if (!Array.isArray(data)) return data;
     const list = data as Message[];
+    if (work.askerRunId) return withHandedWork(list, work);
     if (!list.some((m) => m && m.id === work.anchorMessageId)) return data;
     return list.map((m) => (m.id === work.anchorMessageId ? { ...m, longWork: work } : m));
   });
@@ -6743,18 +6695,13 @@ export function sameVersionCached(
   return pick(keys.artifact(orgId, id), (a) => a.shownVersion === version);
 }
 
-export const useArtifact = (
-  orgId: string,
-  id: string | null,
-  version?: number,
-  mode: "fetch" | "observe" = "fetch",
-) => {
+export const useArtifact = (orgId: string, id: string | null, version?: number) => {
   const api = useApi();
   const qc = useQueryClient();
   return useQuery({
     queryKey: keys.artifact(orgId, id ?? "", version),
     queryFn: () => api.artifacts.get(orgId, id ?? "", version),
-    enabled: Boolean(id) && mode === "fetch",
+    enabled: Boolean(id),
     // Every chat row can show a file. Rows without one have no updates to watch on the shared empty key.
     subscribed: Boolean(id),
     // Old versions never change; head artifacts are seeded by `messages?include=cards` and invalidated by realtime.
@@ -9024,21 +8971,12 @@ export const threadMessagesQuery = (api: ApiClient, orgId: string, channelId: st
     queryKey: keys.thread(orgId, channelId, rootId),
     queryFn: async ({ client, queryKey }) => {
       const start = client.getQueryData<Message[]>(queryKey);
-      const query = client.getQueryCache().find({ queryKey, exact: true });
-      const updates = new Map<string, WorkView>();
-      if (query) threadWorkDuringRead.set(query, updates);
-      try {
-        const read = await api.chat.messages(orgId, channelId, {
-          threadId: rootId,
-          limit: THREAD_PAGE,
-          onCards: cardsInto(client, orgId),
-        });
-        let list = withLocalCopies(read, client.getQueryData<Message[]>(queryKey), outbox.has, start);
-        for (const work of updates.values()) list = withThreadWork(list, work);
-        return list;
-      } finally {
-        if (query && threadWorkDuringRead.get(query) === updates) threadWorkDuringRead.delete(query);
-      }
+      const read = await api.chat.messages(orgId, channelId, {
+        threadId: rootId,
+        limit: THREAD_PAGE,
+        onCards: cardsInto(client, orgId),
+      });
+      return withLocalCopies(read, client.getQueryData<Message[]>(queryKey), outbox.has, start);
     },
     staleTime: 30_000,
   });

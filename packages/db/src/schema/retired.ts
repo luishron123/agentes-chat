@@ -11,14 +11,21 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { agents } from "./agents";
-import { organizationMembers } from "./tenancy";
+import { users } from "./auth";
+import { browserProfiles } from "./browser";
+import { calls } from "./calls";
+import { artifacts } from "./storage";
+import { organizationMembers, organizations } from "./tenancy";
 
-// Storage only. Migration 0483 retires these schedules. Keep the original definitions so future
-// schema generation, workspace reset and membership removal preserve the historical data boundary.
+// Storage only: tables of features this fork retired. Nothing reads or writes them now. The definitions stay so that
+// schema generation, workspace reset and membership removal keep the historical data boundary.
+
+// Personal checks (migration 0483 stopped their schedules).
 const owner = () => ({
   orgId: uuid().notNull(),
   userId: text().notNull(),
@@ -108,5 +115,93 @@ export const initiativeDecisions = pgTable(
       .on(t.orgId, t.userId, t.agentId, t.simulated, t.effect)
       .where(sql`${t.effect} is not null`),
     index("initiative_attention").on(t.orgId, t.userId, t.agentId, t.createdAt),
+  ],
+);
+
+// Per-browser proxies (migration 0469).
+/** Named browser-only routes. An entry owns a sealed URL and is never the workspace's default proxy. */
+export const browserProxies = pgTable(
+  "browser_proxies",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    scheme: text({ enum: ["http", "https", "socks5"] }).notNull(),
+    hasAuth: boolean().notNull(),
+    secretCiphertext: text().notNull(),
+    wrappedDataKey: text().notNull(),
+    kekId: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.orgId, t.id), uniqueIndex("browser_proxies_name").on(t.orgId, sql`lower(${t.name})`)],
+);
+
+/** One browser, one decision. Its id is the revision a second editor must still see when they save. */
+export const browserProxyBindings = pgTable(
+  "browser_proxy_bindings",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    proxyId: uuid().notNull(),
+    agentId: uuid(),
+    profileId: uuid(),
+    // A pin, intentionally retained on machine removal. Moving the agent must neither copy a password nor go direct.
+    pinnedMachineId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.orgId, t.proxyId], foreignColumns: [browserProxies.orgId, browserProxies.id] }),
+    foreignKey({ columns: [t.orgId, t.agentId], foreignColumns: [agents.orgId, agents.id] }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.orgId, t.profileId],
+      foreignColumns: [browserProfiles.orgId, browserProfiles.id],
+    }).onDelete("cascade"),
+    check("browser_proxy_bindings_one_target", sql`(${t.agentId} is null) <> (${t.profileId} is null)`),
+    uniqueIndex("browser_proxy_bindings_agent").on(t.agentId),
+    uniqueIndex("browser_proxy_bindings_profile").on(t.profileId),
+    index().on(t.orgId, t.proxyId),
+  ],
+);
+
+// Call audio options and saved call copies (migration 0470).
+/** Encrypted as one document per workspace. Absence means the original call pipeline. */
+export const callAudioSettings = pgTable("call_audio_settings", {
+  orgId: uuid()
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  revision: uuid().notNull(),
+  ciphertext: text().notNull(),
+  wrappedDataKey: text().notNull(),
+  kekId: text().notNull(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedBy: text().references(() => users.id, { onDelete: "set null" }),
+});
+
+/** Explicit requests to keep a personal copy. The file and its receipt commit together. */
+export const callSaves = pgTable(
+  "call_saves",
+  {
+    id: uuid()
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    callId: uuid().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    artifactId: uuid().references(() => artifacts.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    failedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({ columns: [t.orgId, t.callId], foreignColumns: [calls.orgId, calls.id] }).onDelete("cascade"),
+    unique().on(t.callId, t.userId),
+    index().on(t.artifactId),
   ],
 );

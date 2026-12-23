@@ -3,16 +3,14 @@ import {
   type AiChoice,
   type AiChoiceRow,
   type AiChoiceTarget,
-  accountChange,
   aiChoiceAsks,
+  aiChoiceOf,
   aiChoiceRows,
   giveBackLogin,
   loginHolders,
 } from "@agenteschat/client/lib/ai-choice";
-import { changedEffort, effortToSave } from "@agenteschat/client/lib/brain-advanced";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { isAuto } from "@agenteschat/client/lib/providers";
-import type { TFunction } from "i18next";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -23,21 +21,6 @@ import { type PickOption, pickOne } from "../shared/PickerSheet";
 import { EffortRow } from "./EffortRow";
 import { choiceText, withModel } from "./hub";
 import { Note } from "./parts";
-
-/** An incompatible model or effort is changed only after the person accepts the replacement. */
-export async function confirmAccountChoice(t: TFunction, language: string, row: AiChoiceRow, replacement: string) {
-  const accepted = await pickOne({
-    title: isAuto(replacement)
-      ? t("modelChoice.changeAccount", { account: choiceText(t, row, language).label })
-      : t("modelChoice.changeEffort", { model: replacement, effort: t("agentPage.work.brain.efforts.none") }),
-    options: [
-      { key: "apply", label: t("modelChoice.useChoice") },
-      { key: "cancel", label: t("common.cancel") },
-    ],
-    value: null,
-  });
-  return accepted === "apply";
-}
 
 /** An option the caller adds to the "Conta" list (the computer's own sign-in, Conectar uma IA). */
 export interface ChoiceExtra {
@@ -80,7 +63,7 @@ export function AiChoiceFields({
   onChange?: (choice: AiChoice) => void;
   extras?: readonly ChoiceExtra[];
   /** Saves a picked account itself (an agent's: a login lent to one agent asks first). */
-  onAccount?: (row: AiChoiceRow, reset: boolean) => void;
+  onAccount?: (row: AiChoiceRow) => void;
   /** A line under the list (an `onAccount` caller's own "asks first"). */
   ask?: ReactNode;
   disabled?: boolean;
@@ -110,18 +93,7 @@ export function AiChoiceFields({
   /** `giveBack`: a login taken from other agents, which Desfazer gives back to them once this one lets go of it. */
   const apply = (choice: AiChoice, giveBack?: () => Promise<void>) => {
     if (controlled) return onChange(choice);
-    // Only a key switch needs to restore the key. Null selects the workspace default.
-    const previous = state.current;
-    const before =
-      previous?.brain === "model" && choice.key !== undefined
-        ? {
-            ...previous,
-            key:
-              previous.usesKey && !hub?.keys.find((k) => k.id === previous.usesKey)?.isDefault
-                ? previous.usesKey
-                : null,
-          }
-        : previous;
+    const before = state.current;
     setAsking(null);
     state.save(choice).then(() => {
       if (!before) return;
@@ -183,12 +155,10 @@ export function AiChoiceFields({
     if (extra) return extra.onPick();
     const row = rows.find((r) => r.key === picked);
     if (!row || row.key === selected?.key) return setAsking(null);
-    const change = accountChange(row, current, state.models(row, t));
-    if (change.confirm && !(await confirmAccountChoice(t, i18n.language, row, change.confirm))) return;
-    if (onAccount && row.type === "plan" && !controlled) return onAccount(row, !!change.confirm);
+    if (onAccount && row.type === "plan" && !controlled) return onAccount(row);
     if (!controlled && aiChoiceAsks(row, agentId)) return setAsking(row);
     // A choice the caller keeps carries its own model and effort over, not the target's saved one.
-    apply(change.choice);
+    apply(controlled ? aiChoiceOf(row, current) : state.choose(row));
   };
 
   // The computer's own sign-in has its CLI's models too.
@@ -212,21 +182,7 @@ export function AiChoiceFields({
       lit: true,
     });
     if (picked === null || picked === model?.value) return;
-    const adjusted = active ? changedEffort(active.brain, picked, state.efforts(active, picked), current.effort) : null;
-    const choice = withModel(current, picked);
-    if (adjusted === null) return apply(choice);
-    const accept = await pickOne({
-      title: t("modelChoice.changeEffort", {
-        model: models.find((m) => m.value === picked)?.label ?? picked,
-        effort: t(`agentPage.work.brain.efforts.${adjusted || "none"}`),
-      }),
-      options: [
-        { key: "apply", label: t("modelChoice.useChoice") },
-        { key: "cancel", label: t("common.cancel") },
-      ],
-      value: null,
-    });
-    if (accept === "apply") apply({ ...choice, effort: effortToSave(adjusted) });
+    apply(withModel(current, picked));
   };
 
   const autoModel = !model || isAuto(model.value);

@@ -1,10 +1,14 @@
 import { posix } from "node:path";
 import {
   ACCESS_PROTOCOL,
+  ASK_AGAIN,
+  approvalMessage,
   badActorCode,
   badActorRefusal,
+  ELEVATION_HELD,
   type ExecRequest,
   type ExecResult,
+  elevationOnly,
   isReservedSecretName,
   KEEP_RUNNING_PROTOCOL,
   MAX_INLINE_FILE_BYTES,
@@ -1083,9 +1087,15 @@ export function createSandboxToolSource(
           const names = runKeysOf(input.keys);
           if (typeof names === "string") return { content: names, isError: true };
           // The same obvious harm a brain's own command is refused for (ADR 0053 §3), unless a person approved this call.
+          // sudo or a change to the system alone is held instead: the gateway asks, or runs it, by the approvals level.
           const bad = ctx.approved ? null : badActorCode(str(input.code), lang);
           if (bad) {
-            const refusal = badActorRefusal(bad, str(input.code));
+            const lifted = badActorCode(str(input.code), lang, { elevated: true });
+            if (elevationOnly(bad, lifted)) {
+              const content = `Not run: ${approvalMessage(ELEVATION_HELD, ASK_AGAIN)}`;
+              return { content, isError: true, data: { code: "command.approval_needed" } };
+            }
+            const refusal = badActorRefusal(lifted ?? bad, str(input.code));
             return { content: `Not run: ${refusal.message}`, isError: true, data: { refusal: refusal.code } };
           }
           const file = `.agentes/run-${Date.now()}.${runner.ext}`;

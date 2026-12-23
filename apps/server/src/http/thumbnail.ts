@@ -12,9 +12,6 @@ const MAX_RUNNING = 2;
 const MAX_KEPT = 300;
 
 const kept = new Map<string, Uint8Array>();
-const pending = new Map<string, Promise<Uint8Array | null>>();
-const MAX_BYTES = 40 * 1024 * 1024;
-let keptBytes = 0;
 let running = 0;
 const queue: (() => void)[] = [];
 
@@ -33,17 +30,8 @@ export async function thumbnail(key: string, width: ThumbWidth, read: () => Prom
     kept.set(id, hit);
     return hit;
   }
-  const previous = pending.get(id);
-  if (previous) return previous;
-  const task = makeSmall(id, width, read).finally(() => pending.delete(id));
-  pending.set(id, task);
-  return task;
-}
-
-async function makeSmall(id: string, width: ThumbWidth, read: () => Promise<Uint8Array>) {
-  // Hand off the occupied slot to the next waiter without making it available to a third request.
   if (running >= MAX_RUNNING) await new Promise<void>((go) => queue.push(go));
-  else running++;
+  running++;
   try {
     const image = new Bun.Image(await read(), { maxPixels: MAX_PIXELS });
     if (!THUMB_FORMATS.has((await image.metadata()).format)) return null;
@@ -52,20 +40,13 @@ async function makeSmall(id: string, width: ThumbWidth, read: () => Promise<Uint
       .webp({ quality: 78 })
       .bytes();
     kept.set(id, small);
-    keptBytes += small.byteLength;
-    while (kept.size > MAX_KEPT || keptBytes > MAX_BYTES) {
-      const first = kept.entries().next().value;
-      if (!first) break;
-      kept.delete(first[0]);
-      keptBytes -= first[1].byteLength;
-    }
+    if (kept.size > MAX_KEPT) kept.delete(kept.keys().next().value as string);
     return small;
   } catch {
     // Not a picture after all, a broken one, or too many pixels: the app shows the file's own tile.
     return null;
   } finally {
-    const next = queue.shift();
-    if (next) next();
-    else running--;
+    running--;
+    queue.shift()?.();
   }
 }

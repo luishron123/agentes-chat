@@ -419,10 +419,7 @@ test("Grok Build's models are the ones a signed-in account listed, not the compu
   const executorRun = () => new Promise<never>(() => {});
   const c = control(home, { executors: undefined, executorRun });
   const s = await c.connect();
-  // The legacy cache offers no ownership information. The combined list is only for old servers.
-  expect(s.of("hello")[0]?.executors).toEqual({
-    grok: { ...grok, models: [{ id: "grok-4.7" }, { id: "grok-4.6" }], modelIndices: {} },
-  });
+  expect(s.of("hello")[0]?.executors).toEqual({ grok: { ...grok, models: [{ id: "grok-4.7" }, { id: "grok-4.6" }] } });
 });
 
 test("Antigravity's models are the ones its signed-in accounts listed: the computer's own `agy models` lists none", async () => {
@@ -440,9 +437,7 @@ test("Antigravity's models are the ones its signed-in accounts listed: the compu
   const executorRun = () => new Promise<never>(() => {});
   const c = control(home, { executors: undefined, executorRun });
   const s = await c.connect();
-  expect(s.of("hello")[0]?.executors).toEqual({
-    antigravity: { ...antigravity, models: listed, modelIndices: { [account]: [0, 1] } },
-  });
+  expect(s.of("hello")[0]?.executors).toEqual({ antigravity: { ...antigravity, models: listed } });
 });
 
 test("a new install's hello leaves the CLIs out until the first look, then sends what it found", async () => {
@@ -583,7 +578,7 @@ test("reconnect from the app: the socket is dropped and dialed again at once, wi
   await waitFor(() => c.events("status").some((e) => e.kind === "status" && e.status.connection === "online"));
   const started = Date.now();
   expect(await c.data({ type: "reconnect" })).toEqual({ reconnecting: true });
-  await waitFor(() => first.closed && c.sockets.length === 2);
+  await waitFor(() => first.closed);
   // No backoff: the next socket is dialed right away and says hello again.
   const second = await c.connect();
   expect(second).not.toBe(first);
@@ -600,8 +595,6 @@ test("reconnect after a refusal: the same token dials again (the server may have
   await waitFor(() => c.events("status").some((e) => e.kind === "status" && e.status.connection === "refused"));
 
   expect(await c.data({ type: "reconnect" })).toEqual({ reconnecting: true });
-  // The reply acknowledges the request before the asynchronous dial. Never reopen the refused socket.
-  await waitFor(() => c.sockets.length === 2);
   const second = await c.connect();
   expect(second).not.toBe(first);
   expect(second.of("hello")[0]).toMatchObject({ type: "hello", token: TOKEN });

@@ -115,35 +115,6 @@ test("switching from a primary DM to a named chat and back keeps the agent's cha
   expect(approval.status).toBe("pending");
 });
 
-test("removing quick conversations leaves previous chats and drafts reachable through a single picker", async () => {
-  const { api, open, first, last } = fixture(3);
-  last.unread = 2;
-  await api.orgs.editExtensions(ORG_ID, {
-    expectedRevision: 0,
-    command: { kind: "builtin", id: "conversations", state: "removed" },
-  });
-  const { go } = await open();
-  expect(queryVisible(".chat-switch__add")).toBeNull();
-  expect(queryVisible(".chat-switch__other")).toBeNull();
-  expect(queryVisible(".chat-branch__toggle")).toBeNull();
-  expect(document.querySelector(`[data-agent-row="${ADA_ID}"] [data-unread="true"]`)).toBeTruthy();
-  expect(queryVisible(".chat-switch__dot")).toBeTruthy();
-  await typeDraft("Draft for one conversation");
-  const trigger = queryVisible<HTMLButtonElement>(".chat-switch__current");
-  if (!trigger) throw new Error("Missing conversation picker");
-  await act(async () => fireEvent.click(trigger));
-  await settle(5);
-  const picker = document.querySelector('[role="dialog"]');
-  expect(picker?.textContent).toContain(last.title);
-  expect(picker?.textContent).not.toContain("Nova conversa");
-  await act(async () => fireEvent.keyDown(document, { key: "Escape" }));
-  await settle(4);
-  await go(last);
-  expect(composer().value).toBe("");
-  await go(first);
-  expect(composer().value).toBe("Draft for one conversation");
-});
-
 test("an upload can finish after the first named chat left the six recent panes, without opening every history", async () => {
   const { api, state, first, last, rooms, histories, reads, open } = fixture(120);
   const upload = api.artifacts.upload;

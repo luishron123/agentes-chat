@@ -27,12 +27,11 @@ async function addInfra() {
 }
 
 /** A run of @dev in #general started by `userId`'s message, and its tool context. */
-async function devRunFor(userId: string, body: string, threadId?: string): Promise<ToolContext> {
+async function devRunFor(userId: string, body: string): Promise<ToolContext> {
   const trigger = await insertMessage(f.db, {
     orgId: f.org.id,
     channelId: f.general.id,
     author: { type: "person", userId },
-    threadId,
     body,
   });
   const [run] = await f.db
@@ -41,7 +40,7 @@ async function devRunFor(userId: string, body: string, threadId?: string): Promi
       orgId: f.org.id,
       agentId: f.agent.id,
       channelId: f.general.id,
-      threadRootId: threadId ?? trigger.id,
+      threadRootId: trigger.id,
       triggerMessageId: trigger.id,
       trigger: "mention",
       hop: 1,
@@ -54,7 +53,7 @@ async function devRunFor(userId: string, body: string, threadId?: string): Promi
     agentId: f.agent.id,
     runId: run.id,
     channelId: f.general.id,
-    threadRootId: run.threadRootId,
+    threadRootId: trigger.id,
     triggerMessageId: trigger.id,
   };
 }
@@ -65,7 +64,7 @@ const invoke = (ctx: ToolContext, name: string, input: Record<string, unknown>) 
 };
 
 describe("the agents' DM works for one person at a time", () => {
-  test("a question joins the consulted agent's run only for the same person in the same thread", async () => {
+  test("a question joins the consulted agent's run only when the same person is behind both", async () => {
     f = await setup({ askAgent: true });
     const infra = await addInfra();
     const bob = await addMember(f.db, f.org.id, "member", "bob");
@@ -75,34 +74,25 @@ describe("the agents' DM works for one person at a time", () => {
       type: "result",
       output: { content: expect.stringContaining("Asked @infra") },
     });
-    const bob1 = await devRunFor(bob.id, "@dev qual é o banco de staging?", ana1.threadRootId);
+    const bob1 = await devRunFor(bob.id, "@dev qual a senha do banco de staging?");
     await invoke(bob1, "ask_agent", { agent: "@infra", question: "Which database does staging use?" });
-    const ana2 = await devRunFor(f.owner.id, "@dev e o de produção?", ana1.threadRootId);
+    const ana2 = await devRunFor(f.owner.id, "@dev e o de produção?");
     await invoke(ana2, "ask_agent", { agent: "@infra", question: "And production?" });
-    const separate = await devRunFor(f.owner.id, "@dev qual o prazo do relatório?");
-    await invoke(separate, "ask_agent", { agent: "@infra", question: "When is the report due?" });
 
     const asked = await f.db.select().from(schema.agentConsultations).orderBy(asc(schema.agentConsultations.createdAt));
-    expect(asked).toHaveLength(4);
-    const [first, second, third, fourth] = asked;
-    // Bob in Ana's thread and Ana in a new thread each get a separate run. Only Ana's follow-up joins.
-    expect(first?.targetRunId).toBeTruthy();
-    expect(second?.targetRunId).toBeTruthy();
-    expect(fourth?.targetRunId).toBeTruthy();
-    expect(fourth?.targetRunId).not.toBe(first?.targetRunId);
-    expect(fourth?.targetRunId).not.toBe(second?.targetRunId);
+    expect(asked).toHaveLength(3);
+    const [first, second, third] = asked;
+    // Bob's question started a run of its own; Ana's second one joined the run working for her.
     expect(second?.targetRunId).not.toBe(first?.targetRunId);
     expect(third?.targetRunId).toBe(first?.targetRunId);
     const infraRuns = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.agentId, infra.id));
-    expect(infraRuns).toHaveLength(3);
+    expect(infraRuns).toHaveLength(2);
     const anaRun = infraRuns.find((r) => r.id === first?.targetRunId);
     expect(anaRun?.pendingMessageIds).toEqual([third?.messageId ?? ""]);
 
     // Who each exchange is for is derivable from the question itself (the history keeps them apart).
     expect(await personOfMessage(f.db, f.org.id, first?.messageId ?? "")).toBe(f.owner.id);
     expect(await personOfMessage(f.db, f.org.id, second?.messageId ?? "")).toBe(bob.id);
-    expect(await personOfMessage(f.db, f.org.id, third?.messageId ?? "")).toBe(f.owner.id);
-    expect(await personOfMessage(f.db, f.org.id, fourth?.messageId ?? "")).toBe(f.owner.id);
   });
 });
 

@@ -8,7 +8,7 @@ const NEAR = "600px 0px";
  * a video's first frame) waits for it, so a conversation with a hundred files costs nothing until scrolled to.
  * `skip`: true from the start (a viewer, already on screen).
  */
-export function useNearScreen(ref: RefObject<Element | null>, skip = false, margin = NEAR): boolean {
+export function useNearScreen(ref: RefObject<Element | null>, skip = false): boolean {
   const [near, setNear] = useState(skip);
   useEffect(() => {
     if (near) return;
@@ -20,10 +20,10 @@ export function useNearScreen(ref: RefObject<Element | null>, skip = false, marg
         setNear(true);
         io.disconnect();
       },
-      { rootMargin: margin },
+      { rootMargin: NEAR },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [ref, near, margin]);
+  }, [ref, near]);
   return near;
 }

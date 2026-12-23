@@ -51,9 +51,8 @@ import {
   peopleIn,
   type RoomMember,
 } from "./logic";
-import type { CameraFacing, RoomControl, RoomHandlers } from "./room";
-import type { CallRealtime } from "./room-sfu";
-import { type CallJoin, isSfuJoin } from "./types";
+import type { CallRealtime, CameraFacing, RoomControl, RoomHandlers } from "./room-sfu";
+import type { CallJoin } from "./types";
 
 /**
  * The one call this phone is in (ADR 0297): its room, its controls and what the screens draw from it, kept outside
@@ -371,25 +370,21 @@ function connectMedia(join: CallJoin, mic: boolean): Promise<RoomControl> {
   };
   const call = current;
   const calls = api;
-  if (isSfuJoin(join)) {
-    if (!call || !calls) return Promise.reject(new Error("no call to connect"));
-    const { connectSfuRoom } = require("./room-sfu") as typeof import("./room-sfu");
-    return connectSfuRoom(
-      {
-        join,
-        callId: call.callId,
-        channelId: call.channelId,
-        me: call.me,
-        mic,
-        media: (req) => calls.media(call.orgId, call.callId, req),
-        refresh: () => calls.token(call.orgId, call.callId),
-        realtime,
-      },
-      handlers,
-    );
-  }
-  const { connectRoom } = require("./room") as typeof import("./room");
-  return connectRoom(join.url, join.token, mic, handlers);
+  if (!call || !calls) return Promise.reject(new Error("no call to connect"));
+  const { connectSfuRoom } = require("./room-sfu") as typeof import("./room-sfu");
+  return connectSfuRoom(
+    {
+      join,
+      callId: call.callId,
+      channelId: call.channelId,
+      me: call.me,
+      mic,
+      media: (req) => calls.media(call.orgId, call.callId, req),
+      refresh: () => calls.token(call.orgId, call.callId),
+      realtime,
+    },
+    handlers,
+  );
 }
 
 /** Reconnecting or connected, from the network and the media's own last word. */

@@ -1811,8 +1811,6 @@ export interface Model {
   provider: string;
   /** Its context window in tokens: which context limits are worth offering with it. */
   contextWindow?: number;
-  /** Per-key levels override public defaults. An empty list means no effort setting. */
-  effortsByKey?: Record<string, BrainEffort[]>;
   /** Levels the endpoint lists. An empty list means the model takes no effort. */
   efforts?: BrainEffort[];
   inputUsdPerMTok: number;
@@ -7864,7 +7862,7 @@ export interface BrainModelOption {
   inPlan?: boolean;
   /** OpenCode (ADR 0132): a model of OpenCode's free tier (no key, no cost). Devin (ADR 0253): one the plan serves at no cost. */
   free?: boolean;
-  /** Effort levels reported for this model by the computer. */
+  /** Devin (ADR 0253): the effort levels its variants run at (absent: every level the apps offer). */
   efforts?: BrainEffort[];
   /** Devin: it has a faster variant, which Velocidade's "Rápida" runs. */
   fast?: boolean;
@@ -7901,10 +7899,6 @@ export interface BrainMachine {
 
 /** `GET …/agents/{id}/brain` (its owner or an admin; the team's right hand's `mine`, anyone). */
 export interface AgentBrain {
-  /** Discovery describes where the list came from, never a guarantee of the plan's entitlement. */
-  modelList?: { source: "catalog" | "key" | "cli"; at?: string; stale?: boolean };
-  /** Optimistic concurrency token for a combined API account, model and effort change. */
-  choiceRevision?: string;
   agentId: string;
   /**
    * The team's right hand only (ADR 0137 §11): `mine`, the viewer's own AI for their DM with it (`brain` `model`: none,
@@ -7985,8 +7979,8 @@ export interface AgentBrain {
 /** The team's right hand's AIs: the viewer's own, or the workspace's (admins). */
 export type BrainScope = "mine" | "workspace";
 
-/** Only show the capabilities of the selected model and connection. */
-export type BrainEffort = "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra" | "persistent";
+/** ADR 0041 §5: `xhigh` may be stored; the page offers low, medium, high and max. */
+export type BrainEffort = "low" | "medium" | "high" | "xhigh" | "max";
 /** A level, or "Automático" (each run picks low, medium or high with the model). */
 export type BrainEffortSetting = BrainEffort | "auto";
 
@@ -7996,8 +7990,6 @@ export type MachineAccountKind = "claude_code" | "codex" | "cursor" | "opencode"
 
 /** ADR 0041 §3, ADR 0059: a Claude Code or Codex account signed in on a connected computer (metadata only). */
 export interface MachineAccount {
-  /** An account-only CLI can report different models for each of the computer's signed-in subscriptions. */
-  modelOptions?: BrainModelOption[];
   id: string;
   kind: MachineAccountKind;
   label: string;
@@ -8248,7 +8240,6 @@ export interface PlanUsage {
 }
 
 export interface AgentBrainInput {
-  apiChoice?: { revision: string; model?: string; credentialId?: string | null };
   /** The team's right hand: the viewer's own AI (`mine`, the server's default) or the workspace's (admins). */
   scope?: BrainScope;
   brain?: BrainKind;
@@ -9255,7 +9246,6 @@ export type SidebarItem =
   | "skills"
   | "dashboards"
   | "taskManager"
-  | "extensions"
   | "code";
 /** `always` in the list, `more` only in the More menu, `auto` in the list while its count is above zero. */
 export type SidebarPlace = "always" | "more" | "auto";

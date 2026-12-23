@@ -118,7 +118,6 @@ interface Before {
   machineId: string;
   key: string | undefined;
   apiModel: string;
-  effort: AgentBrain["effort"];
   onlyOwner: boolean;
 }
 
@@ -126,7 +125,6 @@ interface Before {
 interface Switched {
   row: BrainRow;
   before: Before;
-  afterRevision?: string;
   others: {
     id: string;
     name: string;
@@ -308,47 +306,35 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
 
   // ── switching ──
   /** This agent onto `row`, in the right order: its computer, then who thinks. */
-  const saveRow = async (row: BrainRow, picked?: AiChoiceValue): Promise<AgentBrain | null> => {
+  const saveRow = async (row: BrainRow): Promise<AgentBrain | null> => {
     if (row.kind === "key") {
-      // Check the prospective key before changing anything. A failed test must not take a working
-      // subscription offline. For a new endpoint use its own qualified model, never a catalog tier.
-      const key = row.keyId === DEFAULT_KEY ? null : row.keyId;
-      const savedKey = saved.key === DEFAULT_KEY ? null : (saved.key ?? null);
-      const changing = key !== undefined && key !== savedKey;
-      if (changing && key && !row.credential)
-        await api.agents.checkCredential(org.id, key).catch((e) => {
-          if (keyRefusal(t, e)) throw e;
-        });
-      const id = key === null ? choice.rows.find((r) => r.apiKey?.isDefault)?.apiKey?.id : key;
-      const cred = row.credential ?? s.credentials.find((c) => c.id === id);
-      const previous = view.apiModel ?? saved.model;
-      const model =
-        picked?.model && view.apiModel && (cred?.provider !== CUSTOM_PROVIDER || picked.model !== AUTO)
-          ? picked.model
-          : cred
-            ? modelOnKey(cred, previous, s.models).model
-            : undefined;
-      const fields = { ...(changing ? { credentialId: key } : {}), ...(model ? { model } : {}) };
-      if (view.choiceRevision && view.scope !== "mine") {
-        return api.agents.setBrain(org.id, agent.id, {
-          brain: "model",
-          apiChoice: { revision: view.choiceRevision, ...fields },
-          ...(picked?.effort !== undefined ? { effort: picked.effort } : model === AUTO ? { effort: AUTO } : {}),
-        });
-      }
-      // Servers predating the combined save still use their original endpoints.
       const result = view.brain !== "model" ? await api.agents.setBrain(org.id, agent.id, { brain: "model" }) : null;
-      if (changing) await update.mutateAsync(fields);
+      if (row.keyId !== undefined) {
+        const key = row.keyId === DEFAULT_KEY ? null : row.keyId;
+        if (key !== (saved.key ?? null)) {
+          // A key kept earlier may have run out of credit: "now thinks with it" has to be true. Whoever may not try
+          // keys gets no answer here, and the run says it if it fails.
+          // One saved here a moment ago was just tested.
+          if (key && !row.credential)
+            await api.agents.checkCredential(org.id, key).catch((e) => {
+              if (keyRefusal(t, e)) throw e;
+            });
+          const cred = row.credential ?? s.credentials.find((c) => c.id === key);
+          // The agent's model where the key runs it, else one the key does (an endpoint's own for an endpoint key).
+          await update.mutateAsync({
+            credentialId: key,
+            ...(cred ? modelOnKey(cred, saved.model, s.models) : {}),
+          });
+        }
+      }
       return result;
     }
     if (row.moves) await setTarget.mutateAsync({ agentId: agent.id, machineId: row.moves.machineId });
     // Another plan has other models: it starts on its own default, and an agent on Automático stays automatic.
     const auto = view.brain === "model" ? isAuto(view.effort) : isAuto(view.effectiveModel);
-    const defaulted =
-      picked && picked.brain === view.brain && picked.model === AUTO && !!view.model && !isAuto(view.model);
     return api.agents.setBrain(org.id, agent.id, {
       brain: row.brain,
-      ...(defaulted ? { model: AUTO, effort: AUTO } : row.choice !== s.savedCard ? { model: auto ? AUTO : null } : {}),
+      ...(row.choice !== s.savedCard ? { model: auto ? AUTO : null } : {}),
       ...(row.kind === "account" && row.account
         ? { account: row.account.id, ...(row.act === "move" ? { moveAccount: true } : {}) }
         : row.kind === "own"
@@ -361,7 +347,7 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
    * This agent alone onto `row`: the note under the account says so, with "Desfazer", and offers the others of the
    * person's agents still on the account it left (when the new one thinks for all of them).
    */
-  const switchTo = async (row: BrainRow, fresh = false, picked?: AiChoiceValue) => {
+  const switchTo = async (row: BrainRow, fresh = false) => {
     const team = s.takesTeam(row) ? s.team.map((a) => ({ id: a.id, name: a.name })) : [];
     const idle = idleFor(row);
     const from = s.currentAccount ? accountInLine(t, s.currentAccount) : (s.currentRow?.title ?? "");
@@ -372,12 +358,11 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
         account: view.account,
         model: view.model,
         machineId: work.machineId,
-        key: saved.key === DEFAULT_KEY ? undefined : saved.key,
-        apiModel: view.apiModel ?? saved.model,
-        effort: view.effort,
+        key: saved.key,
+        apiModel: saved.model,
         onlyOwner: view.onlyOwner,
       };
-      const result = await saveRow(row, picked);
+      const result = await saveRow(row);
       refresh();
       // Moved onto a plan it answers only its owner from now on (ADR 0059 §5): said, with that owner's name to anyone
       // else. Another account of the same plan changes nobody it answers.
@@ -404,7 +389,6 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
       setSwitched({
         row,
         before,
-        afterRevision: result?.choiceRevision,
         others: [],
         said,
         line,
@@ -542,36 +526,19 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
     try {
       if (row.moves)
         await setTarget.mutateAsync({ agentId: agent.id, machineId: b.machineId === NO_COMPUTER ? null : b.machineId });
+      // Only a key picked by name changed the key (and maybe the model): those go back.
+      if (row.kind === "key" && row.keyId !== undefined)
+        await update.mutateAsync({ credentialId: b.key ?? null, model: b.apiModel });
       const share = b.onlyOwner !== switched.onlyOwnerAfter ? { onlyOwner: b.onlyOwner } : {};
-      const restoreKey = row.kind === "key" && row.keyId !== undefined;
-      if (b.brain === "model" && switched.afterRevision) {
-        // An undo can only overwrite the switch it belongs to, never a change made in another tab.
-        await api.agents.setBrain(org.id, agent.id, {
-          brain: "model",
-          ...share,
-          effort: b.effort,
-          apiChoice: {
-            revision: switched.afterRevision,
-            ...(restoreKey ? { credentialId: b.key ?? null, model: b.apiModel } : {}),
-          },
-        });
-      } else {
-        if (restoreKey) await update.mutateAsync({ credentialId: b.key ?? null, model: b.apiModel });
-        if (b.brain !== "model" || row.brain !== "model")
-          await api.agents.setBrain(
-            org.id,
-            agent.id,
-            b.brain === "model"
-              ? { brain: "model", ...share }
-              : {
-                  brain: b.brain,
-                  account: b.account,
-                  model: b.model,
-                  ...(switched.afterRevision ? { effort: b.effort } : {}),
-                  ...share,
-                },
-          );
-      }
+      // From one key to another the brain never changed: only the key and the model go back.
+      if (b.brain !== "model" || row.brain !== "model")
+        await api.agents.setBrain(
+          org.id,
+          agent.id,
+          b.brain === "model"
+            ? { brain: "model", ...share }
+            : { brain: b.brain, account: b.account, model: b.model, ...share },
+        );
       for (const o of others) {
         if (o.keyGiven) await api.agents.update(org.id, o.id, { credentialId: null }).catch(() => undefined);
         await api.agents
@@ -589,14 +556,14 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
   };
 
   /** A row picked to switch to: its sign-in first where it needs one, else at once. */
-  const confirm = (row: BrainRow, picked?: AiChoiceValue) => {
+  const confirm = (row: BrainRow) => {
     if (row.act === "also" || row.act === "again") {
       // A sign-in happens on the agent's computer: with none there is nothing to sign in on.
       if (!row.account || !view.computer) return;
       setAdding(row.act === "also" ? { row, also: row.account } : { row, again: row.account });
       return go("signin");
     }
-    void switchTo(row, false, picked);
+    void switchTo(row);
   };
 
   /** The rows of "Quem pensa" an account of the Conta list stands for: by any of its logins. */
@@ -604,7 +571,7 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
     !!a && (a.id === row.account?.id || (!!a.sameAs && a.sameAs === row.account?.sameAs));
 
   /** An account picked in the "Conta" select: the way a switch goes here (signing in, undo, the others on it). */
-  const pickAccount = (row: AiChoiceRow, picked: AiChoiceValue) => {
+  const pickAccount = (row: AiChoiceRow) => {
     const match = s.rows.find((r) =>
       row.type === "plan"
         ? r.kind === "account" && matches(row)(r.account)
@@ -614,10 +581,10 @@ function BrainFlow({ view, onClose, at: link }: { view: AgentBrain; onClose: () 
             (row.apiKey?.isDefault === true && (r.keyId === undefined || r.keyId === DEFAULT_KEY))),
     );
     if (match?.current) return;
-    if (match) return confirm(match, picked);
+    if (match) return confirm(match);
     setBusy(true);
     choice
-      .save(picked)
+      .save(choice.choose(row))
       .then(
         () => refresh(),
         (e: unknown) => failed(e),

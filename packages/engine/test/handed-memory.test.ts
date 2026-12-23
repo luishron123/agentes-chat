@@ -414,17 +414,8 @@ describe("it follows the handed work, not the note", () => {
   });
 
   test("a note that joined another hand-off's work reads that work's state too", async () => {
-    const { dev, run, memory } = await handedToAda();
-    // Amend the report in its thread. A new top-level request would start independent work.
-    const second = await agentRun(
-      f.agent.id,
-      f.general.id,
-      "@dev pede pra Ada incluir o terceiro trimestre",
-      f.owner.id,
-      {
-        threadId: dev.threadRootId,
-      },
-    );
+    const { run, memory } = await handedToAda();
+    const second = await devRun(f.general.id, "@dev pede pra Ada incluir o terceiro trimestre");
     await tell(second, "@ada", "Inclui o terceiro trimestre no relatório.");
     const cs = await notes();
     expect(cs).toHaveLength(2);

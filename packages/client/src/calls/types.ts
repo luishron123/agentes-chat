@@ -3,54 +3,11 @@
  * `call.*` events. The media itself goes to the media server named in a join answer, never through core.
  */
 
-import type { CallAudioMode, CallAudioProvider, CallSpeechSpeed } from "@agenteschat/providers/call-voices";
 import type { CallMarks } from "../lib/call-room";
 import type { CallAgentActivity } from "../lib/call-store";
 
-export * from "@agenteschat/providers/call-voices";
-
-export interface CallAudioSupport {
-  providers: CallAudioProvider[];
-  speechSpeed?: boolean;
-  transcriptionModel?: string;
-  speechModel?: string;
-}
-export interface CallAvailability {
-  available: boolean;
-  recording?: boolean;
-  audio?: CallAudioSupport;
-}
-type Voices = Partial<Record<CallAudioProvider, string>>;
-export interface CallAudioSettings {
-  revision: string | null;
-  mode: CallAudioMode;
-  speed?: CallSpeechSpeed;
-  voices: Voices;
-  configured: CallAudioProvider[];
-  agents: { agentId: string; mode: CallAudioMode | null; voices: Voices; speed?: CallSpeechSpeed }[];
-}
-export type CallAudioEdit =
-  | { action: "key"; provider: CallAudioProvider; apiKey: string }
-  | { action: "remove"; provider: CallAudioProvider }
-  | { action: "default"; mode: CallAudioMode; voice?: string; speed?: CallSpeechSpeed }
-  | {
-      action: "agent";
-      agentId: string;
-      mode: CallAudioMode | null;
-      voice?: string | null;
-      speed?: CallSpeechSpeed | null;
-    };
-export interface VoiceListing {
-  id: string;
-  name: string;
-}
-
 export type CallKind = "dm" | "channel";
 export type CallState = "live" | "ended";
-export type CallSaveView = {
-  state: "live" | "empty" | "ready" | "queued" | "saved" | "trashed" | "failed";
-  artifactId?: string;
-};
 export type CallParticipantKind = "person" | "agent";
 export type CallParticipantState = "ringing" | "joining" | "in" | "left" | "declined" | "missed";
 /** `capped`: the workspace's voice time for the month is used up; the agent still listens and answers in chat. */
@@ -118,14 +75,6 @@ export interface CallIceServer {
   credential?: string;
 }
 
-/** Joining a room on the media server at the address the server named (a join without `kind` is one). */
-export interface CallJoinRoom {
-  kind?: "room";
-  url: string;
-  token: string;
-  expiresAt: string;
-}
-
 /** Joining through the call's selective forwarding unit: SDP goes through core's `…/media` route, ICE servers come here. */
 export interface CallJoinSfu {
   kind: "sfu";
@@ -133,8 +82,8 @@ export interface CallJoinSfu {
   expiresAt: string;
 }
 
-/** Where and how this device joins the call's media: the server picks the kind. */
-export type CallJoin = CallJoinRoom | CallJoinSfu;
+/** Where and how this device joins the call's media. */
+export type CallJoin = CallJoinSfu;
 
 export type TrackName = "mic" | "camera" | "screen";
 /** A simulcast layer: full, half and quarter size. */

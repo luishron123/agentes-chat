@@ -145,14 +145,6 @@ A person's conversation still showed what one agent said to another: a consulted
 - **Unchanged.** Requests, files, artifacts, media and action cards a consulted run posts for the person keep their row and their "helping" line (addendum of 2026-11-25), and an agent's @mention of another agent in the conversation still wakes it there (ADR 0089).
 
 
-### Reader copies of completed work
-
-A final report copied into the conversation that requested the work (`meta.handedReport`, ADR 0095)
-is a delivery to the reader. The web and phone clients keep that message at its original position with its
-own link, even when it contains only text, the asker has not replied again or an older page is missing.
-This applies to stored messages as well. Intermediate exchanges still fold into the pair row and the
-duplicate answer notice still gives way to that row. The client reads only the copy it already received.
-
 ## Addendum (2026-12-07): on the phone, the talk is a card
 
 The phone's talk row ("[face] Theo ⇄ [face] Atlas", centred, no words of the talk) and its working line ("Atlas

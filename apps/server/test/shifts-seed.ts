@@ -5,15 +5,12 @@
  * and a DM with an agent that holds cards too. Made-up names and example.com addresses.
  */
 import { deflateSync } from "node:zlib";
-import { and, eq, schema } from "@agenteschat/db";
+import { schema } from "@agenteschat/db";
 import {
-  type AgentRun,
   createArtifact,
   createConversationArtifact,
   createFileArtifact,
-  endWork,
   insertMessage,
-  onConsultedRunFinished,
   publishApproval,
 } from "@agenteschat/engine";
 import { browser, signUp, type TestServer } from "./harness";
@@ -98,8 +95,11 @@ const FILLER = [
   "Lembrete: a reunião de quinta foi para as 15h.",
 ];
 
-/** Signs the person up and fills the workspace. What `shifts.ts` navigates to. */
-export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8Array; tail: Uint8Array }) {
+/**
+ * Signs the person up and fills the workspace. What `shifts.ts` navigates to. With `extra`, also two extra conversations
+ * with the DM's agent and a longer history (`review-harness.ts`).
+ */
+export async function seed(t: TestServer, origin: string, { extra = false } = {}) {
   const b = browser(t, origin);
   await signUp(b, PERSON.email);
   const json = async <T>(res: Response | Promise<Response>) => {
@@ -333,10 +333,10 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
     file("palco.png", 800, 800),
   ]);
   const resume = clock;
-  clock = Date.now() - (clips ? 50 : 12) * 86_400_000;
+  clock = Date.now() - (extra ? 50 : 12) * 86_400_000;
   // A short line of its latest page, which the check opens the channel at (`?m=`).
   let longFocusId = "";
-  for (let i = 0; i < (clips ? 1150 : 260); i++) {
+  for (let i = 0; i < (extra ? 1150 : 260); i++) {
     const inLong = { channelId: long.id, minutes: i % 25 === 24 ? 900 : 11 };
     const text = `${FILLER[i % FILLER.length] as string} (${i})`;
     let message: { id: string };
@@ -374,106 +374,20 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
   );
   await agentSays(nina, "Me diz por onde começo.", { channelId: dm.channelId, meta: { artifacts: [ref(dmCard)] } });
 
-  // Optional end-to-end measurements. All identities, images, clips and text are generated fixtures.
-  const inbox: { agentId: string; channelId: string; messageId: string }[] = [];
-  let folded = "",
-    gallery = "",
-    lateClip = "",
-    many = "";
-  if (clips) {
-    await json(api("/me/chat", { method: "PUT", json: { channelStyle: "bubbles", dmStyle: "bubbles" } }));
-    for (let i = 0; i < 13; i++) {
-      const agentId = await agent(`Editor ${i + 1}`, `editor-${i + 1}`);
-      const { channelId: target } = await json<{ channelId: string }>(api("/dms", { json: { agentId } }));
-      const make = (name: string, bytes: Uint8Array, contentType: string) =>
-        createFileArtifact(t.engine.artifacts, { type: "person", userId }, orgId, {
-          title: name,
-          name,
-          bytes,
-          contentType,
-          channelId: target,
-        });
-      const [one, clip] = await Promise.all([
-        make(`capa-${i}.png`, png(960, 540 + i), "image/png"),
-        make(`edicao-${i}.mp4`, clips.fast, "video/mp4"),
-      ]);
-      const attach = (f: typeof one) => ({
-        ...ref(f),
-        ...(f.content.kind === "file"
-          ? {
-              name: f.content.name,
-              size: f.content.size,
-              contentType: f.content.contentType,
-            }
-          : {}),
-      });
-      const message = await agentSays(agentId, `Material para revisão ${i + 1}`, {
-        channelId: target,
-        meta: { artifacts: [attach(one), attach(clip)] },
-      });
-      inbox.push({ agentId, channelId: target, messageId: message.id });
-      if (i === 10) {
-        const other = await make("revisao.png", png(560, 760), "image/png");
-        gallery = (
-          await agentSays(agentId, "Alternativas para a capa", {
-            channelId: target,
-            meta: { artifacts: [attach(one), attach(other)] },
-          })
-        ).id;
-        const chart = JSON.stringify({
-          type: "bar",
-          title: "Inscrições",
-          labels: ["Seg", "Ter", "Qua"],
-          series: [{ name: "Total", values: [6, 3, 9] }],
-        });
-        folded = (
-          await agentSays(
-            agentId,
-            `Resultado parcial da feira\n\n\`\`\`chart\n${chart}\n\`\`\`\n\n${REPORT(1)}\n\n${LONG.repeat(6)} Fim da revisão.`,
-            { channelId: target },
-          )
-        ).id;
-        // Put the files in view when opening the conversation, even with a folded answer.
-        const last = await agentSays(agentId, "Arquivos para conferir", {
-          channelId: target,
-          meta: { artifacts: [attach(one), attach(clip)] },
-        });
-        inbox[i] = { agentId, channelId: target, messageId: last.id };
-      }
-      if (i === 11) {
-        const tail = await make("outro.mp4", clips.tail, "video/mp4");
-        lateClip = (
-          await agentSays(agentId, "Índice no fim", { channelId: target, meta: { artifacts: [attach(tail)] } })
-        ).id;
-      }
-      if (i === 12) {
-        const batch = [];
-        for (let n = 0; n < 10; n++) batch.push(attach(await make(`parte-${n}.mp4`, clips.fast, "video/mp4")));
-        many = (await agentSays(agentId, "Todas as gravações", { channelId: target, meta: { artifacts: batch } })).id;
-      }
-    }
-  }
-  // A triple click on the first reply can end at the second, across the clock of a grouped bubble.
-  let quoteThread: { threadId: string; first: string; next: string } | null = null;
-  if (clips) {
-    clock -= clock % 60_000; // Keep the two replies on the same side of midnight.
-    const threadId = (await say("Qual é o horário da montagem?")).id;
-    const first = await agentSays(nina, "A entrada é pelo pátio.\n\nMontagem às oito.", { threadId });
-    const next = await agentSays(nina, "As portas abrem às nove.", { threadId, minutes: 1 / 60 });
-    quoteThread = { threadId, first: first.id, next: next.id };
-  }
-  const clara = clips ? await agent("Clara", "clara") : null;
-  const delegation = clara ? await seedDelegation(t, orgId, userId, dm.channelId, nina, otto, clara, "thread") : null;
-  // No production data. Two private chats under the same bot, using the same two helpers as the primary DM.
-  const extra = async (title: string, home: "dm" | "thread") => {
+  // Two extra conversations with the same agent, one answer in the timeline and one in a thread.
+  const room = async (title: string, inThread: boolean) => {
     const { channelId: target } = await json<{ channelId: string }>(
       api("/agent-conversations", { json: { agentId: nina, requestId: crypto.randomUUID(), title } }),
     );
+    const asked = await say("Confira a capacidade da sala.", { channelId: target });
+    const threadId = inThread ? asked.id : undefined;
+    const delivery = await agentSays(nina, "A sala comporta seis pessoas.", { channelId: target, threadId });
     const marker = await agentSays(nina, `Revisão de ${title}`, { channelId: target });
-    if (!clara) throw new Error("Missing reviewer");
-    return { ...(await seedDelegation(t, orgId, userId, target, nina, otto, clara, home)), marker: marker.id };
+    return { channelId: target, threadId: threadId ?? null, delivery: delivery.id, marker: marker.id };
   };
-  const chats = clips ? { a: await extra("Roteiro", "dm"), b: await extra("Fotos", "thread") } : null;
+  const chats = extra ? { a: await room("Roteiro", false), b: await room("Fotos", true) } : null;
+  const dmLast = extra ? (await agentSays(nina, "Fico no aguardo.", { channelId: dm.channelId })).id : null;
+
   // Everything read, and the workspace past its onboarding and first visit (which open the right hand's DM first).
   await json(api("/onboarding", { method: "PATCH", json: { finished: true } }));
   const { dms } = await json<{ dms: { channelId: string }[] }>(api("/dms"));
@@ -524,108 +438,8 @@ export async function seed(t: TestServer, origin: string, clips?: { fast: Uint8A
       };
     },
     pictureId: tall.id,
-    inbox,
-    quoteThread,
     chats,
-    delegation,
-    folded,
-    gallery,
-    lateClip,
-    many,
+    dmLast,
     cookie: b.cookie(),
   };
-}
-
-/** Exercise the real tools and reports without running a model or an outbox worker. */
-export async function seedDelegation(
-  t: TestServer,
-  orgId: string,
-  userId: string,
-  channelId: string,
-  leadId: string,
-  organizerId: string,
-  reviewerId: string,
-  home: "dm" | "thread",
-) {
-  const { db } = t;
-  const { agentRuns, agentConsultations } = schema;
-  const ask = await insertMessage(db, {
-    orgId,
-    channelId,
-    author: { type: "person", userId },
-    body: "Organize a feira com a equipe.",
-  });
-  // An explicit /thread chooses the destination before any hand-off. A plain DM stays in the timeline.
-  const threadId = home === "thread" ? ask.id : null;
-  const [lead] = await db
-    .insert(agentRuns)
-    .values({
-      orgId,
-      agentId: leadId,
-      channelId,
-      threadRootId: ask.id,
-      replyInThread: threadId !== null,
-      triggerMessageId: ask.id,
-      trigger: "dm",
-      hop: 1,
-      stretchId: ask.id,
-    })
-    .returning();
-  if (!lead) throw new Error("Missing fixture lead");
-  const pass = async (run: AgentRun, agent: string, target: string, message: string) => {
-    const result = await t.engine.tools.invoke(
-      {
-        db,
-        orgId,
-        agentId: run.agentId,
-        runId: run.id,
-        channelId: run.channelId,
-        threadRootId: run.threadRootId,
-        triggerMessageId: run.triggerMessageId,
-        replyInThread: run.replyInThread,
-      },
-      { toolUseId: Bun.randomUUIDv7(), name: "tell_agent", input: { agent, message } },
-    );
-    if (result.type !== "result") throw new Error("Synthetic delegation did not finish");
-    const [row] = await db
-      .select({ run: agentRuns, consultationId: agentConsultations.id })
-      .from(agentConsultations)
-      .innerJoin(agentRuns, eq(agentRuns.id, agentConsultations.targetRunId))
-      .where(and(eq(agentConsultations.askerRunId, run.id), eq(agentConsultations.targetAgentId, target)));
-    if (!row?.run.workId) throw new Error("Missing synthetic hand-off");
-    return row;
-  };
-  const first = await pass(lead, "@otto", organizerId, "Organize a feira.");
-  const second = await pass(first.run, "@clara", reviewerId, "Confira a capacidade da sala.");
-  const reply = await insertMessage(db, {
-    orgId,
-    channelId,
-    threadId,
-    author: { type: "agent", agentId: leadId, runId: lead.id, hop: 1 },
-    body: "Otto está organizando a feira.",
-  });
-  await db.update(agentRuns).set({ status: "done", replyMessageId: reply.id }).where(eq(agentRuns.id, lead.id));
-  const report = async (run: AgentRun, body: string) => {
-    const sent = await insertMessage(db, {
-      orgId,
-      channelId: run.channelId,
-      author: { type: "agent", agentId: run.agentId, runId: run.id, hop: run.hop },
-      body,
-      meta: { workEnd: { id: run.workId, status: "done" } },
-    });
-    const [finished] = await db
-      .update(agentRuns)
-      .set({ status: "done", replyMessageId: sent.id })
-      .where(eq(agentRuns.id, run.id))
-      .returning();
-    if (!finished) throw new Error("Missing synthetic reporter");
-    const work = await endWork({ db }, finished, "done");
-    await onConsultedRunFinished({ db }, finished, "done");
-    if (!work?.resultMessageId || work.handedThreadId !== threadId)
-      throw new Error("Synthetic report missed its origin");
-    return work.resultMessageId;
-  };
-  const delivery = await report(second.run, "A sala comporta seis pessoas.");
-  await report(first.run, "A sala está pronta para o evento.");
-  return { channelId, threadId, first: first.consultationId, second: second.consultationId, delivery };
 }

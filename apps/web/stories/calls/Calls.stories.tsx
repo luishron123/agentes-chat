@@ -16,7 +16,7 @@ import { userEvent, waitFor, within } from "storybook/test";
 import { type FakeState, fakeLiveOf, seedDm } from "../../test/fake-api";
 import { type FakeRoom, fakeMediaRooms, fakeVoiceCalls } from "../../test/fakes/calls";
 import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, goTo, NOW, ORG_ID, screen, serverSays } from "../app";
-import { dialogOpen, onPage, openMenu, press, showConversationTools } from "../plays";
+import { dialogOpen, onPage, openMenu, press } from "../plays";
 import { openNav } from "../shell/shell";
 import "./mini-arrangement-b.css";
 
@@ -28,9 +28,7 @@ const meta = {
       files: [
         "calls/CallOverlays.tsx",
         "calls/CallPage.tsx",
-        "calls/SaveCall.tsx",
         "calls/CallStage.tsx",
-        "calls/CallSpeed.tsx",
         "calls/CallWork.tsx",
         "calls/ConversationCall.tsx",
         "calls/RecapCard.tsx",
@@ -134,21 +132,7 @@ export const ScreenShared: StoryObj = screen(ENG, {
   play: async () => press("Join"),
 });
 
-export const SharedScreenControls: StoryObj = {
-  ...screen(ENG, {
-    state: (s: FakeState) => {
-      const state = standup({ screens: [`u:${s.me?.user.id}`] })(s);
-      if (state.voiceCalls) {
-        state.voiceCalls.agentVoice = "openai";
-        state.voiceCalls.support = { providers: ["openai"], speechSpeed: true };
-      }
-      return state;
-    },
-    play: async () => press("Join"),
-  }),
-  tags: ["phone-widths"],
-};
-
+/** Left while the call goes on: the conversation offers to join it again, with who is in it. */
 export const LeftWhileLive: StoryObj = screen(ENG, {
   state: standup(),
   play: async () => {
@@ -229,7 +213,7 @@ export const DmCallBesideChat: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_
     return s;
   },
   play: async () => {
-    await callAda();
+    await press("Call Ada");
     await waitFor(
       () => {
         if (document.querySelectorAll("main.call-page .ac-call-tile").length !== 2)
@@ -706,11 +690,6 @@ export const CouldntReconnect: StoryObj = screen(ENG, {
   play: () => dropCall(() => press("Join"), true),
 });
 
-async function callAda() {
-  await showConversationTools();
-  await press("Call Ada");
-}
-
 /** The call as a bar over a DM: Reconnecting… and its time in the clock's place. */
 export const ReconnectingBar: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, {
   state: (s) => {
@@ -718,7 +697,7 @@ export const ReconnectingBar: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_I
     s.voiceCalls = fakeVoiceCalls();
     return s;
   },
-  play: () => dropCall(callAda),
+  play: () => dropCall(() => press("Call Ada")),
 });
 
 /** The small window while reading elsewhere, after it gave up: Couldn't reconnect with Try again beside Leave. */
@@ -800,7 +779,7 @@ export const DmCall: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, {
     s.voiceCalls = fakeVoiceCalls();
     return s;
   },
-  play: callAda,
+  play: async () => press("Call Ada"),
 });
 
 /** Someone calls me: Decline or Answer. */
@@ -1066,27 +1045,6 @@ export const RecapTranscript: StoryObj = screen(ENG, {
     await press("Open the recap");
     await dialogOpen("Standup");
     await press("Transcript", "tab");
-  },
-});
-
-/** Voice settings with a saved workspace voice and playback speed. */
-export const CallVoiceSettings: StoryObj = screen(`/org/${ORG_ID}/settings/voice`, {
-  state: (s) => {
-    s.voiceCalls = fakeVoiceCalls({
-      support: { providers: ["openai"], speechSpeed: true, transcriptionModel: "Parakeet TDT", speechModel: "Kokoro" },
-      settings: {
-        mode: "openai",
-        configured: ["openai"],
-        revision: "voice-example",
-        speed: 1.2,
-        voices: { openai: "marin" },
-        agents: [],
-      },
-    });
-    return s;
-  },
-  play: async () => {
-    await within(document.body).findByRole("combobox", { name: "Speech speed" });
   },
 });
 

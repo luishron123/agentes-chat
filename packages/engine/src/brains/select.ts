@@ -782,11 +782,7 @@ export async function planIsOwners(
  */
 export function brainEffortFor(agent: Pick<Agent, "brain" | "brainEffort">, kind: BrainKind): BrainEffort | undefined {
   if (kindOf(agent.brain) !== kind) return undefined;
-  const e = agent.brainEffort;
-  if (!isBrainEffort(e)) return undefined;
-  if ((e === "persistent" || e === "ultra") && kind !== "codex" && kind !== "model") return undefined;
-  if (e === "minimal" && kind !== "codex" && kind !== "model" && kind !== "devin") return undefined;
-  return e;
+  return isBrainEffort(agent.brainEffort) ? agent.brainEffort : undefined;
 }
 
 /**

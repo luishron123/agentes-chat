@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createVoiceService, type MediaInput, VoiceServiceError } from "../src/voice-service";
 
-/** The voice service's HTTP client: joins of either media, and media steps that are never sent twice. */
+/** The voice service's HTTP client: joins, and media steps that are never sent twice. */
 
 function service(answer: (path: string) => Response) {
   const asked: string[] = [];
@@ -31,16 +31,11 @@ const step = (request: MediaInput["request"]): MediaInput => ({
   request,
 });
 
-test("a join with no kind is a media room's; an sfu join keeps its ICE servers", async () => {
+test("an sfu join keeps its ICE servers; any other join is refused", async () => {
   const room = service(() =>
     Response.json({ url: "wss://media.example.com", token: "t", expiresAt: "2026-12-15T00:00:00Z" }),
   );
-  expect(await room.voice.token("o", "c", person)).toEqual({
-    kind: "room",
-    url: "wss://media.example.com",
-    token: "t",
-    expiresAt: "2026-12-15T00:00:00Z",
-  });
+  await expect(room.voice.token("o", "c", person)).rejects.toBeInstanceOf(VoiceServiceError);
   const iceServers = [{ urls: ["turns:turn.example.com:443?transport=tcp"], username: "u", credential: "p" }];
   const sfu = service(() => Response.json({ kind: "sfu", iceServers, expiresAt: "2026-12-15T00:00:00Z" }));
   expect(await sfu.voice.token("o", "c", person)).toEqual({
@@ -96,12 +91,6 @@ function serviceAnswering(status: number, body?: unknown) {
       })) as unknown as typeof fetch,
   });
 }
-
-test("an agent screen that disappeared between the room check and the control is never confirmed", async () => {
-  expect(await serviceAnswering(404)?.shareAgent("org", CALL, "agent", true)).toBe(false);
-  expect(await serviceAnswering(204)?.shareAgent("org", CALL, "agent", true)).toBe(true);
-  await expect(serviceAnswering(403)?.shareAgent("org", CALL, "agent", false)).rejects.toThrow(VoiceServiceError);
-});
 
 test("people: the room's count; no room is nobody; anything unclear is null, never 0", async () => {
   expect(await serviceAnswering(200, { people: 2 })?.people("org", CALL)).toBe(2);

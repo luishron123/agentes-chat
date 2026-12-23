@@ -109,38 +109,7 @@ test.if(posix)("readCodexAccount lists Codex's own models in the same session, h
     ],
   });
   expect(parseCodexModels(null)).toEqual([]);
-  expect(
-    parseCodexModels({
-      data: [
-        {
-          id: "gpt-new",
-          supportedReasoningEfforts: [
-            { reasoningEffort: "persistent" },
-            { reasoningEffort: "ultra" },
-            { reasoningEffort: "high" },
-            { reasoningEffort: "unknown" },
-            null,
-            "high",
-          ],
-        },
-        { id: "gpt-limited", supportedReasoningEfforts: ["medium"] },
-        { id: "private", hidden: true, supportedReasoningEfforts: ["persistent"] },
-      ],
-    }),
-  ).toEqual([
-    { id: "gpt-new", efforts: ["high", "ultra", "persistent"] },
-    { id: "gpt-limited", efforts: ["medium"] },
-  ]);
   expect(parseCodexModels({ data: [{ displayName: "no id" }, { model: "gpt-9" }] })).toEqual([{ id: "gpt-9" }]);
-});
-
-test.if(posix)("later Codex pages, explicit empty levels and a repeated cursor", async () => {
-  process.env.FAKE_CODEX_MODELS = "pages";
-  const result = await readCodexAccount({ bin: fakeCodex(), version: "codex-cli 0.179.0" });
-  expect(result?.models).toEqual([
-    { id: "gpt-simple", efforts: [] },
-    { id: "gpt-future", efforts: ["persistent"] },
-  ]);
 });
 
 test("detection: the computer's own Codex says how it is signed in, only when asked", async () => {

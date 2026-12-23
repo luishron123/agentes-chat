@@ -130,7 +130,6 @@ export function usePageText(content: ArtifactFileContent, artifactId: string, ve
  * file's tile.
  */
 export function FileVideo({
-  tileRef,
   content,
   artifactId,
   version,
@@ -140,7 +139,6 @@ export function FileVideo({
   tip,
   ratio,
 }: {
-  tileRef?: React.RefObject<HTMLDivElement | null>;
   content: ArtifactFileContent;
   artifactId: string;
   version: number;
@@ -157,17 +155,17 @@ export function FileVideo({
   const labels = useVideoLabels();
   if (failed) return <>{fallback}</>;
   return (
-    <div ref={tileRef} className="artifact-tile" data-kind="video">
+    <div className="artifact-tile" data-kind="video">
       <Tip className="artifact-tile__tip" tip={tip} look="ac-msg__tip">
         <VideoPlayer
-          src={`${api.artifacts.fileUrl(org.id, artifactId, { version })}&preview=2`}
+          src={api.artifacts.fileUrl(org.id, artifactId, { version })}
           name={content.name}
           ratio={ratio}
           labels={labels}
           onOpen={onOpen}
           actions={actions}
           onFailed={() => setFailed(true)}
-          handoff={`${org.id}/${artifactId}/${version}`}
+          handoff={artifactId}
         />
       </Tip>
     </div>
@@ -229,11 +227,11 @@ export function FileView({
           <VideoPlayer
             key={`${artifactId}:${version}`}
             variant="viewer"
-            src={`${api.artifacts.fileUrl(org.id, artifactId, { version })}&preview=2`}
+            src={api.artifacts.fileUrl(org.id, artifactId, { version })}
             name={content.name}
             labels={videoLabels}
             onFailed={() => setMediaFailed(true)}
-            handoff={`${org.id}/${artifactId}/${version}`}
+            handoff={artifactId}
           />
         )}
       </div>

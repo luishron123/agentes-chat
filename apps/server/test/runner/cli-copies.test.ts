@@ -332,47 +332,6 @@ test("the server's pins replace the built-in ones and are kept for the next star
   expect(cli.file("antigravity")).toContain("antigravity-9.9.10");
 });
 
-test("a stalled pin change holds only its own CLI, even when another pin changes twice", async () => {
-  const old = tarball("antigravity", "9.9.9");
-  const next = tarball("antigravity", "10.0.0");
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const seen: string[] = [];
-  const { cli, home } = copies({
-    wanted: [],
-    pins: pinsFor(old),
-    own: async (name, version) => {
-      if (name !== "codex") return null;
-      seen.push(version);
-      return { file: "/fixture/codex", version: "15.0.0" };
-    },
-    fetch: (async () => {
-      entered.resolve();
-      await release.promise;
-      return new Response(old.bytes);
-    }) as unknown as typeof fetch,
-  });
-  const first = cli.ensure("antigravity");
-  await entered.promise;
-  const pins = pinsFor(next, "10.0.0");
-  const replace = cli.setPins(pins);
-  const latest = cli.setPins({ ...pins, codex: pinsFor(next, "11.0.0").codex });
-  const other = cli.ensure("codex");
-  try {
-    const ready = await Promise.race([other.then(() => true), Bun.sleep(1000).then(() => false)]);
-    expect(ready).toBe(true);
-    expect(seen).toContain("11.0.0");
-    expect(cli.file("antigravity")).toContain("antigravity-9.9.9");
-  } finally {
-    release.resolve();
-    await Promise.all([first, replace, latest, other]);
-    await cli.check();
-  }
-  expect(cli.file("antigravity")).toContain("antigravity-10.0.0");
-  expect(existsSync(cli.file("antigravity") as string)).toBe(false);
-  expect(JSON.parse(readFileSync(path.join(home, "cli-pins.json"), "utf8")).codex.version).toBe("11.0.0");
-});
-
 test("progress is told at most once a second, or every 5%", () => {
   let now = 0;
   const gate = progressGate(() => now);

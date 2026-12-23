@@ -1,12 +1,7 @@
 import type { ErrorReporter, KeyWrapper, PlatformCredentials, PubSub, SearchKind } from "@agenteschat/adapters";
 import { and, type Database, desc, type Executor, eq, gt, isNull, lt, rowsOf, schema, sql } from "@agenteschat/db";
 import {
-  CALL_AUDIO_MODELS,
-  type CallAudioChunk,
-  type CallAudioRequest,
-  type CallAudioUsage,
   costNanoUsd,
-  createCallConnections,
   customModelId,
   customModelOf,
   customModelsOf,
@@ -58,7 +53,6 @@ import {
   parseCustomModel,
   promptChars,
   type SystemPrompt,
-  streamCallAudio,
   type TokenPrices,
   type ToolSpec,
   tokensCost,
@@ -73,7 +67,6 @@ import {
 import { type Agent, getAgent } from "./agents";
 import { agentOwnerIds } from "./audience";
 import { caches } from "./cache";
-import type { CallAudioProfile, CallAudioSettings } from "./calls/audio-settings";
 import { decryptCredential, loadListedModels, modelInfoFor, usableCredentialRow } from "./credentials";
 import { loadEndpointModels } from "./endpoints";
 import { BudgetExceededError, MissingCredentialError, NotFoundError, ValidationError } from "./errors";
@@ -96,20 +89,7 @@ const {
   modelOutputLimits,
 } = schema;
 
-interface VoiceTurn {
-  orgId: string;
-  agentId: string;
-  profile: CallAudioProfile;
-  callId?: string;
-  speaker?: string;
-  signal?: AbortSignal;
-}
-const voiceScope = (call: VoiceTurn) =>
-  JSON.stringify([call.orgId, call.callId, call.agentId, call.speaker, call.profile.provider, call.profile.revision]);
-
 export interface ModelGatewayDeps {
-  callAudio?: typeof streamCallAudio;
-  callConnections?: ReturnType<typeof createCallConnections>;
   db: Database;
   /** Current wrapper first, then legacy ones (rotation). */
   keyWrappers: KeyWrapper[];
@@ -380,7 +360,6 @@ const masked = (
  * Keys exist in memory only for the duration of the call.
  */
 export function createModelGateway(deps: ModelGatewayDeps) {
-  const voiceConnections = deps.callConnections ?? createCallConnections();
   const now = deps.now ?? (() => new Date());
   const { db } = deps;
   let embedFailures = 0;
@@ -446,8 +425,6 @@ export function createModelGateway(deps: ModelGatewayDeps) {
     workspaceId?: string;
     organization?: string;
     project?: string;
-    /** Levels returned by this key. Never use another key's capabilities for the same id. */
-    listed?: { models: { id: string; efforts?: string[] }[] };
     /** A workspace endpoint's address and API style (ADR 0146). */
     endpoint?: Endpoint;
     credentialId: string | null;
@@ -462,7 +439,6 @@ export function createModelGateway(deps: ModelGatewayDeps) {
           workspaceId: c.workspaceId,
           organization: c.options?.organization,
           project: c.options?.project,
-          listed: c.options?.listed,
           ...(c.options?.endpoint
             ? { endpoint: { style: c.options.endpoint.style, baseURL: c.options.endpoint.baseURL } }
             : {}),
@@ -586,7 +562,6 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         throw new MissingCredentialError(
           `${listed.label} isn't priced here yet, so it runs only on the workspace's own ${label(listed.provider)} key.`,
         );
-      if (!listed.listedBy?.includes(key.credentialId)) throw unknownModel(model);
       return listed;
     }
     // Without its list no call can be priced: like an outage, the run tries again later.
@@ -1158,7 +1133,6 @@ export function createModelGateway(deps: ModelGatewayDeps) {
       const provider = providerFor(providerId);
       const key = await agentKey(agent, providerId);
       const info = await infoFor(agent.orgId, agent.model, key);
-      const listedEfforts = key.listed?.models.find((m) => m.id === agent.model)?.efforts;
 
       const request: ModelRequest = {
         model: agent.model,
@@ -1167,7 +1141,6 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         maxTokens: await capOf(call.maxTokens, info, provider, agent.model, key),
         tools: call.tools,
         ...(call.effort ? { effort: call.effort } : {}),
-        ...(listedEfforts ? { listedEfforts } : {}),
         ...(call.cacheTtl ? { cacheTtl: call.cacheTtl } : {}),
         ...(call.notes ? { notes: call.notes } : {}),
         signal: call.signal,
@@ -1599,71 +1572,6 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         if (providers.get(provider)) out.push(id);
       }
       return out;
-    },
-
-    async prepareVoice(settings: CallAudioSettings, call: VoiceTurn & { callId: string; speaker: string }) {
-      const { orgId, agentId, profile } = call;
-      const provider = profile.provider;
-      if (provider === "elevenlabs") return;
-      await assertCanWork(db, orgId, agentId);
-      const { signal, release } = settings.watch(orgId, provider, call.signal);
-      try {
-        const credentials = await settings.resolve(orgId, agentId, profile);
-        await voiceConnections.prepare(voiceScope(call), provider, credentials.apiKey, signal);
-      } finally {
-        release();
-      }
-    },
-
-    /** Like spoken text replies, the room's voice allowance and workspace standing apply (ADR 0298).
-     * The operator can request audio, never select a key, an endpoint or a different voice. */
-    async streamVoice(
-      settings: CallAudioSettings,
-      call: VoiceTurn,
-      content:
-        | { text: string }
-        | Pick<Extract<CallAudioRequest, { pcm16: Uint8Array }>, "pcm16" | "instructions" | "history" | "screen">,
-      onChunk: (part: CallAudioChunk) => void,
-    ) {
-      const { orgId, agentId, profile } = call;
-      await assertCanWork(db, orgId, agentId);
-      const provider = profile.provider;
-      const { signal, release } = settings.watch(orgId, provider, call.signal);
-      let reported: CallAudioUsage | undefined;
-      try {
-        const credentials = await settings.resolve(orgId, agentId, profile);
-        let request: CallAudioRequest;
-        if (provider === "elevenlabs" && "text" in content)
-          request = { provider, ...credentials, signal, text: content.text };
-        else if (provider !== "elevenlabs" && "pcm16" in content)
-          request = { provider, ...credentials, signal, ...content };
-        else throw new ValidationError("Invalid call audio");
-        signal?.throwIfAborted();
-        const connection = call.speaker && call.callId ? voiceConnections.forTurn(voiceScope(call)) : undefined;
-        await (deps.callAudio ?? streamCallAudio)(
-          request,
-          {
-            chunk: onChunk,
-            usage: (usage) => {
-              reported = usage;
-            },
-          },
-          connection,
-        );
-        return { costNanoUsd: reported?.costNanoUsd ?? 0 };
-      } finally {
-        release();
-        // A stream may be interrupted after usage arrived. Write each final report exactly once.
-        if (reported)
-          await this.recordExternalUsage({
-            orgId,
-            agentId,
-            kind: "voice",
-            provider,
-            model: CALL_AUDIO_MODELS[provider],
-            ...reported,
-          });
-      }
     },
 
     /**

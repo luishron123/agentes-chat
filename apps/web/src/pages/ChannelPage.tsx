@@ -222,7 +222,6 @@ import { type ConversationWait, waitingOpen } from "@agenteschat/client/lib/wait
 import { barApp, barStep, makingImage, splitCanceled, type ToolLine } from "@agenteschat/client/lib/work";
 import { CodeConversation, useShowsWork } from "@agenteschat/client/lib/work-context";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
-import { slotEnabled } from "@agenteschat/extensions";
 import {
   AffixInput,
   AppMark,
@@ -409,7 +408,6 @@ import { MenuEntries } from "@/components/DesktopMenus";
 import { DeviceWaitCard } from "@/components/devices/DeviceWaitCard";
 import { WaitToolOffAction } from "@/components/devices/ToolOneClick";
 import { useArchiveChannelWithUndo } from "@/components/entity-menus";
-import { useDraftShortcuts } from "@/components/extensions/useDraftShortcuts";
 import { ContactOfferRow, FeedbackOfferRow } from "@/components/FeedbackOffer";
 import { GroupCover, groupWho } from "@/components/GroupCover";
 import { InPlaceProvider } from "@/components/InPlace";
@@ -765,25 +763,20 @@ function DraftComposer({
   const finishing = handed !== undefined && /:\s*$/.test(handed) && text === handed;
   const tooLong = tooLongToSend(text);
   const locked = useLockedMentions(text);
-  const shortcuts = useDraftShortcuts(draft, props.id, !props.disabled && Boolean(props.add), onTyped);
   return (
-    <>
-      <Composer
-        {...props}
-        add={props.add && shortcuts ? { ...props.add, entries: shortcuts.item } : props.add}
-        header={
-          header || (finishing ? finishingHint : locked.length > 0 ? <TalkComposerHint agents={locked} /> : undefined)
-        }
-        value={text}
-        onChange={(v) => {
-          draft.set(v);
-          onTyped(v);
-        }}
-        sendBlocked={uploading || tooLong}
-        notice={tooLong ? longNotice(text) : undefined}
-      />
-      {shortcuts?.dialog}
-    </>
+    <Composer
+      {...props}
+      header={
+        header || (finishing ? finishingHint : locked.length > 0 ? <TalkComposerHint agents={locked} /> : undefined)
+      }
+      value={text}
+      onChange={(v) => {
+        draft.set(v);
+        onTyped(v);
+      }}
+      sendBlocked={uploading || tooLong}
+      notice={tooLong ? longNotice(text) : undefined}
+    />
   );
 }
 
@@ -1866,7 +1859,7 @@ function ChannelView({
   // notices draw, and which ones the working line leaves to a reply near the end (a run at work draws none yet).
   const consultRows = useMemo(() => timeline.flatMap((i) => (i.kind === "message" ? [i.message] : [])), [timeline]);
   const liveRuns = useMemo(() => new Set(slots.map((slot) => slot.runId)), [slots]);
-  const consultGroups = useConsultGroups(channel.id, consultRows, liveRuns, consultId, thread?.id);
+  const consultGroups = useConsultGroups(channel.id, consultRows, liveRuns, consultId);
 
   // Newest at the bottom: follow new messages and streaming text while the person is at the
   // bottom; if they scrolled up, the round button at the top right leads back instead of jumping.
@@ -2480,18 +2473,6 @@ function ChannelView({
         },
       ]
     : [];
-  // "/thread" (the server reads it, like `/mission`): in a channel's main timeline or a DM's with an agent (not a DM
-  // between people, a code session's or a thread's page, which come with their `chrome`), the agents answer in the
-  // thread under the message; in the DM it is a work of its own there.
-  if (slotEnabled(org.chatPrefs?.extensions, "composer.threadCommand") && !thread && (!chrome || chrome.dmAgentId)) {
-    commands.push({
-      key: "thread",
-      label: "/thread",
-      description: t("composer.threadText"),
-      leading: <Icon name="thread" size={16} />,
-      insert: "/thread ",
-    });
-  }
   // Mission commands (English, like the server's): `/mission` anywhere with an agent; the rest in a mission's thread.
   const threadMission = useThreadMission(org.id, thread?.id);
   const homeMission = threadMission.data && isOpenMission(threadMission.data) ? threadMission.data : null;
@@ -3293,21 +3274,18 @@ function ChannelView({
     // Reply in place inside a thread and on a work card or report. Opening a separate thread is explicit.
     reply: (message, mode) => {
       if (thread || (mode !== "thread" && replyToWorkHere(message))) {
-        latestActions.current.replyHere(message);
+        setMissionReply(null);
+        setQuote(message);
+        composer.current?.focus();
         return;
       }
       if (profileKeeps()) return;
       setSearchOpen(false);
       const file = message.threadId
         ? null
-        : talkFileOf(artifactRefs(message.meta), (id) => qc.getQueryData(keys.artifact(org.id, id)), message);
+        : talkFileOf(artifactRefs(message.meta), (id) => qc.getQueryData(keys.artifact(org.id, id)));
       if (file && viewer) viewer.open(file, undefined, undefined, {});
       else setPanel({ id: message.threadId ?? message.id, reply: true });
-    },
-    replyHere: (message) => {
-      setMissionReply(null);
-      setQuote(message);
-      composer.current?.focus();
     },
     openThread: (id, focus) => {
       if (profileKeeps()) return;
@@ -3342,9 +3320,8 @@ function ChannelView({
   };
   const inThread = Boolean(thread);
   // A thread with no composer (archived, read only here) has nothing for "Responder" to do.
-  const writes = !(chrome?.composerReplacement || chrome?.locked || channel.can?.post === false || org.deletion);
-  const replies = !thread || writes;
-  const extraReplies = slotEnabled(org.chatPrefs?.extensions, "message.threadActions");
+  const replies =
+    !thread || !(chrome?.composerReplacement || chrome?.locked || channel.can?.post === false || org.deletion);
   const actions = useMemo<ChannelActions>(() => {
     const now = () => latestActions.current;
     return {
@@ -3360,8 +3337,6 @@ function ChannelView({
       channelAgents,
       channelName: channel.name,
       reply: replies ? (message, mode) => now().reply(message, mode) : undefined,
-      // A conversation's timeline: "Responder" answers an agent's message right here (a thread view has `reply`).
-      replyHere: !extraReplies || inThread || !writes ? undefined : (message) => now().replyHere(message),
       // A thread view has no panel: its links go to the thread's page.
       openThread: inThread ? undefined : (id, focus) => now().openThread(id, focus),
       canMoveWork: now().canMoveWork,
@@ -3372,7 +3347,7 @@ function ChannelView({
       jumpTo: (messageId) => now().jumpTo(messageId),
       replyToMission: (missionId, label) => now().replyToMission(missionId, label),
     };
-  }, [channelAgents, channel.name, inThread, replies, writes, canAttach, extraReplies]);
+  }, [channelAgents, channel.name, inThread, replies, canAttach]);
 
   // A DM with an agent (not one of its threads): its side column.
   const agentDm = Boolean(chrome?.dmAgentId) && !thread;
@@ -4627,12 +4602,7 @@ const Timeline = memo(function Timeline({
           dmPersonId={dmPersonId}
           seen={m.id === seenId}
           codingAction={codingAction?.messageId === m.id ? codingAction.content : null}
-          helping={
-            !isMediaAfterReply(m.meta)
-              ? (consultGroups.byReport.get(m.id) ??
-                (m.agentRunId ? consultGroups.helping.get(m.agentRunId) : undefined))
-              : undefined
-          }
+          helping={m.agentRunId && !isMediaAfterReply(m.meta) ? consultGroups.helping.get(m.agentRunId) : undefined}
           run={run}
           answer={answers.has(m.id)}
         />
@@ -5530,7 +5500,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   seen?: boolean;
   codingAction?: ReactNode;
   /** Posted by a run answering another agent's question from here: "ajudando o Theo · Ver conversa". */
-  helping?: Pick<RunConsultation, "id" | "agentId">;
+  helping?: RunConsultation;
   /** Shown where the person can't act on it (a question opened in the panel): no feedback, reactions or menu. */
   readOnly?: boolean;
   /** Its place in its author’s run (`runPosition`), for the corners on the speaker’s side. */
@@ -5687,7 +5657,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   // One picture, video, PDF or page: its comments are the message's talk, the only line under it.
   const one = fileCards.length === 1 && !fileCards[0]?.deleted ? fileCards[0] : undefined;
   const oneFile = useArtifact(org.id, one?.id ?? null).data;
-  const talkFile = talkFileOf(fileCards, () => oneFile, m);
+  const talkFile = talkFileOf(fileCards, () => oneFile);
   // A GIF or a sticker (ADR 0091); with no words, the message is the picture alone.
   const media = useMemo(() => messageMediaOf(m.meta), [m.meta]);
   // A voice message is its recording: the player, under the text typed beside it if any (ADR 0100).
@@ -5813,7 +5783,6 @@ export const TimelineMessage = memo(function TimelineMessage({
   const reactions = useMessageReactions(m.id, m.reactions, { feedback, load: feedback && active });
   const menu = useMessageMenu(m, channelName ?? "", {
     reactions,
-    fileComments: Boolean(talkFile && inChannel && !m.threadId),
     replyInThread: !readOnly && inChannel && !talkFile && replyToWorkHere(m),
     feedback,
     readOnly,

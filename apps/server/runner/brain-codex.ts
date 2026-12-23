@@ -87,7 +87,7 @@ import { turnZoneEnv } from "./turn-zone";
  * - ADR 0041: a turn with an `account` runs with `CODEX_HOME` set to that
  *   account's folder (missing: `account_missing`, never another account); its
  *   threads are remembered per account. `effort` is `-c model_reasoning_effort`
- *   as selected for this model.
+ *   (`xhigh` and `max` are `high`).
  * - Windows (`codex-windows.ts`): the native `codex.exe`, started directly; a
  *   `plan` or `work` turn only where a sandbox holds its commands (MXC, else
  *   Codex's own `unelevated`; neither: `windows_sandbox`), with it named in
@@ -411,9 +411,9 @@ export function reasoningNotes(parts: unknown[], clean: (text: string) => string
   });
 }
 
-/** Codex lists its own wire values. Both app-server and exec accept the selected value verbatim. */
-export function codexEffort(effort: BrainEffort): BrainEffort {
-  return effort;
+/** Codex's `model_reasoning_effort` for a brain effort (it has no `xhigh` or `max`). */
+export function codexEffort(effort: BrainEffort): "low" | "medium" | "high" {
+  return effort === "low" || effort === "medium" ? effort : "high";
 }
 
 /**

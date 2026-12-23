@@ -27,12 +27,6 @@ describe("a message's files (`meta.artifacts`)", () => {
 
 describe("talkFileOf (a message whose talk is its file's comments)", () => {
   const none = () => undefined;
-  test("only a person can ask for a thread on a single file", () => {
-    const refs = [{ id: "film", version: 1, contentType: "video/mp4" }];
-    const meta = { askThread: true };
-    expect(talkFileOf(refs, none, { author: { type: "person", id: "a" }, meta })).toBeNull();
-    expect(talkFileOf(refs, none, { author: { type: "agent", id: "b" }, meta })).toBe("film");
-  });
   test("one picture, video, PDF or page: its comments", () => {
     expect(talkFileOf([{ id: "p", version: 1, contentType: "image/png" }], none)).toBe("p");
     expect(talkFileOf([{ id: "d", version: 1, contentType: "application/pdf" }], none)).toBe("d");

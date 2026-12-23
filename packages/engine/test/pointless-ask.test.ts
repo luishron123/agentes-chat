@@ -11,7 +11,7 @@ import {
   wakeFollowUp,
 } from "../src";
 import { repeatedAsk, saysNeedsNothing } from "../src/hand-off";
-import { addMember, type Fixture, setup } from "./fixtures";
+import { type Fixture, setup } from "./fixtures";
 
 /**
  * A question card that asks the person for nothing the run needs (a status note, an optional offer) never makes the
@@ -166,8 +166,6 @@ describe("ask_user that asks for nothing", () => {
     await drainOutbox(f.db, f.handlers);
     expect(await questions()).toHaveLength(0);
     expect((await runs()).map((r) => r.status)).toEqual(["done"]);
-    expect(await agentPosts()).toEqual([note]);
-    expect(f.provider.calls).toHaveLength(2);
   });
 
   test("the judge failing posts the card (fail open), but never one that says it needs nothing", async () => {
@@ -449,39 +447,5 @@ describe("a promise that rests on what an earlier run set", () => {
     expect(f.provider.calls).toHaveLength(2);
     expect(JSON.stringify(f.provider.calls[1]?.request.messages)).toContain("You ended saying you would do more");
     expect(await questions()).toHaveLength(0);
-    expect((await runs()).map((r) => r.status)).toEqual(["done"]);
-    expect(await agentPosts()).toEqual([LOOP]);
-  });
-
-  test("a sibling task or another person's same-title job cannot excuse a missing delivery", async () => {
-    const promise = "Vou concluir a apresentação e enviar aqui.";
-    const result = "A apresentação tem três páginas.";
-    f = await setup({
-      askUser: true,
-      judge: (kind, _id, state) =>
-        kind === "follow_through" ? (state.reply === promise ? "continue" : "done") : undefined,
-      reply: (_req, n) => ({ chunks: [n < 3 ? promise : result] }),
-    });
-    const other = await addMember(f.db, f.org.id, "member", "Reader");
-    const sibling = {
-      orgId: f.org.id,
-      agentId: f.agent.id,
-      channelId: f.general.id,
-      ownThread: true,
-      status: "live" as const,
-      how: "agent" as const,
-      lastUpdateAt: new Date(),
-    };
-    await f.db.insert(schema.agentWorks).values([
-      { ...sibling, anchorMessageId: Bun.randomUUIDv7(), requestedByUserId: f.owner.id, title: "agenda" },
-      { ...sibling, anchorMessageId: Bun.randomUUIDv7(), requestedByUserId: other.id, title: "apresentação" },
-    ]);
-    await say("@dev quantas páginas ficaram na apresentação?");
-    await drainOutbox(f.db, f.handlers);
-    expect(f.provider.calls).toHaveLength(3);
-    expect(JSON.stringify(f.provider.calls[2]?.request.messages)).toContain("Only your progress message reached");
-    expect(await questions()).toHaveLength(0);
-    expect(await agentPosts()).toEqual([promise, result]);
-    expect((await runs()).map((r) => r.status)).toEqual(["done"]);
   });
 });

@@ -332,9 +332,7 @@ export function brainPickOptions(
           rows(
             { kind, choice, machineId: a.machineId, accountId: a.id, account: a.label },
             names ? `${name} · ${a.label} · ${a.computer}` : `${name} · ${a.label}`,
-            a.modelOptions
-              ? brainModelChoices(undefined, a.modelOptions, a.provider)
-              : modelsOn(a.machineId, a.provider),
+            modelsOn(a.machineId, a.provider),
           ),
         ),
     ];
@@ -416,8 +414,6 @@ export function pickGroups<O extends Pick<BrainPickOption, "group"> & { groupKey
 
 /** A row of the agent's model page. */
 export interface ModelRow {
-  /** A saved id that no longer appears in this account’s list. */
-  unlisted?: boolean;
   value: string;
   label: string;
   /** What it does or is sold as. */
@@ -443,8 +439,8 @@ export function modelRows(
 ): ModelRow[] {
   const option = view.options.find((o) => o.kind === view.brain);
   const chosen = brainModelChoice(view.brain, plan, view.effectiveModel ?? option?.defaultModel ?? "");
-  const account = view.accounts?.find((a) => a.id === view.account);
-  const models = brainModelChoices(plan, account?.modelOptions ?? option?.models ?? [], account?.provider);
+  const provider = view.accounts?.find((a) => a.id === view.account)?.provider;
+  const models = brainModelChoices(plan, option?.models ?? [], provider);
   const cursorSays = view.brain === "cursor" && models.some((m) => m.inPlan);
   const rows: Omit<ModelRow, "checked">[] = [
     { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint") },

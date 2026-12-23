@@ -166,7 +166,6 @@ describe("a personal workspace's sidebar", () => {
       "Wiki",
       "Painéis",
       "Gerenciador de tarefas",
-      "Extensões",
     ]);
     expect(within(menu).getByRole("button", { name: /Ir para/ })).toBeTruthy();
     // One line a tool, its name alone: every row of More one height, none wrapping a line under its name.

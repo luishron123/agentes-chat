@@ -218,7 +218,7 @@ export function parseOpenRouterModels(body: unknown): Record<string, ModelInfo> 
         ...(typeof maxOut === "number" && Number.isInteger(maxOut) && maxOut > 0 ? { maxOutputTokens: maxOut } : {}),
         serverSideFallback: false,
         ...(efforts.length > 0 ? { reasoning: true } : {}),
-        ...(Array.isArray(listed) || listed === null ? { efforts } : {}),
+        ...(Array.isArray(listed) ? { efforts } : {}),
         ...(reasoning && !mandatory ? { leastThinking: "off" as const } : {}),
         ...(mandatory && least === "minimal" ? { leastThinking: "minimal" as const } : {}),
         ...(structured ? {} : { structuredOutput: false as const }),
@@ -238,7 +238,7 @@ export function parseOpenRouterModels(body: unknown): Record<string, ModelInfo> 
 
 // ── The list in memory ──────────────────────────────────────────────────────
 
-const LIST_TTL_MS = 15 * 60_000;
+const LIST_TTL_MS = 60 * 60_000;
 const RETRY_MS = 60_000;
 const READ_TIMEOUT_MS = 10_000;
 
@@ -288,7 +288,7 @@ function refresh(): Promise<void> {
 
 /**
  * The list, read when due: waited for only while there is none, or when `model` isn't in it and it is over a minute
- * old (a model just added). Otherwise a stale list answers while one read refreshes it. A failed read
+ * old (a model just added). Otherwise a list over an hour old answers while one read refreshes it. A failed read
  * isn't tried again for a minute. Does nothing until reading is turned on.
  */
 export async function ensureOpenRouterModels(model?: string): Promise<void> {
@@ -372,7 +372,7 @@ export function reasoningFor(
   effort: ModelRequest["effort"],
   info: ModelInfo | undefined,
 ): { effort: Effort } | { enabled: false } | undefined {
-  if (!effort || !info || effort === "persistent" || effort === "ultra") return undefined;
+  if (!effort || !info) return undefined;
   const off = info.leastThinking === "off";
   if (!info.reasoning) return effort === "none" && off ? { enabled: false } : undefined;
   const takes = (info.efforts ?? EFFORTS).filter((e): e is Effort => isEffort(e) && (e !== "none" || off));
@@ -442,7 +442,7 @@ function toMessages(request: ModelRequest, claude: boolean, scope: string, repla
 }
 
 /** Our effort scale, weakest first: an endpoint's refusal is matched against it. */
-const EFFORT_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const EFFORT_ORDER = ["none", "low", "medium", "high", "xhigh", "max"] as const;
 
 /** The value nearest `wanted` among `supported`, the stronger one on a tie: never less thinking than was asked. */
 function nearestEffort(wanted: string, supported: readonly string[]): string | undefined {

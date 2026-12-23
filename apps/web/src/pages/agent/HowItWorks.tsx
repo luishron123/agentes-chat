@@ -234,7 +234,6 @@ function BrainChoiceRows() {
           />
         </SettingRow>
       )}
-      {pick.confirmation}
       <SettingRow
         id="agent-account"
         title={t("agentPage.work.brain.account")}

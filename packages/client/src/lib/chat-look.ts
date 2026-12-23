@@ -1,4 +1,3 @@
-import type { ExtensionPrefs } from "@agenteschat/extensions";
 import type { Message, ThreadInfo } from "../api/types";
 import { landedAfter } from "./timeline";
 import type { Wallpaper } from "./wallpaper";
@@ -38,8 +37,6 @@ export type ChatAgentList = (typeof CHAT_AGENT_LISTS)[number];
 
 /** Only what the person chose: a key not here follows the defaults below, so they can change for everyone else. */
 export interface ChatPrefs {
-  /** Read-only here. Changes go through the versioned extensions endpoint. */
-  extensions?: ExtensionPrefs;
   channelStyle?: ChatStyle;
   dmStyle?: ChatStyle;
   channelTone?: ChatTone;

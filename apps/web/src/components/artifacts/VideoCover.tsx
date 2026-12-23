@@ -1,6 +1,6 @@
 import { stillAt, videoClock } from "@agenteschat/client/lib/files";
-import { Icon, queueVideoProbe, useNearScreen } from "@agenteschat/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Icon, useNearScreen } from "@agenteschat/ui";
+import { type ReactNode, useRef, useState } from "react";
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`: the frame at the video's moment is there to draw. */
 const HAVE_CURRENT_DATA = 2;
@@ -15,13 +15,6 @@ export function VideoCover({ src, fallback, album = false }: { src: string; fall
   const [drawn, setDrawn] = useState(false);
   const [failed, setFailed] = useState(false);
   const [length, setLength] = useState(0);
-  const video = useRef<HTMLVideoElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const ready = preview === src;
-  useEffect(() => {
-    const el = video.current;
-    if (el) return queueVideoProbe(el, () => setPreview(src));
-  }, [src]);
   if (failed) return fallback;
   // Shown once the frame it went to is there, never one on the way (the first is often black).
   const settle = (v: HTMLVideoElement) => {
@@ -31,12 +24,11 @@ export function VideoCover({ src, fallback, album = false }: { src: string; fall
     <>
       {!album && fallback}
       <video
-        ref={video}
         className="drive-pv__video"
         data-drawn={drawn || undefined}
         // `#t`: Safari draws no frame before it plays otherwise (as the chat's tile).
-        src={ready ? `${src}#t=0.001` : undefined}
-        preload={ready ? "metadata" : "none"}
+        src={`${src}#t=0.001`}
+        preload="metadata"
         muted
         playsInline
         disablePictureInPicture
@@ -48,14 +40,7 @@ export function VideoCover({ src, fallback, album = false }: { src: string; fall
           if (!Number.isFinite(v.duration)) return;
           setLength(v.duration);
           const at = stillAt(v.duration);
-          if (at > v.currentTime) {
-            try {
-              v.currentTime = at;
-            } catch {
-              // A non-seekable clip can still supply a first frame.
-              settle(v);
-            }
-          }
+          if (at > v.currentTime) v.currentTime = at;
         }}
         onLoadedData={(e) => settle(e.currentTarget)}
         onSeeked={(e) => settle(e.currentTarget)}
@@ -82,7 +67,7 @@ function VideoBadge({ length }: { length: number }) {
 
 export function AlbumVideo({ src }: { src: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const seen = useNearScreen(ref, false, "60px 0px");
+  const seen = useNearScreen(ref);
   const fallback = <VideoBadge length={0} />;
   return (
     <div className="artifact-tile__video" ref={ref} aria-hidden="true">

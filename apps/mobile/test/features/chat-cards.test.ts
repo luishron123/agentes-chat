@@ -173,22 +173,6 @@ describe("agents it asked first: the one talk line, before the reply", () => {
 });
 
 describe("a question between two agents", () => {
-  test("a nested delivery uses its own hand-off before a direct consultation, only in the readable chat", () => {
-    expect(source("screen/useChatRows.ts")).toContain("byReport.get(row.message.id)");
-    expect(source("screen/ChatMessage.tsx")).toContain("reportSource={item.reportSource}");
-    const row = source("MessageRow.tsx");
-    expect(
-      ascending(
-        at(row, [
-          "const helping = useRowConsultsPart(",
-          "if (!isAgent || readOnly || mediaAfter) return undefined;",
-          "return reportSource ??",
-          "list.byConsultedRun.get(m.agentRunId)",
-        ]),
-      ),
-    ).toBe(true);
-  });
-
   test("is one card on its asking run's reply, and opens its own exchange", () => {
     // Grouped once for the conversation (`RowConsults`), each reply's row reading its run's.
     expect(source("row-data.tsx")).toContain("byRun: groupsByRun(list ?? [])");

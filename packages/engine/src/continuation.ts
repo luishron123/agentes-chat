@@ -66,8 +66,6 @@ export interface ContinuationState {
   secretNudged?: boolean;
   /** It was told once to write a reply that named its tools again (`toolNamesNudge`): the next one is posted. */
   toolsNudged?: boolean;
-  /** A claim about a missing approval card gets at most one rewrite. */
-  cardNudged?: boolean;
   /** Its turn-end check failed once and it was told to check itself (`uncheckedNudge`): later failures end as done. */
   uncheckedNudged?: boolean;
   /**
@@ -875,10 +873,6 @@ export interface TurnEnd {
   decided: string | null;
   /** Addressed directly, it wrote nothing (or only the silence word). */
   unanswered: boolean;
-  /** The only public answer so far is a promise. Its continuation produced nothing else to deliver. */
-  promiseOwed?: boolean;
-  /** The computer's own command failed. Only mention a workspace command tool this turn is allowed. */
-  failedCommand?: { canRunCode: boolean };
   /**
    * Its answer names agents or people outside the conversation (`unreachedNote`, "" none): the mention reached nobody.
    * Judged: a hand-off or a message by that mention goes on with this note, a mention that only names them ends as
@@ -899,8 +893,6 @@ export interface TurnEnd {
   localPaths?: string[];
   /** The run's own tools its reply names to a person (`toolsNamed`): it writes it again in plain words, once. */
   namedTools?: string[];
-  /** Fresh, server-verified mismatch with a card the draft directs a person to. */
-  missingCard?: string;
   /**
    * Requests for a person it made in this run and stopped waiting on, still open (`openRequestNudge`, "" none): it
    * says once whether it still needs them before ending.
@@ -908,8 +900,6 @@ export interface TurnEnd {
   openRequest?: string;
   /** A widget's run whose data `update_widget` hasn't taken (ADR 0135 §5): it is told once (`WIDGET_NUDGE`). */
   widgetOwed?: boolean;
-  /** A still-open, non-widget routine required to deliver a report every time, including on no change. */
-  reportOwed?: boolean;
   /** Something durable other than its own returns brings it back (`wakesLater`), read only when the judgment would run. */
   wakesLater(): Promise<boolean>;
   /** The returns this run set that are still to come (`runReturns`), read beside `wakesLater`. */
@@ -961,7 +951,6 @@ const UNPOSTED = new Set([
   "stuck",
   "step_limit",
   "widget",
-  "report_owed",
   "quiet",
   "decision",
   "answer",
@@ -977,7 +966,6 @@ const UNPOSTED = new Set([
 /** A person's conversation only: another agent may use a tool's name, or read its computer's shared folder. */
 function wordingHold(t: TurnEnd): TurnEndDecision | null {
   if (t.kind !== "conversation") return null;
-  if (t.missingCard && !t.state.cardNudged) return { outcome: "continue", rule: "missing_card", nudge: t.missingCard };
   if (t.localPaths?.length && !t.state.pathsNudged)
     return { outcome: "continue", rule: "local_paths", nudge: localPathsNudge(t.localPaths) };
   if (t.namedTools?.length && !t.state.toolsNudged)
@@ -991,51 +979,12 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
   const canNudge = t.state.count < max;
   // It worked since its last nudge: a call that repeats one that already worked doesn't count (`repeatedCalls`).
   const progressed = t.state.count === 0 || t.executed > (t.state.executedAtNudge ?? 0);
-  if (t.promiseOwed && t.kind === "conversation" && !t.quiet && !t.decided) {
-    // A suppressed restatement is no more a delivery than an empty turn. A real hand-off, return or
-    // active work is different: let it come back once, even when there is no new text to judge.
-    const [wakes, returns, here] = await Promise.all([
-      t.wakesLater().catch(() => false),
-      t.returns?.().catch(() => []),
-      t.comesBack?.().catch(() => false),
-    ]);
-    if (wakes || returns?.length) return { outcome: "waiting", rule: "wakes_later" };
-    if (here) return { outcome: "waiting", rule: "comes_back" };
-    if (t.bound || !canNudge) return { outcome: "done", rule: t.bound ?? "delivery_missing" };
-    return {
-      outcome: "continue",
-      rule: "answer",
-      nudge:
-        "Only your progress message reached the person. Finish the promised answer here from results already verified. Do not repeat actions, run more commands, invent a result or ask for a nonexistent approval. If you could not finish, explain what remains and the actual blocker. Do not just repeat the promise.",
-    };
-  }
   if (t.bound) return { outcome: "done", rule: t.bound };
   // Quiet or not, a widget's run speaks only through update_widget: without it, nobody gets anything.
   if (t.widgetOwed && canNudge) return { outcome: "continue", rule: "widget", nudge: WIDGET_NUDGE };
-  if (t.kind === "routine" && t.quiet && t.reportOwed && canNudge)
-    return {
-      outcome: "continue",
-      rule: "report_owed",
-      nudge:
-        "This run requires a report every time. None has reached the conversation. Only write the report now: use hand_off once with message alone, or leave the report as your final text. Do not redo any work or start anything else. Use only results verified in this run. If nothing changed, say so briefly; if a result is missing, say what could not be confirmed. Never include private notes, secrets or raw tool output. Do not end in silence.",
-    };
   if (t.quiet) return { outcome: "done", rule: "quiet" };
   if (t.decided && canNudge) return { outcome: "continue", rule: "decision", nudge: decisionNudge(t.decided) };
-  if (t.unanswered && canNudge) {
-    if (!t.failedCommand) return { outcome: "continue", rule: "answer", nudge: ANSWER_NUDGE };
-    // Use the existing two answer chances. Never replay a side effect, surface raw errors, or invent a pending card.
-    const next =
-      t.state.count > 0
-        ? "Do not call any more tools."
-        : t.failedCommand.canRunCode
-          ? "For a missing, permitted read only, use the workspace run_code tool via MCP if needed. Respect all restrictions and approvals."
-          : "Use the results you already have.";
-    return {
-      outcome: "continue",
-      rule: "answer",
-      nudge: `The native command failed. Do not repeat it or bypass a refusal. Check existing results first and never repeat completed or uncertain actions. ${next} Answer the person now with the verified result and any limitation. Do not promise work later or ask for a nonexistent approval.`,
-    };
-  }
+  if (t.unanswered && canNudge) return { outcome: "continue", rule: "answer", nudge: ANSWER_NUDGE };
   if (t.openRequest && !t.state.requestNudged)
     return { outcome: "continue", rule: "open_request", nudge: t.openRequest };
   if (!t.judged || !t.verdict) return { outcome: "done", rule: t.verdict ? "nothing_to_judge" : "no_judge" };
@@ -1187,7 +1136,6 @@ export function advance(state: ContinuationState, d: TurnEndDecision, executed: 
   if (d.rule === "secret") return { ...rest, secretNudged: true };
   if (d.rule === "open_request") return { ...rest, requestNudged: true };
   // A reply held for its wording answers no ask: one it was told to ask still becomes the question card.
-  if (d.rule === "missing_card") return { ...state, cardNudged: true };
   if (d.rule === "local_paths") return { ...state, pathsNudged: true };
   if (d.rule === "tool_names") return { ...state, toolsNudged: true };
   return {

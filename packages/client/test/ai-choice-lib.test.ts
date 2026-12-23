@@ -5,7 +5,6 @@ import type { AccountAudience, AiHub, AiHubAccount, AiHubKey, BrainOption, Model
 import { nextAccounts } from "../src/lib/ai-accounts";
 import {
   type AiChoiceContext,
-  accountChange,
   aiChoiceBrainInput,
   aiChoiceEfforts,
   aiChoiceModels,
@@ -195,15 +194,6 @@ describe("what a row chooses and saves", () => {
     const models: Model[] = [
       { id: "claude-a", label: "Claude A", provider: "anthropic", inputUsdPerMTok: 1, outputUsdPerMTok: 1 },
       { id: "gpt-b", label: "GPT B", provider: "openai", inputUsdPerMTok: 1, outputUsdPerMTok: 1 },
-      {
-        id: "claude-private",
-        label: "Other key",
-        provider: "anthropic",
-        inputUsdPerMTok: 1,
-        outputUsdPerMTok: 1,
-        estimated: true,
-        listedBy: ["k2"],
-      },
     ];
     const rows = aiChoiceModels(t, k, { current: { brain: "model", model: "claude-a" }, options: [], models });
     expect(rows.map((r) => [r.value, r.checked])).toEqual([
@@ -226,80 +216,7 @@ describe("what a row chooses and saves", () => {
       ),
     ).toEqual(["low", "high", "max"]);
     expect(aiChoiceEfforts(k, custom, [], [{ id: custom, efforts: [] }])).toEqual([]);
-    expect(
-      aiChoiceEfforts(
-        k,
-        "claude-a",
-        [],
-        [
-          {
-            id: "claude-a",
-            efforts: ["high"],
-            effortsByKey: { k1: ["medium", "max"], k2: ["low"] },
-          },
-        ],
-      ),
-    ).toEqual(["medium", "max"]);
-    expect(aiChoiceEfforts(k, "claude-a", [], [{ id: "claude-a", effortsByKey: { k1: [] } }])).toEqual([]);
-    const router = { ...k, apiKey: { ...key("k1"), provider: "openrouter" } };
-    expect(
-      aiChoiceModels(t, router, {
-        current: null,
-        options: [],
-        models: [
-          {
-            id: "vendor/future",
-            label: "New",
-            provider: "openrouter",
-            inputUsdPerMTok: 1,
-            outputUsdPerMTok: 2,
-            pick: false,
-          },
-        ],
-      }).map((m) => m.value),
-    ).toEqual(["auto", "vendor/future"]);
-    const google = { ...k, apiKey: { ...key("k1"), provider: "gemini" } };
-    const heliums = ["gemini-helium", "gemini-4-helium"].map((id) => ({
-      id,
-      label: id,
-      provider: "gemini",
-      inputUsdPerMTok: 1,
-      outputUsdPerMTok: 1,
-    }));
-    expect(aiChoiceModels(t, google, { current: null, options: [], models: heliums }).map((m) => m.value)).toEqual([
-      "auto",
-      "gemini-helium",
-    ]);
-    expect(
-      aiChoiceModels(t, google, {
-        current: { brain: "model", model: "gemini-4-helium" },
-        options: [],
-        models: heliums,
-      }).find((m) => m.checked)?.value,
-    ).toBe("gemini-4-helium");
     expect(aiChoiceEfforts(k, custom, [], [{ id: custom }])).toEqual(["low", "medium", "high"]);
-  });
-
-  test("the dialog joins the selected login's own models to the hub and does not carry over an unavailable model", () => {
-    const current = { brain: "grok" as const, account: "one", model: "grok-4.6", effort: "high" as const };
-    const byLogin = [
-      { id: "one", modelOptions: [{ value: "grok-4.6", label: "A" }] },
-      { id: "two", modelOptions: [{ value: "grok-4.7", label: "B" }] },
-    ];
-    const rows = aiChoiceRows(
-      hub(byLogin.map(({ id }) => account(id, { kind: "grok" }))),
-      ctx({ current, modelAccounts: byLogin }),
-    );
-    const a = rows.find((r) => r.key === "one");
-    const b = rows.find((r) => r.key === "two");
-    if (!a || !b) throw Error("missing rows");
-    const choices = (row: typeof a) => aiChoiceModels(t, row, { current, options: [], models: [] }).map((m) => m.value);
-    expect(choices(a)).toEqual(["auto", "grok-4.6"]);
-    expect(choices(b)).toEqual(["auto", "grok-4.7"]);
-    expect(aiChoiceOf(a, current)).toMatchObject({ model: current.model, effort: "high" });
-    expect(aiChoiceOf(b, current)).toMatchObject({ model: "auto", effort: "auto" });
-    expect(accountChange(b, current, []).confirm).toBe("auto");
-    expect(aiChoiceOf(b, { ...current, model: "grok-4.7" })).toMatchObject({ model: "grok-4.7", effort: "high" });
   });
 
   test("the current choice as each target's own view says it", () => {
@@ -424,33 +341,5 @@ describe("nextAccounts follows the one order and the server's word", () => {
       { ownerId: "u_ana", account: "own", kind: "claude_code" },
     );
     expect(next?.map((a) => a.id)).toEqual(["a2", "w0", "w1"]);
-  });
-});
-
-test("each API key keeps the explicit model and effort separate from the plan defaults", () => {
-  for (const apiModel of ["claude-sonnet-5-5", "gpt-6.3-astra", "gemini-4-carbon", "auto"]) {
-    const brain = { brain: "model", model: null, effort: "high", account: null, computer: null, apiModel } as const;
-    expect(currentOf({ kind: "agent", agentId: "a" }, { brain })).toMatchObject({ model: apiModel, effort: "high" });
-    // The directory can lag a choice just saved in another picker.
-    expect(currentOf({ kind: "agent", agentId: "a" }, { brain, apiModel: "previous" })).toMatchObject({
-      model: apiModel,
-      effort: "high",
-    });
-    expect(currentOf({ kind: "agent", agentId: "a" }, { brain: { ...brain, brain: "codex" } })?.model).toBeNull();
-  }
-});
-
-test("two API keys keep a compatible model and effort, an unlisted model needs a decision", () => {
-  const current = { brain: "model" as const, usesKey: "a", model: "claude-sonnet-5-5", effort: "high" as const };
-  const b = aiChoiceRows(hub([], [key("a"), key("b")]), ctx({ current })).find((r) => r.apiKey?.id === "b");
-  if (!b) throw Error("missing key");
-  const row = { value: current.model, label: "Sonnet", checked: true };
-  expect(accountChange(b, current, [row])).toEqual({
-    choice: { brain: "model", key: "b", model: current.model, effort: "high" },
-  });
-  expect(accountChange(b, { ...current, effort: "persistent" }, [row]).choice.effort).toBeNull();
-  expect(accountChange(b, current, [{ ...row, unlisted: true }])).toEqual({
-    choice: { brain: "model", key: "b", model: "auto", effort: "auto" },
-    confirm: "auto",
   });
 });

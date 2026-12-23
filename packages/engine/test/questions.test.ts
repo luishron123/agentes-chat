@@ -201,34 +201,6 @@ describe("ask_user", () => {
     expect(toTheo.meta.answersQuestionId).toBeUndefined();
     const toDev = await quote("@dev vai de staging, como o Theo disse");
     expect(toDev.meta.answersQuestionId).toBe((await questions())[0]?.id);
-    await drainOutbox(f.db, f.handlers);
-    // The mention resumes the question. Its delayed mention event must not start another job for Dev.
-    expect((await runs()).filter((r) => r.agentId === f.agent.id)).toHaveLength(1);
-  });
-
-  test("a typed answer resumes its asker once without swallowing another agent's mention", async () => {
-    f = await setup({
-      askUser: true,
-      reply: (req) => (lastText(req).includes("@theo confere") ? { chunks: ["Conferido."] } : reply(req)),
-    });
-    const peer = await createAgent(
-      f.db,
-      f.owner.id,
-      f.org.id,
-      { name: "Theo", handle: "theo" },
-      { model: "claude-sonnet-5-5" },
-    );
-    await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: f.general.id, agentId: peer.id });
-    const request = await post("@dev deploy it");
-    await drainOutbox(f.db, f.handlers);
-    const answer = await post("@dev staging. @theo confere o histórico.");
-    expect(answer.meta.answersQuestionId).toBe((await questions())[0]?.id);
-    await drainOutbox(f.db, f.handlers);
-    const all = await runs();
-    expect(all.filter((r) => r.agentId === f.agent.id)).toMatchObject([
-      { triggerMessageId: request.id, status: "done" },
-    ]);
-    expect(all.filter((r) => r.agentId === peer.id)).toMatchObject([{ triggerMessageId: answer.id, status: "done" }]);
   });
 
   test("in a DM the question and the answer stay in the main timeline", async () => {

@@ -27,19 +27,16 @@ import {
   isKnownProvider,
   isOpenRouterModel,
   LISTED_PROVIDERS,
-  type ListedModel,
   type ListedProvider,
   listEndpointModels,
   listedModels,
   listProviderModels,
-  MODEL_CATALOG,
   type ModelInfo,
   modelInfo,
   modelProvider,
   PROVIDERS,
   type ProviderId,
   parseCustomModel,
-  REASONING_EFFORTS,
   setEstimatedModels,
 } from "@agenteschat/providers";
 import { recordAudit } from "./audit";
@@ -189,40 +186,11 @@ export async function pickerModels(db: Executor, orgIds: readonly string[] = [])
     const seen = estimated.get(id);
     estimated.set(id, seen ? { ...info, listedBy: [...(seen.listedBy ?? []), ...(info.listedBy ?? [])] } : info);
   }
-  // Never merge capabilities between accounts, even when they share a model id.
-  const levels = new Map<string, NonNullable<ModelInfo["effortsByKey"]>>();
-  for (const orgId of orgIds) {
-    for (const key of await listedRows(db, orgId)) {
-      for (const model of key.options.listed?.models ?? []) {
-        if (!model.efforts) continue;
-        const perKey = levels.get(model.id) ?? {};
-        perKey[key.id] = REASONING_EFFORTS.filter((e) =>
-          e === "persistent"
-            ? key.provider === "openai" && model.id === "gpt-6.3-astra" && !!model.efforts?.length
-            : e !== "ultra" && model.efforts?.includes(e),
-        );
-        levels.set(model.id, perKey);
-      }
-    }
-  }
-  return [...listedModels(), ...orgIds.flatMap((orgId) => customModelsOf(orgId)), ...estimated].map(([id, info]) => {
-    const effortsByKey = levels.get(id);
-    if (!effortsByKey) return [id, info];
-    return [
-      id,
-      {
-        ...info,
-        // No key selected yet: use the catalog, never the first account's overrides.
-        efforts: MODEL_CATALOG[id]?.efforts,
-        effortsByKey,
-      },
-    ];
-  });
+  return [...listedModels(), ...orgIds.flatMap((orgId) => customModelsOf(orgId)), ...estimated];
 }
 
 /** How often a key's model list is asked for again, at most. */
-export const MODEL_LIST_EVERY_MS = 15 * 60_000;
-const ENDPOINT_LIST_EVERY_MS = 3600_000;
+export const MODEL_LIST_EVERY_MS = 3600_000;
 
 /** How keys' model lists are read (`enableModelListing`): off until the server turns it on, so tests make no call. */
 let listing: {
@@ -230,7 +198,6 @@ let listing: {
   fetch: typeof fetch;
   /** Workspace URLs must use the same guarded fetch as the model calls, never a provider's plain fetch. */
   endpointFetch?: typeof fetch;
-  supplement?: (provider: ListedProvider, models: ListedModel[]) => Promise<void>;
 } | null = null;
 const listingNow = new Map<string, Promise<void>>();
 
@@ -242,7 +209,6 @@ export function enableModelListing(deps: typeof listing) {
 type ListedRow = {
   id: string;
   provider: ListedProvider;
-  secretCiphertext: string;
   workspaceId: string | null;
   options: CredentialRow["options"];
 };
@@ -254,7 +220,6 @@ const listedRows = (db: Executor, orgId: string) =>
       .select({
         id: providerCredentials.id,
         provider: providerCredentials.provider,
-        secretCiphertext: providerCredentials.secretCiphertext,
         workspaceId: providerCredentials.workspaceId,
         options: providerCredentials.options,
       })
@@ -283,68 +248,33 @@ export async function loadListedModels(db: Executor, orgId: string) {
 }
 
 /**
- * Asks each key for its models when due, then loads them
+ * Asks each of the organization's keys for its models when its list is over an hour old (`force`: now), then loads them
  * (`loadListedModels`). Waited for only while a key has never been listed (a key just saved); otherwise the last list
- * answers while the new one is read. A failed ask keeps the last list and its normal refresh interval.
+ * answers while the new one is read. A failed ask keeps the last list and waits the hour like a good one.
  */
-export async function refreshListedModels(db: Executor, orgId: string, force = false, keyId?: string) {
+export async function refreshListedModels(db: Executor, orgId: string, force = false) {
   const deps = listing;
   const rows = deps && !inTransaction() ? await listedRows(db, orgId) : [];
   await Promise.all([
-    refreshEndpointModels(db, orgId, { force, keyId }),
-    deps && refreshDue(rows, (r) => listKey(db, deps, orgId, r), force, keyId),
+    refreshEndpointModels(db, orgId, { force }),
+    deps && refreshDue(rows, (r) => listKey(db, deps, orgId, r), force),
   ]);
   await loadListedModels(db, orgId);
-}
-
-/** Keep official model lists current even with every picker closed. Only read metadata.
- * Never call inference or visit custom URLs here. Limit work on shared servers. */
-export async function refreshProviderCatalog(db: Executor, stopped = () => false) {
-  const deps = listing;
-  if (!deps || inTransaction() || stopped()) return;
-  if (await openRouterInUse(db)) await ensureOpenRouterModels();
-  const at = sql<string>`coalesce(${providerCredentials.options}->'listed'->>'at', '')`;
-  const now = Date.now();
-  const keys = await db
-    .select({ orgId: providerCredentials.orgId, id: providerCredentials.id })
-    .from(providerCredentials)
-    .where(
-      and(
-        isNull(providerCredentials.revokedAt),
-        inArray(providerCredentials.provider, [...LISTED_PROVIDERS]),
-        sql`(${at} <= ${new Date(now - MODEL_LIST_EVERY_MS).toISOString()} or ${at} > ${new Date(now).toISOString()})`,
-      ),
-    )
-    .orderBy(at, asc(providerCredentials.id))
-    .limit(48);
-  for (const { orgId, id } of keys) {
-    if (stopped()) return;
-    const row = (await listedRows(db, orgId)).find((r) => r.id === id);
-    if (!row) continue;
-    await refreshDue([row], (r) => listKey(db, deps, orgId, r), false, undefined, MODEL_LIST_EVERY_MS, true);
-  }
 }
 
 async function refreshDue<T extends Pick<ListedRow, "id" | "options">>(
   rows: T[],
   read: (row: T) => Promise<void>,
   force = false,
-  keyId?: string,
-  interval = MODEL_LIST_EVERY_MS,
-  wait = false,
 ) {
   const due = rows.filter((r) => {
-    // A picker refresh belongs to its selected key, including compatible endpoints.
-    if (keyId && keyId !== r.id) return false;
     const at = r.options.listed?.at;
-    if (!at || !Number.isFinite(Date.parse(at))) return true;
-    const age = Date.now() - Date.parse(at);
-    return age < 0 || age >= (keyId ? 30_000 : force ? 0 : interval);
+    return force || !at || Date.now() - Date.parse(at) >= MODEL_LIST_EVERY_MS;
   });
   const asked = Promise.all(
     due.map((r) => getOrMake(listingNow, r.id, () => read(r).finally(() => listingNow.delete(r.id)))),
   );
-  if (wait || force || due.some((r) => !r.options.listed)) await asked;
+  if (force || due.some((r) => !r.options.listed)) await asked;
   else void asked.catch(() => {});
 }
 
@@ -352,7 +282,7 @@ async function refreshDue<T extends Pick<ListedRow, "id" | "options">>(
 async function refreshEndpointModels(
   db: Executor,
   orgId: string,
-  { model, force, keyId }: { model?: string; force?: boolean; keyId?: string },
+  { model, force }: { model?: string; force?: boolean },
 ) {
   const deps = listing;
   const http = deps?.endpointFetch;
@@ -363,13 +293,7 @@ async function refreshEndpointModels(
         !model ||
         (wanted && r.id === wanted.credentialId && r.options.endpoint?.models.some((m) => m.id === wanted.model)),
     );
-    await refreshDue(
-      rows,
-      (r) => listEndpointKey(db, orgId, r.id, deps.keyWrappers(), http),
-      force,
-      keyId,
-      ENDPOINT_LIST_EVERY_MS,
-    );
+    await refreshDue(rows, (r) => listEndpointKey(db, orgId, r.id, deps.keyWrappers(), http), force);
   }
   await loadEndpointModels(db, orgId);
 }
@@ -418,13 +342,11 @@ async function listEndpointKey(db: Executor, orgId: string, id: string, wrappers
 }
 
 async function listKey(db: Executor, deps: NonNullable<typeof listing>, orgId: string, r: ListedRow) {
-  const previous = r.options.listed;
-  let models = previous?.models ?? [];
-  let stale = true;
+  let models = r.options.listed?.models ?? [];
   try {
     const key = await decryptCredential(db, deps.keyWrappers(), orgId, r.id);
-    if (key) {
-      const fresh = await listProviderModels(
+    if (key)
+      models = await listProviderModels(
         r.provider,
         {
           apiKey: key.apiKey,
@@ -434,37 +356,16 @@ async function listKey(db: Executor, deps: NonNullable<typeof listing>, orgId: s
         },
         deps.fetch,
       );
-      if (fresh.length) {
-        await deps.supplement?.(r.provider, fresh).catch(() => {});
-        for (const m of fresh) {
-          // Documentation can change shape or be temporarily unavailable. An explicit [] always wins.
-          const last = previous?.models.find((p) => p.id === m.id)?.efforts;
-          if (m.efforts === undefined && last) m.efforts = last;
-        }
-        models = fresh;
-        stale = false;
-      }
-    }
   } catch {
     // Kept: the last list (a model an agent runs stays callable through a provider's bad hour).
   }
-  const lastGood = previous?.stale ? previous.lastGood : previous?.at;
-  const listed = { at: new Date().toISOString(), models, ...(stale ? { stale, lastGood } : {}) };
+  const listed = { at: new Date().toISOString(), models };
   await db
     .update(providerCredentials)
     .set({ options: sql`${providerCredentials.options} || ${JSON.stringify({ listed })}::jsonb` })
-    .where(
-      and(
-        eq(providerCredentials.id, r.id),
-        eq(providerCredentials.orgId, orgId),
-        eq(providerCredentials.secretCiphertext, r.secretCiphertext),
-        sql`(${providerCredentials.options}->'listed'->>'at') is not distinct from ${previous?.at ?? null}`,
-        isNull(providerCredentials.revokedAt),
-      ),
-    )
+    .where(and(eq(providerCredentials.id, r.id), eq(providerCredentials.orgId, orgId)))
     .catch(() => {});
   caches.credentials.delete(`${orgId}:listed`);
-  caches.credentials.delete(`${orgId}:${r.id}`);
 }
 
 /**
@@ -950,7 +851,7 @@ export async function decryptCredential(
   provider: ProviderId;
   apiKey: string;
   workspaceId?: string;
-  options?: CredentialRow["options"];
+  options?: { organization?: string; project?: string; endpoint?: StoredEndpoint };
 } | null> {
   const row = await usableCredentialRow(db, orgId, credentialId);
   if (!row) return null;
@@ -1040,7 +941,7 @@ export async function rotateCredential(
               endpoint: { ...endpoint, models: endpoint.models.map(({ check: _check, ...m }) => m) },
             },
           }
-        : { options: { ...(values.options ?? current.options), listed: undefined } }),
+        : {}),
     })
     .where(
       and(

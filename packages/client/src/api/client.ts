@@ -1,5 +1,4 @@
 import type { TrackerSend } from "@agenteschat/analytics";
-import type { ExtensionEdit, ExtensionShelf, ModuleReport } from "@agenteschat/extensions";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
 import type { PackageCard, PackageChoices, PackageDetails } from "@agenteschat/tokens/agent-package";
@@ -804,10 +803,7 @@ export interface ApiClient {
     setShowActivity(orgId: string, show: boolean): Promise<boolean>;
     /** How agents talk to me here (ADR 0147), for every agent. */
     setAgentStyle(orgId: string, style: AgentStyle): Promise<AgentStyle>;
-    extensions(orgId: string): Promise<ExtensionShelf>;
-    editExtensions(orgId: string, edit: ExtensionEdit): Promise<ExtensionShelf>;
-    extensionModules(orgId: string): Promise<ModuleReport>;
-    setChatPrefs(orgId: string, patch: Omit<ChatPrefs, "extensions">): Promise<ChatPrefs>;
+    setChatPrefs(orgId: string, patch: ChatPrefs): Promise<ChatPrefs>;
     /** A conversation's own background, for me (null: back to the channels' or DMs'); answers with all my choices. */
     setConversationWallpaper(orgId: string, channelId: string, wallpaper: Wallpaper | null): Promise<ChatPrefs>;
     /** A photo for a background, only mine (JSON only: base64), already shrunk; its address goes into a background. */
@@ -1158,7 +1154,6 @@ export interface ApiClient {
     ): Promise<AgentChannel[]>;
     /** "Quem pensa": the API, Claude Code or Codex on its computer (its owner or an admin). */
     brain(orgId: string, agentId: string, scope?: BrainScope): Promise<AgentBrain>;
-    refreshModels?(orgId: string, agentId: string): Promise<AgentBrain>;
     setBrain(orgId: string, agentId: string, input: AgentBrainInput): Promise<AgentBrain>;
     /** "Quem pensa" for an agent still being created: the workspace's computers and what each offers (admins). */
     brainMachines(orgId: string): Promise<BrainMachine[]>;

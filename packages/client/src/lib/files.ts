@@ -276,7 +276,7 @@ const STILL_SHARE = 0.2;
  * its first frame, which is often black (a fade in, a recording's first instant); 0 when its length isn't known.
  */
 export function stillAt(duration: number): number {
-  return Number.isFinite(duration) && duration > 0 ? Math.min(STILL_MAX_S, duration * STILL_SHARE) : 0;
+  return duration > 0 ? Math.min(STILL_MAX_S, duration * STILL_SHARE) : 0;
 }
 
 /** "0:07", "12:05", "1:02:09": a video's time. */

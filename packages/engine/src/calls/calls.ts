@@ -106,16 +106,6 @@ export function forgetVoiceConfig() {
   configCache = null;
 }
 
-/** A 204 from a speech queue need not mean the answer will be heard. Check each optional contract explicitly. */
-export async function callFeature(
-  deps: Pick<CallsDeps, "voice" | "now">,
-  orgId: string,
-  feature: "unsaidToChat" | "agentScreen",
-) {
-  const config = await voiceConfig(deps);
-  return config.calls === "on" && config[feature] === 1 && (config.orgs === "all" || config.orgs.includes(orgId));
-}
-
 /** Whether calls here can be recorded: the voice service films them and this server keeps recordings. */
 export async function recordingAvailable(deps: Pick<CallsDeps, "voice" | "now" | "recordings">) {
   return !!deps.recordings && (await voiceConfig(deps)).recording === "on";
@@ -383,23 +373,11 @@ export async function startOrJoinCall(
     const id = crypto.randomUUID();
     // The room first: a call row with no room would show people a call they can't join.
     await deps.voice.createCall({ callId: id, orgId, kind, title: await callRoomTitle(db, channel) });
-    const start = (tx: Executor) =>
-      tx
-        .insert(calls)
-        .values({ id, orgId, channelId, startedByUserId: userId, startedAt: now, lastActivityAt: now })
-        .onConflictDoNothing()
-        .returning();
-    const [fresh] = channel.conversationId
-      ? await db.transaction(async (tx) => {
-          const [room] = await tx
-            .select({ archived: channels.archivedAt })
-            .from(channels)
-            .where(eq(channels.id, channelId))
-            .for("share");
-          if (!room || room.archived) throw new NotFoundError("Conversation not found");
-          return start(tx);
-        })
-      : await start(db);
+    const [fresh] = await db
+      .insert(calls)
+      .values({ id, orgId, channelId, startedByUserId: userId, startedAt: now, lastActivityAt: now })
+      .onConflictDoNothing()
+      .returning();
     if (fresh) {
       call = fresh;
       started = true;
@@ -865,13 +843,7 @@ export async function removeAgent(deps: CallsDeps, userId: string, orgId: string
 }
 
 /** The agent in a live call, for someone who may talk to it there (as `removeAgent` checks). */
-export async function requireAgentInCall(
-  deps: CallsDeps,
-  userId: string,
-  orgId: string,
-  callId: string,
-  agentId: string,
-) {
+async function requireAgentInCall(deps: CallsDeps, userId: string, orgId: string, callId: string, agentId: string) {
   const { call } = await callFor(deps, userId, orgId, callId);
   if (call.state !== "live") throw new ConflictError("This call has ended", "call.ended");
   const { channel, membership } = await requireCaller(deps.db, userId, orgId, call.channelId);

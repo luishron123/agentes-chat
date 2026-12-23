@@ -1713,8 +1713,6 @@ async function insertArtifact(
      * workspace (amendment 2026-11-17). A copy of a Drive file takes the original's, so it reaches nobody more.
      */
     sharing?: FileSharing;
-    /** Locked from agents at creation, including for the first index or list refresh. */
-    excludeAgents?: boolean;
   },
 ) {
   const { db } = deps;
@@ -1739,7 +1737,6 @@ async function insertArtifact(
         share: sharing.mode,
         shareUserIds: sharing.userIds,
         shareRoleIds: sharing.roleIds,
-        ...(input.excludeAgents ? { agentBase: "none" as const } : {}),
         currentVersion: 1,
         createdByType: author.type,
         createdById: author.id,
@@ -2030,30 +2027,6 @@ function fileInput(input: { name: string; bytes: Uint8Array; contentType?: strin
   }
   const contentType = font ? fontMediaType(font) : fileContentType(name, input.contentType);
   return { name, stored: { body: input.bytes, contentType, fileName: name } satisfies Stored };
-}
-
-/** The maker's own text file. It never passes through the shared Drive, even during creation. */
-export async function createPersonalTextFile(
-  deps: ArtifactDeps,
-  userId: string,
-  orgId: string,
-  name: string,
-  text: string,
-  receipt: (tx: Executor, file: ArtifactRow) => Promise<void>,
-) {
-  const actor = { type: "person" as const, userId };
-  const file = fileInput({ name, bytes: new TextEncoder().encode(text), contentType: "text/plain" });
-  const place = await placeNew(deps.db, actor, orgId, { title: file.name });
-  return insertArtifact(deps, actor, orgId, {
-    ...place,
-    kind: "file",
-    untrusted: true,
-    excerpt: file.name,
-    stored: file.stored,
-    sharing: CONVERSATION_ALONE,
-    excludeAgents: true,
-    inTx: receipt,
-  });
 }
 
 /**

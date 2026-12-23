@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -30,7 +30,6 @@ mock.module("../src/components/live/spreadsheet", () => ({
   WorkbookView: () => <div data-testid="workbook" />,
 }));
 
-const { LIVE_TALK_DOCKED } = await import("@/components/live/FileConversation");
 const { agentClientId } = await import("@agenteschat/live");
 const { closeAllLiveRooms } = await import("@agenteschat/client");
 const { act, cleanup, fireEvent, waitFor, within } = await import("@testing-library/react");
@@ -90,15 +89,6 @@ async function open(working = true) {
 
 const stage = () => within(screen().getByRole("region", { name: "A chamada" }));
 
-async function openedSpreadsheet(selector: string) {
-  return waitFor(() => {
-    const panel = document.querySelector<HTMLElement>(selector);
-    if (!panel) throw new Error("waiting for the file panel");
-    expect(within(panel).getByTestId("editor").dataset.kind).toBe("spreadsheet");
-    return panel;
-  });
-}
-
 describe("live work on the call's stage", () => {
   test("the agent's file takes the stage, following her read-only, the people in a strip under it", async () => {
     await open();
@@ -115,7 +105,7 @@ describe("live work on the call's stage", () => {
   });
 
   test("Stop looks around alone, Follow goes back; Open the file opens it beside the conversation", async () => {
-    const { app, file } = await open();
+    await open();
     const work = await waitFor(() => stage().getByRole("region", { name: /Ada trabalhando em/ }));
     await waitFor(() => expect(within(work).getByTestId("editor").dataset.following).toBe(ADA_ID));
     await click(within(work).getByRole("button", { name: "Parar" }));
@@ -124,32 +114,7 @@ describe("live work on the call's stage", () => {
     await click(within(work).getByRole("button", { name: "Seguir Ada" }));
     expect(within(work).getByTestId("editor").dataset.following).toBe(ADA_ID);
     await click(within(work).getByRole("button", { name: "Abrir o arquivo" }));
-    await openedSpreadsheet(".shell__work > aside.lf-side");
-    expect(app.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
-    expect(app.router.state.location.search).toMatchObject({ file: file.id });
-    expect(document.querySelector(".lf-sheet")).toBeNull();
-    expect(document.querySelector(".channel__composer")).not.toBeNull();
-  });
-
-  test("Open the file on a narrow screen uses the sheet over that same conversation", async () => {
-    const real = window.matchMedia.bind(window);
-    const media = spyOn(window, "matchMedia").mockImplementation((query: string) =>
-      query === LIVE_TALK_DOCKED
-        ? ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList)
-        : real(query),
-    );
-    try {
-      const { app, file } = await open();
-      const work = await waitFor(() => stage().getByRole("region", { name: /Ada trabalhando em/ }));
-      await click(within(work).getByRole("button", { name: "Abrir o arquivo" }));
-      const sheet = await openedSpreadsheet("aside.lf-sheet");
-      expect(sheet.parentElement).toBe(document.body);
-      expect(app.router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
-      expect(app.router.state.location.search).toMatchObject({ file: file.id });
-      expect(document.querySelector(".lf-side")).toBeNull();
-    } finally {
-      media.mockRestore();
-    }
+    expect(document.querySelector(".lf-sheet")).not.toBeNull();
   });
 
   test("no work: the tiles' grid as before", async () => {

@@ -273,15 +273,13 @@ export function useChatRows({
   const earlier = useMemo(() => earlierNow, [earlierKey]);
   // Each message with the works whose cards it draws and the questions its pair card leaves out.
   const placedRows = useMemo<Row[]>(() => {
-    const { works, elsewhere, byReport } = relaysNow;
-    if (works.size === 0 && elsewhere.size === 0 && byReport.size === 0) return messageRows;
+    const { works, elsewhere } = relaysNow;
+    if (works.size === 0 && elsewhere.size === 0) return messageRows;
     const asked = groupsByRun(consultList);
     const lined = linedTasksOf(works);
     return messageRows.map((row) => {
       // A thread's root carries every work handed into the thread, whoever wrote it.
-      if (row.kind !== "message") return row;
-      const reportSource = byReport.get(row.message.id);
-      if (!row.message.agentRunId && !works.has(row.message.id) && !reportSource) return row;
+      if (row.kind !== "message" || (!row.message.agentRunId && !works.has(row.message.id))) return row;
       const { id, agentRunId, meta, handedWorks } = row.message;
       const mine = works.get(id);
       const own = [
@@ -290,13 +288,12 @@ export function useChatRows({
       ].filter((c) => elsewhere.has(c));
       // A task it handed whose work has its card here: that card is the task, no chip says it again.
       const taken = handedTasksOf(meta).flatMap((task) => (lined.has(task.issueId) ? [task.issueId] : []));
-      if (!mine && own.length === 0 && taken.length === 0 && !reportSource) return row;
+      if (!mine && own.length === 0 && taken.length === 0) return row;
       const before = mine?.[0] ? earlier.get(mine[0].id) : undefined;
       return {
         ...row,
         // The message's own list while it is the same: the row isn't drawn again.
         ...(mine ? { works: sameItems(handedWorks ?? [], mine) } : {}),
-        ...(reportSource ? { reportSource } : {}),
         ...(before ? { before } : {}),
         ...(own.length > 0 ? { elsewhere: own.join(" ") } : {}),
         ...(taken.length > 0 ? { linedTasks: taken.join(" ") } : {}),

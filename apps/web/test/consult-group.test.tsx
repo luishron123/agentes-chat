@@ -5,10 +5,10 @@ setupDom();
 
 import type { Message, RunConsultation, WorkView } from "@agenteschat/client";
 import { clockAt } from "@agenteschat/client/lib/format";
-import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import * as ConsultGroup from "@/components/ConsultGroup";
 import { askOf, type PendingAsk } from "@/components/RequestCard";
-import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, LODI_ID, ORG_ID, seedDm, seedState, withRightHand } from "./fake-api";
+import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, LODI_ID, ORG_ID, seedState, withRightHand } from "./fake-api";
 import { renderApp, screen, settle, talkState, talkWords as words } from "./render";
 
 afterEach(() => cleanup());
@@ -299,127 +299,6 @@ describe("the talk line before the reply that asked (ConsultPairRow)", () => {
     expect(panel()?.textContent).toContain("Subiu 6 pb.");
     expect(landed.at(-1)?.nextElementSibling?.textContent).toContain("E o câmbio?");
     expect(within(panel() as HTMLElement).queryByRole("button", { name: "Ver a conversa inteira" })).toBeNull();
-  });
-
-  test("a person's thread shows the two real hand-offs and opens the nested exchange", async () => {
-    const nested = consultation({
-      id: "q2",
-      agentId: ATLAS_ID,
-      runId: "atlas-run",
-      consultedAgentId: "agent-iris",
-      consultedRunId: "iris-run",
-      kind: "note",
-      question: "Qual é a data da feira?",
-    });
-    const state = withTalk(seedState(), nested);
-    const atlas = state.agents.find((agent) => agent.id === ATLAS_ID);
-    if (!atlas) throw new Error("no fixture agent");
-    state.agents.push({ ...atlas, id: "agent-iris", name: "Iris", handle: "iris" });
-    const root = state.messages.find((m) => m.id === "m-1");
-    if (!root) throw new Error("no thread root");
-    root.handedWorks = [
-      { ...handedWork("q1"), channelId: ENG_ID, homeThreadId: root.id },
-      {
-        ...handedWork("q2"),
-        id: "work-q2",
-        status: "done",
-        state: null,
-        resultMessageId: "nested-result",
-        agentId: "agent-iris",
-        channelId: ENG_ID,
-        homeThreadId: root.id,
-        runId: "iris-run",
-        askerRunId: "atlas-run",
-        handedBy: { agentId: ATLAS_ID, consultationId: "q2" },
-      },
-    ];
-    state.messages.push({
-      id: "nested-result",
-      channelId: ENG_ID,
-      threadId: root.id,
-      author: { type: "agent", id: "agent-iris" },
-      body: "A feira será na segunda-feira.",
-      mentionedAgentIds: [],
-      agentRunId: "iris-run",
-      meta: { handedReport: { fromMessageId: "private-answer" } },
-      createdAt: ago(1),
-    });
-    await renderApp(`/org/${ORG_ID}/threads/${root.id}`, { api: createFakeApi(state) });
-    const thread = await waitFor(() => screen().getByRole("complementary", { name: "Thread" }));
-    const lines = await waitFor(() => {
-      const found = Array.from(thread.querySelectorAll<HTMLElement>(".talk-line[data-handoff]"));
-      expect(found).toHaveLength(2);
-      return found;
-    });
-    expect(lines.map((l) => l.dataset.handoff)).toEqual(["q1", "q2"]);
-    expect(lines.map((l) => words(l))).toEqual(["Ada ⇄ Atlas", "Atlas ⇄ Iris"]);
-    expect(thread.textContent).toContain("A feira será na segunda-feira.");
-    expect(thread.querySelector(".msg-talker")?.textContent).toContain("Atlas");
-    expect(within(thread).getByRole("button", { name: "Ver conversa" })).toBeTruthy();
-    await act(async () => fireEvent.click(within(lines[1] as HTMLElement).getByRole("button")));
-    await waitFor(() => expect(panelLabel()).toBe("Conversa entre Atlas e Iris"));
-  });
-
-  test("a delivered hand-off has a clickable result in the person's DM without asking again", async () => {
-    const answer = "[Open itinerary](https://example.org/itinerary)";
-    const done = consultation({ kind: "note", status: "answered", answer, answeredAt: ago(6) });
-    const state = withAsk([done], true);
-    const channelId = seedDm(state, { type: "agent", id: ADA_ID });
-    state.consultations = { [channelId]: [done] };
-    const assigned = state.messages.find((m) => m.id === "msg-asked");
-    const notice = state.messages.find((m) => m.id === "msg-notice");
-    if (!assigned || !notice) throw Error("missing hand-off");
-    assigned.channelId = notice.channelId = channelId;
-    assigned.handedWorks = [
-      {
-        ...handedWork(done.id),
-        channelId,
-        status: "done",
-        state: null,
-        resultMessageId: "delivery",
-        finishedAt: ago(6),
-      },
-    ];
-    notice.body = answer;
-    const reply = (
-      id: string,
-      body: string,
-      seconds: number,
-      agent: string | null,
-      run: string | null,
-      meta: Record<string, unknown> = {},
-    ): Message => ({
-      id,
-      channelId,
-      threadId: null,
-      body,
-      createdAt: ago(seconds),
-      mentionedAgentIds: [],
-      meta,
-      author: agent ? { type: "agent", id: agent } : { type: "person", id: "u-walter" },
-      agentRunId: run,
-    });
-    state.messages.push(
-      reply("request", "Send the link when it is ready", 35, null, null),
-      reply("promise", "I will post it here.", 30, ADA_ID, "again"),
-      reply("progress", "Internal status.", 20, ATLAS_ID, "atlas-run", { workUpdate: { id: "w-handed", seq: 1 } }),
-      reply("delivery", answer, 6, ATLAS_ID, "atlas-run", {
-        toAgent: ADA_ID,
-        workEnd: { id: "w-handed", status: "done" },
-        handedReport: { fromMessageId: "private" },
-      }),
-    );
-    state.messages.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const r = await renderApp(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, { api: createFakeApi(state) });
-    await settle(5);
-    await act(async () => r.sockets.last().open());
-    await settle(4);
-    const result = document.querySelector('[data-message-id="delivery"]');
-    expect(result?.querySelector("a")?.getAttribute("href")).toBe("https://example.org/itinerary");
-    expect(document.querySelectorAll('a[href="https://example.org/itinerary"]')).toHaveLength(1);
-    expect(document.querySelector('[data-message-id="msg-notice"]')).toBeNull();
-    expect(document.querySelector('[data-message-id="progress"]')).toBeNull();
-    expect(document.querySelectorAll(".talk-line[data-handoff]")).toHaveLength(1);
   });
 
   test("asked, answered, then handed work in its reply: one line under the reply, the dialog offering both", async () => {

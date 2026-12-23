@@ -18,9 +18,10 @@ export function startAcpDrivers(runs: Map<string, McpTaskInfo>) {
   return {
     settings,
     pool,
-    binaryChanged(command: string) {
-      if (command === "agy" || command === "antigravity") pool?.retire("antigravity");
-      if (command === "grok") pool?.retire("grok");
+    /** The copy of a CLI to run changed: idle sessions close now, busy ones once their turn ends. */
+    binaryChanged() {
+      pool?.retire("antigravity");
+      pool?.retire("grok");
     },
     close() {
       pool?.close();

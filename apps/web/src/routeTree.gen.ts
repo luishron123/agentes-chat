@@ -41,13 +41,11 @@ import { Route as OrgOrgIdApprovalsRouteImport } from './routes/org.$orgId.appro
 import { Route as OrgOrgIdCalendarRouteImport } from './routes/org.$orgId.calendar'
 import { Route as OrgOrgIdConnectorsRouteImport } from './routes/org.$orgId.connectors'
 import { Route as OrgOrgIdDriveRouteImport } from './routes/org.$orgId.drive'
-import { Route as OrgOrgIdExtensionsRouteImport } from './routes/org.$orgId.extensions'
 import { Route as OrgOrgIdHomeRouteImport } from './routes/org.$orgId.home'
 import { Route as OrgOrgIdMembersRouteImport } from './routes/org.$orgId.members'
 import { Route as OrgOrgIdNotificationsRouteImport } from './routes/org.$orgId.notifications'
 import { Route as OrgOrgIdOnboardingRouteImport } from './routes/org.$orgId.onboarding'
 import { Route as OrgOrgIdProposalsRouteImport } from './routes/org.$orgId.proposals'
-import { Route as OrgOrgIdReviewsRouteImport } from './routes/org.$orgId.reviews'
 import { Route as OrgOrgIdRoutinesRouteImport } from './routes/org.$orgId.routines'
 import { Route as OrgOrgIdSearchRouteImport } from './routes/org.$orgId.search'
 import { Route as OrgOrgIdSettingsRouteImport } from './routes/org.$orgId.settings'
@@ -243,11 +241,6 @@ const OrgOrgIdDriveRoute = OrgOrgIdDriveRouteImport.update({
   path: '/drive',
   getParentRoute: () => OrgOrgIdRoute,
 } as any)
-const OrgOrgIdExtensionsRoute = OrgOrgIdExtensionsRouteImport.update({
-  id: '/extensions',
-  path: '/extensions',
-  getParentRoute: () => OrgOrgIdRoute,
-} as any)
 const OrgOrgIdHomeRoute = OrgOrgIdHomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -271,11 +264,6 @@ const OrgOrgIdOnboardingRoute = OrgOrgIdOnboardingRouteImport.update({
 const OrgOrgIdProposalsRoute = OrgOrgIdProposalsRouteImport.update({
   id: '/proposals',
   path: '/proposals',
-  getParentRoute: () => OrgOrgIdRoute,
-} as any)
-const OrgOrgIdReviewsRoute = OrgOrgIdReviewsRouteImport.update({
-  id: '/reviews',
-  path: '/reviews',
   getParentRoute: () => OrgOrgIdRoute,
 } as any)
 const OrgOrgIdRoutinesRoute = OrgOrgIdRoutinesRouteImport.update({
@@ -490,13 +478,11 @@ export interface FileRoutesByFullPath {
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
   '/org/$orgId/drive': typeof OrgOrgIdDriveRoute
-  '/org/$orgId/extensions': typeof OrgOrgIdExtensionsRoute
   '/org/$orgId/home': typeof OrgOrgIdHomeRoute
   '/org/$orgId/members': typeof OrgOrgIdMembersRoute
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
   '/org/$orgId/onboarding': typeof OrgOrgIdOnboardingRoute
   '/org/$orgId/proposals': typeof OrgOrgIdProposalsRoute
-  '/org/$orgId/reviews': typeof OrgOrgIdReviewsRoute
   '/org/$orgId/routines': typeof OrgOrgIdRoutinesRoute
   '/org/$orgId/search': typeof OrgOrgIdSearchRoute
   '/org/$orgId/settings': typeof OrgOrgIdSettingsRoute
@@ -564,13 +550,11 @@ export interface FileRoutesByTo {
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
   '/org/$orgId/drive': typeof OrgOrgIdDriveRoute
-  '/org/$orgId/extensions': typeof OrgOrgIdExtensionsRoute
   '/org/$orgId/home': typeof OrgOrgIdHomeRoute
   '/org/$orgId/members': typeof OrgOrgIdMembersRoute
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
   '/org/$orgId/onboarding': typeof OrgOrgIdOnboardingRoute
   '/org/$orgId/proposals': typeof OrgOrgIdProposalsRoute
-  '/org/$orgId/reviews': typeof OrgOrgIdReviewsRoute
   '/org/$orgId/routines': typeof OrgOrgIdRoutinesRoute
   '/org/$orgId/search': typeof OrgOrgIdSearchRoute
   '/org/$orgId/settings': typeof OrgOrgIdSettingsRoute
@@ -640,13 +624,11 @@ export interface FileRoutesById {
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
   '/org/$orgId/drive': typeof OrgOrgIdDriveRoute
-  '/org/$orgId/extensions': typeof OrgOrgIdExtensionsRoute
   '/org/$orgId/home': typeof OrgOrgIdHomeRoute
   '/org/$orgId/members': typeof OrgOrgIdMembersRoute
   '/org/$orgId/notifications': typeof OrgOrgIdNotificationsRoute
   '/org/$orgId/onboarding': typeof OrgOrgIdOnboardingRoute
   '/org/$orgId/proposals': typeof OrgOrgIdProposalsRoute
-  '/org/$orgId/reviews': typeof OrgOrgIdReviewsRoute
   '/org/$orgId/routines': typeof OrgOrgIdRoutinesRoute
   '/org/$orgId/search': typeof OrgOrgIdSearchRoute
   '/org/$orgId/settings': typeof OrgOrgIdSettingsRoute
@@ -717,13 +699,11 @@ export interface FileRouteTypes {
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
     | '/org/$orgId/drive'
-    | '/org/$orgId/extensions'
     | '/org/$orgId/home'
     | '/org/$orgId/members'
     | '/org/$orgId/notifications'
     | '/org/$orgId/onboarding'
     | '/org/$orgId/proposals'
-    | '/org/$orgId/reviews'
     | '/org/$orgId/routines'
     | '/org/$orgId/search'
     | '/org/$orgId/settings'
@@ -791,13 +771,11 @@ export interface FileRouteTypes {
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
     | '/org/$orgId/drive'
-    | '/org/$orgId/extensions'
     | '/org/$orgId/home'
     | '/org/$orgId/members'
     | '/org/$orgId/notifications'
     | '/org/$orgId/onboarding'
     | '/org/$orgId/proposals'
-    | '/org/$orgId/reviews'
     | '/org/$orgId/routines'
     | '/org/$orgId/search'
     | '/org/$orgId/settings'
@@ -866,13 +844,11 @@ export interface FileRouteTypes {
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
     | '/org/$orgId/drive'
-    | '/org/$orgId/extensions'
     | '/org/$orgId/home'
     | '/org/$orgId/members'
     | '/org/$orgId/notifications'
     | '/org/$orgId/onboarding'
     | '/org/$orgId/proposals'
-    | '/org/$orgId/reviews'
     | '/org/$orgId/routines'
     | '/org/$orgId/search'
     | '/org/$orgId/settings'
@@ -1166,13 +1142,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgOrgIdDriveRouteImport
       parentRoute: typeof OrgOrgIdRoute
     }
-    '/org/$orgId/extensions': {
-      id: '/org/$orgId/extensions'
-      path: '/extensions'
-      fullPath: '/org/$orgId/extensions'
-      preLoaderRoute: typeof OrgOrgIdExtensionsRouteImport
-      parentRoute: typeof OrgOrgIdRoute
-    }
     '/org/$orgId/home': {
       id: '/org/$orgId/home'
       path: '/home'
@@ -1206,13 +1175,6 @@ declare module '@tanstack/react-router' {
       path: '/proposals'
       fullPath: '/org/$orgId/proposals'
       preLoaderRoute: typeof OrgOrgIdProposalsRouteImport
-      parentRoute: typeof OrgOrgIdRoute
-    }
-    '/org/$orgId/reviews': {
-      id: '/org/$orgId/reviews'
-      path: '/reviews'
-      fullPath: '/org/$orgId/reviews'
-      preLoaderRoute: typeof OrgOrgIdReviewsRouteImport
       parentRoute: typeof OrgOrgIdRoute
     }
     '/org/$orgId/routines': {
@@ -1461,13 +1423,11 @@ interface OrgOrgIdRouteChildren {
   OrgOrgIdCalendarRoute: typeof OrgOrgIdCalendarRoute
   OrgOrgIdConnectorsRoute: typeof OrgOrgIdConnectorsRoute
   OrgOrgIdDriveRoute: typeof OrgOrgIdDriveRoute
-  OrgOrgIdExtensionsRoute: typeof OrgOrgIdExtensionsRoute
   OrgOrgIdHomeRoute: typeof OrgOrgIdHomeRoute
   OrgOrgIdMembersRoute: typeof OrgOrgIdMembersRoute
   OrgOrgIdNotificationsRoute: typeof OrgOrgIdNotificationsRoute
   OrgOrgIdOnboardingRoute: typeof OrgOrgIdOnboardingRoute
   OrgOrgIdProposalsRoute: typeof OrgOrgIdProposalsRoute
-  OrgOrgIdReviewsRoute: typeof OrgOrgIdReviewsRoute
   OrgOrgIdRoutinesRoute: typeof OrgOrgIdRoutinesRoute
   OrgOrgIdSearchRoute: typeof OrgOrgIdSearchRoute
   OrgOrgIdSettingsRoute: typeof OrgOrgIdSettingsRoute
@@ -1510,13 +1470,11 @@ const OrgOrgIdRouteChildren: OrgOrgIdRouteChildren = {
   OrgOrgIdCalendarRoute: OrgOrgIdCalendarRoute,
   OrgOrgIdConnectorsRoute: OrgOrgIdConnectorsRoute,
   OrgOrgIdDriveRoute: OrgOrgIdDriveRoute,
-  OrgOrgIdExtensionsRoute: OrgOrgIdExtensionsRoute,
   OrgOrgIdHomeRoute: OrgOrgIdHomeRoute,
   OrgOrgIdMembersRoute: OrgOrgIdMembersRoute,
   OrgOrgIdNotificationsRoute: OrgOrgIdNotificationsRoute,
   OrgOrgIdOnboardingRoute: OrgOrgIdOnboardingRoute,
   OrgOrgIdProposalsRoute: OrgOrgIdProposalsRoute,
-  OrgOrgIdReviewsRoute: OrgOrgIdReviewsRoute,
   OrgOrgIdRoutinesRoute: OrgOrgIdRoutinesRoute,
   OrgOrgIdSearchRoute: OrgOrgIdSearchRoute,
   OrgOrgIdSettingsRoute: OrgOrgIdSettingsRoute,

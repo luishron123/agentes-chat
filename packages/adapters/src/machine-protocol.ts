@@ -1711,9 +1711,9 @@ export const USAGE_PROBE_KINDS: readonly AccountKind[] = ["claude_code", "codex"
 export const isAccountId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 
-/** The wire vocabulary. Each connection advertises only the levels its model accepts. */
-export const BRAIN_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"] as const;
-export type BrainEffort = (typeof BRAIN_EFFORTS)[number];
+/** How hard a computer brain thinks (Claude Code `--effort`; Codex maps `xhigh`/`max` to `high`). */
+export type BrainEffort = "low" | "medium" | "high" | "xhigh" | "max";
+export const BRAIN_EFFORTS: readonly BrainEffort[] = ["low", "medium", "high", "xhigh", "max"];
 export const isBrainEffort = (v: unknown): v is BrainEffort =>
   typeof v === "string" && (BRAIN_EFFORTS as readonly string[]).includes(v);
 
@@ -3004,8 +3004,6 @@ export interface RunnerExecutorInfo {
    * `CLI_MODEL_LISTS_PROTOCOL`, `claude` and `codex`: what the CLI itself lists.
    */
   models?: CursorModelInfo[];
-  /** For account-bound CLIs, indices into the sanitized model list. Never credentials or paths. */
-  modelIndices?: Record<string, number[]>;
   /** `LOCAL_MCP_PROTOCOL`, `claude`: the owner's user-scope MCP servers (`~/.claude.json`), names only. */
   mcpServers?: LocalMcpServerInfo[];
 }
@@ -5145,14 +5143,14 @@ const denialList = (v: unknown): TaskDenial[] => {
   return out;
 };
 
-/** CLI model capabilities. Preserve an explicit lack of reasoning controls. */
-function cliModelFields(m: Record<string, unknown>): Pick<CursorModelInfo, "efforts" | "fast" | "contextWindow"> {
+/** A Devin model's levels, its fast variant and its window (protocol 89), checked; its variants never travel. */
+function devinModelFields(m: Record<string, unknown>): Pick<CursorModelInfo, "efforts" | "fast" | "contextWindow"> {
   const efforts = Array.isArray(m.efforts)
     ? [...new Set(m.efforts.filter((e): e is string => isString(e) && /^[a-z]{1,12}$/.test(e)))].slice(0, 10)
     : [];
   const window = typeof m.contextWindow === "number" && Number.isInteger(m.contextWindow) ? m.contextWindow : 0;
   return {
-    ...(Array.isArray(m.efforts) && (!m.efforts.length || efforts.length) ? { efforts } : {}),
+    ...(efforts.length ? { efforts } : {}),
     ...(m.fast === true ? { fast: true } : {}),
     ...(window > 0 && window <= 100_000_000 ? { contextWindow: window } : {}),
   };
@@ -5171,7 +5169,7 @@ export function parseCursorModels(v: unknown): CursorModelInfo[] {
       ...(label ? { label } : {}),
       ...(m.inPlan === true ? { inPlan: true } : {}),
       ...(m.free === true ? { free: true } : {}),
-      ...cliModelFields(m),
+      ...devinModelFields(m),
       ...(isString(m.resolved) && /^[\w.:/-]{1,80}$/.test(m.resolved) ? { resolved: m.resolved } : {}),
       ...(m.overflow === true ? { overflow: true } : {}),
     });
@@ -5203,24 +5201,7 @@ export function parseExecutors(v: Record<string, unknown>): NonNullable<RunnerIn
       ...(plan ? { plan } : {}),
     };
     const models = parseCursorModels(e.models);
-    if (models.length) {
-      const row = { ...out[name], models } as RunnerExecutorInfo;
-      if ((name === "antigravity" || name === "grok") && isObject(e.modelIndices)) {
-        // Filtering invalid ids can shift indices. An invalid frame must not attach a neighbour's model to a key.
-        const aligned = Array.isArray(e.models) && e.models.every((m, i) => isObject(m) && m.id === models[i]?.id);
-        row.modelIndices = {};
-        if (aligned) {
-          for (const [id, indices] of Object.entries(e.modelIndices).slice(0, 64)) {
-            if (!isAccountId(id) || !Array.isArray(indices)) continue;
-            const valid = indices
-              .slice(0, models.length)
-              .filter((i): i is number => typeof i === "number" && Number.isInteger(i) && i >= 0 && i < models.length);
-            row.modelIndices[id] = [...new Set(valid)];
-          }
-        }
-      }
-      out[name] = row;
-    }
+    if (models.length) out[name] = { ...out[name], models } as RunnerExecutorInfo;
     const mcpServers = name === "claude" ? parseLocalMcpServers(e.mcpServers) : [];
     if (mcpServers.length) out[name] = { ...out[name], mcpServers } as RunnerExecutorInfo;
   }

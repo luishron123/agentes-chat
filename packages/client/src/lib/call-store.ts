@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CallAudioProvider, CallKind, CallSpeechSpeed, CallVoice } from "../calls/types";
+import type { CallKind, CallVoice } from "../calls/types";
 import { CALL_AUDIO_DEFAULT, type CallAudio } from "./call-audio";
 import type { Caption, FaceState } from "./call-faces";
 import type { CallIdleStage } from "./call-idle";
@@ -26,11 +26,6 @@ export interface CallMember {
   /** An agent's camera (its room, drawn by each device) is on unless someone turned it off. */
   cameraOn: boolean;
   screenOn: boolean;
-  /** Only while this person's publication is explicitly shared with the assistants for each turn. */
-  followingScreen?: boolean;
-  audioProvider?: CallAudioProvider;
-  /** Set only by agents on rooms supporting live tempo changes. Never local playback of people. */
-  speechSpeed?: { value: CallSpeechSpeed; saved: CallSpeechSpeed; revision: string };
   /** Agents only: the room its camera shows in this call, when it changed it here (else its own, `Agent.cameraScene`). */
   scene?: string | null;
   /** Agents only. */
@@ -84,8 +79,6 @@ export interface CallSnapshot {
   problem: CallProblem | null;
   /** Why the last call ended on this device: shown once, then cleared. */
   ended: "left" | "idle" | "ended" | "moved" | "removed" | null;
-  /** Only the receipt, never the media or the captions. Kept until dismissed or another call starts. */
-  finished?: { id: string; orgId: string } | null;
 }
 
 export const CALL_IDLE_SNAPSHOT: CallSnapshot = {
@@ -112,7 +105,6 @@ export const CALL_IDLE_SNAPSHOT: CallSnapshot = {
   mySpeech: MY_SPEECH_IDLE,
   problem: null,
   ended: null,
-  finished: null,
 };
 
 /** Captions kept: the call's recent lines, scrolled back in their box; older ones are in the recap's transcript. */

@@ -2,12 +2,11 @@ import OpenAI, { toFile } from "openai";
 import type {
   FunctionTool,
   Response,
-  ResponseCreateParamsBase,
   ResponseInputItem,
   ResponseOutputItem,
   ResponseStreamEvent,
 } from "openai/resources/responses/responses";
-import { effortWithin, requestEffortInfo } from "./catalog";
+import { effortWithin, MODEL_CATALOG } from "./catalog";
 import {
   decodeImage,
   type ImageRequest,
@@ -84,16 +83,14 @@ export function createOpenAIProvider(
         outputTokens: null,
         outputChars: 0,
       };
-      const info = requestEffortInfo(request);
-      const persistent = request.model === "gpt-6.3-astra" && request.effort === "persistent";
-      const effort =
-        request.effort === "none" && info?.leastThinking !== "off" ? "low" : effortWithin(request.effort, info);
+      const info = MODEL_CATALOG[request.model];
+      const effort = request.effort === "none" && info?.leastThinking !== "off" ? "low" : effortWithin(request.effort);
       const call = async (summary: boolean) => {
         const stream = client(apiKey, organization, project).responses.stream(
           {
             model: request.model,
             instructions: systemText(request.system),
-            input: toInput(request.messages, persistent),
+            input: toInput(request.messages),
             max_output_tokens: request.maxTokens,
             store: false,
             include: ["reasoning.encrypted_content"],
@@ -110,11 +107,9 @@ export function createOpenAIProvider(
                   },
                 }
               : {}),
-            ...(persistent
-              ? persistentOptions(request)
-              : info?.reasoning && effort
-                ? { reasoning: { effort, ...(summary ? { summary: "auto" as const } : {}) } }
-                : {}),
+            ...(info?.reasoning && effort
+              ? { reasoning: { effort, ...(summary ? { summary: "auto" as const } : {}) } }
+              : {}),
           },
           { signal: request.signal },
         );
@@ -266,18 +261,7 @@ function toTools(request: ModelRequest): FunctionTool[] {
   }));
 }
 
-// The pinned SDK predates this Responses beta. Keep the type bridge local and never send a
-// reasoning.effort together with the clock. https://developers.openai.com/api/docs/guides/persistent-reasoning
-function persistentOptions(request: ModelRequest) {
-  return {
-    reasoning: { experimental: { persistent: { deadline: "24h" } } },
-    tools: [...toTools(request), { type: "clock" }],
-  } as unknown as Pick<ResponseCreateParamsBase, "reasoning" | "tools">;
-}
-
-const persistentItems = new Set(["reasoning_deadline", "current_time_reminder", "clock_call", "clock_call_output"]);
-
-function toInput(messages: ModelMessage[], persistent: boolean): ResponseInputItem[] {
+function toInput(messages: ModelMessage[]): ResponseInputItem[] {
   const items: ResponseInputItem[] = [];
   for (const m of messages) {
     if (typeof m.content === "string") {
@@ -313,10 +297,7 @@ function toInput(messages: ModelMessage[], persistent: boolean): ResponseInputIt
               ? `ERROR: ${b.content}`
               : b.content,
         });
-      else if (b.type === "opaque" && b.provider === "openai") {
-        if (!persistent && persistentItems.has(String(b.data.type))) continue;
-        items.push(b.data as unknown as ResponseInputItem);
-      }
+      else if (b.type === "opaque" && b.provider === "openai") items.push(b.data as unknown as ResponseInputItem);
       // Opaque blocks of another provider (e.g. Anthropic thinking) can't be replayed here.
     }
   }
@@ -340,7 +321,7 @@ function fromResponse(response: Response): ModelResult {
         input = {};
       }
       content.push({ type: "tool_use", id: item.call_id, name: item.name, input });
-    } else if (item.type === "reasoning" || persistentItems.has(item.type)) {
+    } else if (item.type === "reasoning") {
       content.push({ type: "opaque", provider: "openai", data: item as unknown as Record<string, unknown> });
     }
   }

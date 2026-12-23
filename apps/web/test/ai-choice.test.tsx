@@ -84,7 +84,7 @@ const MARINA = account("acct_marina", "Pessoal da Marina", {
   serves: "owner",
 });
 
-async function agentPage(accounts: Row[], choices?: BrainOption[]) {
+async function agentPage(accounts: Row[]) {
   const state = seedState();
   const api = createFakeApi(state);
   fakeMachinesOf.get(api)?.setAiAccounts({ accounts, computers: [MAC] });
@@ -94,7 +94,6 @@ async function agentPage(accounts: Row[], choices?: BrainOption[]) {
       brain: "claude_code",
       account: "acct_work",
       effort: "medium",
-      ...(choices ? { options: choices, model: "sonnet", effectiveModel: "sonnet" } : {}),
       accounts: accounts.map((a) => ({ ...a, usable: a.mine || a.serves !== "owner" })),
       computer: { machineId: "machine_1", name: "MacBook", online: true },
       canUsePlans: true,
@@ -106,69 +105,6 @@ async function agentPage(accounts: Row[], choices?: BrainOption[]) {
 }
 
 describe("Quem pensa: the one picker", () => {
-  test("an API agent reopens with its actual saved choice. Opening it writes nothing", async () => {
-    const api = createFakeApi(seedState());
-    let saves = 0;
-    api.agents.brain = async (_org, id) =>
-      fakeAgentBrain(id, {
-        brain: "model",
-        keyId: "cred-1",
-        apiModel: "claude-sonnet-5-5",
-        model: null,
-        effort: "high",
-        canEdit: true,
-      });
-    api.agents.setBrain = async () => {
-      saves++;
-      throw new Error("unexpected write");
-    };
-    await renderApp(`/org/${ORG_ID}/agents/${ADA_ID}`, { api });
-    await settle(8);
-    const overview = within(screen().getByRole("region", { name: "Como trabalha" }));
-    expect(overview.getByRole("combobox", { name: "Modelo" }).textContent).toContain("Sonnet 5.5");
-    expect(overview.getByRole("combobox", { name: "Esforço" }).textContent).toContain("Alto");
-    const dialog = within(await brainDialog());
-    expect(dialog.getByRole("combobox", { name: "Modelo" }).textContent).toContain("Sonnet 5.5");
-    expect(dialog.getByRole("combobox", { name: "Esforço" }).textContent).toContain("Alto");
-    expect(saves).toBe(0);
-  });
-  test("overview quick edits ask before changing an incompatible effort and cancellation writes nothing", async () => {
-    const { state } = await agentPage(
-      [WORK],
-      [
-        {
-          kind: "claude_code",
-          available: true,
-          defaultModel: "sonnet",
-          models: [
-            { value: "sonnet", label: "Sonnet", efforts: ["medium", "high"] },
-            { value: "other", label: "Compact", efforts: ["low"] },
-          ],
-        },
-      ],
-    );
-    const overview = within(screen().getByRole("region", { name: "Como trabalha" }));
-    const pick = async () => {
-      const option = (await options(overview.getByRole("combobox", { name: "Modelo" }))).find(
-        (o) => o.textContent === "Compact",
-      );
-      if (!option) throw new Error("Missing compact choice");
-      await click(option);
-    };
-    const sent = () => state.calls.filter((c) => c.method === "agents.setBrain").map((c) => c.args[2]);
-    await pick();
-    expect(overview.getByRole("button", { name: "Usar essa opção" })).toBeTruthy();
-    expect(sent()).toHaveLength(0);
-    await click(overview.getByRole("button", { name: "Cancelar" }));
-    expect(sent()).toHaveLength(0);
-    expect(overview.getByRole("combobox", { name: "Modelo" }).textContent).toContain("Sonnet");
-    await pick();
-    await click(overview.getByRole("button", { name: "Usar essa opção" }));
-    await settle(6);
-    expect(sent()).toHaveLength(1);
-    expect(sent()[0]).toMatchObject({ model: "other", effort: "low" });
-  });
-
   test("Conta lists the viewer's, then the team's, then the workspace's keys; one only its owner uses is dimmed, saying so", async () => {
     await agentPage([WORK, JOAO, MARINA]);
     const d = await brainDialog();

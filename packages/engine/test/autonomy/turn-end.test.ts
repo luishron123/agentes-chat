@@ -88,26 +88,18 @@ scenario("S31", "a run in circles ends as stuck with Continuar, and nothing cont
   await assertInvariants(w);
 });
 
-scenario("S32", "a repeated promise without action ends with one interruption in place and no question", async () => {
+scenario("S32", "a promise repeated without acting: bounded continues, then it ends with no card", async () => {
   const w = await world({
     agents: ["otto"],
     judge: { followThrough: () => "continue" },
     script: { otto: () => ({ text: "Vou fazer agora." }) },
   });
-  const request = await w.say("@otto arruma o teste do login");
+  await w.say("@otto arruma o teste do login");
   await w.settle();
-  expect(w.f.provider.calls.length).toBeGreaterThan(1);
   expect(w.f.provider.calls.length).toBeLessThanOrEqual(4);
-  // The first promise is progress, not a delivery. Exhausting the bounded retries must be visible.
+  // A promise asks nothing: posted as it is, never a card a person would answer.
   expect(await openQuestions(w)).toHaveLength(0);
-  const runs = await w.runs("otto");
-  expect(runs.map((r) => r.status)).toEqual(["failed"]);
-  const posts = await w.posts("otto");
-  expect(posts).toHaveLength(2);
-  expect(posts[0]?.body).toBe("Vou fazer agora.");
-  expect(posts[1]?.meta).toMatchObject({ bodyCode: "brain_interrupted", replyMissing: { runId: runs[0]?.id } });
-  expect(posts[1]?.channelId).toBe(request.channelId);
-  expect(posts[1]?.threadId).toBe(posts[0]?.threadId);
+  expect((await w.runs("otto")).map((r) => r.status)).toEqual(["done"]);
   await assertInvariants(w);
 });
 

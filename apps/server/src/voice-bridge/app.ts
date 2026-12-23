@@ -2,12 +2,10 @@ import {
   applyVoiceEvents,
   type CallRoomEvent,
   type CallsEngine,
-  prepareVoiceAudio,
   recordingUpload,
   relayRoomEvents,
   safeEqual,
   type VoiceEvent,
-  voiceAudio,
   voiceChat,
   voiceContext,
   voiceControl,
@@ -20,7 +18,6 @@ import { apiError, domainErrorResponse, errorResponse, routeOf, validationHook }
 import type { Logger } from "../logger";
 import { json } from "../routes/app/context";
 import {
-  VoiceAudio,
   VoiceChat,
   VoiceContext,
   VoiceControl,
@@ -28,7 +25,6 @@ import {
   VoiceHandoff,
   VoiceOk,
   VoicePosted,
-  VoicePrepare,
   VoiceRecordingUpload,
   VoiceRecordingUploadUrl,
   VoiceReply,
@@ -38,31 +34,6 @@ import {
 } from "./schemas";
 
 export const VOICE_PREFIX = "/api/voice/v1";
-
-// Keep the wire format forward compatible without giving a bridge arbitrary log fields.
-const numericMetrics = new Set([
-  "firstMs",
-  "firstAudioMs",
-  "playoutMs",
-  "gaps",
-  "gapMaxMs",
-  "packets",
-  "lost",
-  "loss",
-  "jitterMs",
-  "rttMs",
-  "speed",
-]);
-function voiceLineMetrics(stats: Record<string, number | string | null>) {
-  const fields: Record<string, number | string> = {};
-  for (const [key, value] of Object.entries(stats)) {
-    if (numericMetrics.has(key) && typeof value === "number" && Number.isFinite(value)) fields[key] = value;
-    if ((key === "voice" || key === "model") && typeof value === "string" && /^[a-z0-9._:/-]{1,80}$/i.test(value)) {
-      fields[key] = value;
-    }
-  }
-  return fields;
-}
 
 const tags = ["Voice"];
 const errors = {
@@ -120,12 +91,12 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
         for (const item of event.items) {
           if (!item.stats) continue;
           log?.info("voice line", {
-            ...voiceLineMetrics(item.stats),
+            ...item.stats,
             callId: event.callId,
             speaker: item.speaker,
             startMs: item.startMs,
             ms: item.endMs - item.startMs,
-            lang: item.lang && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(item.lang) ? item.lang : null,
+            lang: item.lang,
             mark: item.mark ?? null,
           });
         }
@@ -190,46 +161,45 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
     }),
     async (c) => {
       const input = c.req.valid("json");
-      return (await replyStream(c.req.raw.signal, (signal, line) =>
-        voiceReply(calls, { ...input, signal }, (delta) => line({ delta })),
-      )) as never;
-    },
-  );
-
-  api.openapi(
-    createRoute({
-      method: "post",
-      path: "/audio/prepare",
-      tags,
-      summary: "Start only the handshake for one live speaker. Wait for the turn or a short timeout.",
-      request: { body: body(VoicePrepare) },
-      responses: { 200: json(VoiceOk), ...errors },
-    }),
-    async (c) => {
-      await prepareVoiceAudio(calls, { ...c.req.valid("json"), signal: c.req.raw.signal });
-      return c.json({ ok: true as const }, 200);
-    },
-  );
-
-  api.openapi(
-    createRoute({
-      method: "post",
-      path: "/audio",
-      tags,
-      summary: "A single voice turn or phrase on the agent's authorized profile",
-      description:
-        "NDJSON with pcm (base64 signed mono 24 kHz little endian), caption deltas, then done and costNanoUsd, or error. Cancel the request when interrupted.",
-      request: { body: body(VoiceAudio) },
-      responses: {
-        200: { description: "NDJSON audio", content: { "application/x-ndjson": { schema: z.string() } } },
-        ...errors,
-      },
-    }),
-    async (c) => {
-      const input = c.req.valid("json");
-      return (await replyStream(c.req.raw.signal, (signal, line) =>
-        voiceAudio(calls, { ...input, signal }, line),
-      )) as never;
+      const encoder = new TextEncoder();
+      // The service hangs up when someone talks over the agent: the model call stops with it.
+      const hangUp = new AbortController();
+      let controller!: ReadableStreamDefaultController<Uint8Array>;
+      const stream = new ReadableStream<Uint8Array>({
+        start: (ctl) => {
+          controller = ctl;
+        },
+        cancel: () => hangUp.abort(),
+      });
+      const line = (o: object) => {
+        if (hangUp.signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(o)}\n`));
+        } catch {}
+      };
+      let spoke!: () => void;
+      const firstWord = new Promise<void>((resolve) => {
+        spoke = resolve;
+      });
+      const reply = voiceReply(calls, { ...input, signal: hangUp.signal }, (delta) => {
+        spoke();
+        line({ delta });
+      });
+      // A refusal before the first word (an ended call, an agent not in it, a held workspace) answers as an error.
+      await Promise.race([firstWord, reply]);
+      void reply
+        .then(
+          ({ costNanoUsd }) => line({ done: true, costNanoUsd }),
+          (error) => line({ error: (error as { code?: string }).code ?? "reply_failed" }),
+        )
+        .finally(() => {
+          try {
+            controller.close();
+          } catch {}
+        });
+      return new Response(stream, {
+        headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" },
+      }) as never;
     },
   );
 
@@ -295,9 +265,7 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
         "A call control an agent moves when someone asks it out loud: start or stop the recording, invite someone",
       description:
         "Moves as the person who asked, with their permissions: a refusal (`recording.forbidden`, `call.invitee_not_found`, " +
-        "…) comes back with a message the agent can say. Starting a recording already on, or stopping one that is off, is done. " +
-        "check_agent checks current permissions for agent controls. check_screen also checks computer access. " +
-        "Both checks are read-only and require an active microphone.",
+        "…) comes back with a message the agent can say. Starting a recording already on, or stopping one that is off, is done.",
       request: { body: body(VoiceControl) },
       responses: { 200: json(VoiceOk), ...errors },
     }),
@@ -347,47 +315,4 @@ export function createVoiceBridgeApp(calls: CallsEngine, token: string, version:
   app.route(VOICE_PREFIX, api);
   app.notFound((c) => apiError(c, 404, "not_found", "Route not found"));
   return app;
-}
-
-/** Refuse before the first chunk with the usual HTTP error. Cancel the provider both during setup and while playing. */
-async function replyStream(
-  request: AbortSignal,
-  run: (signal: AbortSignal, line: (value: object) => void) => Promise<{ costNanoUsd: number }>,
-) {
-  const hangUp = new AbortController();
-  const signal = AbortSignal.any([request, hangUp.signal]);
-  const encoder = new TextEncoder();
-  let streamController!: ReadableStreamDefaultController<Uint8Array>;
-  let started!: () => void;
-  const first = new Promise<void>((resolve) => {
-    started = resolve;
-  });
-  const stream = new ReadableStream<Uint8Array>({
-    start: (ctl) => {
-      streamController = ctl;
-    },
-    cancel: () => hangUp.abort(),
-  });
-  const line = (o: object) => {
-    if (signal.aborted) return;
-    try {
-      streamController.enqueue(encoder.encode(`${JSON.stringify(o)}\n`));
-      started();
-    } catch {
-      hangUp.abort();
-    }
-  };
-  const reply = run(signal, line);
-  await Promise.race([first, reply]);
-  void reply
-    .then(
-      ({ costNanoUsd }) => line({ done: true, costNanoUsd }),
-      () => line({ error: "reply_failed" }),
-    )
-    .finally(() => {
-      try {
-        streamController.close();
-      } catch {}
-    });
-  return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
 }

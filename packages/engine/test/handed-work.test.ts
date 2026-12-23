@@ -17,7 +17,6 @@ import {
   JevOffError,
   listMessages,
   listThreads,
-  messageCard,
   movableRun,
   moveToBackground,
   onConsultedRunFinished,
@@ -139,43 +138,6 @@ async function reports(run: AgentRun, body: string) {
 }
 
 describe("work handed to another agent reports where the person asked (F1)", () => {
-  for (const threaded of [false, true]) {
-    const place = threaded ? "a private thread" : "the main DM";
-    test(`a message link opens the nested helper's exact delivery in ${place} only for a reader`, async () => {
-      f = await setup({ askAgent: true });
-      await addAgent("Atlas");
-      const mila = await addAgent("Mila");
-      const reader = await addMember(f.db, f.org.id, "member", "reader");
-      const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
-      const root = threaded
-        ? await insertMessage(f.db, {
-            orgId: f.org.id,
-            channelId: dm.id,
-            author: { type: "person", userId: f.owner.id },
-            body: "The workshop",
-          })
-        : null;
-      const dev = await devRun("Plan a small event.", dm.id, root?.id);
-      await tell(dev, "@atlas", "Organize the event.");
-      const atlas = await runOf((await consultations())[0]?.targetRunId);
-      await tell(atlas, "@mila", "Find a room.");
-      const last = await runOf((await consultations()).find((c) => c.targetAgentId === mila.id)?.targetRunId);
-      await reports(last, "The meeting room fits six.");
-      const messages = await listMessages(f.db, f.owner.id, f.org.id, dm.id, { threadId: root?.id });
-      const deliveries = messages.filter((m) => m.body.includes("fits six"));
-      expect(deliveries).toHaveLength(1);
-      const [report] = deliveries;
-      if (!report) throw new Error("Missing nested delivery");
-      expect(report.author.id).toEqual(mila.id);
-      expect(await messageCard(f.db, f.owner.id, f.org.id, report.id)).toMatchObject({
-        id: report.id,
-        threadId: root?.id ?? null,
-        channelId: dm.id,
-      });
-      await expect(messageCard(f.db, reader.id, f.org.id, report.id)).rejects.toThrow("Message not found");
-    });
-  }
-
   test("tell_agent makes the run it starts a handed work, reporting in the person's conversation", async () => {
     f = await setup({ askAgent: true });
     const atlas = await addAgent("Atlas");

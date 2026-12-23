@@ -623,15 +623,15 @@ describe("a mention's copy to an agent outside the conversation", () => {
       { name: "Ivo", handle: "ivo", role: "Pesquisa", credentialId: f.credential.id },
       { model: "claude-sonnet-5-5" },
     );
-    const runOn = async (body: string, threadId?: string) => {
-      const m = await post(body, threadId);
+    const runOn = async (body: string) => {
+      const m = await post(body);
       const [run] = await f.db
         .insert(agentRuns)
         .values({
           orgId: f.org.id,
           agentId: f.agent.id,
           channelId: f.general.id,
-          threadRootId: threadId ?? m.id,
+          threadRootId: m.id,
           triggerMessageId: m.id,
           trigger: "mention",
           hop: 1,
@@ -660,22 +660,5 @@ describe("a mention's copy to an agent outside the conversation", () => {
     expect(await f.db.select().from(agentConsultations)).toHaveLength(1);
     const [ivoRun] = await f.db.select().from(agentRuns).where(eq(agentRuns.agentId, ivo.id));
     expect(ivoRun?.pendingMessageIds).toEqual([b?.message.id ?? ""]);
-
-    // A reply beneath the very first post has the same root id but now answers in a thread.
-    const threaded = await runOn("olha o gráfico", first.triggerMessageId);
-    const c = await copy(threaded.id, "[@dev mentioned you] e o gráfico");
-    expect(c?.consultationId).toBeTruthy();
-    expect(c?.consultationId).not.toBe(a?.consultationId);
-    const followUp = await runOn("mais um ajuste", first.triggerMessageId);
-    const d = await copy(followUp.id, "[@dev mentioned you] inclui a legenda");
-    expect(d?.consultationId).toBe(c?.consultationId ?? "");
-    expect(await f.db.select().from(agentConsultations)).toHaveLength(2);
-    expect(await f.db.select().from(agentRuns).where(eq(agentRuns.agentId, ivo.id))).toHaveLength(2);
-
-    const unrelated = await runOn("outro assunto", second.triggerMessageId);
-    const e = await copy(unrelated.id, "[@dev mentioned you] confere os dados");
-    expect(e?.consultationId).toBeTruthy();
-    expect(e?.consultationId).not.toBe(c?.consultationId);
-    expect(await f.db.select().from(agentConsultations)).toHaveLength(3);
   });
 });

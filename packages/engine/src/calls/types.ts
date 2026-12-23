@@ -256,12 +256,9 @@ export type VoiceRecordingEvent =
       reason: "no_start" | "recorder" | "upload" | "disk";
     };
 
-/** The service must actually issue LiveKit joins for the older client. Unknown versions cannot join. */
-export const phoneJoinsCalls = (version: string | null, transport: "livekit" | "sfu" = "sfu") => {
-  const release = version?.match(/^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.+-]+)?$/);
-  if (!release) return false;
-  const major = Number(release[1]);
-  const minor = Number(release[2]);
-  const patch = Number(release[3]);
-  return major > 0 || minor > 1 || (minor === 1 && patch >= (transport === "livekit" ? 28 : 30));
-};
+/** The phone app's first release that joins calls through the forwarding unit (`room-sfu.ts`): older ones can't join. */
+const PHONE_CALLS_SINCE = "0.1.30";
+
+/** A phone app at `version` (its `X-Agentes-App-Version`; null: a build from before the header) can join calls. */
+export const phoneJoinsCalls = (version: string | null) =>
+  version !== null && version.localeCompare(PHONE_CALLS_SINCE, "en", { numeric: true }) >= 0;

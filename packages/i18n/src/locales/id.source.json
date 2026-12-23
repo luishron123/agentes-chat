@@ -1,175 +1,4 @@
 {
-  "callFinish.save": {
-    "value": "Save call"
-  },
-  "callFinish.privacy": {
-    "value": "The recap and transcript go to Drive. Only you and workspace admins can read the copy."
-  },
-  "callFinish.queued": {
-    "value": "Saving to Drive."
-  },
-  "callFinish.saved": {
-    "value": "Saved to Drive"
-  },
-  "callFinish.live": {
-    "value": "You can save after everyone has left."
-  },
-  "callFinish.failed": {
-    "value": "Couldn’t save to Drive. Try again."
-  },
-  "callFinish.trashed": {
-    "value": "This copy is in the Drive trash."
-  },
-  "callFinish.transcriptOnly": {
-    "value": "Transcript only. No recap is available for this call."
-  },
-  "callAudio.speed": {
-    "value": "Speech speed"
-  },
-  "callAudio.savedSpeed": {
-    "value": "{{speed}} (saved)"
-  },
-  "callAudio.currentSpeed": {
-    "value": "Speech speed, {{speed}}"
-  },
-  "callAudio.namedSpeed": {
-    "value": "{{name}} · {{speed}}"
-  },
-  "callAudio.speedFailed": {
-    "value": "Couldn’t change the speed. Open the menu and try again."
-  },
-  "callAudio.roomSpeed": {
-    "value": "Everyone hears this speed for this call only."
-  },
-  "callAudio.localSample": {
-    "value": "Local voice preview"
-  },
-  "callAudio.title": {
-    "value": "Voice settings"
-  },
-  "callAudio.calls": {
-    "value": "Calls"
-  },
-  "callAudio.agents": {
-    "value": "By agent"
-  },
-  "callAudio.defaults": {
-    "value": "Default for calls"
-  },
-  "callAudio.independent": {
-    "value": "The agent keeps its own model for chat and tasks."
-  },
-  "callAudio.local": {
-    "value": "Local transcription and voice"
-  },
-  "callAudio.transcript": {
-    "value": "Call transcription"
-  },
-  "callAudio.synthesis": {
-    "value": "Speech synthesis"
-  },
-  "callAudio.live": {
-    "value": "Real-time conversation"
-  },
-  "callAudio.mode": {
-    "value": "Call model"
-  },
-  "callAudio.standard": {
-    "value": "Standard voice"
-  },
-  "callAudio.agent": {
-    "value": "Agent"
-  },
-  "callAudio.agentInfo": {
-    "value": "Choose an agent to customize its calls or restore the default."
-  },
-  "callAudio.inherit": {
-    "value": "Follow default ({{model}})"
-  },
-  "callAudio.empty": {
-    "value": "No agents to configure."
-  },
-  "callAudio.browse": {
-    "value": "Load voices"
-  },
-  "callAudio.chooseVoice": {
-    "value": "Choose a voice"
-  },
-  "callAudio.voiceId": {
-    "value": "ElevenLabs voice ID"
-  },
-  "callAudio.activate": {
-    "value": "Use {{model}}"
-  },
-  "callAudio.standardInfo": {
-    "value": "The workspace model writes the answer. The server reads it aloud."
-  },
-  "callAudio.liveInfo": {
-    "value": "{{name}} receives audio, context and any screen images you authorize. It replies by voice and charges for usage."
-  },
-  "callAudio.readInfo": {
-    "value": "The workspace model replies. ElevenLabs only receives the reply text and charges for speech."
-  },
-  "callAudio.localInfo": {
-    "value": "Calls keep a local transcript for captions and summaries. Voice messages have separate settings."
-  },
-  "callAudio.localHint": {
-    "value": "These are the local voices. Choose a call model in Settings › Voice › By agent."
-  },
-  "callAudio.connected": {
-    "value": "{{name}} key saved"
-  },
-  "callAudio.saveKey": {
-    "value": "Save key"
-  },
-  "callAudio.sample": {
-    "value": "Play sample"
-  },
-  "callAudio.keyInfo": {
-    "value": "The key is encrypted. Saving it does not enable paid calls."
-  },
-  "callAudio.replace": {
-    "value": "Removing or replacing the key resets this provider for all agents."
-  },
-  "callAudio.saved": {
-    "value": "Call settings saved."
-  },
-  "callAudio.stored": {
-    "value": "Key saved. Choose Use to activate."
-  },
-  "callAudio.removed": {
-    "value": "Key removed."
-  },
-  "callAudio.locked": {
-    "value": "The server cannot unlock these keys."
-  },
-  "callAudio.incomplete": {
-    "value": "Check the key and voice for this model."
-  },
-  "callAudio.busy": {
-    "value": "Wait for the current calls to end before making changes."
-  },
-  "callAudio.libraryError": {
-    "value": "No voices loaded. Check access or paste a voice ID."
-  },
-  "callAudio.liveNotice": {
-    "value": "{{name}} receives speech and authorized screen images."
-  },
-  "callAudio.readNotice": {
-    "value": "ElevenLabs reads the agent’s reply."
-  },
-  "callAudio.watch": {
-    "value": "Follow my screen"
-  },
-  "callAudio.watching": {
-    "value": "One image each time you speak, until you stop sharing."
-  },
-  "callAudio.once": {
-    "value": "For one image, say “look at my screen”."
-  },
-  "callAudio.watchError": {
-    "value": "Could not change screen access. Stop sharing to revoke it."
-  },
   "conversation.main": {
     "value": "Main"
   },
@@ -293,38 +122,8 @@
   "conversation.sending": {
     "value": "Wait for the message to finish sending. If you’re offline, reconnect first."
   },
-  "modelChoice.missingModel": {
-    "value": "{{model}} (not listed)"
-  },
-  "modelChoice.changeAccount": {
-    "value": "{{account}} does not list this model. Switch to automatic model and effort?"
-  },
-  "modelChoice.changeEffort": {
-    "value": "Use {{model}} with {{effort}} effort?"
-  },
-  "modelChoice.useChoice": {
-    "value": "Use this choice"
-  },
-  "modelChoice.estimated": {
-    "value": "{{model}} (estimated cost)"
-  },
-  "modelChoice.refresh": {
-    "value": "Refresh models"
-  },
-  "modelChoice.catalog": {
-    "value": "Built-in catalog"
-  },
-  "modelChoice.cli": {
-    "value": "Computer’s list"
-  },
-  "modelChoice.key": {
-    "value": "API key’s list"
-  },
-  "modelChoice.lastGood": {
-    "value": "Refresh failed. Showing saved models."
-  },
-  "modelChoice.access": {
-    "value": "Your plan determines which models you can use."
+  "conversation.creationOff": {
+    "value": "Creating conversations is turned off. Existing conversations are still available."
   },
   "app.name": {
     "value": "agentes"
@@ -4995,9 +4794,6 @@
   "contextMenu.reply": {
     "value": "Reply"
   },
-  "contextMenu.replyInThread": {
-    "value": "Reply in thread"
-  },
   "contextMenu.copy": {
     "value": "Copy"
   },
@@ -6098,9 +5894,6 @@
   },
   "shell.skills": {
     "value": "Skills"
-  },
-  "shell.extensions": {
-    "value": "Extensions"
   },
   "shell.taskManager": {
     "value": "Task manager"
@@ -17114,9 +16907,6 @@
   "agentPage.work.brain.efforts.none": {
     "value": "Model default"
   },
-  "agentPage.work.brain.efforts.minimal": {
-    "value": "Minimal"
-  },
   "agentPage.work.brain.efforts.low": {
     "value": "Low"
   },
@@ -17132,17 +16922,8 @@
   "agentPage.work.brain.efforts.max": {
     "value": "Maximum"
   },
-  "agentPage.work.brain.efforts.ultra": {
-    "value": "Ultra"
-  },
-  "agentPage.work.brain.efforts.persistent": {
-    "value": "Persistent · up to 24 h"
-  },
   "agentPage.work.brain.effortsLower.auto": {
     "value": "automatic"
-  },
-  "agentPage.work.brain.effortsLower.minimal": {
-    "value": "minimal"
   },
   "agentPage.work.brain.effortsLower.low": {
     "value": "low"
@@ -17159,17 +16940,8 @@
   "agentPage.work.brain.effortsLower.max": {
     "value": "maximum"
   },
-  "agentPage.work.brain.effortsLower.ultra": {
-    "value": "ultra"
-  },
-  "agentPage.work.brain.effortsLower.persistent": {
-    "value": "persistent"
-  },
   "agentPage.work.brain.effortText.auto": {
     "value": "The Automatic model picks each task's effort. Pick a model to set the effort yourself."
-  },
-  "agentPage.work.brain.effortText.minimal": {
-    "value": "Uses very little reasoning for faster answers."
   },
   "agentPage.work.brain.effortText.low": {
     "value": "Answers fast. Good for simple questions."
@@ -17191,12 +16963,6 @@
   },
   "agentPage.work.brain.effortText.max": {
     "value": "Thinks as much as possible. Much slower and pricier."
-  },
-  "agentPage.work.brain.effortText.ultra": {
-    "value": "May take longer and use more of the plan than Maximum."
-  },
-  "agentPage.work.brain.effortText.persistent": {
-    "value": "May work for up to 24 hours and use more credits or plan allowance."
   },
   "agentPage.work.brain.speed": {
     "value": "Speed"
@@ -30581,9 +30347,6 @@
   "composer.pcInsert": {
     "value": "run this on your PC: "
   },
-  "composer.threadText": {
-    "value": "answer this in a thread"
-  },
   "composer.add.button": {
     "value": "Add"
   },
@@ -35674,21 +35437,6 @@
   "blocks.openBig": {
     "value": "Open large"
   },
-  "blocks.openWindow": {
-    "value": "Open in a window"
-  },
-  "blocks.closeBig": {
-    "value": "Close"
-  },
-  "blocks.pickBlock": {
-    "value": "Select block"
-  },
-  "blocks.pickBlockHint": {
-    "value": "Click a block on the page to quote it. Esc to stop."
-  },
-  "blocks.downloadAs": {
-    "value": "Download as {{format}}"
-  },
   "blocks.keep": {
     "value": "Keep in Drive"
   },
@@ -35719,12 +35467,6 @@
   "blocks.retryText": {
     "value": "That block didn't open here. Can you send it again?"
   },
-  "blocks.imageOpen": {
-    "value": "See the picture"
-  },
-  "blocks.imageMissing": {
-    "value": "This picture didn't load"
-  },
   "blocks.pageTitle": {
     "value": "A block with its own code"
   },
@@ -35754,6 +35496,27 @@
   },
   "blocks.voteFailed": {
     "value": "Your vote didn't go through."
+  },
+  "blocks.openWindow": {
+    "value": "Open in a window"
+  },
+  "blocks.closeBig": {
+    "value": "Close"
+  },
+  "blocks.pickBlock": {
+    "value": "Select block"
+  },
+  "blocks.pickBlockHint": {
+    "value": "Click a block on the page to quote it. Esc to stop."
+  },
+  "blocks.downloadAs": {
+    "value": "Download as {{format}}"
+  },
+  "blocks.imageOpen": {
+    "value": "See the picture"
+  },
+  "blocks.imageMissing": {
+    "value": "This picture didn't load"
   },
   "choices.step": {
     "value": "{{step}} of {{total}}"
@@ -57451,249 +57214,6 @@
   },
   "agora.openManager": {
     "value": "Open the task manager"
-  },
-  "extensions.plugins": {
-    "value": "Plugins"
-  },
-  "extensions.modules": {
-    "value": "Modules"
-  },
-  "extensions.pluginIntro": {
-    "value": "Plugins change how you use this workspace on the web and desktop. Only you see these choices."
-  },
-  "extensions.moduleIntro": {
-    "value": "Modules are services managed on the server or computer. Their settings can affect everyone in this workspace."
-  },
-  "extensions.pin": {
-    "value": "Pin to sidebar"
-  },
-  "extensions.unpin": {
-    "value": "Move to More"
-  },
-  "extensions.bundled": {
-    "value": "Included in the app"
-  },
-  "extensions.shortcuts": {
-    "value": "Text shortcuts"
-  },
-  "extensions.draftOnly": {
-    "value": "Use + in a conversation to add a shortcut to your draft. Only you can send it."
-  },
-  "extensions.available": {
-    "value": "Ready to reinstall"
-  },
-  "extensions.install": {
-    "value": "Install"
-  },
-  "extensions.reinstall": {
-    "value": "Reinstall"
-  },
-  "extensions.options": {
-    "value": "Options for {{name}}"
-  },
-  "extensions.remove": {
-    "value": "Remove"
-  },
-  "extensions.removeName": {
-    "value": "Remove {{name}}?"
-  },
-  "extensions.removeBuiltin": {
-    "value": "You can reinstall this plugin here. Conversations and files stay intact."
-  },
-  "extensions.removePack": {
-    "value": "This deletes the shortcuts and the previous version. Download a copy first if you want to keep them."
-  },
-  "extensions.version": {
-    "value": "Version {{version}} · Format {{api}}"
-  },
-  "extensions.updates": {
-    "value": "Compatible with this app. Updated with the app."
-  },
-  "extensions.creationOff": {
-    "value": "Creating conversations is turned off. Existing conversations are still available."
-  },
-  "extensions.names.conversations": {
-    "value": "Extra conversations"
-  },
-  "extensions.names.replies": {
-    "value": "Reply shortcuts"
-  },
-  "extensions.names.side-files": {
-    "value": "Files beside chat"
-  },
-  "extensions.names.video-covers": {
-    "value": "Drive video previews"
-  },
-  "extensions.descriptions.conversations": {
-    "value": "Create and switch between chats with the same agent."
-  },
-  "extensions.descriptions.replies": {
-    "value": "Choose a direct reply or a thread from an agent’s message."
-  },
-  "extensions.descriptions.side-files": {
-    "value": "Open pages and interactive blocks next to a conversation."
-  },
-  "extensions.descriptions.video-covers": {
-    "value": "Show a video frame in the file list."
-  },
-  "extensions.off.conversations": {
-    "value": "The plus button, tabs and sidebar list disappear. Use the conversation name to open history, archives and trash."
-  },
-  "extensions.off.replies": {
-    "value": "The regular reply action and existing threads remain. The extra menu action and /thread suggestion disappear."
-  },
-  "extensions.off.side-files": {
-    "value": "Pages and blocks open in the viewer. Open panels and live editors stay in place."
-  },
-  "extensions.off.video-covers": {
-    "value": "Videos show a file icon. You can still play them."
-  },
-  "extensions.whenOff": {
-    "value": "When turned off"
-  },
-  "extensions.add": {
-    "value": "Add shortcuts"
-  },
-  "extensions.edit": {
-    "value": "Edit shortcuts"
-  },
-  "extensions.name": {
-    "value": "Pack name"
-  },
-  "extensions.label": {
-    "value": "Shortcut name"
-  },
-  "extensions.text": {
-    "value": "Text to insert"
-  },
-  "extensions.another": {
-    "value": "Add another shortcut"
-  },
-  "extensions.discard": {
-    "value": "Remove shortcut {{number}}"
-  },
-  "extensions.import": {
-    "value": "Import JSON"
-  },
-  "extensions.example": {
-    "value": "Download example"
-  },
-  "extensions.exampleName": {
-    "value": "Writing"
-  },
-  "extensions.exampleLabel": {
-    "value": "Proofread"
-  },
-  "extensions.exampleText": {
-    "value": "Review this text for clarity and accuracy. Highlight any claim that needs a source."
-  },
-  "extensions.export": {
-    "value": "Download a copy"
-  },
-  "extensions.preview": {
-    "value": "Review shortcuts"
-  },
-  "extensions.onlyText": {
-    "value": "Text only. Review each shortcut before installing. No code runs and no messages are sent."
-  },
-  "extensions.limits": {
-    "value": "Up to {{packs}} packs with {{actions}} shortcuts each. Each file can be up to {{kb}} KB."
-  },
-  "extensions.invalid": {
-    "value": "Check names, text and file size. Use format 1 with plain text and no slash commands."
-  },
-  "extensions.versionError": {
-    "value": "This pack is already installed. Choose a newer version."
-  },
-  "extensions.wrongPack": {
-    "value": "Choose a file from this pack. Use Add shortcuts for a new pack."
-  },
-  "extensions.full": {
-    "value": "Remove a pack before installing another."
-  },
-  "extensions.rollback": {
-    "value": "Restore previous version"
-  },
-  "extensions.update": {
-    "value": "Update"
-  },
-  "extensions.change": {
-    "value": "{{from}} to {{to}}"
-  },
-  "extensions.replace": {
-    "value": "This replaces the current shortcuts. You can restore the last version."
-  },
-  "extensions.rollbackNote": {
-    "value": "The current version will be discarded. Download a copy first to keep it."
-  },
-  "extensions.stale": {
-    "value": "Your plugins changed elsewhere. Reopen the action to use the latest version."
-  },
-  "extensions.insert": {
-    "value": "Insert"
-  },
-  "extensions.insertName": {
-    "value": "Insert {{name}}"
-  },
-  "extensions.module.agy": {
-    "value": "Antigravity"
-  },
-  "extensions.module.grok": {
-    "value": "Grok"
-  },
-  "extensions.module.cli": {
-    "value": "Automatic updates"
-  },
-  "extensions.module.speech": {
-    "value": "Voice transcription"
-  },
-  "extensions.module.meetings": {
-    "value": "Meetings"
-  },
-  "extensions.server": {
-    "value": "Server"
-  },
-  "extensions.drivers": {
-    "value": "Reuses the agent process between compatible tasks. Restricted chat stays separate."
-  },
-  "extensions.services.cli": {
-    "value": "Checks for stable releases of the five tools used by agents."
-  },
-  "extensions.services.speech": {
-    "value": "Converts voice messages to text when needed."
-  },
-  "extensions.services.meetings": {
-    "value": "Allows calls and screen sharing in this workspace."
-  },
-  "extensions.readOnly": {
-    "value": "Configured means the option is on. This page shows the last reported status without starting a service or testing a connection."
-  },
-  "extensions.status.configured": {
-    "value": "Configured"
-  },
-  "extensions.status.available": {
-    "value": "Available"
-  },
-  "extensions.status.disabled": {
-    "value": "Off"
-  },
-  "extensions.status.unknown": {
-    "value": "Not reported"
-  },
-  "extensions.status.offline": {
-    "value": "Computer offline"
-  },
-  "extensions.status.mixed": {
-    "value": "Varies by computer"
-  },
-  "extensions.status.installing": {
-    "value": "Installing"
-  },
-  "extensions.status.failed": {
-    "value": "Needs attention"
-  },
-  "extensions.refresh": {
-    "value": "Refresh status"
   },
   "taskManager.title": {
     "value": "Task manager"

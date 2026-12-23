@@ -6,7 +6,6 @@ import { NotFoundError, ValidationError } from "../errors";
 import { clockOf } from "../format";
 import { quietNoticeSql } from "../notices";
 import { fileConversationReaderSql } from "../task-access";
-import { ASK_THREAD_META } from "../thread-ask";
 import { neutralizeUntrusted, untrustedBlock } from "../untrusted";
 import { isMediaKind, type MediaKind, mediaOfFile, oneFileOf, talkKindOf } from "./media";
 
@@ -434,7 +433,7 @@ export async function talkFileOfRoot(
   rootId: string,
 ): Promise<string | null> {
   const [root] = await db
-    .select({ meta: messages.meta, author: messages.authorType })
+    .select({ meta: messages.meta })
     .from(messages)
     .where(
       and(
@@ -445,8 +444,6 @@ export async function talkFileOfRoot(
         isNull(messages.deletedAt),
       ),
     );
-  // The sender explicitly opened a thread. Keep even its first reply there while the agent is still working.
-  if (root?.author === "person" && root.meta?.[ASK_THREAD_META] === true) return null;
   const id = oneFileOf(root?.meta);
   if (!id) return null;
   const [replied] = await db

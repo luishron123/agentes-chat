@@ -971,11 +971,7 @@ export function createRealtime(deps: RealtimeDeps) {
           }),
           deps.pubsub.subscribe(userTopic(orgId, user.id), (event) => {
             // A phone app too old to join calls would open a ring it can't answer: the person's other devices ring.
-            if (
-              event.type === "call.ringing" &&
-              !sessionJoinsCalls(ws.data.sessionToken, deps.config.VOICE_SERVICE_TRANSPORT)
-            )
-              return;
+            if (event.type === "call.ringing" && !sessionJoinsCalls(ws.data.sessionToken)) return;
             if (ws.readyState === 1) sendEvent(ws, event, { scope: "user" });
           }),
           // The person's own, whichever workspace this socket is for (a connector sign-in's relay, ADR 0299).

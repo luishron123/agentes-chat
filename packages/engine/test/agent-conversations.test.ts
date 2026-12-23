@@ -327,7 +327,7 @@ test("the provider, recall tools, notebook, sessions and files stay on the right
   expect(calls).toHaveLength(3);
 }, 30000);
 
-test("a question inside /thread returns to exactly that thread, and a range or retry cannot bridge rooms", async () => {
+test("a question inside a thread returns to exactly that thread, and a range or retry cannot bridge rooms", async () => {
   f = await setup({
     askAgent: true,
     reply: (req) => {
@@ -344,22 +344,26 @@ test("a question inside /thread returns to exactly that thread, and a range or r
   await helper();
   const a = await create("Design"),
     b = await create("Research");
+  const trigger = await post(a.channelId, "Ideas for the cover");
+  await drainOutbox(f.db, f.handlers);
   const nonce = crypto.randomUUID();
-  const trigger = await post(a.channelId, "/thread Choose a palette", nonce);
+  const inThread = () =>
+    postPersonMessage(f, f.owner.id, f.org.id, a.channelId, {
+      body: "Choose a palette",
+      clientId: nonce,
+      threadId: trigger.id,
+    });
+  const asked = await inThread();
   await drainOutbox(f.db, f.handlers);
   const thread = await listMessages(f.db, f.owner.id, f.org.id, a.channelId, { threadId: trigger.id });
   expect(thread.filter((m) => m.body === "Final color: slate blue.")).toHaveLength(1);
   expect(thread.at(-1)?.threadId).toBe(trigger.id);
   expect((await read(a.channelId)).filter((m) => m.body.includes("slate blue."))).toHaveLength(0);
   expect(await read(b.channelId)).toHaveLength(0);
-  expect((await post(a.channelId, "/thread Choose a palette", nonce)).id).toBe(trigger.id);
-  await expect(
-    postPersonMessage(f, f.owner.id, f.org.id, a.channelId, {
-      body: "Retry in thread",
-      clientId: nonce,
-      threadId: trigger.id,
-    }),
-  ).rejects.toMatchObject({ code: "message.already_sent" });
+  expect((await inThread()).id).toBe(asked.id);
+  await expect(post(a.channelId, "Retry in the timeline", nonce)).rejects.toMatchObject({
+    code: "message.already_sent",
+  });
   const range = {
     orgId: f.org.id,
     firstMessageId: trigger.id,

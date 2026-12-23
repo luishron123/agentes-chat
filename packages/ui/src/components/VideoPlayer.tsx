@@ -9,20 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 import { cx } from "../cx";
 import { useNearScreen } from "../hooks/useNearScreen";
 import { Icon } from "../icons/Icon";
 import { videoClock as clock } from "../video-time";
-import {
-  claimPlayback,
-  type PlaybackState,
-  playbackOf,
-  queueVideoProbe,
-  releasePlayback,
-  seatTile,
-  takeOver,
-} from "./media-playback";
+import { claimPlayback, type PlaybackState, playbackOf, releasePlayback, seatTile, takeOver } from "./media-playback";
 import { PixelSpinner } from "./PixelSpinner";
 import { steadyClock } from "./voice-bars";
 
@@ -234,21 +225,7 @@ export function VideoPlayer({
   const [full, setFull] = useState(false);
   // A chat tile loads nothing (not even its first frame) until it comes near the screen: a hundred videos on one
   // message would otherwise fetch every file's header on open.
-  const near = useNearScreen(root, variant !== "tile", "60px 0px");
-  const [preview, setPreview] = useState<string | null>(null);
-  const ready = variant !== "tile" || preview === src;
-  const direct = useRef<string | null>(null);
-  const release = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => {
-    const el = video.current;
-    if (!near || variant !== "tile" || !el || direct.current === src) return;
-    const finish = queueVideoProbe(el, () => setPreview(src));
-    release.current = finish;
-    return () => {
-      release.current = undefined;
-      finish();
-    };
-  }, [src, near, variant]);
+  const near = useNearScreen(root, variant !== "tile");
 
   const pause = useCallback(() => video.current?.pause(), []);
   const placeVideo = useCallback(
@@ -340,9 +317,6 @@ export function VideoPlayer({
     const v = video.current;
     if (!v) return;
     if (v.paused || v.ended) {
-      direct.current = src;
-      release.current?.();
-      if (!ready) flushSync(() => setPreview(src));
       v.play().catch(() => undefined);
     } else v.pause();
   };
@@ -429,9 +403,9 @@ export function VideoPlayer({
         ref={placeVideo}
         className="ac-video__media"
         // `#t`: the first frame shows before it plays (Safari shows nothing otherwise).
-        src={ready ? `${src}${src.includes("#") ? "" : "#t=0.001"}` : undefined}
+        src={near ? `${src}${src.includes("#") ? "" : "#t=0.001"}` : undefined}
         crossOrigin={crossOrigin}
-        preload={ready ? "metadata" : "none"}
+        preload={near ? "metadata" : "none"}
         playsInline
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}

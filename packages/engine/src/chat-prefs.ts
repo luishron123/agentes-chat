@@ -1,6 +1,4 @@
 import { and, type Executor, eq, schema, sql } from "@agenteschat/db";
-import { type ExtensionPrefs, extensionPrefs } from "@agenteschat/extensions";
-import { readShelf } from "@agenteschat/extensions/schema";
 import { ValidationError } from "./errors";
 
 const { organizationMembers } = schema;
@@ -29,8 +27,6 @@ export type WikiView = (typeof WIKI_VIEWS)[number];
 
 /** Only what the person chose: a key not here keeps the app's default. */
 export interface ChatPrefs {
-  /** Read-only here. Changes go through the versioned extensions endpoint. */
-  extensions?: ExtensionPrefs;
   channelStyle?: ChatStyle;
   dmStyle?: ChatStyle;
   channelTone?: ChatTone;
@@ -140,9 +136,7 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown) => (list.includ
 /** The stored value, keeping only what this build knows. */
 export function chatPrefsOf(stored: unknown): ChatPrefs {
   const o = (stored ?? {}) as Record<string, unknown>;
-  const shelf = o.extensionShelf !== undefined ? readShelf(o.extensionShelf) : null;
   const picks = {
-    extensions: shelf ? extensionPrefs(shelf) : undefined,
     channelStyle: oneOf(CHAT_STYLES, o.channelStyle),
     dmStyle: oneOf(CHAT_STYLES, o.dmStyle),
     channelTone: oneOf(CHAT_TONES, o.channelTone),

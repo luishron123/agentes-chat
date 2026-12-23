@@ -13,7 +13,6 @@ const meta = {
       route: "/org/$orgId/drive",
       files: [
         "pages/DrivePage.tsx",
-        "components/drive/DrivePreview.tsx",
         "components/drive/DriveTrash.tsx",
         "components/live/NewFile.tsx",
         "components/artifacts/ArtifactViewer.tsx",
@@ -40,29 +39,6 @@ const openHeadMenu = async () => {
 
 /** Everything the agents and people made, as cards. */
 export const Grid: StoryObj = screen(drive, {});
-
-/** One seven-second color bar frame. Its bytes and its URL belong to this story alone. */
-export const VideoCover: StoryObj = screen(drive, {
-  prepare: async (api) => {
-    const url = new URL("./color-bars.webm", import.meta.url).href;
-    const file = new File([await (await fetch(url)).blob()], "Color bars.webm", { type: "video/webm" });
-    const clip = await api.artifacts.upload(ORG_ID, file);
-    const fallback = api.artifacts.fileUrl;
-    api.artifacts.fileUrl = (orgId, id, options) => (id === clip.id ? url : fallback(orgId, id, options));
-  },
-  play: async () => {
-    const title = await page().findByRole("button", { name: "Color bars.webm" }, { timeout: 5000 });
-    const card = title.closest(".drive-card");
-    title.scrollIntoView({ block: "nearest" });
-    await waitFor(
-      async () => {
-        await expect(card?.querySelector("video[data-drawn]")).toBeVisible();
-        await expect(card?.querySelector(".drive-pv__tag")).toHaveTextContent("0:07");
-      },
-      { timeout: 5000 },
-    );
-  },
-});
 
 export const DriveMenu: StoryObj = screen(drive, { play: openHeadMenu });
 

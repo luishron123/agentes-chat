@@ -422,12 +422,9 @@ async function storedFile(c: Context, file: StoredDownload, versioned: boolean) 
   const headers = {
     ...attachmentHeaders(file),
     // no-transform: no proxy rewrites the bytes (Cloudflare's email obfuscation edits text/html).
-    // A cached private media file must still be authorized after sign-out or revoked sharing.
-    vary: "Cookie, Authorization",
-    "cache-control":
-      versioned && !/^(video|audio|image)\//i.test(file.contentType)
-        ? "private, max-age=31536000, immutable, no-transform"
-        : "private, no-cache, no-transform",
+    "cache-control": versioned
+      ? "private, max-age=31536000, immutable, no-transform"
+      : "private, no-cache, no-transform",
     etag,
   };
   if (etagMatches(c.req.header("if-none-match"), etag)) return new Response(null, { status: 304, headers });

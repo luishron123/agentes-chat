@@ -37,7 +37,6 @@ export function useAiHub(orgId: string, enabled = true) {
   const query = useAiAccounts(orgId, enabled);
   return {
     hub: query.data?.hub ?? null,
-    modelAccounts: query.data?.accounts,
     loading: query.isLoading,
     error: query.error,
     refetch: query.refetch,
@@ -145,9 +144,6 @@ export interface AiChoiceState {
    */
   save: (choice: AiChoice, options?: { preview?: boolean }) => Promise<AgentSetupResult[] | null>;
   saving: boolean;
-  modelList?: import("./types").AgentBrain["modelList"];
-  refreshModels?: () => Promise<void>;
-  refreshing?: boolean;
   loading: boolean;
   /** The caller may change it (an agent's owner or who manages it; a mission before Start). */
   canEdit: boolean;
@@ -170,7 +166,7 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
   const api = useApi();
   const qc = useQueryClient();
   const me = useMe();
-  const { hub, loading, modelAccounts } = useAiHub(orgId);
+  const { hub, loading } = useAiHub(orgId);
   const viewerId = me.data?.user.id ?? "";
   const brainTarget = target.kind === "agent" || target.kind === "lodi";
   const brain = useAgentBrain(
@@ -187,11 +183,8 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
   const settings = useSettings(orgId);
   const updateSettings = useUpdateSettings(orgId);
   const models = useModels();
-  // Older servers only include the API model in the directory. Prefer the versioned choice when available.
-  const listed = useAgents(
-    orgId,
-    target.kind === "agent" && brain.data?.brain === "model" && !brain.data.apiModel,
-  ).data;
+  // On the API an agent's model is its own field, which its brain's view leaves out.
+  const listed = useAgents(orgId, target.kind === "agent").data;
 
   const current = currentOf(target, {
     brain: brain.data,
@@ -205,7 +198,6 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
     target,
     viewerId,
     current,
-    ...((view?.accounts ?? modelAccounts) ? { modelAccounts: view?.accounts ?? modelAccounts } : {}),
     // An agent's plan thinks on its computer; Lodi's on any.
     ...(target.kind === "agent" ? { machineId: view?.computer?.machineId ?? null } : {}),
     ...(target.kind === "agent" && view
@@ -220,22 +212,6 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
     return machines.data?.find((m) => m.machineId === machineId)?.options ?? view?.options ?? [];
   };
   const catalog = models.data?.models ?? [];
-
-  const refresh = useMutation({
-    mutationFn: async () => {
-      if (target.kind !== "agent" || !view?.canEdit) return;
-      if (view.brain === "model") {
-        if (view.keyId && view.choiceRevision) await api.agents.refreshModels?.(orgId, target.agentId);
-        await models.refetch({ throwOnError: true });
-      } else if (view.computer) {
-        await api.machines.checkClis(orgId, view.computer.machineId);
-        await Promise.all(
-          [keys.brainMachines(orgId), keys.aiAccounts(orgId)].map((queryKey) => qc.invalidateQueries({ queryKey })),
-        );
-      }
-      await brain.refetch({ throwOnError: true });
-    },
-  });
 
   const mutation = useMutation({
     mutationFn: async ({ choice, preview }: { choice: AiChoice; preview?: boolean }) => {
@@ -252,18 +228,6 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
               ...(choice.key !== undefined ? { credentialId: choice.key } : {}),
               ...(model && (choice.key !== undefined || modelChanged) ? { model } : {}),
             };
-            if (scope !== "mine" && view?.choiceRevision) {
-              const saved = await api.agents.setBrain(orgId, target.agentId, {
-                ...aiChoiceBrainInput(rest, scope),
-                apiChoice: { revision: view.choiceRevision, ...fields },
-              });
-              const base = keys.agentBrain(orgId, target.agentId);
-              const queryKey = scope ? [...base, scope] : base;
-              await qc.cancelQueries({ queryKey, exact: true });
-              qc.setQueryData(queryKey, saved);
-              return null;
-            }
-            // Older servers do not yet accept a combined choice.
             if (scope !== "mine" && Object.keys(fields).length > 0)
               await api.agents.update(orgId, target.agentId, fields);
             await api.agents.setBrain(orgId, target.agentId, aiChoiceBrainInput(rest, scope));
@@ -299,7 +263,7 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
           return null;
       }
     },
-    onSettled: () => {
+    onSuccess: () => {
       if (brainTarget || target.kind === "agents")
         for (const key of [keys.agentPages(orgId), keys.agents(orgId), keys.aiStatus(orgId)])
           void qc.invalidateQueries({ queryKey: key });
@@ -312,26 +276,14 @@ export function useAiChoice(orgId: string, target: AiChoiceTarget): AiChoiceStat
     rows,
     current,
     selected: rows.find((r) => r.selected) ?? null,
-    models: (row, t) =>
-      aiChoiceModels(t, row, {
-        current,
-        options: optionsFor(row),
-        models: target.kind === "autoTier" ? catalog.filter((m) => !m.estimated) : catalog,
-      }),
+    models: (row, t) => aiChoiceModels(t, row, { current, options: optionsFor(row), models: catalog }),
     efforts: (row, model) => aiChoiceEfforts(row, model, optionsFor(row), catalog),
     choose: (row) => aiChoiceOf(row, current),
     save: (choice, options) => mutation.mutateAsync({ choice, ...(options?.preview ? { preview: true } : {}) }),
     saving: mutation.isPending,
-    ...(target.kind === "agent" && view?.modelList && view.canEdit
-      ? {
-          modelList: view.modelList,
-          refreshing: refresh.isPending,
-          refreshModels: () => refresh.mutateAsync(),
-        }
-      : {}),
     loading:
       loading ||
-      (brainTarget && (brain.isLoading || (view?.brain === "model" && models.isLoading))) ||
+      (brainTarget && brain.isLoading) ||
       (target.kind === "mission" && mission.isLoading) ||
       (target.kind === "newAgent" && newSetup.isLoading),
     canEdit:

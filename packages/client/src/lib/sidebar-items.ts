@@ -14,7 +14,6 @@ export const SIDEBAR_ITEMS: readonly SidebarItem[] = [
   "dashboards",
   "code",
   "taskManager",
-  "extensions",
 ];
 
 /** Where each tool goes for someone who never moved it. */
@@ -31,7 +30,6 @@ export const SIDEBAR_DEFAULTS: Record<SidebarItem, SidebarPlace> = {
   skills: "more",
   dashboards: "more",
   taskManager: "more",
-  extensions: "more",
   // Code sessions (ADR 0215): in More, and only where it has anything (`offersCode`).
   code: "more",
 };
@@ -54,7 +52,6 @@ export const PERSONAL_SIDEBAR_DEFAULTS: Record<SidebarItem, SidebarPlace> = {
   skills: "more",
   dashboards: "more",
   taskManager: "more",
-  extensions: "more",
   // Code sessions (ADR 0215): in More, and only where it has anything (`offersCode`).
   code: "more",
 };
@@ -79,7 +76,6 @@ export const PERSONAL_SIDEBAR_ITEMS: readonly SidebarItem[] = [
   "dashboards",
   "code",
   "taskManager",
-  "extensions",
 ];
 
 /** The tools' default order in a workspace of this mode: the list's and More's. */

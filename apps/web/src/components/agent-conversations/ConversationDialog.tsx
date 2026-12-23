@@ -9,7 +9,6 @@ import {
   useApi,
 } from "@agenteschat/client";
 import { recentConversations, roomName } from "@agenteschat/client/lib/agent-conversations";
-import { slotEnabled } from "@agenteschat/extensions";
 import {
   Button,
   Dialog,
@@ -94,7 +93,7 @@ function ConversationDialog({
   const qc = useQueryClient();
   const { t } = useTranslation();
   const { data } = useAgentConversations(orgId);
-  const creation = data?.enabled && slotEnabled(org.chatPrefs?.extensions, "chat.newConversation");
+  const creation = data?.enabled;
   const rooms = data?.conversations.filter((c) => c.agentId === agentId) ?? [];
   const [filter, setFilter] = useState("");
   const [name, setName] = useState(() => (page.mode === "rename" ? roomName(t, page.room) : ""));
@@ -387,7 +386,7 @@ function ConversationDialog({
               ) : (
                 <strong>{label}</strong>
               )}
-              {page.mode === "create" && <p>{t(creation ? "conversation.explain" : "extensions.creationOff")}</p>}
+              {page.mode === "create" && <p>{t(creation ? "conversation.explain" : "conversation.creationOff")}</p>}
               {page.mode === "archive" && <p>{t("conversation.archiveNote")}</p>}
               {page.mode === "trash" && <p>{t("conversation.trashNote")}</p>}
               {page.mode === "restore" && <p>{t("conversation.restoreNote")}</p>}

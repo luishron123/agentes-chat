@@ -1011,7 +1011,7 @@ export function managementRoutes(deps: AppDeps) {
       summary: "Choose how conversations look to you in this organization",
       description:
         "Yours, on every device. Only the keys you send change. `GET /me` sends what you chose with each organization (`chatPrefs`); a key not there keeps the app's default.",
-      request: { params: OrgParams, body: body(ChatPrefs.omit({ extensions: true })) },
+      request: { params: OrgParams, body: body(ChatPrefs) },
       responses: { 200: json(ChatPrefs), ...errors },
     }),
     async (c) => {

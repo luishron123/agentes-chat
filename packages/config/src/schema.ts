@@ -208,33 +208,6 @@ export const envVars = {
     description: "Set to 0 to pause creation of named agent conversations. Existing conversations remain accessible.",
     section: "Server",
   },
-  CLI_LIVE_UPDATE: {
-    schema: z.enum(["0", "1"]).default("1"),
-    description: "Refresh official CLI pins on the server. Set to 0 for the built-in pins.",
-    section: "Server",
-  },
-  CLI_LIVE_INTERVAL_MS: {
-    schema: z.coerce.number().int().min(60000).max(604800000).default(21600000),
-    description: "Time between stable CLI release checks in milliseconds.",
-    section: "Server",
-  },
-  CLI_LIVE_DIR: {
-    schema: z.string().min(1).optional(),
-    description:
-      "Private writable server directory for cli-pins-live.json. Defaults to the server user home under .agentes-chat.",
-    section: "Server",
-  },
-  CLI_VERSION_LOCKS: {
-    schema: z
-      .string()
-      .regex(
-        /^(?:claude|codex|opencode|grok|antigravity)=(?:base|\d+\.\d+\.\d+)(?:,(?:claude|codex|opencode|grok|antigravity)=(?:base|\d+\.\d+\.\d+))*$/,
-      )
-      .optional(),
-    description:
-      "Comma-separated exact pins, e.g. grok=base,codex=0.177.3. Only built-in and previously verified cached versions are eligible. Missing versions use the built-in pin.",
-    section: "Server",
-  },
   WEB_DIR: {
     schema: z.string().default("./public"),
     description:
@@ -1509,13 +1482,6 @@ export const envVars = {
       "Turns on calls with agents (ADR 0298): the address of a voice service that hosts the calls' media and gives agents a voice. The server asks it which workspaces may call, opens a room per call and invites agents. It must speak the voice-service protocol in the ADR. Needs `VOICE_SERVICE_TOKEN` and `VOICE_BRIDGE_TOKEN`. Unset (default): no calls, and nothing about them shows in the apps.",
     section: "Chat",
     example: "http://voice.internal:7890",
-  },
-  VOICE_SERVICE_TRANSPORT: {
-    schema: z.enum(["sfu", "livekit"]).default("sfu"),
-    description:
-      "Which rooms the voice service actually issues. Keep sfu for the forwarding unit. Set livekit only when every room uses a LiveKit URL and token. Allows compatible phones from 0.1.28 to join and ring. Does not change the media server or enable calls.",
-    section: "Chat",
-    example: "sfu",
   },
   VOICE_SERVICE_TOKEN: {
     schema: z

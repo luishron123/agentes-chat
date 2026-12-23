@@ -114,11 +114,10 @@ export async function readModelList(
   url: string,
   headers: Record<string, string>,
   http: typeof fetch,
-  signal = AbortSignal.timeout(LIST_TIMEOUT_MS),
 ): Promise<unknown> {
   let res: Response;
   try {
-    res = await http(url, { headers, signal, redirect: "error" });
+    res = await http(url, { headers, signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
   } catch (error) {
     throw new ProviderError(`could not reach provider: ${(error as Error).message}`, true);
   }

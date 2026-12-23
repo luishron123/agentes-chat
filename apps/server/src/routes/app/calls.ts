@@ -1,8 +1,4 @@
 import {
-  CALL_AUDIO_MODES,
-  CALL_AUDIO_PROVIDERS,
-  CALL_SAVE_STATES,
-  CALL_SPEECH_SPEEDS,
   type CallsEngine,
   ConflictError,
   callActivity,
@@ -10,7 +6,6 @@ import {
   callMedia,
   callMediaStep,
   callPresence,
-  callSaveStatus,
   callsAvailable,
   callToken,
   callTranscript,
@@ -25,17 +20,14 @@ import {
   makeRecapTasks,
   mutePerson,
   NotFoundError,
+  notePhoneJoinsCalls,
   quietAgent,
   recordingAvailable,
   removeAgent,
   removePerson,
-  requestCallSave,
-  requirePermission,
-  setCallSpeechSpeed,
   startOrJoinCall,
   startRecording,
   stopRecording,
-  voiceConfig,
 } from "@agenteschat/engine";
 import { createRoute, z } from "@hono/zod-openapi";
 import { apiError, errorResponse } from "../../http/errors";
@@ -59,12 +51,15 @@ import {
   VoiceWord,
 } from "./call-schemas";
 import {
+  APP_CLIENT_HEADER,
   type AppDeps,
+  appVersionOf,
   body,
   createAppRouter,
   errors,
   joinsCalls,
   json,
+  MOBILE_CLIENT,
   noContent,
   OrgParams,
   requireSession,
@@ -72,57 +67,8 @@ import {
 } from "./context";
 
 const tags = ["Calls"];
-const Mode = z.enum(CALL_AUDIO_MODES);
-const Speed = z.literal(CALL_SPEECH_SPEEDS);
-const Provider = z.enum(CALL_AUDIO_PROVIDERS);
-const Voice = z.string().min(1).max(64);
-const Voices = z.object({ gemini: Voice.optional(), openai: Voice.optional(), elevenlabs: Voice.optional() });
-const Revision = z.uuid().nullable();
-const AudioView = z
-  .object({
-    revision: Revision,
-    mode: Mode,
-    speed: Speed.optional(),
-    voices: Voices,
-    configured: z.array(Provider).max(3),
-    agents: z.array(z.object({ agentId: z.uuid(), mode: Mode.nullable(), voices: Voices, speed: Speed.optional() })),
-  })
-  .openapi("CallAudioSettings");
-const AudioChange = z
-  .discriminatedUnion("action", [
-    z
-      .object({
-        action: z.literal("key"),
-        revision: Revision,
-        provider: Provider,
-        apiKey: z.string().min(10).max(512).openapi({ writeOnly: true }),
-      })
-      .strict(),
-    z.object({ action: z.literal("remove"), revision: Revision, provider: Provider }).strict(),
-    z
-      .object({
-        action: z.literal("default"),
-        revision: Revision,
-        mode: Mode,
-        voice: Voice.optional(),
-        speed: Speed.optional(),
-      })
-      .strict(),
-    z
-      .object({
-        action: z.literal("agent"),
-        revision: Revision,
-        agentId: z.uuid(),
-        mode: Mode.nullable(),
-        voice: Voice.nullable().optional(),
-        speed: Speed.nullable().optional(),
-      })
-      .strict(),
-  ])
-  .openapi("CallAudioChange");
 const ChannelParams = OrgParams.extend({ channelId: z.uuid() });
 const CallParams = OrgParams.extend({ callId: z.uuid() });
-const CallSave = z.object({ state: z.enum(CALL_SAVE_STATES), artifactId: z.uuid().optional() }).openapi("CallSave");
 const CallAgentParams = CallParams.extend({ agentId: z.uuid() });
 // The voice service takes only these in a person's identity (`u:<userId>`).
 const CallPersonParams = CallParams.extend({ userId: z.string().regex(/^[A-Za-z0-9_-]{1,62}$/) });
@@ -151,9 +97,9 @@ export function callRoutes(deps: AppDeps) {
     if (!calls) throw new ConflictError("Calls can't be started in this workspace now", "call.unavailable");
     return calls;
   };
-  // A phone app without a compatible call client hears of no calls, and is told to update if it asks.
+  // A phone app from before the forwarding unit's call client hears of no calls, and is told to update if it asks.
   const updateFirst = (headers: Headers) => {
-    if (!joinsCalls(headers, deps.config.VOICE_SERVICE_TRANSPORT))
+    if (!joinsCalls(headers))
       throw new ConflictError("Update the agentes.chat app on this phone to join calls", "app.update_required");
   };
   const allowed = async (key: string, userId: string, limit: { limit: number; windowMs: number }) =>
@@ -180,94 +126,13 @@ export function callRoutes(deps: AppDeps) {
       if (!(await allowed("read", user.id, READS))) return slow(c);
       const calls = deps.extras?.calls;
       const none = { available: false, recording: false };
-      if (!calls || !joinsCalls(c.req.raw.headers, deps.config.VOICE_SERVICE_TRANSPORT)) return c.json(none, 200);
+      if (!calls || !joinsCalls(c.req.raw.headers)) return c.json(none, 200);
+      // Each app asks this when it opens: a phone updated since it last registered its push rings from now on.
+      const version = c.req.header(APP_CLIENT_HEADER) === MOBILE_CLIENT ? appVersionOf(c.req.raw.headers) : null;
+      if (version) await notePhoneJoinsCalls(deps.db, user.id, version);
       if (!(await getMembership(deps.db, user.id, orgId))) return c.json(none, 200);
       const available = await callsAvailable(calls, orgId);
-      const service = await voiceConfig(calls);
-      const audio =
-        available && service.audioProfiles === 1 && calls.audio
-          ? {
-              providers: await calls.audio.enabled(orgId).catch(() => []),
-              transcriptionModel: service.transcriptionModel?.slice(0, 100),
-              speechModel: service.speechModel?.slice(0, 100),
-              ...(service.speechSpeed === 1 ? { speechSpeed: true } : {}),
-            }
-          : undefined;
-      return c.json(
-        { available, recording: available && (await recordingAvailable(calls)), ...(audio ? { audio } : {}) },
-        200,
-      );
-    },
-  );
-
-  const audioSettings = async (userId: string, orgId: string) => {
-    await requirePermission(deps.db, userId, orgId, "administrator");
-    const calls = engine();
-    if (!calls.audio || !(await callsAvailable(calls, orgId)) || (await voiceConfig(calls)).audioProfiles !== 1)
-      throw new NotFoundError();
-    return calls.audio;
-  };
-  app.openapi(
-    createRoute({
-      method: "get",
-      path: "/organizations/{orgId}/call-audio",
-      tags,
-      security,
-      summary: "Call modes and voices for workspace administrators, without credentials",
-      request: { params: OrgParams },
-      responses: { 200: json(AudioView), ...errors, ...tooMany },
-    }),
-    async (c) => {
-      const { orgId } = c.req.valid("param");
-      const userId = c.get("user").id;
-      if (!(await allowed("audioRead", userId, READS))) return slow(c);
-      const settings = await audioSettings(userId, orgId);
-      c.header("Cache-Control", "no-store");
-      return c.json(await settings.view(orgId, userId), 200);
-    },
-  );
-  app.openapi(
-    createRoute({
-      method: "put",
-      path: "/organizations/{orgId}/call-audio",
-      tags,
-      security,
-      summary: "Configure one call provider or voice without changing the chat model",
-      request: { params: OrgParams, body: body(AudioChange) },
-      responses: { 200: json(AudioView), ...errors, ...tooMany },
-    }),
-    async (c) => {
-      const { orgId } = c.req.valid("param");
-      const userId = c.get("user").id;
-      if (!(await allowed("audioWrite", userId, ACTIONS))) return slow(c);
-      const settings = await audioSettings(userId, orgId);
-      c.header("Cache-Control", "no-store");
-      const input = c.req.valid("json");
-      if ("speed" in input && (await voiceConfig(engine())).speechSpeed !== 1) throw new NotFoundError();
-      return c.json(await settings.change(orgId, userId, input), 200);
-    },
-  );
-  app.openapi(
-    createRoute({
-      method: "post",
-      path: "/organizations/{orgId}/call-audio/voices",
-      tags,
-      security,
-      summary: "List voice names and ids from the workspace's ElevenLabs account on demand",
-      request: { params: OrgParams, body: body(z.object({ revision: z.uuid() }).strict()) },
-      responses: {
-        200: json(z.array(z.object({ id: Voice, name: z.string().max(100) })).max(100)),
-        ...errors,
-        ...tooMany,
-      },
-    }),
-    async (c) => {
-      const { orgId } = c.req.valid("param");
-      const userId = c.get("user").id;
-      if (!(await allowed("audioLibrary", userId, { limit: 10, windowMs: 60000 }))) return slow(c);
-      const settings = await audioSettings(userId, orgId);
-      c.header("Cache-Control", "no-store");
-      return c.json(await settings.library(orgId, userId, c.req.valid("json").revision), 200);
+      return c.json({ available, recording: available && (await recordingAvailable(calls)) }, 200);
     },
   );
 
@@ -323,7 +188,7 @@ export function callRoutes(deps: AppDeps) {
       description:
         "A new call in a DM rings the other people in it (`call.ringing` on their topic) and invites the DM's agent. " +
         "`join` is what the media client connects with; ask `POST /calls/{callId}/token` for a fresh one. " +
-        "409 `app.update_required` (here and there): a phone app too old for the room type, which `GET /calls/available` " +
+        "409 `app.update_required` (here and there): a phone app too old to join calls, which `GET /calls/available` " +
         "tells none.",
       request: { params: ChannelParams, body: body(CallStart) },
       responses: { 200: json(CallJoined), ...errors, ...tooMany },
@@ -515,25 +380,6 @@ export function callRoutes(deps: AppDeps) {
   app.openapi(
     createRoute({
       method: "post",
-      path: "/organizations/{orgId}/calls/{callId}/agents/{agentId}/speed",
-      tags,
-      security,
-      summary: "Set one agent's speech speed for everyone in this live call only",
-      request: { params: CallAgentParams, body: body(z.object({ speed: Speed, revision: z.uuid() }).strict()) },
-      responses: { ...noContent, ...errors, ...tooMany },
-    }),
-    async (c) => {
-      const { orgId, callId, agentId } = c.req.valid("param");
-      const user = c.get("user");
-      if (!(await allowed("speed", user.id, ACTIONS))) return slow(c);
-      await setCallSpeechSpeed(engine(), user.id, orgId, callId, agentId, c.req.valid("json"));
-      return c.body(null, 204);
-    },
-  );
-
-  app.openapi(
-    createRoute({
-      method: "post",
       path: "/organizations/{orgId}/calls/{callId}/agents/{agentId}/quiet",
       tags,
       security,
@@ -652,42 +498,6 @@ export function callRoutes(deps: AppDeps) {
     },
   );
 
-  app.openapi(
-    createRoute({
-      method: "get",
-      path: "/organizations/{orgId}/calls/{callId}/save",
-      tags,
-      security,
-      summary: "Whether this participant can keep the notes, and where their private copy is",
-      request: { params: CallParams },
-      responses: { 200: json(CallSave), ...errors, ...tooMany },
-    }),
-    async (c) => {
-      const { orgId, callId } = c.req.valid("param");
-      const userId = c.get("user").id;
-      if (!(await allowed("saveRead", userId, READS))) return slow(c);
-      return c.json(await callSaveStatus(deps.db, orgId, callId, userId), 200);
-    },
-  );
-  app.openapi(
-    createRoute({
-      method: "post",
-      path: "/organizations/{orgId}/calls/{callId}/save",
-      tags,
-      security,
-      summary: "Keep the finished call's recap and transcript in this participant's private Drive, once",
-      request: { params: CallParams },
-      responses: { 200: json(CallSave), ...errors, ...tooMany },
-    }),
-    async (c) => {
-      const { orgId, callId } = c.req.valid("param");
-      const userId = c.get("user").id;
-      if (!(await allowed("save", userId, ACTIONS))) return slow(c);
-      const result = await requestCallSave(deps.db, orgId, callId, userId);
-      if (result.state === "queued") deps.extras?.calls?.wake?.();
-      return c.json(result, 200);
-    },
-  );
   app.openapi(
     createRoute({
       method: "post",

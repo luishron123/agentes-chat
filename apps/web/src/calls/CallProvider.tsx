@@ -109,7 +109,6 @@ export interface CallsValue {
   rtt(): Promise<number | null>;
   toggleCamera(): void;
   toggleScreen(): void;
-  setScreenFollow(on: boolean): Promise<void>;
   toggleCaptions(): void;
   /** Raises or lowers my hand for everyone in the call. */
   toggleHand(): void;
@@ -234,7 +233,6 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   const rejoiner = useRef<Rejoiner | null>(null);
   /** Each room this tab connects gets the next number: a room let go of can't move the call any more. */
   const generation = useRef(0);
-  const attempt = useRef(0);
   const onMediaStatus = useRef<(status: CallMediaStatus) => void>(() => {});
   /** The media's own last word was Reconnecting: the browser back online doesn't end the drop by itself. */
   const mediaDown = useRef(false);
@@ -317,9 +315,6 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           micOff: () => {
             if (current()) store.set({ micOn: false });
           },
-          screenOff: () => {
-            if (current()) store.set({ screenOn: false });
-          },
           backgroundFailed: () => toast.show(t("call.background.failed"), "error"),
           mutedSpeech: () => {
             if (!current() || store.get().micOn) return;
@@ -331,13 +326,13 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
               "micOff",
             );
           },
-          noiseFellBack: (kept) => {
+          noiseFellBack: () => {
             if (!current()) return;
-            // Keep what the microphone is actually using, including for the next call.
-            const audio = { ...store.get().audio, noise: kept ?? "standard" };
+            // Kept as standard, so the setting shows what the call uses and the next call doesn't try again.
+            const audio = { ...store.get().audio, noise: "standard" as const };
             saveAudio(audio);
             store.set({ audio });
-            toast.show(t(kept ? "call.voice.deviceFailed" : "call.voice.noiseFailed"), "error");
+            toast.show(t("call.voice.noiseFailed"), "error");
           },
           link: ({ poor, cameraStuck }) => {
             if (current()) store.set({ poorLink: poor, cameraStuck });
@@ -349,21 +344,16 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   );
 
   const finish = useCallback(
-    (ended: CallSnapshot["ended"], leaving?: Promise<unknown>) => {
-      attempt.current++;
+    (ended: CallSnapshot["ended"]) => {
       rejoiner.current?.stop();
       rejoiner.current = null;
       generation.current++;
       media.current?.disconnect();
       media.current = null;
       videos.set(null);
-      const { channelId, callId, orgId: workspace, startedAt, audio } = store.get();
-      const finished = ended && callId && workspace && startedAt ? { id: callId, orgId: workspace } : null;
-      store.set({ ...idleSnapshot(audio), channelId: ended ? channelId : null, ended, finished });
-      // Close the microphone and return to the chat immediately. Read who stayed only after leave commits.
-      const refresh = () => qc.invalidateQueries({ queryKey: callKeys.live(workspace ?? orgId) });
-      if (leaving) void leaving.then(refresh, refresh);
-      else void refresh();
+      const { channelId, audio } = store.get();
+      store.set({ ...idleSnapshot(audio), channelId: ended ? channelId : null, ended });
+      void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
     },
     [orgId, qc, store, videos],
   );
@@ -372,7 +362,8 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
     (reason: "left" | "idle" = "left") => {
       // The call's own workspace: the person may have switched to another one since it started.
       const { callId, orgId: callOrg } = store.get();
-      finish(reason, callId ? api.calls.leave(callOrg ?? orgId, callId) : undefined);
+      if (callId) void api.calls.leave(callOrg ?? orgId, callId).catch(() => {});
+      finish(reason);
     },
     [api, finish, orgId, store],
   );
@@ -380,25 +371,21 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
   const start = useCallback(
     async (channelId: string) => {
       const now = store.get();
-      if ((now.callId || now.status === "connecting") && now.channelId === channelId) return;
+      if (now.callId && now.channelId === channelId) return;
       if (now.callId) leave();
-      const ticket = ++attempt.current;
-      const current = () => ticket === attempt.current;
       stopVoicePlayback();
       store.set({ ...idleSnapshot(now.audio), orgId, channelId, status: "connecting" });
       try {
         const { call, join } = await api.calls.start(orgId, channelId, clientId);
-        if (!current()) {
+        if (store.get().channelId !== channelId) {
           // Left (or moved to another call) while this one was starting.
-          const next = store.get();
-          if (next.channelId !== channelId || (!next.callId && next.status !== "connecting"))
-            void api.calls.leave(orgId, call.id).catch(() => {});
+          void api.calls.leave(orgId, call.id).catch(() => {});
           return;
         }
         store.set({ callId: call.id, kind: call.kind, startedAt: call.startedAt });
         idle.current = callIdleStart(Date.now());
         const handle = await connectMedia(join, call.id);
-        if (!current()) {
+        if (store.get().channelId !== channelId) {
           handle.disconnect();
           return;
         }
@@ -409,13 +396,8 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
         void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
         // As the person left it, in this call or before it (pressed while it connected too).
         const mic = store.get().micOn;
-        await handle.setMic(mic).catch((error) => {
-          if (current() && media.current === handle)
-            store.set({ micOn: false, problem: mic ? problemOf(error) : null });
-        });
+        await handle.setMic(mic).catch((error) => store.set({ micOn: false, problem: mic ? problemOf(error) : null }));
       } catch (error) {
-        if (!current()) return;
-        generation.current++;
         media.current?.disconnect();
         media.current = null;
         videos.set(null);
@@ -721,12 +703,10 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
 
   /** A new choice of microphone and sound, kept for the next calls and applied to this one. */
   const setAudio = useCallback(
-    (audio: CallAudio, action: "toggle" | "preference" = "toggle") => {
+    (audio: CallAudio) => {
       const was = store.get();
       saveAudio(audio);
       store.set({ audio });
-      // The room can mute someone whose saved preference is on. Only their explicit toggle may turn it back on.
-      if (action === "preference") return;
       if (audio.deafened !== was.audio.deafened) {
         playSound(audio.deafened ? "mute" : "unmute");
         for (const m of was.members)
@@ -757,7 +737,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       toggleDeafen: () => setAudio(withDeafenPressed(store.get().audio)),
       setDevice: (kind, deviceId) => {
         const audio = store.get().audio;
-        setAudio(kind === "audioinput" ? { ...audio, input: deviceId } : { ...audio, output: deviceId }, "preference");
+        setAudio(kind === "audioinput" ? { ...audio, input: deviceId } : { ...audio, output: deviceId });
         media.current
           ?.setDevice?.(kind, deviceId)
           .catch((error) =>
@@ -772,23 +752,12 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           );
       },
       setNoise: (noise) => {
-        const previous = store.get().audio.noise;
-        const put = (value: NoiseSuppression) => setAudio({ ...store.get().audio, noise: value }, "preference");
-        const handle = media.current;
-        put(noise);
-        handle?.setNoise?.(noise).catch(() => {
-          if (media.current !== handle || store.get().audio.noise !== noise) return;
-          put(previous);
-          toast.show(t("call.voice.deviceFailed"), "error");
-        });
+        setAudio({ ...store.get().audio, noise });
+        media.current?.setNoise?.(noise).catch(() => toast.show(t("call.voice.deviceFailed"), "error"));
       },
       rtt: () => media.current?.rtt?.() ?? Promise.resolve(null),
       toggleCamera: () => toggle("cameraOn", (m, on) => m.setCamera(on)),
       toggleScreen: () => toggle("screenOn", (m, on) => m.setScreen(on)),
-      setScreenFollow: async (on) => {
-        if (!media.current?.setScreenFollow) throw new Error("Unsupported screen control");
-        await media.current.setScreenFollow(on);
-      },
       toggleCaptions: () => store.set((s) => ({ captionsOn: !s.captionsOn })),
       toggleHand: () => {
         const up = store.get().members.find((m) => m.identity === me)?.hand != null;
@@ -814,8 +783,7 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
           .catch((error) => store.set({ micOn: false, problem: problemOf(error) }));
       },
       reconnect: () => rejoin(Date.now()),
-      clearEnded: () =>
-        store.set({ ended: null, finished: null, problem: null, ...(store.get().callId ? {} : { channelId: null }) }),
+      clearEnded: () => store.set({ ended: null, problem: null, ...(store.get().callId ? {} : { channelId: null }) }),
       ringing,
       decline: () => {
         if (!ringing) return;

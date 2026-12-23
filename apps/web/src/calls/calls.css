@@ -47,31 +47,9 @@
 
 .call-page__join {
   flex: 1;
-  min-width: 0;
-  overflow: auto;
   display: grid;
-  place-items: safe center;
-  padding: var(--space-4);
-}
-
-.call-save {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
-.call-save-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.call-save p,
-.call-save-inline p {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--ink-muted);
+  align-content: center;
+  padding: var(--space-6);
 }
 
 .call-page__side {
@@ -1130,27 +1108,4 @@
 }
 .call-bg__tile--blur-strong .call-bg__art {
   filter: blur(4px);
-}
-
-.call-audio-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: fit-content;
-  max-width: 100%;
-  align-self: center;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.call-audio-notice__follow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  cursor: pointer;
-}
-.call-audio-notice__follow strong {
-  color: var(--ink);
-  font-weight: 600;
 }

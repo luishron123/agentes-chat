@@ -80,23 +80,13 @@ const IceServer = z.object({
 });
 
 export const CallJoin = z
-  .discriminatedUnion("kind", [
-    z.object({
-      kind: z.literal("room"),
-      url: z.string().max(500).openapi({ description: "The media room's address." }),
-      token: z.string().max(4000),
-      expiresAt: Expires,
-    }),
-    z.object({
-      kind: z.literal("sfu"),
-      iceServers: z.array(IceServer).max(20).openapi({ description: "For the device's `RTCPeerConnection`." }),
-      expiresAt: Expires,
-    }),
-  ])
+  .object({
+    kind: z.literal("sfu"),
+    iceServers: z.array(IceServer).max(20).openapi({ description: "For the device's `RTCPeerConnection`." }),
+    expiresAt: Expires,
+  })
   .openapi("CallJoin", {
-    description:
-      "`room`: connect to the media room with `url` and `token`. `sfu`: standard WebRTC, each offer and answer " +
-      "through `POST /calls/{callId}/media/steps`.",
+    description: "Standard WebRTC, each offer and answer through `POST /calls/{callId}/media/steps`.",
   });
 
 /** The voice service's own cap (48 KiB), so a description core lets through is never refused there. */
@@ -240,14 +230,6 @@ export const CallsAvailable = z
       description: "Calls can be started in this workspace now. False: hide every call button.",
     }),
     recording: z.boolean().openapi({ description: "Calls here can be recorded. False: hide Record." }),
-    audio: z
-      .object({
-        providers: z.array(z.enum(["gemini", "openai", "elevenlabs"])).max(3),
-        transcriptionModel: z.string().max(100).optional(),
-        speechModel: z.string().max(100).optional(),
-        speechSpeed: z.boolean().optional(),
-      })
-      .optional(),
   })
   .openapi("CallsAvailable");
 

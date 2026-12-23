@@ -305,7 +305,6 @@ interface RowProps {
   /** The works its run handed over whose cards it draws, and its run's questions drawn elsewhere (`placeConsults`). */
   works?: readonly WorkView[] | undefined;
   elsewhere?: string | undefined;
-  reportSource?: Pick<RunConsultation, "id" | "agentId"> | undefined;
   /** Its tasks a hand-off card here follows, space-joined: they draw no chip (`chippedTasksOf`). */
   linedTasks?: string | undefined;
   answeredChoiceId?: string | undefined;
@@ -333,7 +332,6 @@ function RowBody({
   aboveThread = false,
   works,
   elsewhere,
-  reportSource,
   linedTasks,
   answeredChoiceId,
   before,
@@ -483,10 +481,10 @@ function RowBody({
   const steps = ownWork ? workStepsOf(meta) : null;
   // Posted by a run answering another agent's question from here (its approval, question, secret): whom it helps. Only
   // that question: the row draws again when it changes, not on every reload of the conversation's questions.
-  const helping = useRowConsultsPart(m.channelId, (list) => {
-    if (!isAgent || readOnly || mediaAfter) return undefined;
-    return reportSource ?? (m.agentRunId ? list.byConsultedRun.get(m.agentRunId) : undefined);
-  });
+  const helpingRun = isAgent && m.agentRunId && !readOnly && !mediaAfter ? m.agentRunId : null;
+  const helping = useRowConsultsPart(m.channelId, (list) =>
+    helpingRun ? list.byConsultedRun.get(helpingRun) : undefined,
+  );
   // No `onLongPress` but with a screen reader: a hold is the row's own gesture (`useMessageHold`, ADR 0310).
   const press =
     readOnly || !onLongPress
@@ -585,7 +583,7 @@ function RowBody({
   // One picture, video, PDF or page: its comments are the message's talk, the only line under it (ADR 0199).
   const one = files.length === 1 && !files[0]?.deleted ? files[0] : undefined;
   const oneFile = useArtifact(orgId, one?.id ?? null).data;
-  const talkFile = talkFileOf(artifactRefs(meta), () => oneFile, m);
+  const talkFile = talkFileOf(artifactRefs(meta), () => oneFile);
   const thread = talkFile ? undefined : threadIn;
   const replying = talkFile ? undefined : replyingIn;
   // Mine, just sent: drawn from the phone while they upload.
@@ -1948,13 +1946,7 @@ function ViaLine({ via, dot }: { via: ViaText; dot?: boolean }) {
 }
 
 /** On a card this agent posted while answering another agent's question: "ajudando o Theo · Ver conversa". */
-function HelpingTag({
-  consultation: c,
-  channelId,
-}: {
-  consultation: Pick<RunConsultation, "id" | "agentId">;
-  channelId: string;
-}) {
+function HelpingTag({ consultation: c, channelId }: { consultation: RunConsultation; channelId: string }) {
   const { t } = useRowEnv();
   const dir = useRowDirectory();
   const from = agentGrammar(dir.agentById.get(c.agentId)?.name ?? t("mobile.chat.someone"));

@@ -698,7 +698,7 @@ async function refusal(
       }
       return null;
     case "effort":
-      return w.to === null || isBrainEffortSetting(w.to) ? null : "choose auto or a supported effort for this model.";
+      return w.to === null || isBrainEffortSetting(w.to) ? null : "an effort is auto, low, medium, high, xhigh or max.";
     case "budget": {
       if (w.to !== null && !(typeof w.to === "number" && Number.isFinite(w.to) && w.to >= 0))
         return "a budget is 0 or more, or the workspace's default.";

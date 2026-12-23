@@ -16,15 +16,12 @@ import {
   activityOf,
   HAND_SPEECH_MS,
   handComesDown,
-  handOf,
-  handValue,
   isAtWork,
   MY_CAPTION_WAIT_MS,
   MY_SPEECH_IDLE,
   myCaptionPending,
   mySpeechAfter,
   mySpeechCaptioned,
-  quietOf,
   speakerOrder,
   stageAgentPeer,
   stampSpeakers,
@@ -89,15 +86,11 @@ describe("the call's small window", () => {
   });
 });
 
-describe("the room's attributes", () => {
-  test("an agent's state, hand and quiet; working counts as at work", () => {
+describe("an agent's activity", () => {
+  test("an agent's state; working counts as at work", () => {
     expect(activityOf("working")).toBe("working");
     expect(activityOf("dancing")).toBe("listening");
     expect(isAtWork("working") && isAtWork("thinking") && !isAtWork("speaking")).toBe(true);
-    expect(handOf(handValue(true, 1234))).toBe(1234);
-    expect(handOf(handValue(false, 1234))).toBeNull();
-    expect(handOf("nope")).toBeNull();
-    expect(quietOf("1") && !quietOf("") && !quietOf(undefined)).toBe(true);
   });
 
   test("a hand comes down once its person has spoken a moment after raising it, never on a cough", () => {

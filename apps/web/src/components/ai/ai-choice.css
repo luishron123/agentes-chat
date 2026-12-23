@@ -210,11 +210,3 @@
   opacity: 0.6;
   transition: opacity 0.15s;
 }
-
-.aa-list-source {
-  font-size: var(--text-sm);
-}
-
-.aa-list-source time {
-  margin-inline-start: var(--space-2);
-}

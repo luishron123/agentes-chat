@@ -140,7 +140,7 @@ function Preview({ artifact: a }: { artifact: Artifact }) {
   const p = cardPreview(a.title, content);
   if (p.kind === "image") return <ImagePreview artifact={a} detail={detail.data} />;
   if (p.kind === "live") return <LivePreview content={p.content} />;
-  if (p.kind === "video") return <VideoPreview key={pictureKey(a.id, a.version)} artifact={a} ext={p.ext} />;
+  if (p.kind === "video") return <VideoPreview artifact={a} ext={p.ext} />;
   // A PDF shows its first page over its type's tile, downloaded only once its card is in sight: the grid draws every
   // card at once.
   if (p.kind === "file" && detail.data && pdfPreviewable(detail.data))

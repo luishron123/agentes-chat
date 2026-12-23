@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createFakeVoiceService, type FakeVoiceService, VoiceServiceError } from "@agenteschat/adapters";
-import { applyVoiceEvents, forgetVoiceConfig, listPushDevices } from "@agenteschat/engine";
+import { forgetVoiceConfig, listPushDevices } from "@agenteschat/engine";
 import { CAMERA_SCENES } from "@agenteschat/ui/camera/catalog";
 import { type Browser, browser, createTestServer, seedOrg, signUp, type TestServer } from "./harness";
 
@@ -64,9 +64,9 @@ test("a call in a voice channel: start, the live list, an agent in, the transcri
   expect(list.channels.find((c) => c.id === room.id)?.voice).toBe(true);
   const res = await callIn(owner, orgId, room.id);
   expect(res.status).toBe(200);
-  const { call, join } = (await res.json()) as { call: { id: string; kind: string }; join: { url: string } };
+  const { call, join } = (await res.json()) as { call: { id: string; kind: string }; join: { kind: string } };
   expect(call.kind).toBe("channel");
-  expect(join.url).toStartWith("wss://");
+  expect(join.kind).toBe("sfu");
   const live = (await (await owner(`/api/app/organizations/${orgId}/calls/live`)).json()) as { id: string }[];
   expect(live.map((c) => c.id)).toEqual([call.id]);
   const present = await (await owner(`/api/app/organizations/${orgId}/calls/presence`)).json();
@@ -142,7 +142,6 @@ test("a call in a voice channel: start, the live list, an agent in, the transcri
 
 test("an sfu call's media steps: open with the device's offer, bounded SDP, and nothing for an outsider", async () => {
   const voice = createFakeVoiceService();
-  voice.joinKind = "sfu";
   const { server, owner, orgId, channelId } = await start(voice);
   const started = (await (await callIn(owner, orgId, channelId)).json()) as {
     call: { id: string };
@@ -217,46 +216,14 @@ test("a phone app from before the forwarding unit's call client hears of no call
   expect(await errorCode(refused)).toBe("app.update_required");
   expect((await owner(token, { json: {} })).status).toBe(200);
 
-  // Checking availability must not change any phone's registration, including another phone of this user.
+  // A phone whose push was registered by the build it was updated from rings once the new app opens.
   const device = { platform: "ios", token: "c0de".repeat(16), locale: "en" };
   expect((await owner("/api/app/push/devices", { ...phone("0.1.29"), json: device })).status).toBeLessThan(300);
   const registered = async () => (await listPushDevices(server.db, user.id)).map((d) => d.appVersion);
   await owner(available, {});
   expect(await registered()).toEqual(["0.1.29"]);
   await owner(available, phone("0.1.31"));
-  expect(await registered()).toEqual(["0.1.29"]);
-  expect((await owner("/api/app/push/devices", { ...phone("0.1.31"), json: device })).status).toBeLessThan(300);
   expect(await registered()).toEqual(["0.1.31"]);
-});
-
-test("only an explicitly configured LiveKit room allows a 0.1.28 phone to start and join", async () => {
-  const { server, owner, orgId, channelId } = await start();
-  server.config.VOICE_SERVICE_TRANSPORT = "livekit";
-  const phone = (version: string) => ({
-    origin: null,
-    headers: { "x-agentes-client": "mobile", "x-agentes-app-version": version },
-  });
-  const root = `/api/app/organizations/${orgId}`;
-  for (const version of ["0.1.27", "0.0.90", "unknown", "0.1.28.invalid", ""]) {
-    expect(await (await owner(`${root}/calls/available`, phone(version))).json()).toEqual({
-      available: false,
-      recording: false,
-    });
-  }
-  for (const version of ["0.1.28", "0.1.29", "0.1.30", "0.2.1", "1.0.0"]) {
-    expect(await (await owner(`${root}/calls/available`, phone(version))).json()).toMatchObject({ available: true });
-  }
-  const startCall = await owner(`${root}/channels/${channelId}/call`, {
-    ...phone("0.1.28"),
-    json: { clientId: crypto.randomUUID() },
-  });
-  expect(startCall.status).toBe(200);
-  const { call } = (await startCall.json()) as { call: { id: string } };
-  const token = `${root}/calls/${call.id}/token`;
-  expect((await owner(token, { ...phone("0.1.28"), json: {} })).status).toBe(200);
-  expect(await errorCode(await owner(token, { ...phone("0.1.27"), json: {} }))).toBe("app.update_required");
-  server.config.VOICE_SERVICE_TRANSPORT = "sfu";
-  expect(await errorCode(await owner(token, { ...phone("0.1.28"), json: {} }))).toBe("app.update_required");
 });
 
 test("CSRF: a write from another site is refused", async () => {
@@ -372,121 +339,4 @@ test("the calls' own model is built from VOICE_REPLY_*: Chat Completions by defa
   expect(
     (await built({ ...reply, VOICE_REPLY_STYLE: "anthropic", VOICE_REPLY_PRICES: "0.1,0.4,0.02,0.2" }))?.prices,
   ).toEqual({ input: 100, output: 400, cacheRead: 20, cacheWrite: 200 });
-});
-
-test("only an active participant can change one live voice, without overwriting the next call's speed", async () => {
-  const voice = createFakeVoiceService({ audioProfiles: 1, speechSpeed: 1 });
-  voice.setAgentAnswer({ state: "joined" });
-  const { owner, server, orgId, agentId, channelId } = await start(voice);
-  const path = `/api/app/organizations/${orgId}`;
-  const cfg = `${path}/call-audio`;
-  expect(await (await owner(`${path}/calls/available`)).json()).toMatchObject({ audio: { speechSpeed: true } });
-  const save = (speed: unknown) =>
-    owner(cfg, { method: "PUT", json: { revision: null, action: "default", mode: "standard", speed } });
-  expect((await save(1.4)).status).toBe(400);
-  expect((await save("1.2")).status).toBe(400);
-  const settings = await (await save(1.2)).json();
-  expect(settings).toMatchObject({ mode: "standard", speed: 1.2 });
-  const { call } = (await (await callIn(owner, orgId, channelId)).json()) as {
-    call: { id: string; participants: { kind: string; id: string }[] };
-  };
-  const participant = call.participants.find((p) => p.kind === "person");
-  const engine = server.engine.calls;
-  if (!participant || !engine) throw new Error("missing active call");
-  const base = `${path}/calls/${call.id}/agents`;
-  expect((await owner(base, { json: { agentId } })).status).toBe(200);
-  const url = `${base}/${agentId}/speed`;
-  const json = { speed: 1.5, revision: crypto.randomUUID() };
-  expect((await owner(url, { json, origin: "https://evil.example.com" })).status).toBe(403);
-  expect((await owner(url, { json: { ...json, speed: 2 } })).status).toBe(400);
-  expect((await owner(url, { json: { ...json, identity: "u:other" } })).status).toBe(400);
-  expect((await owner(url, { json: { ...json, revision: "invalid" } })).status).toBe(400);
-  const identity = `u:${participant.id}`;
-  await applyVoiceEvents(engine, [
-    {
-      id: crypto.randomUUID(),
-      type: "participant",
-      identity,
-      callId: call.id,
-      joined: true,
-      at: new Date().toISOString(),
-    },
-  ]);
-  expect((await owner(url, { json })).status).toBe(204);
-  expect(voice.speedChanges).toEqual([{ callId: call.id, agentId, identity, ...json }]);
-  voice.setSpeechSpeed = async () => {
-    throw new VoiceServiceError("stale", 409);
-  };
-  expect((await owner(url, { json })).status).toBe(409);
-  expect(await (await owner(cfg)).json()).toEqual(settings);
-  await applyVoiceEvents(engine, [
-    {
-      id: crypto.randomUUID(),
-      type: "participant",
-      identity,
-      callId: call.id,
-      joined: false,
-      at: new Date(Date.now() + 100).toISOString(),
-    },
-  ]);
-  expect([403, 404, 409]).toContain((await owner(url, { json })).status);
-  expect(voice.speedChanges).toHaveLength(1);
-});
-
-test("audio keys require the compatible private service and administrator. Paid modes are a separate explicit change", async () => {
-  const { server, owner, orgId, agentId } = await start(
-    createFakeVoiceService({ audioProfiles: 1, transcriptionModel: "Test ASR", speechModel: "Test TTS" }),
-  );
-  const url = `/api/app/organizations/${orgId}/call-audio`;
-  const available = async () => (await owner(`/api/app/organizations/${orgId}/calls/available`)).json();
-  const stranger = browser(server);
-  await signUp(stranger, "listener@example.com");
-  expect((await stranger(url)).status).toBe(403);
-  const get = await owner(url);
-  expect(get.status).toBe(200);
-  expect(get.headers.get("cache-control")).toContain("no-store");
-  expect(await get.json()).toMatchObject({ configured: [], mode: "standard", revision: null });
-  const json = { action: "key", provider: "gemini", apiKey: "synthetic-key-for-tests", revision: null };
-  expect((await owner(url, { json, method: "PUT", origin: "https://evil.example.com" })).status).toBe(403);
-  expect((await stranger(url, { json, method: "PUT" })).status).toBe(403);
-  expect(
-    (await owner(url, { method: "PUT", json: { revision: null, action: "default", mode: "standard", speed: 1.2 } }))
-      .status,
-  ).toBe(404);
-  const result = await owner(url, { method: "PUT", json });
-  expect(result.status).toBe(200);
-  const cfg = (await result.json()) as { revision: string };
-  expect(cfg).toMatchObject({ configured: ["gemini"], mode: "standard" });
-  expect(JSON.stringify(cfg)).not.toContain(json.apiKey);
-  // Even an old tab with an existing provider key cannot start a paid audition or a retired mode.
-  expect(
-    (
-      await owner(`${url}/preview`, {
-        json: { revision: cfg.revision, provider: "gemini", voice: "Kore", lang: "pt", confirm: true },
-      })
-    ).status,
-  ).toBe(404);
-  for (const selection of [{ mode: "live" }, { mode: "openai", captionCheck: true }]) {
-    expect(
-      (await owner(url, { method: "PUT", json: { action: "default", revision: cfg.revision, ...selection } })).status,
-    ).toBe(400);
-  }
-  expect(await available()).toMatchObject({
-    audio: { providers: [], transcriptionModel: "Test ASR", speechModel: "Test TTS" },
-  });
-  const stale = await owner(url, { method: "PUT", json });
-  expect(stale.status).toBe(409);
-  expect(await errorCode(stale)).toBe("call_audio_stale");
-  const active = await owner(url, {
-    method: "PUT",
-    json: { revision: cfg.revision, action: "agent", agentId, mode: "gemini", voice: "Kore" },
-  });
-  expect(active.status).toBe(200);
-  expect(await available()).toMatchObject({ audio: { providers: ["gemini"] } });
-  expect(await (await owner(url)).text()).not.toContain(json.apiKey);
-});
-test("an older service has no audio settings and preserves its original contract", async () => {
-  const { owner, orgId } = await start();
-  const result = await owner(`/api/app/organizations/${orgId}/call-audio`);
-  expect(result.status).toBe(404);
 });

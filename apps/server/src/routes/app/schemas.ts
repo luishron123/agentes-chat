@@ -20,7 +20,6 @@ import {
   WIKI_VIEWS,
   WORKSPACE_MODES,
 } from "@agenteschat/engine";
-import { extensionPrefsSchema } from "@agenteschat/extensions/schema";
 import { CONTEXT_LIMITS, ENDPOINT_STYLES, MODEL_TIERS, PROVIDER_IDS } from "@agenteschat/providers";
 import { z } from "@hono/zod-openapi";
 
@@ -237,7 +236,6 @@ export const Wallpaper = z
 
 export const ChatPrefs = z
   .object({
-    extensions: extensionPrefsSchema.optional().openapi({ readOnly: true }),
     channelStyle: z.enum(CHAT_STYLES).optional(),
     dmStyle: z.enum(CHAT_STYLES).optional(),
     channelTone: z.enum(CHAT_TONES).optional(),
@@ -1193,7 +1191,6 @@ export const Model = z
     label: z.string(),
     provider: z.string(),
     contextWindow: z.number().int().openapi({ description: "Its context window in tokens." }),
-    effortsByKey: z.record(z.string(), z.array(z.enum(BRAIN_EFFORTS))).optional(),
     efforts: z.array(z.enum(BRAIN_EFFORTS)).optional().openapi({
       description: "Efforts the workspace endpoint lists, lowest first. An empty list means it takes no effort.",
     }),
@@ -1271,9 +1268,9 @@ export const BrainOption = z
             "OpenCode: a model of OpenCode's free tier (no key, no cost). Devin: one its plan serves at no cost.",
         }),
         efforts: z
-          .array(z.enum(BRAIN_EFFORTS))
+          .array(z.enum(["low", "medium", "high", "xhigh", "max"]))
           .optional()
-          .openapi({ description: "Effort levels reported for this model by the computer." }),
+          .openapi({ description: "Devin: the effort levels its variants run at (absent: every level)." }),
         fast: z
           .boolean()
           .optional()
@@ -1303,7 +1300,7 @@ export const BrainOption = z
   .openapi("BrainOption");
 
 export const BrainEffort = z.enum(BRAIN_EFFORTS).openapi("BrainEffort", {
-  description: "Reasoning setting available on this connection and model.",
+  description: "How hard a computer brain thinks (Claude Code `--effort`; Codex maps `xhigh` and `max` to `high`).",
 });
 
 /** The effort setting: a level, or `auto` (picked per run with the model tier). */
@@ -1461,14 +1458,6 @@ export const BrainMachine = z
 
 export const AgentBrain = z
   .object({
-    choiceRevision: z.string().optional(),
-    modelList: z
-      .object({
-        source: z.enum(["catalog", "key", "cli"]),
-        at: z.string().optional(),
-        stale: z.boolean().optional(),
-      })
-      .optional(),
     agentId: z.uuid(),
     scope: z.enum(["mine", "workspace"]).optional().openapi({
       description:

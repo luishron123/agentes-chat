@@ -2,8 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import type { FakeState } from "../../test/fake-api";
 import { notification } from "../../test/fakes/notifications";
-import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen, storyI18n } from "../app";
-import { onPage } from "../plays";
+import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen } from "../app";
 
 const meta = {
   title: "Web/Work/Inbox",
@@ -203,13 +202,9 @@ export const ApprovalDriveTrash: StoryObj = screen(`${path}?approval=ap-trash`, 
     ];
     return s;
   },
-  play: async (context) => {
-    const name = storyI18n(context).t("approval.seeDetails");
-    const read = within(await onPage(".ib-read .rqp"));
-    await userEvent.click(await read.findByRole("button", { name }, { timeout: 5000 }));
-    const rows = await onPage(".ib-read .ap-exact__rows");
-    await expect(rows).toBeVisible();
-    for (const title of ["Q3 draft", "Kickoff notes", "Old drafts"]) await expect(rows).toHaveTextContent(title);
+  play: async () => {
+    await userEvent.click(await page().findByRole("button", { name: "Request details" }, { timeout: 5000 }));
+    await expect(await page().findByText("Q3 draft, Kickoff notes", undefined, { timeout: 5000 })).toBeVisible();
   },
 });
 

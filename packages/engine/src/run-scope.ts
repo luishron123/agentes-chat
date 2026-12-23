@@ -27,30 +27,20 @@ const fixedConversation = (meta?: Record<string, unknown> | null) =>
 /**
  * SQL: a run asked by a message in `channelId` (in the thread `threadId`, null for the main timeline) answers in the
  * thread under that message (`agent_runs.reply_in_thread`, ADR 0214): asked in a regular channel's main timeline
- * while the channel replies in threads, or by a message that asked for it (`asked`: "/thread", `threadAsk`), in a
- * regular channel or a DM. Read once, when the run is created.
+ * while the channel replies in threads. Read once, when the run is created.
  */
 export const repliesInThreadSql = (
   channelId: string,
   threadId: string | null,
-  meta: Record<string, unknown> | null | undefined,
-  asked: boolean | SQL = false,
+  meta?: Record<string, unknown> | null,
 ) => {
   if (fixedConversation(meta)) return sql<boolean>`false`;
-  // One media file defaults to comments (ADR 0199). An explicit /thread still owns its conversation, even in a DM.
+  // A message of one picture, video, PDF or page has no thread under it, its comments being its talk: it is answered
+  // in the channel (ADR 0199, addendum of 2026-12-14).
   const file = threadId ? null : oneFileOf(meta);
-  const explicit = asked === true ? sql`true` : asked === false ? sql`false` : asked;
   return sql<boolean>`(${threadId}::uuid is null and exists (select 1 from channels rc where rc.id = ${channelId}::uuid
-    and ((rc.kind = 'channel' and rc.reply_in_threads${file ? sql` and not ${isMediaFileSql(file)}` : sql``})
-      or (rc.kind in ('channel', 'dm') and ${explicit}))))`;
+    and rc.kind = 'channel' and rc.reply_in_threads)${file ? sql` and not ${isMediaFileSql(file)}` : sql``})`;
 };
-
-/**
- * SQL: the message `messageId`, a person's, asked for its answer in the thread under it ("/thread", `threadAsk`).
- */
-export const askedThreadSql = (orgId: string, messageId: string) =>
-  sql<boolean>`exists (select 1 from messages am where am.org_id = ${orgId}::uuid and am.id = ${messageId}::uuid
-    and am.author_type = 'person' and am.thread_id is null and am.meta ->> 'askThread' = 'true')`;
 
 /**
  * Where a run that goes on from `from` answers, `message` being its trigger (the place rule, ADR 0214: Continuar, a
@@ -77,20 +67,12 @@ export const askedBy = (r: SQL, userId: string | null, options: { skipHandOff?: 
     and coalesce(ja.author_user_id, ja.meta->'turnThread'->>'askedBy') = ${userId}
     ${options.skipHandOff ? sql`and not (ja.meta ? 'handOffThread')` : sql``})`;
 
-/** SQL: the run `r` answers under a message that asked for it with "/thread" (`threadAsk`). */
-const askedThreadRoot = (r: SQL) =>
-  sql`exists (select 1 from messages jt where jt.org_id = ${r}.org_id and jt.id = ${r}.thread_root_id
-    and jt.meta ->> 'askThread' = 'true')`;
-
 /** Where a message reaches an agent's runs from (`joinsRun`). */
 export type Arrival =
   /** In the thread under `thread`: a reply there, or a message a run hands on into it (`placeAfter`). */
   | { thread: string | SQL }
-  /**
-   * New in the main timeline, from `userId`. `several`: it calls other agents too. `asked`: it asked for its answer in
-   * the thread under it ("/thread"): it joins no run, so every agent it reaches answers there.
-   */
-  | { main: { userId: string | null; several: boolean | SQL; asked?: boolean | SQL } }
+  /** New in the main timeline, from `userId`. `several`: it calls other agents too. */
+  | { main: { userId: string | null; several: boolean | SQL } }
   /** Already addressed to the main timeline, by a card or a run that answered there (`placeAfter`). */
   | { main: "inline" };
 
@@ -98,8 +80,7 @@ export const mainArrival = (
   userId: string | null,
   several: boolean | SQL,
   meta?: Record<string, unknown> | null,
-  asked: boolean | SQL = false,
-): Arrival => (fixedConversation(meta) ? { main: "inline" } : { main: { userId, several, asked } });
+): Arrival => (fixedConversation(meta) ? { main: "inline" } : { main: { userId, several } });
 
 /**
  * SQL: the join rule (ADR 0214 §5). A message that arrives `at` may join the run `r`; each caller adds which states of
@@ -111,12 +92,10 @@ export const mainArrival = (
 export const joinsRun = (r: SQL, at: Arrival): SQL => {
   if ("thread" in at) return sql`(${r}.thread_root_id = ${at.thread}::uuid)`;
   if (at.main === "inline") return inChannelRun(r);
-  const { userId, several, asked = false } = at.main;
-  if (asked === true) return sql`false`;
-  // A run a "/thread" asked for keeps to its thread: the person's next message in the main timeline starts its own.
-  const mine = sql`(${r}.reply_in_thread and ${askedBy(r, userId, { skipHandOff: true })} and not ${askedThreadRoot(r)})`;
-  const joins =
-    asked === false ? sql`(${inChannelRun(r)} or ${mine})` : sql`(not ${asked} and (${inChannelRun(r)} or ${mine}))`;
+  const { userId, several } = at.main;
+  // An automatic hand-off thread holds the work of one request. Even its asker may start another one in the
+  // main timeline while it runs. Replies inside the thread still reach it above.
+  const joins = sql`(${inChannelRun(r)} or (${r}.reply_in_thread and ${askedBy(r, userId, { skipHandOff: true })}))`;
   if (several === false) return joins;
   return sql`(${joins} and not (${several === true ? sql`true` : several} and exists (select 1 from channels jc
     where jc.id = ${r}.channel_id and jc.kind = 'channel' and jc.reply_in_threads)))`;
@@ -135,9 +114,7 @@ export const workKeepsThread = (r: SQL) =>
  * the background gets an answer now: a running work never takes their message, a reply turn of its own answers it and
  * passes a change on with `steer_work` (ADR 0121 addendum 2026-11-06). Only a work waiting on something a person's
  * message moves (browser help, another agent's answer), never on its computer, line or plan, still takes it, and only
- * from who asked for it. A question takes its answer through the message's answered CTE. Do not park a different
- * message behind that question, even in an older job's own thread. In a shared timeline the message must target
- * this work explicitly. Anyone else's runs after the work, as them, so it never acts on the asker's access.
+ * from who asked for it. In a shared timeline it must target this work explicitly. Anyone else's runs after the work, as them, so it never acts on the asker's access.
  */
 export const workTakesPersonMessage = (r: SQL, userId: string | null, target: SQL = sql`null`) =>
   sql`((${r}.work_id is null and (${target} is null or exists (
@@ -145,11 +122,11 @@ export const workTakesPersonMessage = (r: SQL, userId: string | null, target: SQ
         and mt.meta->>'replyToWorkId' = ${target})))
     or (${r}.status = 'waiting_input' and ${r}.waiting_machine_id is null
       and coalesce(${r}.state, ${r}.transcript)->'waitingForBrain' is null
-      and not exists (select 1 from agent_questions q
-        where q.org_id = ${r}.org_id and q.run_id = ${r}.id and q.status = 'open')
       and exists (select 1 from agent_works w where w.org_id = ${r}.org_id and w.id = ${r}.work_id
         and w.requested_by_user_id = ${userId}
-        and ((${target} is null and (w.own_thread or w.how = 'handed')) or w.id::text = ${target}))))`;
+        and ((${target} is null and (w.own_thread or w.how = 'handed'))
+          or (w.id::text = ${target} and not exists (
+            select 1 from agent_questions q where q.org_id = ${r}.org_id and q.run_id = ${r}.id and q.status = 'open'))))))`;
 
 /**
  * SQL: the run `r` waits on its plan's limit or its budget (a conversation's catch-up): like a run waiting for its

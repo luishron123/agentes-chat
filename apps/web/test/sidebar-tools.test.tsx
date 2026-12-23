@@ -186,7 +186,7 @@ describe("the tools on top", () => {
     expect(rows()).not.toContain("Painéis");
     expect(listed()).toEqual(["Threads", "Tarefas", "Drive", "Equipe"]);
     const more = await openMore();
-    expect(inMore(more)).toEqual(["Wiki", "Calendário", "Skills", "Painéis", "Gerenciador de tarefas", "Extensões"]);
+    expect(inMore(more)).toEqual(["Wiki", "Calendário", "Skills", "Painéis", "Gerenciador de tarefas"]);
     expect(
       within(more)
         .getByRole("link", { name: /Painéis/ })
@@ -263,12 +263,6 @@ describe("the tools on top", () => {
     expect([...dialog.querySelectorAll(".sidebar-setup__name")].map((n) => n.textContent)).toEqual(
       expect.arrayContaining(["Painéis", "Gerenciador de tarefas"]),
     );
-    expect(chosen(dialog, "Extensões")).toBe("Em Mais");
-    await choose(dialog, "Extensões", "Sempre");
-    expect(sent(state)).toContainEqual(["extensions", "always"]);
-    expect(listed()).toContain("Extensões");
-    await choose(dialog, "Extensões", "Em Mais");
-    expect(listed()).not.toContain("Extensões");
     expect(chosen(dialog, "Gerenciador de tarefas")).toBe("Em Mais");
     await choose(dialog, "Gerenciador de tarefas", "Sempre");
     await choose(dialog, "Painéis", "Sempre");
@@ -356,7 +350,6 @@ describe("the tools on top", () => {
       "Skills",
       "Painéis",
       "Gerenciador de tarefas",
-      "Extensões",
     ]);
   });
 
@@ -438,7 +431,6 @@ describe("the tools on top", () => {
           "dashboards",
           "code",
           "taskManager",
-          "extensions",
         ],
       ]);
       expect(tool("Drive").getAttribute("aria-keyshortcuts")).toBe("Alt+Shift+ArrowUp Alt+Shift+ArrowDown");
@@ -481,7 +473,6 @@ describe("the tools on top", () => {
         "dashboards",
         "code",
         "taskManager",
-        "extensions",
       ]);
     });
 

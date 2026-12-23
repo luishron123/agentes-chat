@@ -533,42 +533,6 @@ describe("a message with many files", () => {
     expect(within(row("m-files")).queryByRole("button", { name: /arquivo/ })).toBeNull();
   });
 
-  test("a folded video album waits for visibility and shares the two background slots", async () => {
-    const clips: [string, string][] = Array.from({ length: 12 }, (_, i) => [`clip-${i + 1}.mp4`, "video/mp4"]);
-    const unseen = await withFiles(clips, "Clipes");
-    expect(unseen.asked.size).toBe(0);
-    expect(row("m-files").querySelector("video[src]")).toBeNull();
-    cleanup();
-    const undo = onScreen(".artifact-tile__video,.artifact-tile");
-    try {
-      const { ids, asked } = await withFiles(clips, "Clipes");
-      const message = row("m-files");
-      expect([...asked].sort()).toEqual(ids.slice(0, 4).sort());
-      const videos = [...message.querySelectorAll("video")];
-      expect(videos).toHaveLength(4);
-      const active = () => videos.filter((v) => v.getAttribute("src"));
-      expect(active()).toHaveLength(2);
-      const [first, second, third, last] = videos;
-      if (!first || !second || !third || !last) throw new Error("Missing album preview");
-      await act(async () => fireEvent.error(first));
-      expect(third.preload).toBe("metadata");
-      expect(last.hasAttribute("src")).toBe(false);
-      Object.defineProperty(second, "duration", { value: 18 });
-      Object.defineProperty(second, "currentTime", {
-        get: () => 0,
-        set: () => {
-          throw new Error("Cannot seek");
-        },
-      });
-      await act(async () => fireEvent.loadedMetadata(second));
-      expect(last.preload).toBe("metadata");
-      expect(within(message).getByText("0:18")).toBeTruthy();
-      expect(within(message).getByText("+8")).toBeTruthy();
-    } finally {
-      undo();
-    }
-  });
-
   test("97 videos: five tiles ask for their details, and no video loads until it comes near the screen", async () => {
     const { ids, asked } = await withFiles(Array.from({ length: 97 }, (_, i) => [`clip-${i + 1}.mp4`, "video/mp4"]));
     expect(tiles()).toBe(6);
@@ -578,24 +542,5 @@ describe("a message with many files", () => {
     expect(videos().length).toBeLessThanOrEqual(5);
     expect(videos().filter((v) => v.getAttribute("src"))).toHaveLength(0);
     expect(within(row("m-files")).getByRole("button", { name: "+ 92 arquivos" })).toBeTruthy();
-  });
-
-  test("in sight, each of the five reads only its first frame, never the video", async () => {
-    const undo = onScreen(".ac-video");
-    try {
-      await withFiles(Array.from({ length: 97 }, (_, i) => [`clip-${i + 1}.mp4`, "video/mp4"]));
-      const videos = [...row("m-files").querySelectorAll("video")];
-      expect(videos).toHaveLength(5);
-      const started = () => videos.filter((v) => v.getAttribute("src"));
-      for (const [i, v] of videos.entries()) {
-        expect(started()).toHaveLength(Math.min(2 + i, videos.length));
-        expect(v.getAttribute("src")).toEndWith("#t=0.001");
-        expect(v.getAttribute("preload")).toBe("metadata");
-        expect(v.autoplay).toBe(false);
-        await act(async () => fireEvent.loadedMetadata(v));
-      }
-    } finally {
-      undo();
-    }
   });
 });

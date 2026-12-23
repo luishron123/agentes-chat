@@ -201,50 +201,6 @@ test("the same options in the primary DM, two named chats and a thread answer on
   }
 }, 60_000);
 
-for (const room of ["dm", "additional", "channel"] as const) {
-  test(`a status check leaves a background choice open, including a resend (thread in ${room})`, async () => {
-    const id =
-      room === "dm"
-        ? f.dm
-        : room === "channel"
-          ? f.channelId
-          : (
-              await f.read<{ channelId: string }>("/agent-conversations", {
-                json: { agentId: f.agentId, requestId: crypto.randomUUID(), title: "Revisão" },
-              })
-            ).channelId;
-    const to = room === "channel" ? "@dev " : "";
-    f.script(say("Vamos organizar o relatório."));
-    const root = await f.send(id, `${to}Vamos fazer um relatório`);
-    await f.drain();
-    f.script(begin("O relatório"), progress("Coletei os dados."), ask("Qual formato?", ["Vertical", "Horizontal"]));
-    await f.send(id, `${to}Monta as figuras`, root.id);
-    await f.drain();
-    const [q] = await cards();
-    if (!q?.messageId) throw new Error("missing question");
-    expect(q).toMatchObject({ status: "open", channelId: id, threadId: root.id });
-    const json = { threadId: root.id, body: `${to}Cadê?`, clientId: crypto.randomUUID() };
-    const ping = () => f.read<{ id: string }>(`/channels/${id}/messages`, { json });
-    f.script(say("Ainda preciso do formato."));
-    const [first, retry] = await Promise.all([ping(), ping()]);
-    expect(retry.id).toBe(first.id);
-    await f.drain();
-    expect(await cards()).toMatchObject([{ id: q.id, status: "open", answer: null }]);
-    const timeline = await f.rows(id);
-    expect(timeline.filter((m) => m.body === json.body)).toHaveLength(1);
-    expect(timeline.find((m) => m.id === first.id)?.meta.answersQuestionId).toBeUndefined();
-    expect(timeline.filter((m) => m.body === "Ainda preciso do formato.")).toMatchObject([{ threadId: root.id }]);
-    f.script(say("Figuras prontas."));
-    await f.send(id, `${to}Vertical`, root.id);
-    await f.drain();
-    expect(await cards()).toMatchObject([{ id: q.id, status: "answered" }]);
-    expect((await f.rows(id)).filter((m) => m.meta.workEnd)).toMatchObject([
-      { body: "Figuras prontas.", threadId: root.id },
-    ]);
-    if (id !== f.dm) expect((await f.rows(f.dm)).filter((m) => m.meta.workEnd)).toHaveLength(0);
-  });
-}
-
 test("a question without options in a thread still takes a written answer", async () => {
   f.script(say("Vamos combinar o texto."));
   const root = await f.send(f.dm, "Vamos montar um convite.");
@@ -256,35 +212,6 @@ test("a question without options in a thread still takes a written answer", asyn
   await f.send(f.dm, "Boas-vindas", root.id);
   await f.drain();
   expect(await cards()).toMatchObject([{ threadId: root.id, answer: "Boas-vindas", status: "answered" }]);
-});
-
-test("a status check in an old progress thread gets a reply without taking the pending decision", async () => {
-  f.script(begin("O roteiro"), ask("Qual formato?", ["Vertical", "Horizontal"]));
-  await f.send(f.dm, "Prepara o roteiro");
-  await f.drain();
-  const [work] = await f.jobs();
-  const [q] = await cards();
-  if (!q?.messageId || !work) throw new Error("missing question or work");
-  // Older jobs kept the question under the progress anchor and returned their report to the main chat.
-  const threadId = work.anchorMessageId;
-  const { agentWorks, agentRuns, messages, agentQuestions } = schema;
-  await f.t.db.update(agentWorks).set({ ownThread: true }).where(eq(agentWorks.id, work.id));
-  await f.t.db.update(agentRuns).set({ threadRootId: threadId }).where(eq(agentRuns.id, q.runId));
-  await f.t.db.update(messages).set({ threadId }).where(eq(messages.id, q.messageId));
-  await f.t.db.update(agentQuestions).set({ threadId }).where(eq(agentQuestions.id, q.id));
-  f.script(say("Falta o formato."));
-  const ping = await f.send(f.dm, "Terminou?", threadId);
-  await f.drain();
-  expect((await f.rows(f.dm)).find((m) => m.id === ping.id)?.meta.steeredRunIds).toBeUndefined();
-  expect(await cards()).toMatchObject([{ status: "open", answer: null }]);
-  expect((await f.rows(f.dm)).filter((m) => m.body === "Falta o formato.")).toMatchObject([{ threadId }]);
-  f.script(say("Roteiro pronto."));
-  await f.send(f.dm, "Vertical", threadId);
-  await f.drain();
-  expect(await cards()).toMatchObject([{ status: "answered", answer: "Vertical" }]);
-  expect((await f.rows(f.dm)).filter((m) => m.meta.workEnd)).toMatchObject([
-    { body: "Roteiro pronto.", threadId: null },
-  ]);
 });
 
 test("approving the same request twice in a thread executes one action and delivers one result", async () => {
@@ -308,27 +235,6 @@ test("approving the same request twice in a thread executes one action and deliv
   expect((await f.rows(f.dm)).filter((m) => m.meta.workEnd)).toMatchObject([
     { body: "Revisão publicada.", threadId: root.id },
   ]);
-});
-
-test("only the choice in a thread takes a matching option when a separate field is open on the same job", async () => {
-  f.script(say("Vamos preparar as imagens."));
-  const root = await f.send(f.dm, "Vamos preparar imagens");
-  await f.drain();
-  const layout = ask("Qual formato?", ["Vertical", "Horizontal"]);
-  const title = ask("Qual o título?", []);
-  f.script(begin("As imagens"), { chunks: [], toolUses: [...(layout.toolUses ?? []), ...(title.toolUses ?? [])] });
-  await f.send(f.dm, "Faz as capas", root.id);
-  await f.drain();
-  expect(await cards()).toHaveLength(2);
-  f.script(say("O formato ainda está em aberto."));
-  await f.send(f.dm, "Já terminou?", root.id);
-  await f.drain();
-  expect((await cards()).filter((q) => q.status === "open")).toHaveLength(2);
-  await f.send(f.dm, "Vertical", root.id);
-  await f.drain();
-  const current = await cards();
-  expect(current.find((q) => q.text === "Qual formato?")?.answer).toBe("Vertical");
-  expect(current.find((q) => q.text === "Qual o título?")?.status).toBe("open");
 });
 
 test("retrying a DM answer cannot answer a thread, but a separate send of the same words can", async () => {

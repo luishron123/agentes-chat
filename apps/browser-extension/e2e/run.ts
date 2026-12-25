@@ -57,11 +57,21 @@ try {
   await has(origin);
   await page.getByText("Confirme na extensão").waitFor();
   await picture("01-conectar");
-  const back = await button("Voltar").boundingBox();
-  const useCode = await button("Usar código").boundingBox();
-  const dialog = await page.getByRole("dialog").boundingBox();
-  assert(back && useCode && dialog);
-  assert(back.x - dialog.x < 44 && dialog.x + dialog.width - useCode.x - useCode.width < 44);
+  // Read together, again while the page still makes room for the panel.
+  const inset = () =>
+    page.evaluate<{ start: number; end: number } | null>(`(() => {
+      const dialog = document.querySelector("[role=dialog]");
+      const at = (words) =>
+        [...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === words)?.getBoundingClientRect();
+      const [box, back, code] = [dialog.getBoundingClientRect(), at("Voltar"), at("Usar código")];
+      return back && code ? { start: back.left - box.left, end: box.right - code.right } : null;
+    })()`);
+  let sides = await inset();
+  for (let i = 0; i < 20 && !(sides && sides.start < 44 && sides.end < 44); i++) {
+    await Bun.sleep(100);
+    sides = await inset();
+  }
+  assert(sides && sides.start < 44 && sides.end < 44, `Dialog's buttons off its edges: ${JSON.stringify(sides)}`);
   assert.equal(await page.locator("[role=dialog] pre").count(), 0);
   if (manual) {
     await button("Usar código").click();

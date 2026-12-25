@@ -169,7 +169,8 @@ test("retiring private follow-ups keeps history and closes only the retired jobs
     await migrateInSteps(db, migrationsFolder);
     await migrateInSteps(db, migrationsFolder);
     expect((await unaffected()).rows).toEqual(beforeJobs.rows);
-    expect((await pg.query("select * from organization_settings")).rows).toEqual(beforeState.rows);
+    // Later steps add columns of their own; what the workspace had stays as it was.
+    expect((await pg.query("select * from organization_settings")).rows).toMatchObject(beforeState.rows as object[]);
     expect((await pg.query("select generation from initiative_profiles")).rows).not.toEqual(previous.rows);
     expect(
       (await pg.query("select mode, next_check, revision, preferences, checkpoints from initiative_profiles")).rows,

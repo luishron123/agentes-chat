@@ -816,6 +816,8 @@ export async function updateAgent(
   if (input.instructions !== undefined) agent = await moveOwnLearned(db, actorId, agent, options.pubsub);
   caches.agents.delete(`${orgId}:${agentId}`);
   caches.agents.delete(`${orgId}:team`);
+  // Who may talk to it also reads their extra conversations with it (`conversationReaderSql`).
+  caches.channelAccess.deletePrefix(`${orgId}:`);
   if (before && (before.ownerUserId !== agent.ownerUserId || before.ownerRoleId !== agent.ownerRoleId)) {
     // What its old owner approved for good was theirs to decide: the new owner is asked again.
     await dropAgentRules(db, orgId, [agentId], { type: "person", id: actorId });

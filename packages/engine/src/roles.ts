@@ -279,6 +279,8 @@ async function agentsChanged(pubsub: PubSub | undefined, orgId: string, agentIds
   if (agentIds.length === 0) return;
   for (const id of new Set(agentIds)) caches.agents.delete(`${orgId}:${id}`);
   caches.agents.delete(`${orgId}:team`);
+  // Who may talk to them also reads their extra conversations with them (`conversationReaderSql`).
+  caches.channelAccess.deletePrefix(`${orgId}:`);
   await publishAgentsChanged(pubsub, orgId);
 }
 

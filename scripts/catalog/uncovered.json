@@ -25,6 +25,7 @@
     "apps/web/src/components/ViaComputer.tsx",
     "apps/web/src/components/code/CodeSection.tsx",
     "apps/web/src/components/code/SessionTabs.tsx",
+    "apps/web/src/components/live/FilePanelBodies.tsx",
     "apps/web/src/components/plugins/PluginsSection.tsx",
     "apps/web/src/components/widgets/AllowWidgetDialog.tsx",
     "apps/web/src/pages/GalleryPage.tsx"

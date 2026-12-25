@@ -1398,9 +1398,11 @@ describe("html shim", () => {
     const create = URL.createObjectURL;
     let blobs = 0;
     URL.createObjectURL = () => `blob:page-${++blobs}`;
+    /** What we said to the pages. */
+    const told: unknown[] = [];
     /** The frame's page, as its window: what it says reaches us as from that frame. */
     const pageOf = (frame: HTMLIFrameElement) => {
-      const win = { postMessage: () => {} };
+      const win = { postMessage: (data: unknown) => told.push(data) };
       Object.defineProperty(frame, "contentWindow", { configurable: true, value: win });
       return (data: unknown) =>
         act(async () => {
@@ -1436,9 +1438,16 @@ describe("html shim", () => {
       expect(refused.getAttribute("src")).toBe("blob:page-2");
       expect(safari.container.querySelectorAll("iframe")).toHaveLength(1);
       expect(frame.getAttribute("src")?.startsWith("data:text/html")).toBe(true);
-      expect(decodeURIComponent(frame.getAttribute("src") ?? "")).toContain(PAGE_CSP);
+      // Its address asks for the page, and gets it behind its policy.
+      const say = pageOf(frame);
+      const key = /agentesLoad:"([^"]+)"/.exec(decodeURIComponent(frame.getAttribute("src") ?? ""))?.[1];
+      told.length = 0;
+      await say({ agentesLoad: key });
+      const page = (told[0] as { agentesPage: string }).agentesPage;
+      expect(page).toContain("<p>dois</p>");
+      expect(page).toContain(PAGE_CSP);
       // The new frame's page is heard: it started, and its load moves nothing on.
-      await pageOf(frame)({ agentesHtml: "ready" });
+      await say({ agentesHtml: "ready" });
       await act(async () => fireEvent.load(frame));
       await wait(500);
       expect(safari.container.querySelector("iframe")).toBe(frame);

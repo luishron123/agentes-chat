@@ -589,7 +589,8 @@ of a message from the surface, in its `meta.via.inboundId`.
   `removeReaction`: access, realtime `message.reactions`, a 👍 or 👎 on an agent's reply as feedback, and the author of
   a person's message told, as in the app. Only on a message of their DM with the right hand in the workspace their
   link answers in (§7): one elsewhere, or gone, answers `dropped` and changes nothing, and so does an emoji the app
-  can't store (`replaces` still goes). Never a message: no run, no read mark.
+  can't store (`replaces` still goes). Never a message, and no read mark; a run only for a 👍,
+  in any skin tone, on a question the right hand asked them (ADR 0131, addendum of 2026-12-25).
 - Out: when an agent reacts (the `react` tool, or the router's acknowledgement) to a person's own message that came
   through the bridge (`meta.via.kind = "surface"`), on the link that is still theirs, while they are a member and their
   latest message there on that link is younger than 23 hours (`SURFACE_REACTION_WINDOW_MS`, an hour inside the chat's

@@ -1,14 +1,18 @@
-import { useQuickLevels } from "@agenteschat/client";
+import { useAgentBrowserSettings, useApprovalRules, useQuickLevels } from "@agenteschat/client";
 import type { AccessResource, Level, LevelState } from "@agenteschat/client/lib/access-levels";
 import { asksAt } from "@agenteschat/client/lib/access-levels";
+import { runCodeNote } from "@agenteschat/client/lib/brain";
+import { computerNameOf } from "@agenteschat/client/lib/computer";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { addsConnectors } from "@agenteschat/client/lib/permissions";
+import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import {
   Button,
   Card,
   Dialog,
   DialogBody,
   DialogFooter,
+  Icon,
   Locked,
   LogoMark,
   Menu,
@@ -16,7 +20,8 @@ import {
   MenuItem,
   MenuSeparator,
 } from "@agenteschat/ui";
-import { useState } from "react";
+import type { TFunction } from "i18next";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LevelRow,
@@ -32,10 +37,9 @@ import { ConnectorIcon, hasOwnMark } from "@/components/ConnectorIcon";
 import { LoadingLine } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { useToast } from "@/lib/toast";
+import { AlwaysApprove } from "./AlwaysApprove";
 import { CardHead, useAgentEdit } from "./context";
 import { useRepoWords } from "./Repos";
-
-type Quick = ReturnType<typeof useQuickLevels>;
 
 /**
  * Overview › Aplicativos: the apps the agent uses, each at its level, changed right there. A level saves at once,
@@ -52,6 +56,7 @@ export function AppsCard() {
   const items = useConnectedById();
   const quick = useQuickLevels(org.id, agent.id);
   const repos = useRepoWords();
+  const rules = useApprovalRules(org.id, agent.id).data ?? null;
   const [kept, setKept] = useState<string[]>([]);
   const [natives, setNatives] = useState(false);
   // Who may not read its access sees no card, never an empty one.
@@ -102,7 +107,7 @@ export function AppsCard() {
         area={r.area}
         name={name}
         hint={personalOf(r) ? t("connectors.personal.worksWhenAsked") : levelText(t, r, now, g)}
-        asks={asksAt(r, now, agent.approvalsLevel).map((x) => toolLabel(t, r, x))}
+        asks={asksAt(r, now, agent.approvalsLevel, rules).map((x) => toolLabel(t, r, x))}
         levels={r.levels}
         value={now}
         onChange={editable ? (l) => setLevel(r, l) : undefined}
@@ -125,7 +130,11 @@ export function AppsCard() {
         title={t("agentPage.tabs.access")}
         // A member reads who edits it once, over the cards.
         lock={viewer === "member" ? undefined : "levels"}
-        action={editable && accessState === "ready" ? <AddApp free={free} onAdd={add} /> : undefined}
+        action={
+          editable && accessState === "ready" ? (
+            <AddApp free={free.map((r) => ({ ...addableApp(t, r, items), onAdd: () => add(r) }))} />
+          ) : undefined
+        }
       />
       {accessState === "loading" ? (
         <LoadingLine width={200} />
@@ -157,19 +166,43 @@ export function AppsCard() {
           )}
         </ul>
       )}
-      <BuiltinsDialog open={natives} onClose={() => setNatives(false)} builtins={builtins} quick={quick} />
+      <BuiltinsDialog open={natives} onClose={() => setNatives(false)} builtins={builtins} />
     </Card>
   );
 }
 
+/** One entry of "Adicionar app". */
+export interface Addable {
+  id: string;
+  name: string;
+  /** Its own mark at an icon's size; a service without one goes by its name alone, as in a line of words. */
+  mark: ReactNode;
+  /** It can't be added yet, and why ("Connecting"). */
+  waits?: string;
+  onAdd: () => void;
+}
+
+/** A connected app as an entry of "Adicionar app". */
+export function addableApp(t: TFunction, r: AccessResource, items: ReturnType<typeof useConnectedById>) {
+  const name = resourceName(t, r, items);
+  const item = r.connectionId ? items.get(r.connectionId) : undefined;
+  return {
+    id: r.id,
+    name,
+    mark:
+      item && hasOwnMark(item.def, item.image) ? (
+        <ConnectorIcon def={item.def} image={item.image} label={name} size="line" />
+      ) : null,
+  };
+}
+
 /**
- * "Adicionar app": the workspace's apps the agent doesn't use yet, each given at once at its first level, then the store
- * for one the workspace hasn't connected, for who may connect apps.
+ * "Adicionar app": the workspace's apps the agent doesn't use yet, then the store for one the workspace hasn't
+ * connected, for who may connect apps. `primary`: the one button of an empty place.
  */
-function AddApp({ free, onAdd }: { free: AccessResource[]; onAdd: (r: AccessResource) => void }) {
+export function AddApp({ free, primary }: { free: Addable[]; primary?: boolean }) {
   const { t } = useTranslation();
   const { org } = useOrg();
-  const items = useConnectedById();
   const openStore = useOpenAppStore();
   const store = addsConnectors(org);
   if (free.length === 0 && !store) return null;
@@ -177,28 +210,25 @@ function AddApp({ free, onAdd }: { free: AccessResource[]; onAdd: (r: AccessReso
   return (
     <Menu
       label={label}
-      align="end"
+      align={primary ? undefined : "end"}
       trigger={
-        <Button size="sm" icon="plus">
+        <Button {...(primary ? { variant: "primary" } : { size: "sm" })} icon="plus">
           {label}
         </Button>
       }
     >
       {free.length > 0 && <MenuHeading>{t("agentPage.overview.addFromWorkspace")}</MenuHeading>}
-      {free.map((r) => {
-        const name = resourceName(t, r, items);
-        const item = r.connectionId ? items.get(r.connectionId) : undefined;
-        // Its own mark at an icon's size; a service without one goes by its name alone, as in a line of words.
-        const mark =
-          item && hasOwnMark(item.def, item.image) ? (
-            <ConnectorIcon def={item.def} image={item.image} label={name} size="line" />
-          ) : null;
-        return (
-          <MenuItem key={r.id} {...(mark ? { leading: mark } : { icon: "plug" as const })} onSelect={() => onAdd(r)}>
-            {name}
-          </MenuItem>
-        );
-      })}
+      {free.map((a) => (
+        <MenuItem
+          key={a.id}
+          {...(a.mark ? { leading: a.mark } : { icon: "plug" as const })}
+          disabled={Boolean(a.waits)}
+          hint={a.waits}
+          onSelect={a.onAdd}
+        >
+          {a.name}
+        </MenuItem>
+      ))}
       {free.length > 0 && store && <MenuSeparator />}
       {store && (
         <MenuItem icon="apps" description={t("agentPage.overview.opensStore")} onSelect={() => openStore()}>
@@ -210,24 +240,40 @@ function AddApp({ free, onAdd }: { free: AccessResource[]; onAdd: (r: AccessReso
 }
 
 /**
- * The built-in tools (Drive, Tarefas, the browser…), one level each, saved together with Salvar and taken back with the
- * toast's "Desfazer". Who may not change levels reads them and closes.
+ * Its browser is on, but its computer has no Google Chrome: the sentence that says so, said where the browser is turned
+ * on; null while all is well.
  */
-function BuiltinsDialog({
+export function useNoChrome(asked = true): string | null {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const { agent } = useAgentEdit();
+  const browser = useAgentBrowserSettings(org.id, agent.id, asked).data;
+  return browser?.chromeMissing && browser.machine
+    ? t("browser.chrome.notFound", { computer: computerNameOf(t, org.name, browser.machine.name, isPersonal(org)) })
+    : null;
+}
+
+/**
+ * The built-in tools (Drive, Tarefas, the browser…), one level each, saved together with Salvar and taken back with the
+ * toast's "Desfazer", then the commands its computer runs without asking. Who may not change levels reads them and
+ * closes.
+ */
+export function BuiltinsDialog({
   open,
   onClose,
   builtins,
-  quick,
 }: {
   open: boolean;
   onClose: () => void;
   builtins: AccessResource[];
-  quick: Quick;
 }) {
   const { t } = useTranslation();
+  const { org } = useOrg();
   const toast = useToast();
   const { agent, g, saved, can, changeOf, revert } = useAgentEdit();
   const items = useConnectedById();
+  const noChrome = useNoChrome(open);
+  const quick = useQuickLevels(org.id, agent.id);
   const [draft, setDraft] = useState<Record<string, Level>>({});
   const editable = can("levels");
   const savedLevel = (id: string): LevelState => saved.levels?.[id] ?? "none";
@@ -236,6 +282,18 @@ function BuiltinsDialog({
   const close = () => {
     setDraft({});
     onClose();
+  };
+  const builtinNote = (r: AccessResource, now: LevelState) => {
+    if (r.area === "browser" && noChrome && now !== "none")
+      return (
+        <span className="level-row__owner ac-iconline">
+          <Icon name="alert" size={14} />
+          <span>{noChrome}</span>
+        </span>
+      );
+    // Its CLI's own shell and files go with "Run code", its files alone with "Files only" (ADR 0252 addendum).
+    const note = runCodeNote(t, r.area, agent.brain?.kind, now);
+    return note ? <span className="muted">{note}</span> : undefined;
   };
   const save = () =>
     quick.set.mutate(changes, {
@@ -270,6 +328,7 @@ function BuiltinsDialog({
                   name={name}
                   hint={levelText(t, r, now, g)}
                   asks={asksAt(r, now, agent.approvalsLevel).map((x) => toolLabel(t, r, x))}
+                  extra={builtinNote(r, now)}
                   levels={r.levels}
                   value={now}
                   onChange={editable ? (l) => setDraft((d) => ({ ...d, [r.id]: l })) : undefined}
@@ -277,6 +336,7 @@ function BuiltinsDialog({
               );
             })}
           </ul>
+          <AlwaysApprove connectionId={null} />
         </DialogBody>
       </Locked>
       <DialogFooter>

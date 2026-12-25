@@ -143,8 +143,8 @@ server's pin list (ADR 0228 §6).
 
 ### 7. The essentials stay on, and say when they fall
 
-- Open at login, the macOS permissions agents need, reach, the nightly backup, installing updates at night and staying
-  awake while serving are on by default; starting after a power failure and signing in by itself after a restart are
+- Open at login, the macOS permissions agents need, reach, the nightly backup, installing updates by itself (ADR 0036
+  §9) and staying awake while serving are on by default; starting after a power failure and signing in by itself after a restart are
   macOS's own settings, a button away.
 - They are read when the app opens and whenever its window comes back. One that fell is "1 thing needs you" in the
   popover and beside Overview, and a system notification, each with the one action that fixes it.

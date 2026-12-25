@@ -283,22 +283,22 @@ export const inWorkThread = (work: WorkView | null | undefined) =>
       work.threadId === work.anchorMessageId,
   );
 
-/** Only the asker's live card can move. Show the return action at the root inside the chosen thread. */
-export function workThreadAction(
-  work: WorkView,
-  viewer: string | null | undefined,
-  inside: boolean,
-  hasHistory = false,
-) {
+/**
+ * Where a live job posts its updates, questions and answer: only who asked can change it. Inside the chosen thread it
+ * offers the way back to the chat.
+ */
+export function workThreadAction(work: WorkView, viewer: string | null | undefined, inside: boolean) {
   if (!viewer || viewer !== work.requestedByUserId || !work.runId || work.how === "handed" || workIsOver(work))
     return null;
   if (inside ? !inWorkThread(work) : work.homeThreadId || work.threadId) return null;
   return {
     runId: work.runId,
     inThread: !inside,
-    label: inside ? "work.backToMain" : hasHistory ? "work.continueInThisThread" : "work.continueInThread",
+    label: inside ? "work.postInMain" : "work.postInThread",
   } as const;
 }
+
+export type WorkMove = NonNullable<ReturnType<typeof workThreadAction>>;
 
 /**
  * A saved page, a second device, or an older page joined while the move was in flight can still

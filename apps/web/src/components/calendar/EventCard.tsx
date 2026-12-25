@@ -4,12 +4,14 @@ import {
   canEditEvent,
   eventLink,
   eventZoneNote,
+  GOOGLE_CALENDAR,
   isOnNow,
   isOver,
   itemMark,
   itemWhen,
   mayJoin,
   myRsvp,
+  placeMark,
 } from "@agenteschat/client/lib/calendar";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { namesText, toYmd } from "@agenteschat/client/lib/format";
@@ -116,6 +118,29 @@ function CardHead({ title, menu }: { title: string; menu?: ReactNode }) {
   );
 }
 
+/** Where an event is held, with the way in, and what is under it. */
+function PlaceRow({ item, now, children }: { item: CalItem; now: Date; children?: ReactNode }) {
+  const place = usePlace()(item);
+  if (!place.text) return null;
+  const mark = placeMark(item);
+  const link = mark === "event" && eventLink(item.location);
+  return (
+    <CardRow
+      icon={place.channel?.voice ? "volume" : mark === "event" ? link ? "link" : "pin" : <Mark mark={mark} size={18} />}
+      end={mayJoin(item, now) && <JoinButton item={item} main={isOnNow(item, now)} />}
+    >
+      {link ? (
+        <a className="ac-link" href={link.href} title={link.href} target="_blank" rel="noreferrer">
+          {link.label}
+        </a>
+      ) : (
+        <span dir="auto">{place.text}</span>
+      )}
+      {children}
+    </CardRow>
+  );
+}
+
 /** An event opened: when, where with the way in, who, and whether Lodi goes. */
 export function EventCard({
   item,
@@ -143,7 +168,6 @@ export function EventCard({
   const actors = useActors();
   const live = isOnNow(item, now);
   const over = isOver(item, now);
-  const place = usePlace()(item);
   const lodi = useLodi(event.location);
   const inCall = useCallPeople(event, live);
   const editable = canEditEvent(org, event.createdBy, actors.meId);
@@ -156,8 +180,6 @@ export function EventCard({
   );
   const rule = event.rule && event.rule.freq !== "once" ? fromApiRule(event.rule, toYmd(item.start)) : null;
   const zone = eventZoneNote(event, browserTimezone() ?? "UTC", i18n.language);
-  const mark = itemMark(item);
-  const link = mark === "event" && eventLink(event.location);
   const { description } = event;
   const notes = description && (
     <p className="cal-card__notes" dir="auto">
@@ -193,27 +215,13 @@ export function EventCard({
           <small key={String(line)}>{line}</small>
         ))}
       </CardRow>
-      {place.text && (
-        <CardRow
-          icon={
-            place.channel?.voice ? "volume" : mark === "event" ? link ? "link" : "pin" : <Mark mark={mark} size={18} />
-          }
-          end={mayJoin(item, now) && <JoinButton item={item} main={live} />}
-        >
-          {link ? (
-            <a className="ac-link" href={link.href} title={link.href} target="_blank" rel="noreferrer">
-              {link.label}
-            </a>
-          ) : (
-            <span dir="auto">{place.text}</span>
-          )}
-          {inCall.length > 0 && (
-            <small>
-              {t("calendar.whoIsIn", { count: inCall.length, names: namesText(t, inCall.map(actors.name), 3) })}
-            </small>
-          )}
-        </CardRow>
-      )}
+      <PlaceRow item={item} now={now}>
+        {inCall.length > 0 && (
+          <small>
+            {t("calendar.whoIsIn", { count: inCall.length, names: namesText(t, inCall.map(actors.name), 3) })}
+          </small>
+        )}
+      </PlaceRow>
       {people.length > 0 && (
         <CardRow icon="members">
           <Faces
@@ -308,6 +316,31 @@ export function LodiRow({
       <span className="cal-card__words">{words}</span>
       {onChange && <Switch aria-label={words} checked={checked} disabled={busy} onCheckedChange={onChange} />}
     </label>
+  );
+}
+
+/** An event of the viewer's own Google Calendar, opened: when, where, and its page there, where it is changed. */
+export function GoogleCard({ item, now }: { item: CalItem; now: Date }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <section className="cal-card" aria-label={item.title}>
+      <CardHead title={item.title} />
+      <CardRow icon="clock">
+        {itemWhen(t, i18n.language, item, now)}
+        {item.allDay && <small>{t("calendar.allDay")}</small>}
+      </CardRow>
+      <PlaceRow item={item} now={now} />
+      {item.room && <PlaceRow item={{ ...item, location: item.room }} now={now} />}
+      <CardRow icon={<Mark mark="google" size={18} />}>
+        {item.url ? (
+          <a className="ac-link" href={item.url} target="_blank" rel="noreferrer">
+            {t("calendar.external.open")}
+          </a>
+        ) : (
+          GOOGLE_CALENDAR.name
+        )}
+      </CardRow>
+    </section>
   );
 }
 

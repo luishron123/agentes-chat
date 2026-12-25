@@ -973,6 +973,8 @@
       "downloading": "Descargando…",
       "installing": "Instalando…",
       "installFailed": "No se pudo actualizar sola. Descárgala e instálala a mano.",
+      "autoInstallAway": "Instalar actualizaciones solo, cuando nadie esté usando la computadora",
+      "autoInstallAwayDesc": "La app se cierra y se vuelve a abrir sola, nunca durante el trabajo de un agente ni una llamada.",
       "autoInstall": "Instalar actualizaciones solo, de noche",
       "autoInstallDesc": "El servidor y los agentes se reinician durante un minuto. Si la versión nueva no arranca, vuelve sola a la anterior.",
       "download": "Descargar la versión {{version}}",
@@ -1104,7 +1106,7 @@
       "reachAddress": "Tu dirección no lleva aquí ahora.",
       "checkAgain": "Comprobar de nuevo",
       "backup": "Copia de seguridad cada noche",
-      "autoUpdate": "Se actualiza sola de noche",
+      "autoUpdate": "Se actualiza sola",
       "updateRequired": "Esta versión no puede seguir funcionando.",
       "awake": "No se suspende mientras los agentes trabajan",
       "powerRestart": "Arranca sola tras un corte de luz"

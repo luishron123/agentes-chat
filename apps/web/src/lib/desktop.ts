@@ -7,6 +7,7 @@ import { openTarget, targetPath } from "@agenteschat/client/lib/notifications";
 import { setWindowSeen } from "@agenteschat/ui";
 import type { i18n as I18n, TFunction } from "i18next";
 import { useEffect } from "react";
+import { reloadWouldCut } from "./app-version";
 import { titleUnderRing } from "./ring-title";
 import type { DesktopServerWorkspaces } from "./workspaces";
 
@@ -51,6 +52,11 @@ export function followWindowSeen() {
   const app = window as { __agentesDesktop?: { seen?: unknown }; __agentesSeen?: (seen: boolean) => void };
   if (app.__agentesDesktop?.seen === true) app.__agentesSeen = setWindowSeen;
   setWindowSeen(false);
+}
+
+/** The app asks this before it updates itself with nobody there (comeback.rs), as closing cuts what a reload cuts. */
+export function offerReloadCuts() {
+  if (inDesktopApp()) Object.assign(window, { __agentesReloadCuts: () => reloadWouldCut() });
 }
 
 /** The desktop app's own version ("1.4.0"), or null outside it. */

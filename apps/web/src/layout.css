@@ -605,38 +605,147 @@ p {
   .cal-week__scroll,
   .onb
 ):not(:hover, :has(:focus-visible)) {
-  container-name: scroll-column;
   --scroll-thumb: transparent;
 }
 /* What scrolls inside such a column shows its thumb with the column's (the kit names its own parts and every `pre` and
    `textarea`, components.css). */
-@container scroll-column style(--scroll-thumb: transparent) {
+@supports not (hanging-punctuation: first) {
   :is(
-    .ap-exact__rows dd,
-    .artifact-diagram,
-    .artifact-table,
-    .artifact-viewer__versions,
-    .brw-log,
-    .brw-mf__hist ol,
-    .code-card__preview,
-    .ib-list,
-    .ib-read,
-    .md__table,
-    .md__table-scroll,
-    .newag__pv-body,
-    .onb-ask__text,
-    .people-picker__results,
-    .pu-table-card,
-    .rq--docked,
-    .sk-edit__page,
-    .spec-block__table,
-    .table-card__scroll,
-    .team-tree,
-    .wiki-editor__preview,
-    .wiki-history__list,
-    .wiki-scene__panel
-  ) {
-    --scroll-thumb: transparent;
+    .sidebar__scroll,
+    .shell__main:not(.shell__main--chat),
+    .channel__messages,
+    .shell__main .page-split > *,
+    .issues-col > .issues-col__cards,
+    .side-col__scroll,
+    .thread-panel__page,
+    .wiki-nav,
+    .wiki__center,
+    .cal-list,
+    .cal-week__scroll,
+    .onb
+  ):not(:hover, :has(:focus-visible)) {
+    container-name: scroll-column;
+  }
+  @container scroll-column style(--scroll-thumb: transparent) {
+    :is(
+        .ap-exact__rows dd,
+        .artifact-diagram,
+        .artifact-table,
+        .artifact-viewer__versions,
+        .brw-log,
+        .brw-mf__hist ol,
+        .code-card__preview,
+        .ib-list,
+        .ib-read,
+        .md__table,
+        .md__table-scroll,
+        .newag__pv-body,
+        .onb-ask__text,
+        .people-picker__results,
+        .pu-table-card,
+        .rq--docked,
+        .sk-edit__page,
+        .spec-block__table,
+        .table-card__scroll,
+        .team-tree,
+        .wiki-editor__preview,
+        .wiki-history__list,
+        .wiki-scene__panel
+      ) {
+      --scroll-thumb: transparent;
+    }
+  }
+}
+/* WebKit (Safari, the desktop app; it alone has `hanging-punctuation`) restyles everything inside a box whose container
+   name changes, or whose token any `style()` asks for: a whole conversation each time the pointer entered or left it.
+   There the thumbs are named themselves, the kit's scrollers with the app's. */
+@supports (hanging-punctuation: first) {
+  @media (hover: hover) and (pointer: fine) {
+    :is(
+        .sidebar__scroll,
+        .shell__main:not(.shell__main--chat),
+        .channel__messages,
+        .shell__main .page-split > *,
+        .issues-col > .issues-col__cards,
+        .side-col__scroll,
+        .thread-panel__page,
+        .wiki-nav,
+        .wiki__center,
+        .cal-list,
+        .cal-week__scroll,
+        .onb
+      ):not(:hover, :has(:focus-visible))::-webkit-scrollbar-thumb {
+      background-color: transparent;
+    }
+    /* The second rule draws nothing. WebKit leaves a thumb as it was when the first is all that changed for it, and looks
+       at the box again when a `:hover` rule from outside names it. */
+    :is(
+        pre,
+        textarea,
+        .ac-approval__detail,
+        .ac-diff,
+        .ac-menu,
+        .ac-tabpanel,
+        .ac-tools__io,
+        .ap-exact__rows dd,
+        .artifact-diagram,
+        .artifact-table,
+        .artifact-viewer__versions,
+        .brw-log,
+        .brw-mf__hist ol,
+        .code-card__preview,
+        .ib-list,
+        .ib-read,
+        .md__table,
+        .md__table-scroll,
+        .newag__pv-body,
+        .onb-ask__text,
+        .people-picker__results,
+        .pu-table-card,
+        .rq--docked,
+        .sk-edit__page,
+        .spec-block__table,
+        .table-card__scroll,
+        .team-tree,
+        .wiki-editor__preview,
+        .wiki-history__list,
+        .wiki-scene__panel
+      ) {
+      :is(
+          .sidebar__scroll,
+          .shell__main:not(.shell__main--chat),
+          .channel__messages,
+          .shell__main .page-split > *,
+          .issues-col > .issues-col__cards,
+          .side-col__scroll,
+          .thread-panel__page,
+          .wiki-nav,
+          .wiki__center,
+          .cal-list,
+          .cal-week__scroll,
+          .onb
+        ):not(:hover, :has(:focus-visible))
+        &::-webkit-scrollbar-thumb {
+        background-color: transparent;
+      }
+      :is(
+          .sidebar__scroll,
+          .shell__main:not(.shell__main--chat),
+          .channel__messages,
+          .shell__main .page-split > *,
+          .issues-col > .issues-col__cards,
+          .side-col__scroll,
+          .thread-panel__page,
+          .wiki-nav,
+          .wiki__center,
+          .cal-list,
+          .cal-week__scroll,
+          .onb
+        ):is(:hover, :has(:focus-visible))
+        & {
+        --column-lit: 1;
+      }
+    }
   }
 }
 /* The list's rows stand as far from the sidebar's right edge as from its left, scrolling or not. The kit's 8px
@@ -2884,7 +2993,7 @@ html:not([data-pointer]) .table-card__more:focus-visible {
 :root {
   --code-keyword: #7a3fd1;
   --code-string: #1f7a45;
-  --code-number: #b05a00;
+  --code-number: #ab5700;
   --code-function: #0b62c9;
 }
 [data-theme="dark"] {
@@ -3869,10 +3978,9 @@ html:not([data-pointer]) .link-preview:focus-visible {
   padding: 0;
   container-type: inline-size;
 }
-/* A MediaRow: the tile, the name and its level on one line, the level ending on the list's edge in every row, a quiet
-   action ("Regras") before it; under them one line of facts, then the row's open panel. */
+/* A MediaRow: the tile, the name and its level on one line, the level ending on the list's edge in every row; under
+   them one line of facts. */
 .level-row {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
   padding: var(--space-3) 0;
   border-top: 1px solid var(--line);
 }
@@ -3882,23 +3990,6 @@ html:not([data-pointer]) .link-preview:focus-visible {
 /* The last row's own padding ends the card: the list takes the card's bottom padding back. */
 .agp-card > .level-list:last-child {
   margin-bottom: calc(-1 * var(--agp-card-py));
-}
-.level-row > .ac-mediarow__body[hidden],
-.level-row__below[hidden] {
-  display: none;
-}
-.level-row__side {
-  grid-area: 1 / 3;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: var(--mediarow-axis);
-  font-size: var(--text-sm);
-}
-@container (min-width: 440px) {
-  .level-row > .ac-mediarow__end {
-    grid-area: 1 / 4;
-  }
 }
 /* Room for it: every level control of a list is as wide as the next, two choices or three, so they start on one edge
    as well as end on one, and each choice is a target of the same size. A longer language widens it. */
@@ -3923,9 +4014,6 @@ html:not([data-pointer]) .link-preview:focus-visible {
   .level-row > .ac-mediarow__body {
     order: 2;
   }
-  .level-row__side {
-    height: var(--mediarow-face);
-  }
   .level-row__choice {
     display: flex;
     flex: 1 1 auto;
@@ -3945,23 +4033,6 @@ html:not([data-pointer]) .link-preview:focus-visible {
   min-width: 0;
   font-size: var(--text-sm);
   line-height: 18px;
-}
-.level-row__switch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  color: var(--ink2);
-}
-.level-row__switch label {
-  cursor: pointer;
-}
-/* A link at a sentence's end goes to the next line whole. */
-.level-row__link {
-  white-space: nowrap;
-}
-.level-row__rulespanel > .mail-rules__body {
-  margin-top: 0;
 }
 /* A short fact under the name (`meta`): the tile, the two lines and the level share one middle, and a row without the
    fact is as tall as one with it. */
@@ -5060,25 +5131,9 @@ html:not([data-pointer]) .settings__link:focus-visible {
 .mail-list__clear > .ac-btn--ghost:first-child {
   margin-inline-start: calc(-1 * var(--ghost-plate));
 }
-.mail-agent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--form-gap);
-  min-width: 0;
-}
 .mail-agent__help {
   display: block;
   font-weight: 400;
-}
-.mail-agent__save {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.mail-agent__save > .small {
-  margin-right: auto;
 }
 /* A switch beside a label and its help line sits on the label's line. */
 .mail-rules__body .routine-active {
@@ -6620,6 +6675,12 @@ html:not([data-pointer]) .msg-quote--outside > a:focus-visible {
   font-style: italic;
   cursor: default;
 }
+.msg-quote--asked,
+.msg-quote--asked:hover {
+  color: var(--muted);
+  cursor: default;
+  overflow-wrap: anywhere;
+}
 /* A picker or menu open from the hover bar keeps the bar on screen. */
 .ac-msg__actions:has([aria-expanded="true"]) {
   opacity: 1;
@@ -7894,6 +7955,55 @@ html:not([data-pointer]) .izoom__stage:focus-visible {
 .file-view__doc {
   max-width: 72ch;
   margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+/* A notebook's cells, a calendar's events and a contact file's people, one under another. */
+.file-view__cells {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+}
+.file-view__cells > img {
+  max-width: 100%;
+  height: auto;
+  align-self: start;
+}
+.file-view__card {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.file-view__card:last-child {
+  border-bottom: 0;
+}
+.file-view__card h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-lg);
+  line-height: 22px;
+  font-weight: 600;
+}
+.file-view__card p {
+  margin: 0;
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+}
+/* A scan's pages, each as wide as the viewer lets it be. */
+.file-view__pages {
+  gap: var(--space-4);
+}
+.file-view__pages > img {
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  background: #fff;
+}
+.file-view__font {
+  container-type: inline-size;
+  width: 100%;
+}
+.file-view__font p {
+  margin: 0 0 var(--space-6);
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .file-view__text {
@@ -10395,38 +10505,14 @@ html:not([data-pointer]) .newag__addrow:focus-visible {
   display: inline-flex;
   gap: var(--space-1);
 }
-/* Which GitHub repositories, under the GitHub row; the chips that open a menu or a tab. */
-.level-row__below {
+/* Which GitHub repositories, in GitHub's dialog; the chips that open a menu or a tab. */
+.agp-repos__list {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--space-2);
   min-width: 0;
-}
-.agp-repos {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   font-size: var(--text-sm);
   line-height: 18px;
-}
-/* One setting, one line: what it is (the rest behind its ⓘ), what is chosen, the way to change it. */
-.agp-repos__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-.agp-repos__end {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-  max-width: 100%;
-}
-.agp-repos__label {
-  color: var(--muted);
-  font-weight: 600;
 }
 .agp-chipbtn {
   border: 0;
@@ -10494,11 +10580,6 @@ html:not([data-pointer]) .agp-chipbtn:focus-visible {
   align-items: center;
   gap: 8px;
 }
-@media (max-width: 640px) {
-  .level-row__below {
-    padding-left: 0;
-  }
-}
 .agp-more {
   display: inline-flex;
   align-items: center;
@@ -10561,17 +10642,6 @@ html:not([data-pointer]) .agp-chipbtn:focus-visible {
 .ac-setrow__value > .agp-budget > .ac-planmeter--compact:only-child:has(> .ac-meter:last-child) {
   padding-block-start: var(--space-2);
   line-height: 16px;
-}
-.level-row[data-changed] {
-  margin: 0 -10px;
-  padding-right: 10px;
-  padding-left: 10px;
-  border-top-color: transparent;
-  border-radius: 12px;
-  background: var(--plate);
-}
-.level-row[data-changed] + .level-row {
-  border-top-color: transparent;
 }
 /*
  * Atividade: the month (NumerosAgente C). Runs per day in pixels on the left, the numbers as its legend on
@@ -11726,10 +11796,12 @@ html:not([data-pointer]) .sidebar__section-toggle:focus-visible {
   margin-inline-start: calc(var(--space-2) - 2px);
 }
 /*
- * Channel categories (ADR 0080). Closed, a category also keeps its unread channels in sight, not only the open
- * one (the rule above hides the rest).
+ * Channel categories (ADR 0080). Closed, a category also keeps in sight its unread channels and agents and the agents
+ * that wait on me, not only the open one (the rule above hides the rest).
  */
-.sidebar__section--category[data-open="false"] .sidebar__section-body > [data-unread="true"] {
+.sidebar__section--category[data-open="false"]
+  .sidebar__section-body
+  > :is([data-unread="true"], [data-waits-on-me], :has(> [data-unread="true"])) {
   display: flex;
 }
 /* Every drag in the sidebar (a section, a channel, a category, an agent) marks where it lands the same way: one 2px
@@ -11931,7 +12003,9 @@ html:not([data-pointer]) .channel-perms__target:focus-visible {
   /* Hidden, they don't catch the pointer: a drag over another row's end lands before/after it, not in its part. */
   pointer-events: none;
 }
-.sidebar__row[data-acts]:is(:hover, :focus-within, :has([data-state="open"])) > .sidebar__row-acts {
+.sidebar__row[data-acts]:hover > .sidebar__row-acts,
+.sidebar__row[data-acts]:focus-within > .sidebar__row-acts,
+.sidebar__row[data-acts]:has([data-state="open"]) > .sidebar__row-acts {
   opacity: 1;
   pointer-events: auto;
 }
@@ -12393,6 +12467,12 @@ html:not([data-pointer]) .sidebar__find:focus-visible {
 .sidebar-setup__name {
   font-size: var(--text-md);
   font-weight: 600;
+}
+/* A long name wraps under itself, with the face on its first line. */
+.sidebar-setup__who {
+  grid-column: 1 / 3;
+  gap: 12px;
+  font-size: var(--text-md);
 }
 .sidebar-setup__moves {
   display: flex;

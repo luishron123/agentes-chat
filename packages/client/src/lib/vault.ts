@@ -14,6 +14,18 @@ import { MAX_SECRET_BYTES } from "./secret-box";
 export const canMoveVaultItem = (item: Pick<VaultItem, "connectionId" | "can">, canManageTeam: boolean) =>
   canManageTeam && item.connectionId === null && item.can.edit;
 
+/**
+ * The access a new item starts with: every agent, for its owner (personal) or everyone in the workspace (team). Mirrors
+ * the server's `DEFAULT_ACCESS` (`packages/engine/src/vault/access.ts`).
+ */
+export const defaultAccess = (scope: VaultScope): VaultAccess => ({
+  everyone: scope === "team",
+  roleIds: [],
+  userIds: [],
+  allAgents: true,
+  agentIds: [],
+});
+
 /** No agent may use it: neither all of them nor any one picked. */
 export const vaultNoAgents = (access: Pick<VaultAccess, "allAgents" | "agentIds">) =>
   !access.allAgents && access.agentIds.length === 0;

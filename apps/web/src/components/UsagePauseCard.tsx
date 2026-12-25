@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { useOrg } from "@/components/org-context";
 import { RequestDone, RequestOpen } from "@/components/RequestCard";
+import { useStopRoutine } from "@/components/StopRoutineDialog";
 import { SeeUsageQueue, UsageQueueDialog } from "@/components/UsageQueue";
 import { useWhoThinks } from "@/components/who-thinks-context";
 import { useDirectory } from "@/hooks/useDirectory";
@@ -84,26 +85,33 @@ export function DontRunButton({
   may,
   count = 1,
   state,
+  routine,
 }: {
   runId: string | null;
   may: boolean;
   count?: number;
   /** A card that locks its other buttons on it keeps the state itself. */
   state?: ReturnType<typeof useDontRun>;
+  /** The run is this routine's: it asks first, as every stop of one does. */
+  routine?: { title: string | null; agentId: string };
 }) {
   const { t } = useTranslation();
   const own = useDontRun(runId);
   const dontRun = state ?? own;
+  const { askStop, dialog } = useStopRoutine();
   if (!runId) return null;
   return (
-    <TextAction
-      pending={dontRun.pending}
-      disabled={!may}
-      title={t(may ? "usageCard.dontRunHint" : "usageCard.dontRunForbidden")}
-      onClick={dontRun.run}
-    >
-      {count > 1 ? t("usageCard.dontRunThese", { count }) : t("usageCard.dontRun")}
-    </TextAction>
+    <>
+      <TextAction
+        pending={dontRun.pending}
+        disabled={!may}
+        title={t(may ? "usageCard.dontRunHint" : "usageCard.dontRunForbidden")}
+        onClick={routine ? () => askStop({ ...routine, atLimit: true, onStop: dontRun.run }) : dontRun.run}
+      >
+        {count > 1 ? t("usageCard.dontRunThese", { count }) : t("usageCard.dontRun")}
+      </TextAction>
+      {dialog}
+    </>
   );
 }
 

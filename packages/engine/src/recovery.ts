@@ -6,6 +6,7 @@ import {
   desc,
   type Executor,
   eq,
+  gt,
   inArray,
   isNull,
   or,
@@ -144,7 +145,12 @@ export async function recoverStaleRuns(
     // One run that can't be recovered never holds back the others: the next sweep tries it again.
     try {
       const steps = await db
-        .select({ kind: agentRunSteps.kind, data: agentRunSteps.data, at: agentRunSteps.createdAt })
+        .select({
+          kind: agentRunSteps.kind,
+          data: agentRunSteps.data,
+          at: agentRunSteps.createdAt,
+          seq: agentRunSteps.seq,
+        })
         .from(agentRunSteps)
         .where(eq(agentRunSteps.runId, run.id))
         .orderBy(desc(agentRunSteps.seq))
@@ -166,7 +172,7 @@ export async function recoverStaleRuns(
       if (resumable && left.some((c) => c.at > cutoff)) continue;
       if (resumable && (handedBack || left.every((c) => c.passed))) {
         const unknown = [...new Set(left.map((c) => c.name))];
-        if (await resume(db, run, at, ranSinceLastCall(steps), unknown)) out.resumed.push(run.id);
+        if (await resume(db, run, at, ranSinceLastCall(steps), unknown, steps[0]?.seq ?? 0)) out.resumed.push(run.id);
       } else if (await failInterrupted(deps, run, at)) {
         out.failed.push(run.id);
       }
@@ -317,19 +323,36 @@ async function claimStale(tx: Executor, runId: string, at: SweepTime) {
   return Boolean(claimed);
 }
 
+/** A call of the dead turn went on record after its run's steps were read: the next sweep judges the run with it. */
+class CallCameIn extends Error {}
+
 /**
- * Hands the run to a new job: the executor continues from the transcript. False when the run was taken first
- * (`claimStale`).
+ * Hands the run to a new job: the executor continues from the transcript. `lastSeq`: the last step `ran` and `unknown`
+ * were read from. False when the run was taken first (`claimStale`), or a call came in since.
  */
-async function resume(db: Database, run: AgentRun, at: SweepTime, ran: string[], unknown: string[]) {
-  return db.transaction(async (tx) => {
+async function resume(
+  db: Database,
+  run: AgentRun,
+  at: SweepTime,
+  ran: string[],
+  unknown: string[],
+  lastSeq: number,
+): Promise<boolean> {
+  const handOver = async (tx: Executor) => {
     if (!(await claimStale(tx, run.id, at))) return false;
-    // Handed to the dead turn at a tool boundary and never confirmed: read again by the run that goes on.
-    await returnInFlight(tx, run.id);
     if (thinksOnComputer(run)) {
       // The orphaned turn may still run on the computer: its tokens die now, so it can't keep calling our
-      // tools while the turn is sent again (with a new token).
+      // tools while the turn is sent again (with a new token). A call already past its check is on record or refused
+      // (`addRunStep`); first of all here, since its step may hold the token and wait for a lock on the run's row.
       await revokeRunToolTokens(tx, { runId: run.id });
+      const [late] = await tx
+        .select({ id: agentRunSteps.id })
+        .from(agentRunSteps)
+        .where(
+          and(eq(agentRunSteps.runId, run.id), gt(agentRunSteps.seq, lastSeq), eq(agentRunSteps.kind, "tool_call")),
+        )
+        .limit(1);
+      if (late) throw new CallCameIn();
       // Sent again as a turn cut off, with what it was asked and what already ran in it: the request itself again
       // would be done twice.
       const t = run.transcript as unknown as Transcript | null;
@@ -350,9 +373,15 @@ async function resume(db: Database, run: AgentRun, at: SweepTime, ran: string[],
         })
         .where(eq(agentRuns.id, run.id));
     }
+    // Handed to the dead turn at a tool boundary and never confirmed: read again by the run that goes on.
+    await returnInFlight(tx, run.id);
     await newJob(tx, run, at);
     await addRunStep(tx, run, "error", { reason: "recovered", message: "worker stopped; resumed from the last step" });
     return true;
+  };
+  return db.transaction(handOver).catch((error: unknown) => {
+    if (error instanceof CallCameIn) return false;
+    throw error;
   });
 }
 
@@ -423,6 +452,7 @@ async function failInterrupted(deps: RecoveryDeps, run: AgentRun, at: SweepTime)
   const note = `_${INTERRUPTED_BY_RESTART}. Ask again to continue._`;
   const result = await db.transaction(async (tx) => {
     if (!(await claimStale(tx, run.id, at))) return null;
+    if (thinksOnComputer(run)) await revokeRunToolTokens(tx, { runId: run.id });
     const failed = await transitionRun(tx, run.id, "running", "failed", { error: INTERRUPTED_BY_RESTART });
     if (!failed) return null;
     // Handed to the dead turn at a tool boundary and never confirmed: handed on below with the rest.

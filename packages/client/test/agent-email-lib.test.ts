@@ -2,20 +2,31 @@ import { describe, expect, test } from "bun:test";
 import { resources } from "@agenteschat/i18n";
 import i18next, { type TFunction } from "i18next";
 import { ApiError } from "../src/api/http";
-import type { AgentEmailHealth, AppNotification, EmailDomain, EmailDomainRecord } from "../src/api/types";
+import type {
+  AgentEmailHealth,
+  AgentEmailItem,
+  AppNotification,
+  EmailDomain,
+  EmailDomainRecord,
+} from "../src/api/types";
 import { actionTextValues } from "../src/lib/actions";
 import {
   emailDomainLine,
   emailDomainStage,
+  emailFolderOf,
   emailHealthNotice,
-  heldReason,
+  emailLine,
+  emailNames,
+  emailWho,
+  firstShown,
+  heldLine,
   missingRecords,
-  onlyConflict,
   receivesNothing,
-  recordsInOrder,
+  recordsLeft,
   recordsText,
   sentLine,
   suggestedEmailDomain,
+  unansweredLine,
   unansweredReason,
 } from "../src/lib/agent-email";
 import { errorText } from "../src/lib/errors";
@@ -28,17 +39,12 @@ await i18n.init({ lng: "en", resources, interpolation: { escapeValue: false } })
 const t = i18n.t as TFunction;
 const who = { agent: "Ada", org: "Acme", writers: "anyone" as const };
 
-describe("why an email was held back or got no answer", () => {
-  test("a reason this build doesn't know never shows raw, and never says the email was safe", () => {
-    expect(heldReason(t, "phishing")).toBe("Looks like phishing");
-    for (const reason of ["suspicious", "something_new", "constructor", "", null])
-      expect(heldReason(t, reason)).toBe("Looks unsafe");
-  });
-
+describe("why an email is in Spam or got no answer", () => {
   test("every word the server and the mail service have for it reads as a reason of its own", () => {
     const held = ["phishing", "injection", "virus", "risky_attachment", "failed_auth", "not_allowlisted", "unscreened"];
-    expect(new Set([...held.map((r) => heldReason(t, r)), "Looks unsafe"]).size).toBe(held.length + 1);
-    expect(heldReason(t, "screening_cap")).toBe(heldReason(t, "unscreened"));
+    const spam = (reason: string | null) => heldLine(t, reason, "Ada");
+    expect(new Set([...held, "something_new"].map(spam)).size).toBe(held.length + 1);
+    expect(spam("screening_cap")).toBe(spam("unscreened"));
     const unanswered = [
       "automatic",
       "not_allowed",
@@ -51,6 +57,8 @@ describe("why an email was held back or got no answer", () => {
       "limit",
       "sender_left",
       "expired",
+      "refused",
+      "canceled",
       "not_sent",
       "not_needed",
     ];
@@ -117,6 +125,92 @@ describe("why an email was held back or got no answer", () => {
     for (const reason of ["something_new", "toString", "", null])
       expect(failed(reason)).toBe("This email wasn't sent.");
   });
+});
+
+test("one small line under an email says who let it out and what became of it, or why it got no answer", () => {
+  const AT = "2026-01-05T10:31:00.000Z";
+  const line = (
+    state: string,
+    sentBy: AgentEmailItem["sentBy"],
+    { answers = true, reason = null as string | null, minutes = 0, direction = "out" as "in" | "out" } = {},
+  ) =>
+    emailLine(
+      t,
+      { direction, state, reason, sentBy, at: AT },
+      { answers, readAt: Date.parse(AT) + minutes * 60_000, nameOf: (id) => (id === "u1" ? "Walter" : undefined) },
+      who,
+    );
+  expect(line("sent", "itself")).toEqual({ sign: "reply", text: "Answered by itself" });
+  expect(line("sent", "itself", { answers: false })?.text).toBe("Sent by itself");
+  expect(line("sent", "itself", { minutes: 6 })).toEqual({
+    sign: "clock",
+    text: "Answered by itself · Still on its way.",
+  });
+  expect(line("delivered", { userId: "u1" }, { minutes: 6 })).toEqual({ sign: "approve", text: "Approved by Walter" });
+  expect(line("sending", { userId: "u9" })?.text).toBe("Approved by someone who left · Sending");
+  expect(line("bounced", null)).toEqual({ sign: "alert", text: "Bounced. The address doesn't accept email." });
+  // One that never left was let out by nobody.
+  expect(line("failed", "itself", { reason: "off" })?.text).toBe("Not sent. The agent's email was off by then.");
+  expect(line("delivered", null)).toBeNull();
+  expect(line("received", null, { direction: "in", reason: "limit" })).toEqual({
+    sign: "info",
+    text: "Not answered. Too many emails from outside that day.",
+  });
+  expect(line("held", null, { direction: "in", reason: "phishing" })).toBeNull();
+});
+
+test("the email whose answer never came says why, unless it carries a reason of its own", () => {
+  const said = (reason: string | null, lastIn: string | null = null) =>
+    unansweredLine(t, { state: "not_answered", reason }, { reason: lastIn }, who);
+  expect(said("run_failed")).toBe("Something went wrong while Ada was answering.");
+  expect(said("expired")).toBe("Not answered. Nobody approved the answer in time.");
+  expect(said("something_new")).toBeNull();
+  expect(said("expired", "limit")).toBeNull();
+  expect(unansweredLine(t, { state: "waiting", reason: null }, undefined, who)).toBeNull();
+});
+
+test("a line names who wrote, never by a name that passes for an address", () => {
+  expect(emailWho("Priya Nair", "priya@example.net")).toBe("Priya Nair");
+  for (const name of [null, "", "\u2060", "ceo@acme.example.com", "ceo\uff20acme.example.com"])
+    expect({ name, who: emailWho(name, "priya@example.net") }).toEqual({ name, who: "priya@example.net" });
+  expect(emailWho(null, "ceo\u200b@example.net")).toBe("ceo\\u{200b}@example.net");
+});
+
+test("a name of ours is only for who has it", () => {
+  const ours = emailNames([
+    { name: "Acme" },
+    { name: "Walter", email: "Walter@acme.example.com" },
+    { name: "walter ", email: "w2@acme.example.com" },
+  ]);
+  expect(emailWho("Walter", "walter@acme.example.com", ours)).toBe("Walter");
+  expect(emailWho("Walter", "w2@acme.example.com", ours)).toBe("Walter");
+  for (const name of ["Walter", " WALTER", "Ｗalter", "acme"])
+    expect(emailWho(name, "x@example.net", ours)).toBe("x@example.net");
+  expect(emailWho("Walter Reed", "x@example.net", ours)).toBe("Walter Reed");
+});
+
+test("a conversation opens on its last emails, and as far back as what the person came for", () => {
+  const item = (state: string, unread = false, direction: "in" | "out" = "in") => ({ state, unread, direction });
+  const read = Array.from({ length: 6 }, () => item("received"));
+  expect(firstShown(read, "inbox")).toBe(3);
+  expect(firstShown(read.slice(0, 4), "inbox")).toBe(0);
+  expect(
+    firstShown(
+      [read[0], read[0], item("held"), ...read].flatMap((i) => i ?? []),
+      "spam",
+    ),
+  ).toBe(2);
+  expect(firstShown([item("held", true), ...read, item("received", true), ...read], "inbox")).toBe(7);
+  expect(firstShown([], "inbox")).toBe(0);
+  expect(emailFolderOf([item("held"), item("sent", false, "out")])).toBe("spam");
+  expect(emailFolderOf([item("held"), item("received")])).toBe("inbox");
+  expect(emailFolderOf([item("sent", false, "out")])).toBe("sent");
+});
+
+test("why an email is in Spam is one sentence, and a reason this build doesn't know still says it", () => {
+  expect(heldLine(t, "injection", "Ada")).toBe("This tries to give your agent orders, so Ada hasn't read it.");
+  for (const reason of ["something_new", "toString", null])
+    expect(heldLine(t, reason, "Ada")).toBe("This looks unsafe, so Ada hasn't read it.");
 });
 
 test("a value with nothing to see in it reads as empty, and an address hides no character", () => {
@@ -213,22 +307,6 @@ describe("the workspace's own domain", () => {
     expect(emailDomainLine(t, domain(ready))).toBe("Ready, and no agent is on it");
   });
 
-  test("what a person still has to do comes before what is done, another server's record first", () => {
-    const found = record({ host: "found", found: true });
-    const optional = record({ host: "optional", optional: true });
-    const missing = record({ host: "missing" });
-    const conflict = record({ host: "conflict", conflict: "mx.other.example" });
-    expect(recordsInOrder([found, optional, missing, conflict]).map((r) => r.host)).toEqual([
-      "conflict",
-      "missing",
-      "optional",
-      "found",
-    ]);
-    expect(onlyConflict([found, optional, conflict])).toBe(true);
-    expect(onlyConflict([missing, conflict])).toBe(false);
-    expect(onlyConflict([found])).toBe(false);
-  });
-
   test("a domain's email stops coming in when the record that brings it is gone, or comes after another server's", () => {
     const receive = (patch: Partial<EmailDomainRecord>) => record({ purpose: "receive", found: true, ...patch });
     expect(receivesNothing([receive({}), record({})])).toBe(false);
@@ -236,9 +314,21 @@ describe("the workspace's own domain", () => {
     expect(receivesNothing([receive({ conflict: "mx.other.example" })])).toBe(true);
   });
 
-  test("every record copies as one text, a priority before its value", () => {
+  test("another server's record is only to remove, and ours beside it is to add until it is there", () => {
+    const beaten = record({ host: "in", conflict: "mx.other.example.net" });
+    const left = recordsLeft([record({ host: "a", found: true }), record({ host: "o", optional: true }), beaten]);
+    expect(left.remove).toEqual([beaten]);
+    expect(left.add.map((r) => [r.host, r.conflict])).toEqual([
+      ["in", undefined],
+      ["o", undefined],
+    ]);
+    expect(left.found.map((r) => r.host)).toEqual(["a"]);
+    expect(recordsLeft([{ ...beaten, found: true }]).add).toEqual([]);
+  });
+
+  test("every record copies as one text, its priority in a column of its own", () => {
     expect(recordsText(t, [record({ type: "MX", priority: 10, value: "in.example.net" })])).toBe(
-      "Type\tName\tValue\nMX\tagents\t10 in.example.net",
+      "Type\tName\tValue\tPriority\nMX\tagents\tin.example.net\t10",
     );
   });
 

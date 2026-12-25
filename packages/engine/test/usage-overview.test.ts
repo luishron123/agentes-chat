@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { PlanUsage } from "@agenteschat/adapters";
 import { and, eq, inArray, schema } from "@agenteschat/db";
+import { customModelId } from "@agenteschat/providers";
 import {
   budgetPeriodOf,
   createAgent,
@@ -155,7 +156,7 @@ test("a window goes on at the pace it had since it started: when it reaches its 
   expect(forecastOf(5, start, end, 30 * 60_000)).toMatchObject({ full: null, ends: 5 });
 });
 
-test("the month by model, agent, day and kind; what the API charged and the plans' use at its price for who sees money", async () => {
+test("the month by model, agent, day and kind; what the API keys charged for who sees money, never a price for the plans' use", async () => {
   const { atlas, spend } = await scene();
   await spend(f.agent.id, PESSOAL, "claude-opus-5-5", 20_000, 2_000);
   await spend(atlas.id, null, "claude-sonnet-5-5", 10_000);
@@ -174,10 +175,13 @@ test("the month by model, agent, day and kind; what the API charged and the plan
     ["claude-opus-5-5", "Claude Opus 5.5", "anthropic", 22_000],
     ["claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic", 11_000],
   ]);
-  // Opus ran on a plan alone: its price is an estimate. Sonnet's includes the API's $2 it cost.
-  expect(view.models[0]).toMatchObject({ estimate: true });
-  expect(view.models[1]?.usd).toBeGreaterThan(2);
-  expect(view.usd).toBeGreaterThan(2);
+  // Opus ran on a plan alone, so it has no amount. Sonnet ran on both, and has the $2 the key was charged.
+  expect(view.models.map((m) => [m.usd, m.estimate])).toEqual([
+    [null, false],
+    [2, false],
+  ]);
+  expect(view.agents.map((a) => a.usd)).toEqual([2, null]);
+  expect([view.usd, view.savedUsd]).toEqual([2, 0]);
   expect(view.agents.map((a) => [a.name, a.tokens])).toEqual([
     ["Dev", 23_000],
     ["Atlas", 10_000],
@@ -203,6 +207,52 @@ test("a model only a plan lists has that plan's name and maker; one a brain didn
     ["minimax-m3", "MiniMax M3", "minimax"],
     ["opencode", null, "claude_code"],
   ]);
+});
+
+test("known custom deployments share the CLI and API model bucket while unknowns keep their own connection", async () => {
+  const { atlas, spend } = await scene();
+  const model = "claude-sonnet-5-5";
+  await spend(atlas.id, null, `${model}[1m]`, 4_000);
+  const [firstCall] = await f.db
+    .select({ runId: schema.usageRecords.runId })
+    .from(schema.usageRecords)
+    .where(eq(schema.usageRecords.agentId, atlas.id));
+  await spend(atlas.id, null, "claude-sonnet-5", 1_500);
+  await apiCall(atlas.id, 2_000, 0.01);
+  const keys = [crypto.randomUUID(), crypto.randomUUID()];
+  const unknowns = keys.map((id) => customModelId(id, "claude-sonnet-999"));
+  await f.db.insert(schema.usageRecords).values(
+    [...keys.map((id) => customModelId(id, model)), ...unknowns].map((id) => ({
+      orgId: f.org.id,
+      agentId: atlas.id,
+      runId: firstCall?.runId,
+      kind: "agent" as const,
+      provider: "custom",
+      model: id,
+      requestedModel: id,
+      inputTokens: 1_000,
+      outputTokens: 0,
+      costNanoUsd: 0,
+    })),
+  );
+  const view = await orgUsageOverview(f.db, f.owner.id, f.org.id);
+  expect(view.models).toHaveLength(4);
+  expect(view.models[0]).toMatchObject({
+    key: model,
+    label: "Claude Sonnet 5.5",
+    provider: "anthropic",
+    tokens: 8_000,
+    responses: 1,
+  });
+  expect(view.models[0]?.usd).toBe(0.01);
+  expect(view.models.find((m) => m.key === "claude-sonnet-5")?.tokens).toBe(1_500);
+  expect(view.models.filter((m) => unknowns.includes(m.key))).toMatchObject([
+    { tokens: 1_000, responses: 1 },
+    { tokens: 1_000, responses: 1 },
+  ]);
+  expect(view.days.at(-1)?.tokens[model]).toBe(8_000);
+  expect(view.models.reduce((sum, m) => sum + m.tokens, 0)).toBe(view.tokens);
+  expect(view.billedUsd).toBe(0.01);
 });
 
 test("the answer: the plan the agents think with, lasting until it renews or not, and the other accounts in use", async () => {
@@ -519,9 +569,8 @@ test("every view lists where the period's tokens went: each account and the API,
   expect(view.sources[0]).toMatchObject({ logins: 1, removed: false, kind: "claude_code", budget: null });
   // The day by source, as the chart of every account stacks it.
   expect(view.days.at(-1)?.sources).toEqual({ [pessoal]: 22_000, [computer]: 10_000, api: 1_000 });
-  // At the API's price: a plan's is an estimate, the key's what it charged.
-  expect(view.sources[0]).toMatchObject({ estimate: true });
-  expect(view.sources[2]).toMatchObject({ usd: 2, estimate: false });
+  // What the key charged; a plan has no amount.
+  expect(view.sources.map((s) => s.usd)).toEqual([null, null, 2]);
 
   const bia = await addMember(f.db, f.org.id, "member", "Bia");
   const seen = await orgUsageOverview(f.db, bia.id, f.org.id, "month", now);
@@ -685,10 +734,10 @@ test("each part alone: its days, its runs by the hour they started on the reader
   ]);
   expect(view.days[7]?.agents).toEqual({ [f.agent.id]: 27_000 });
   expect(view.days[8]?.agents).toEqual({ [atlas.id]: 14_000 });
-  // Reading 4,000 tokens from the cache costs a tenth of reading them anew.
+  // Reading 4,000 tokens from the cache costs a tenth of reading them anew, and saves only who pays by use.
   expect(view.savedUsd).toBeGreaterThan(0);
   expect(part(atlas.id)?.savedUsd).toBe(view.savedUsd);
-  expect(part(f.agent.id)?.savedUsd).toBe(0);
+  expect(part(f.agent.id)?.savedUsd).toBeNull();
 
   // No zone, or one nobody knows: UTC.
   expect(busy((await read(f.owner.id)).hours)).toEqual({ "2:1": 1, "2:18": 1, "3:18": 1 });

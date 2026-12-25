@@ -4,6 +4,7 @@ import type { Database } from "@agenteschat/db";
 import {
   type ActionServices,
   type AiStatusDeps,
+  attachmentDisposition,
   baseUrlFor,
   type CallTransport,
   type ConnectorTriggerDeps,
@@ -384,6 +385,20 @@ export const body = <T extends z.ZodType>(schema: T) => ({
 });
 export const OrgParams = z.object({ orgId: z.uuid().openapi({ param: { name: "orgId", in: "path" } }) });
 export const noContent = { 204: { description: "Done" } };
+
+/** A download's headers: always an attachment, never sniffed as another type, never run as a page. */
+export const attachmentHeaders = (file: { contentType: string; filename: string }) => ({
+  "content-type": file.contentType,
+  "content-disposition": attachmentDisposition(file.filename),
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "sandbox",
+});
+
+/** A zip's headers, for one made as it is sent: kept nowhere, its bytes left as they are. */
+export const zipHeaders = (filename: string) => ({
+  ...attachmentHeaders({ contentType: "application/zip", filename }),
+  "cache-control": "private, no-store, no-transform",
+});
 
 export const iso = (d: Date | null) => (d ? d.toISOString() : null);
 

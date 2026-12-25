@@ -705,6 +705,8 @@ export function machineAppRoutes(deps: AppDeps) {
       tags,
       security,
       summary: "Connected computers of the organization (every member)",
+      description:
+        "A connected computer's `hostname`, `arch`, `model`, `runnerVersion`, `lastSeenAt`, `codexSandbox` and browser versions come empty or null unless you paired it or may configure the workspace (`canManage`).",
       request: { params: OrgParams },
       responses: { 200: json(z.object({ machines: z.array(Machine) })), ...errors },
     }),

@@ -7,6 +7,7 @@ import { EMAIL_HEALTH } from "../../../web/test/fakes/agent-email";
 import { emailDomainRefusals } from "../../../web/test/fakes/email-domain";
 import {
   ADA_ID,
+  actionsOf,
   asked,
   field,
   meAsAdmin,
@@ -14,6 +15,7 @@ import {
   on,
   phone,
   press,
+  pressAction,
   pressable,
   seedState,
   show,
@@ -33,7 +35,7 @@ const { NewAgentCardScreen } = await import("../../src/features/agents/NewAgentS
 const { startNewAgent } = await import("../../src/features/agents/new-agent-flow");
 const { EmailSettingsScreen } = await import("../../src/features/settings/EmailSettingsScreen");
 const { EmailDomainScreen } = await import("../../src/features/settings/EmailDomainScreen");
-const { itemMarks, recordsMessage, unansweredLine } = await import("../../src/features/agents/agent-email");
+const { recordsMessage } = await import("../../src/features/agents/agent-email");
 
 const { useNoticeTitle } = await import("../../src/features/activity/noticeTitle");
 const { noticeIcon, subtitleOf } = await import("../../src/features/activity/logic");
@@ -72,7 +74,6 @@ const thread = (over: Partial<AgentEmailThread> = {}): AgentEmailThread => ({
   mine: false,
   ...over,
 });
-const AT = "2026-01-05T10:31:00.000Z";
 const item = (over: Partial<AgentEmailItem> = {}): AgentEmailItem => ({
   id: "it-1",
   direction: "in",
@@ -89,61 +90,20 @@ const item = (over: Partial<AgentEmailItem> = {}): AgentEmailItem => ({
   ...over,
 });
 
-describe("what the codes say", async () => {
+test("the records to pass on: which domain they are for, then a block each with what it needs said", async () => {
   const t = await translator("en");
-  const names = { agent: "Ada", org: "Acme", writers: "anyone" as const };
-
-  test("how one of the agent's own went out, and what became of it", () => {
-    const said = (
-      state: string,
-      sentBy: AgentEmailItem["sentBy"],
-      { answers = true, reason = null as string | null, minutes = 0 } = {},
-    ) =>
-      itemMarks(
-        t,
-        { direction: "out", state, reason, sentBy, at: AT },
-        { answers, readAt: Date.parse(AT) + minutes * 60_000, nameOf: (id) => (id === "u1" ? "Walter" : null) },
-        names,
-      ).map((mark) => mark.text);
-    expect(said("sent", "itself")).toEqual(["Answered by itself"]);
-    expect(said("sent", "itself", { answers: false })).toEqual(["Sent by itself"]);
-    expect(said("sent", "itself", { minutes: 6 })).toEqual(["Answered by itself", "Still on its way."]);
-    expect(said("delivered", { userId: "u1" }, { minutes: 6 })).toEqual(["Approved by Walter"]);
-    expect(said("sending", { userId: "u9" })).toEqual(["Approved by someone who left", "Sending"]);
-    expect(said("bounced", null)).toEqual(["Bounced. The address doesn't accept email."]);
-    expect(said("bounced", null, { reason: "soft_bounce" })).toEqual([
-      "Bounced. The address couldn't take it this time.",
-    ]);
-    expect(said("complained", null)).toEqual(["Marked as spam by the person who got it."]);
-    expect(said("failed", null)).toEqual(["This email wasn't sent."]);
-    // One that never left was answered by nobody.
-    expect(said("failed", "itself", { reason: "off" })).toEqual(["Not sent. The agent's email was off by then."]);
-  });
-
-  test("the email whose answer never came says why, unless it carries a reason of its own", () => {
-    const said = (reason: string | null, lastIn: string | null = null) =>
-      unansweredLine(t, { state: "not_answered", reason }, { reason: lastIn }, names);
-    expect(said("run_failed")).toBe("Something went wrong while Ada was answering.");
-    expect(said("expired")).toBe("Not answered. Nobody approved the answer in time.");
-    expect(said("not_needed")).toBe("Not answered. No answer needed.");
-    expect(said("something_new")).toBeNull();
-    expect(said("expired", "limit")).toBeNull();
-    expect(unansweredLine(t, { state: "waiting", reason: null }, undefined, names)).toBeNull();
-  });
-
-  test("the records to pass on: which domain they are for, then a block each with what it needs said", () => {
-    const record = { purpose: "receive", optional: false, found: false, conflict: null, name: "x" } as const;
-    expect(
-      recordsMessage(t, { title: "Records for agents.example.com", text: "Where example.com is managed." }, [
-        { ...record, type: "MX", host: "agents", value: "mx.example.com", priority: 10, conflict: "mx.example.net" },
-        { ...record, type: "TXT", host: "_dmarc", value: "v=DMARC1", priority: null },
-      ] as never).split("\n\n"),
-    ).toEqual([
-      "Records for agents.example.com\nWhere example.com is managed.",
-      "MX\nName: agents\nValue: mx.example.com\nPriority 10\nmx.example.net gets this domain's email first. Remove its MX record.",
-      "TXT\nName: _dmarc\nValue: v=DMARC1",
-    ]);
-  });
+  const record = { purpose: "receive", optional: false, found: false, name: "x", priority: null } as const;
+  expect(
+    recordsMessage(t, { title: "Records for agents.example.com", text: "Where example.com is managed." }, [
+      { ...record, type: "MX", host: "agents", value: "mx.example.com", priority: 10, conflict: "mx.example.net" },
+      { ...record, type: "TXT", host: "_dmarc", value: "v=DMARC1" },
+    ]).split("\n\n"),
+  ).toEqual([
+    "Records for agents.example.com\nWhere example.com is managed.",
+    // Another server's, to remove: by its own value, never by ours.
+    "MX\nName: agents\nValue: mx.example.net\nmx.example.net gets this domain's email first. Remove its MX record.",
+    "TXT\nName: _dmarc\nValue: v=DMARC1",
+  ]);
 });
 
 describe("a server with no email for agents, or an older one", () => {
@@ -178,54 +138,157 @@ describe("its email", () => {
   const open = (more?: (mail: Mail) => void, options = {}) =>
     show(<AgentEmailScreen id={ADA_ID} />, { server: withMail(more), ...options });
 
-  test("lists who wrote, about what, and what waits, was held or got no answer", async () => {
+  test("a row says who, what about and when, and keeps the rest for the conversation", async () => {
     await open((mail) => {
       mail.threads.set(ADA_ID, [
-        thread(),
-        thread({ id: "th-2", name: null, subject: "", state: "waiting" }),
+        thread({ unread: true }),
+        thread({
+          id: "th-2",
+          name: null,
+          address: "sales@example.org",
+          subject: "",
+          lastIsOurs: true,
+          snippet: "Hello",
+        }),
         thread({ id: "th-3", name: "Accounts", state: "held", reason: "phishing", snippet: "" }),
         thread({ id: "th-4", name: "Lin", state: "not_answered", reason: "run_failed" }),
       ]);
     });
-    expect(words()).toContain("Quote for 40 desk chairs");
-    expect(words()).toContain("(no subject)");
-    expect(words()).toContain("Not answered");
-    expect(words()).toContain("Accounts");
-    // Whoever writes picks the name: the address stands under it.
-    expect(whole()).toContain("orders@northwind.example.com");
-    // The server refuses a longer search.
-    expect(field("Search email").maxLength).toBe(200);
-    await press(/^Northwind Supplies/);
+    expect(pressable("Unread, \u2068Northwind Supplies\u2069")?.getAttribute("aria-label")).toContain(
+      "Quote for 40 desk chairs, The quote is attached.",
+    );
+    // The agent's own words, by a mark no stranger can type.
+    expect(pressable("\u2068sales@example.org\u2069")?.getAttribute("aria-label")).toContain(
+      "(no subject), Ada: Hello",
+    );
+    expect(words()).not.toContain("Ada: Hello");
+    expect(words()).not.toContain("Not answered");
+    expect(words()).not.toContain("Accounts");
+    expect(pressable(/^Inbox/)?.textContent).toBe("Inbox1");
+    expect(pressable(/^Spam/)?.textContent).toBe("Spam1");
+    await press("Unread, \u2068Northwind Supplies\u2069");
     expect(phone.opened.at(-1)).toEqual({
       pathname: "/agent-email-thread/[id]",
-      params: { id: ADA_ID, thread: "th-1" },
+      params: { id: ADA_ID, thread: "th-1", folder: "inbox" },
     });
-    await press(/^Held back/);
-    expect(words()).toContain("Looks like phishing");
-    expect(words()).not.toContain("Not answered");
+    await press(/^Spam/);
+    expect(words()).toContain("Accounts");
+    expect(words()).not.toContain("Northwind Supplies");
   });
 
-  test("empty, and each filter and search with nothing", async () => {
+  test("in Sent a row says who it went to, and has nothing to mark", async () => {
+    await open((mail) => mail.threads.set(ADA_ID, [thread({ lastIsOurs: true, unread: true })]));
+    await press(/^Sent/);
+    expect(words()).toContain("To: \u2068Northwind Supplies\u2069");
+    expect(actionsOf("To: \u2068Northwind Supplies\u2069")).toEqual([]);
+  });
+
+  test("a name of ours, or one that reads as an address, gives way to the real address", async () => {
+    await open((mail) =>
+      mail.threads.set(ADA_ID, [
+        thread({ name: "Ada", address: "a@example.net" }),
+        thread({ id: "th-2", name: "ceo@acme.example.com", address: "b@example.net" }),
+      ]),
+    );
+    expect(pressable("\u2068a@example.net\u2069")).not.toBeNull();
+    expect(pressable("\u2068b@example.net\u2069")).not.toBeNull();
+    expect(words()).not.toContain("ceo@acme");
+  });
+
+  test("held, a row turns it read, moves it to Spam with a way back, and reads the whole inbox", async () => {
+    let mail: Mail | undefined;
+    const { state } = await open((m) => {
+      mail = m;
+      m.threads.set(ADA_ID, [thread({ unread: true }), thread({ id: "th-2", name: "Lin", unread: true })]);
+      m.conversations.set("th-2", { id: "th-2", subject: "Hi", items: [item({ id: "it-2" })], more: false });
+    });
+    await press("Unread, \u2068Northwind Supplies\u2069", { hold: 600 });
+    await press("Mark as read");
+    expect(asked(state, "agentEmail.markRead").at(-1)?.slice(2, 4)).toEqual(["th-1", true]);
+    expect(pressable("\u2068Northwind Supplies\u2069")).not.toBeNull();
+    await pressAction("Unread, \u2068Lin\u2069", "More options");
+    await press("Move to spam");
+    expect(words()).toContain("Moved to Spam");
+    expect(pressable(/Lin/)).toBeNull();
+    await press("Undo");
+    expect(asked(state, "agentEmail.setSpam").map((args) => args.slice(2))).toEqual([
+      ["th-2", true],
+      ["th-2", false],
+    ]);
+    await until(() => expect(pressable("Unread, \u2068Lin\u2069")).not.toBeNull());
+    await pressAction("Unread, \u2068Lin\u2069", "More options");
+    await press("Mark all as read");
+    expect(mail?.threads.get(ADA_ID)?.some((row) => row.unread)).toBe(false);
+  });
+
+  test("what waits for me is one line over the inbox that opens that very request", async () => {
+    await open((mail) => {
+      mail.approvalId = "ap-1";
+      mail.threads.set(ADA_ID, [
+        thread({ name: "Mine", state: "waiting", mine: true }),
+        thread({ id: "th-2", name: "Theirs", state: "waiting" }),
+      ]);
+    });
+    expect(pressable("\u2068Mine\u2069")?.getAttribute("aria-label")).toContain("Waiting for you");
+    expect(pressable("\u2068Theirs\u2069")?.getAttribute("aria-label")).not.toContain("Waiting");
+    await press("Ada needs your approval: \u2068Quote for 40 desk chairs\u2069");
+    expect(phone.opened.at(-1)).toBe("/approval/ap-1");
+    await press(/^Spam/);
+    expect(words()).not.toContain("needs your approval");
+  });
+
+  test("empty, and each folder and search with nothing", async () => {
     await open();
-    expect(words()).toContain(`Anyone can write to Ada at ${ADDRESS}.`);
+    expect(words()).toContain("Anyone can write to Ada at this address.");
+    // Nothing to look through yet.
+    expect(pressable(/^Inbox/)).toBeNull();
+    expect(pressable("Search email")).toBeNull();
     await open((mail) => {
       adaOf(mail).writers = "team";
     });
-    expect(words()).toContain(`People in Acme can write to Ada at ${ADDRESS}.`);
+    expect(words()).toContain("People in Acme can write to Ada at this address.");
     await open((mail) => {
       adaOf(mail).writers = "list";
     });
     expect(words()).toContain("Nobody can write to Ada until you list someone.");
     await open((mail) => mail.threads.set(ADA_ID, [thread()]));
-    await press(/^Waiting/);
-    expect(words()).toContain("Nothing is waiting for approval");
-    await press(/^Held back/);
-    expect(words()).toContain("Suspicious email waits here, and Ada never reads it.");
-    await press("All");
-    await type("Search email", "invoice");
-    await until(() => expect(words()).toContain("Nothing found for “invoice”"));
-    await press(on().getByText("Clear search"));
-    await until(() => expect(words()).toContain("Quote for 40 desk chairs"));
+    await press(/^Sent/);
+    expect(words()).toContain("Nothing sent yet");
+    await press(/^Spam/);
+    expect(words()).toContain("Suspicious email goes to Spam, and Ada doesn't read it.");
+  });
+
+  test("the search looks in the open folder, takes the address's place, and offers the other one", async () => {
+    const { state } = await open((mail) => mail.threads.set(ADA_ID, [thread()]));
+    await press("Search email");
+    expect(whole()).not.toContain(ADDRESS);
+    // The server refuses a longer search.
+    expect(field("Search inbox").maxLength).toBe(200);
+    await type("Search inbox", "invoice");
+    await until(() => expect(words()).toContain("Nothing in the inbox for “invoice”"));
+    await press("Search sent email");
+    await until(() => expect(words()).toContain("Nothing in sent email for “invoice”"));
+    expect(asked(state, "agentEmail.list").at(-1)?.[2]).toEqual({ filter: "sent", q: "invoice" });
+    await press("Search email");
+    expect(whole()).toContain(ADDRESS);
+    await until(() => expect(words()).toContain("Nothing sent yet"));
+  });
+
+  test("a server older than the folders shows the email there is, with no dot and no count", async () => {
+    await open((mail) => {
+      mail.threads.set(ADA_ID, [thread()]);
+      const list = mail.client.list;
+      mail.client.list = async (...args) => {
+        const page = await list(...args);
+        return { ...page, counts: { waiting: 0, held: 0 }, asks: undefined, asOf: undefined };
+      };
+    });
+    expect(pressable("\u2068Northwind Supplies\u2069")).not.toBeNull();
+    expect(pressable(/^Inbox/)?.textContent).toBe("Inbox");
+    // Nor a menu of what it can't do.
+    await press("\u2068Northwind Supplies\u2069", { hold: 600 });
+    expect(pressable("Mark as unread")).toBeNull();
+    expect(pressable("Move to spam")).toBeNull();
   });
 
   test("off, on its way and refused: each says so, with its way out", async () => {
@@ -235,7 +298,7 @@ describe("its email", () => {
     expect(asked(state, "agentEmail.update").at(-1)).toEqual([expect.anything(), ADA_ID, { enabled: true }]);
     await open((mail) => Object.assign(adaOf(mail), { state: "creating" }));
     expect(words()).toContain("Setting up Ada's address");
-    expect(words()).not.toContain("Search email");
+    expect(pressable("Search email")).toBeNull();
     await open((mail) => Object.assign(adaOf(mail), { state: "failed" }));
     expect(words()).toContain("Ada's address isn't ready yet");
     expect(pressable("Try again")).not.toBeNull();
@@ -257,40 +320,18 @@ describe("its email", () => {
     expect(asked(state, "agentEmail.update").at(-1)?.[2]).toEqual({ enabled: true });
   });
 
-  test("nothing to filter or search shows while the first page loads", async () => {
-    await open((mail) => {
-      mail.client.list = never;
-    });
-    expect(whole()).toContain(ADDRESS);
-    expect(pressable("All")).toBeNull();
-  });
-
-  test("what stands over the list stays while the next filter loads", async () => {
+  test("what stands over the list stays while the next folder loads, and one folder's rows are never another's", async () => {
     await open((mail) => {
       mail.notice = "plan";
-      mail.threads.set(ADA_ID, [thread(), thread({ id: "th-2", state: "waiting" })]);
+      mail.threads.set(ADA_ID, [thread(), thread({ id: "th-2", state: "held", reason: "phishing" })]);
       const list = mail.client.list;
-      mail.client.list = (orgId, agentId, query) =>
-        query?.filter === "waiting" ? never() : list(orgId, agentId, query);
+      mail.client.list = (orgId, agentId, query) => (query?.filter === "held" ? never() : list(orgId, agentId, query));
     });
-    await press(/^Waiting/);
+    await press(/^Spam/);
     expect(words()).toContain("Ada can't answer people outside the team");
-    expect(pressable(/^Waiting.*1/)).not.toBeNull();
-    expect(words()).toContain("Quote for 40 desk chairs");
-  });
-
-  test("an empty filter says nothing of the next one while that loads", async () => {
-    let holds = false;
-    await open((mail) => {
-      mail.threads.set(ADA_ID, [thread()]);
-      const list = mail.client.list;
-      mail.client.list = (orgId, agentId, query) => (holds ? never() : list(orgId, agentId, query));
-    });
-    await press(/^Held back/);
-    holds = true;
-    await press(/^Waiting/);
-    expect(words()).not.toContain("Nothing is waiting for approval");
-    expect(pressable("All")).not.toBeNull();
+    expect(pressable(/^Spam/)?.textContent).toBe("Spam1");
+    expect(words()).not.toContain("Quote for 40 desk chairs");
+    expect(words()).not.toContain("No spam");
   });
 
   test("the AI plan matters only while its email is on, and only who changes its AI gets the way there", async () => {
@@ -324,40 +365,31 @@ describe("its email", () => {
     await open((mail) => {
       mail.health = EMAIL_HEALTH.bounceWarning;
     });
+    expect(words()).toContain("Many of Acme's emails are bouncing.");
+    expect(words()).not.toContain("4.3%");
+    await press("Why?");
     expect(words()).toContain("4.3% bounced in the last 7 days. If more do, sending pauses");
     await open((mail) => {
       mail.health = EMAIL_HEALTH.complaintWarning;
     });
+    await press("Why?");
     expect(words()).toContain("0.06% did in the last 7 days. If more do, sending pauses");
     await open((mail) => {
       mail.health = EMAIL_HEALTH.complaintPaused;
     });
+    await press("Why?");
     expect(words()).toContain("0.2% of the people who got Acme's emails marked them as spam");
     expect(words()).toMatch(/Agents can't send email until \w+day/);
   });
 
-  test("the longest names and addresses are given whole", async () => {
+  test("its address is copied whole wherever it is pressed", async () => {
     const long = `${"a".repeat(32)}@${"w".repeat(24)}.agents.example.com`;
-    const from = "bartholomew.fitzgerald-montgomery@northwind-industries-holdings.example.com";
     await open((mail) => {
       adaOf(mail).address = long;
-      mail.threads.set(ADA_ID, [thread({ name: null, address: from, state: "not_answered", reason: "not_allowed" })]);
-      adaOf(mail).writers = "list";
     });
     expect(whole()).toContain(long);
-    expect(whole()).toContain(from);
-    expect(words()).toContain("Not on Ada's list");
-  });
-
-  test("who may decide what waits is told so, and who may not only that it waits", async () => {
-    await open((mail) =>
-      mail.threads.set(ADA_ID, [
-        thread({ name: "Mine", state: "waiting", mine: true }),
-        thread({ id: "th-2", name: "Theirs", state: "waiting" }),
-      ]),
-    );
-    expect(pressable(/^Mine/)?.textContent).toContain("Waiting for you");
-    expect(pressable(/^Theirs/)?.textContent).toContain("Waiting for approval");
+    await press(`Copy address: ${long}`);
+    expect(phone.copied.at(-1)).toBe(long);
   });
 
   test("what a stranger wrote can't pass for something else: direction and unseen characters are written out", async () => {
@@ -373,12 +405,11 @@ describe("its email", () => {
       ]),
     );
     expect(words()).toContain("\\u{202e}knaB");
-    expect(words()).toContain("pay\\u{200b}@");
     expect(words()).toContain("\\u{2067}Hi");
     expect(words()).toContain("a b\\u{202e}c");
     // Nothing to see in a name or a subject: the address and "(no subject)" stand for them.
     expect(whole()).not.toContain("\u3164");
-    expect(pressable(/^orders@/)?.textContent).toContain("(no subject)");
+    expect(pressable("\u2068orders@northwind.example.com\u2069")?.textContent).toContain("(no subject)");
   });
 
   test("is for who edits the agent alone", async () => {
@@ -392,9 +423,10 @@ describe("its email", () => {
 
 describe("a conversation", () => {
   const open = (items: AgentEmailItem[], subject = "Quote for 40 desk chairs", more = false) =>
-    show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" />, {
+    show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" folder="inbox" />, {
       server: withMail((mail) => mail.conversations.set("th-1", { id: "th-1", subject, items, more })),
     });
+  const FROM = "\u2068Northwind Supplies\u2069";
 
   test("each email in its words, its files by name and how the agent's own went out", async () => {
     await open([
@@ -410,8 +442,9 @@ describe("a conversation", () => {
       }),
     ]);
     // Its direction is its own, or a Hebrew name would carry the size into it.
-    expect(words()).toContain(`${isolate("quote-1042.pdf")} · 47 kB`);
-    expect(whole()).toContain("to orders@northwind.example.com");
+    expect(words()).toContain(`${isolate("quote-1042.pdf")} 47 kB`);
+    // By the name this conversation has for them.
+    expect(whole()).toContain(`to ${FROM}`);
     expect(words()).toContain("Answered by itself");
     await press("Ask Ada about this");
     expect(phone.opened).toHaveLength(1);
@@ -441,13 +474,58 @@ describe("a conversation", () => {
     expect(currentComposerRequest()?.text).toBe("About the emails with orders@northwind.example.com (Jan 5): ");
   });
 
-  test("its addresses break at the @ and the dots, and copy without the breaks", async () => {
+  test("its addresses are behind the name, break at the @ and the dots, and copy without the breaks", async () => {
     await open([item({ cc: ["lin@example.com", "sam@example.org"] })]);
-    const from = on().getByText("orders@\u200bnorthwind.\u200bexample.\u200bcom");
+    expect(whole()).not.toContain("orders@northwind.example.com");
+    await press(/^Northwind Supplies/);
+    const from = on().getByText(/orders@\u200bnorthwind\.\u200bexample\.\u200bcom/);
     await press(from, { hold: 1 });
     expect(phone.copied.at(-1)).toBe("orders@northwind.example.com");
-    await press(on().getByText(/^cc /), { hold: 1 });
+    await press(on().getByText(/lin@/), { hold: 1 });
     expect(phone.copied.at(-1)).toBe("lin@example.com, sam@example.org");
+    expect(words()).toContain("Date");
+  });
+
+  test("a long one opens as far back as what isn't read, the older ones behind one line", async () => {
+    const at = (n: number) => `2026-01-05T10:${10 + n}:00.000Z`;
+    const many = Array.from({ length: 8 }, (_, i) =>
+      item({ id: `m-${i}`, text: `Message ${i}`, at: at(i), unread: i >= 3 }),
+    );
+    await open(many);
+    expect(words()).not.toContain("Message 2");
+    expect(words()).toContain("Message 3");
+    await press("Show 3 earlier emails");
+    expect(words()).toContain("Message 0");
+  });
+
+  test("opened, it is read, up to what was shown", async () => {
+    let asOf: string | undefined;
+    const { state } = await show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" folder="inbox" />, {
+      server: withMail((mail) => {
+        mail.threads.set(ADA_ID, [thread({ unread: true })]);
+        mail.conversations.set("th-1", { id: "th-1", subject: "Quote", items: [item({ unread: true })], more: false });
+        const read = mail.client.thread;
+        mail.client.thread = async (...args) => {
+          const now = await read(...args);
+          asOf ??= now.asOf;
+          return now;
+        };
+      }),
+    });
+    expect(asked(state, "agentEmail.markRead")).toEqual([[expect.anything(), ADA_ID, "th-1", true, asOf]]);
+  });
+
+  test("its menu goes back to the list, then marks it unread or moves it to Spam", async () => {
+    const { state } = await open([item()]);
+    await press("More options");
+    await press("Mark as unread");
+    expect(phone.back).toBe(1);
+    expect(asked(state, "agentEmail.markRead").at(-1)?.slice(2, 4)).toEqual(["th-1", false]);
+    await press("More options");
+    await press("Move to spam");
+    expect(phone.back).toBe(2);
+    expect(asked(state, "agentEmail.setSpam").at(-1)?.slice(2)).toEqual(["th-1", true]);
+    expect(words()).toContain("Moved to Spam");
   });
 
   test("only the newest emails of a very long one: it says so, and the first of the agent's was an answer", async () => {
@@ -478,9 +556,26 @@ describe("a conversation", () => {
       }),
     ]);
     expect(words()).toContain("One\nTwo \\u{202e}eerht");
-    expect(whole()).toContain("cc a\\u{200b}b@example.com");
+    await press(/^Northwind Supplies/);
+    expect(whole()).toContain("a\\u{200b}b@example.com");
     expect(words()).toContain("invoice\\u{202e}fdp.exe");
     expect(words()).toContain("Untitled file");
+  });
+
+  test("a server older than reading, Spam and its text is offered none of them", async () => {
+    await show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" folder="spam" />, {
+      server: withMail((mail) => {
+        const items = [item(), item({ id: "it-2", state: "held", reason: "injection", text: null })];
+        mail.conversations.set("th-1", { id: "th-1", subject: "Prize", items, more: false });
+        const read = mail.client.thread;
+        mail.client.thread = async (...args) => {
+          const { asOf: _, ...now } = await read(...args);
+          return now;
+        };
+      }),
+    });
+    expect(words()).toContain("This tries to give your agent orders, so Ada hasn't read it.");
+    for (const name of ["Show text", /^Not spam/, "More options"]) expect(pressable(name)).toBeNull();
   });
 
   test("what a stranger wrote is plain words: no HTML, no link, no picture", async () => {
@@ -492,41 +587,25 @@ describe("a conversation", () => {
     expect(on().queryAllByRole("link")).toEqual([]);
   });
 
-  test("one that waits on a person opens the request, one that failed says so", async () => {
+  test("one that waits on a person opens that very request, one that failed offers to ask for the answer", async () => {
     const inList = (over: Partial<AgentEmailThread>) =>
-      show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" />, {
+      show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" folder="inbox" />, {
         server: withMail((mail) => {
+          mail.approvalId = "ap-1";
           mail.threads.set(ADA_ID, [thread(over)]);
           mail.conversations.set("th-1", { id: "th-1", subject: "Quote", items: [item()], more: false });
         }),
       });
     await inList({ state: "waiting" });
     expect(words()).toContain("Ada is waiting for an approval to go on.");
-    expect(pressable("See the request")).toBeNull();
+    expect(pressable(/approval/)).toBeNull();
     await inList({ state: "waiting", mine: true });
-    expect(words()).toContain("Ada needs your answer to go on.");
-    await press("See the request");
-    expect(phone.opened.at(-1)).toEqual({ pathname: "/activity", params: { filter: "waiting" } });
+    await press("Ada needs your approval to go on");
+    expect(phone.opened.at(-1)).toBe("/approval/ap-1");
     await inList({ state: "not_answered", reason: "run_failed" });
     expect(words()).toContain("Something went wrong while Ada was answering.");
-  });
-
-  test("one that is no longer in the list's first page still says what waits in it", async () => {
-    await show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" />, {
-      server: withMail((mail) => {
-        mail.threads.set(ADA_ID, []);
-        mail.conversations.set("th-1", {
-          id: "th-1",
-          subject: "Quote",
-          state: "waiting",
-          mine: true,
-          items: [item()],
-          more: false,
-        });
-      }),
-    });
-    expect(words()).toContain("Ada needs your answer to go on.");
-    expect(pressable("See the request")).not.toBeNull();
+    await press("Ask Ada to answer");
+    expect(currentComposerRequest()?.text).toBe("Answer the email from orders@northwind.example.com (Jan 5).");
   });
 
   test("one erased is gone, with nothing to try again; one that didn't load has that", async () => {
@@ -544,12 +623,42 @@ describe("a conversation", () => {
     expect(pressable("Try again")).not.toBeNull();
   });
 
-  test("one held gives why, never its words", async () => {
-    await open([item({ state: "held", reason: "injection", text: null, fromName: null })]);
-    expect(words()).toContain("Tries to give the agent orders");
-    expect(words()).toContain("Ada never reads it.");
-    // With no name, the address stands for it and isn't said again under it.
-    expect(whole().split("orders@northwind.example.com")).toHaveLength(2);
+  const inSpam = (over: Partial<AgentEmailItem> = {}, more: (mail: Mail) => void = () => {}) =>
+    show(<AgentEmailThreadScreen id={ADA_ID} thread="th-1" folder="spam" />, {
+      server: withMail((mail) => {
+        const held = item({ state: "held", reason: "injection", text: null, releasable: true, ...over });
+        mail.conversations.set("th-1", { id: "th-1", subject: "Prize", items: [held], more: false });
+        mail.heldTexts.set("it-1", "Click <b>here</b>");
+        more(mail);
+      }),
+    });
+
+  test("one in Spam says why, shows its text only when asked, and Not spam lets the agent at it", async () => {
+    const { state } = await inSpam();
+    expect(words()).toContain("This tries to give your agent orders, so Ada hasn't read it.");
+    expect(asked(state, "agentEmail.heldText")).toEqual([]);
+    // Nothing the agent has read to ask it about.
+    expect(pressable(/^Ask Ada/)).toBeNull();
+    await press("Show text");
+    expect(words()).toContain("Click <b>here</b>");
+    expect(pressable("Show text")).toBeNull();
+    await press("Not spam, let Ada read it");
+    expect(asked(state, "agentEmail.release").at(-1)?.slice(2)).toEqual(["th-1", "it-1"]);
+    expect(words()).toContain("Moved to the inbox, where Ada can read it");
+    expect(words()).not.toContain("hasn't read it");
+  });
+
+  test("one the mail service keeps stays in Spam and says so, and one that can't be let out offers only its text", async () => {
+    await inSpam({}, (mail) => {
+      mail.refuse = new ApiError(409, "agent_mail.still_held", "Still held");
+    });
+    await press("Not spam, let Ada read it");
+    expect(words()).toContain("hasn't read it");
+    expect(words()).not.toContain("Moved to the inbox");
+    expect(words()).not.toContain("Still held");
+    await inSpam({ reason: "virus", releasable: false });
+    expect(pressable(/^Not spam/)).toBeNull();
+    expect(pressable("Show text")).not.toBeNull();
   });
 });
 
@@ -762,11 +871,54 @@ describe("the workspace's own domain", () => {
     expect(asked(state, "emailDomain.use").at(-1)?.[1]).toBe(false);
   });
 
-  test("another mail server first: which record to remove", async () => {
+  test("only another mail server's record in the way: which one to remove, and none of ours to add", async () => {
     await open((m) => m.domain.show("conflict"));
-    expect(words()).toMatch(/gets this domain's email first\. Remove its MX record\./);
-    expect(words().indexOf("Needs you")).toBeLessThan(words().indexOf("Found"));
     expect(words()).toContain("Remove the other MX record of");
+    expect(words()).toContain("mx.other.example.net");
+    expect(words()).not.toContain("to add");
+    expect(words()).not.toContain("inbound.mail.example.net");
+    await press("5 records found");
+    expect(words()).toContain("feedback.mail.example.net");
+  });
+
+  test("where the domain is managed takes a file: it goes out by the share sheet, the rest folded", async () => {
+    await open((m) => {
+      m.domain.nameServers = ["ada.ns.cloudflare.com", "bob.ns.cloudflare.com"];
+      m.domain.show("pending");
+    });
+    expect(words()).toContain("example.org is managed at Cloudflare.");
+    expect(words()).toContain("4 records to add");
+    expect(words()).toContain("DNS › Records › Import and Export");
+    expect(pressable("Copy all")).toBeNull();
+    await press(on().getByText("Download"));
+    expect(phone.shared.at(-1)).toContain("example.org.txt");
+    await press(on().getByText("Open Cloudflare"));
+    expect(phone.links.at(-1)).toContain("https://dash.cloudflare.com/");
+    expect(words()).not.toContain("feedback.mail.example.net");
+    await press("Add them by hand");
+    expect(words()).toContain("feedback.mail.example.net");
+    // The one that is there stays out of what is left to do.
+    expect(words()).not.toContain("v=DKIM1");
+    await press("1 record found");
+    expect(words()).toContain("v=DKIM1");
+  });
+
+  test("where it takes pasted text it is copied, and where it takes neither its page opens over the records", async () => {
+    await open((m) => {
+      m.domain.nameServers = ["ns-1.awsdns-01.com", "ns-2.awsdns-02.net"];
+      m.domain.show("pending");
+    });
+    await press(on().getByText("Copy"));
+    expect(phone.copied.at(-1)).toContain("example.org.\t3600\tIN\tMX\t10 inbound.mail.example.net.");
+    await open((m) => {
+      m.domain.nameServers = ["dns1.registrar-servers.com"];
+      m.domain.show("pending");
+    });
+    expect(words()).toContain("feedback.mail.example.net");
+    await press("Open Namecheap");
+    expect(phone.links.at(-1)).toContain("namecheap.com");
+    await press("Copy all");
+    expect(phone.copied.at(-1)).toContain("Add these records for example.org");
   });
 
   test("while one thing is asked of it, nothing else can be", async () => {
@@ -802,7 +954,8 @@ describe("the workspace's own domain", () => {
   test("broken shows what is missing, lost and expired start again", async () => {
     await open((m) => m.domain.show("broken"));
     expect(words()).toContain("example.org stopped working");
-    expect(words()).not.toContain("Found");
+    expect(words()).toContain("1 record to add");
+    expect(words()).not.toContain("found");
     const { state } = await open((m) => m.domain.show("lost"));
     await press("Remove and add again");
     expect(asked(state, "emailDomain.remove")).toHaveLength(1);

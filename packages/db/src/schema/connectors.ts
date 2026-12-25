@@ -106,6 +106,11 @@ export const connectorConnections = pgTable(
     lastError: text(),
     createdByUserId: text().references(() => users.id, { onDelete: "set null" }),
     /**
+     * A custom server or a service through Composio: who last signed in to it, so whose account it now is
+     * (`created_by_user_id` stays who added it). Null on a row from before this column: `signedInBySql` asks the log.
+     */
+    signedInByUserId: text().references(() => users.id, { onDelete: "set null" }),
+    /**
      * A personal connection's person (the Vault's split, ADR 0144; ADR 0099 addendum): only they see its details and
      * give it to agents, and its tools serve only runs they are behind. Null: the team's. It leaves with them.
      */
@@ -172,7 +177,7 @@ export const oauthStates = pgTable(
     composioAccountId: text(),
     /** The connection it makes is its person's own (`user_id`), not the team's. */
     personal: boolean().notNull().default(false),
-    /** Optional restriction on the first grants of a new personal MCP account, carried across sign-in. */
+    /** The agents a new connection is for, carried across sign-in; null: every agent. */
     initialAgentIds: uuid().array(),
     /**
      * Where the provider sends the person back, when not `PUBLIC_URL`'s callback: the server's own loopback callback

@@ -839,7 +839,7 @@ export function createScheduleToolSource(deps: Omit<RoutineDeps, "db">): ToolSou
     {
       name: "create_routine",
       description:
-        'Create a routine: work you do on your own, in the background, on a schedule ("toda segunda às 9h", "dias úteis às 18h", "every hour") or when something happens (`trigger`). Each run gets `prompt` as its instructions and nobody watches it: it reports by handing its findings off to the conversation it reports to, where you then tell the people. It can do what you can (search the web, use your computer and browser, tell or ask other agents, post where the person can); in connected apps its ordinary writes run without asking, and a send, a delete, a payment or an invite asks a person first, except the ones its job needs that you list in `own_actions` (the person asked for them, so setting it up approves them). That is this conversation by default; set `channel` (its name, with or without #) when the person wants it in a channel ("manda no #general"). `report` says when it speaks. Choose who performs it: when the person wants a specific other agent to do the work ("faz o @theo postar…", "have @theo send…"), set `agent` to that agent, so the routine is its own work, never yours relaying the ask each run. When the person says "when a new email arrives" or "when a new error comes in", use `trigger` (an email filter or an event), never a schedule that checks again and again; "when another service calls it" or "by webhook" is a webhook trigger. A routine runs at most every 15 minutes. Only admins or your owner can create routines; the person sees it with Undo.',
+        'Create a routine: work you do on your own, in the background, on a schedule ("toda segunda às 9h", "dias úteis às 18h", "every hour") or when something happens (`trigger`). Each run gets `prompt` as its instructions and nobody watches it: it reports by handing its findings off to the conversation it reports to, where you then tell the people. It can do what you can (search the web, use your computer and browser, tell or ask other agents, post where the person can); in connected apps its ordinary writes run without asking, and a send, a delete, a payment or an invite asks a person first, except the ones its job needs that you list in `own_actions` (the person asked for them, so setting it up approves them). That is this conversation by default; set `channel` (its name, with or without #) when the person wants it in a channel ("manda no #general"). `report` says when it speaks. Choose who performs it: when the person wants a specific other agent to do the work ("faz o @theo postar…", "have @theo send…"), set `agent` to that agent, so the routine is its own work, never yours relaying the ask each run. When the person says "when a new email arrives" or "when a new error comes in", use `trigger` (an email filter or an event), never a schedule that checks again and again; "when another service calls it" or "by webhook" is a webhook trigger. A routine that waits for one thing says in its `prompt` what that is and to end the routine once it happened. A routine runs at most every 15 minutes. Only admins or your owner can create routines; the person sees it with Undo.',
       scope: SCHEDULE_SCOPE,
       inputSchema: {
         type: "object",
@@ -1294,7 +1294,7 @@ export function createScheduleToolSource(deps: Omit<RoutineDeps, "db">): ToolSou
     {
       name: "run_routine_now",
       description:
-        "Run one of your routines now (id from list_routines), when the person asks to try it or wants a fresh run: it works in the background as on its schedule and speaks as its report setting says. It runs once at a time: if a run is still going, this one is skipped.",
+        "Run one of your routines now (id from list_routines), when the person asks to try it or wants a fresh run: it works in the background as on its schedule, and its answer is posted where it reports even when nothing is new. It runs once at a time: if a run is still going, this one is skipped.",
       scope: SCHEDULE_SCOPE,
       inputSchema: {
         type: "object",
@@ -1312,7 +1312,7 @@ export function createScheduleToolSource(deps: Omit<RoutineDeps, "db">): ToolSou
           if (!own.row) return { content: own.error, isError: true };
           const { view: routine, runId } = await startRoutineNow(routineDeps(ctx), requester, ctx.orgId, id);
           return {
-            content: `Started a run of routine ${id} "${routine.name}": it works in the background and ${reportText(routine)}, in ${await whereOf(ctx, routine)}. Tell the person it's running; don't wait for it.`,
+            content: `Started a run of routine ${id} "${routine.name}": it works in the background and posts its answer in ${await whereOf(ctx, routine)}, even when nothing is new. Tell the person it's running; don't wait for it.`,
             // The run rides on the reply (`meta.routineRuns`): its card under it shows it working, then how it ended.
             data: { routine: { id }, ...(runId ? { routineRun: { routineId: id, runId } } : {}) },
           };

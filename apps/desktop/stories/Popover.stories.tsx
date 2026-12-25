@@ -95,7 +95,7 @@ export const BackupCopyFailed: StoryObj = desktopWindow(
 
 export const BackupsOff: StoryObj = desktopWindow("window=popover&scenario=here&mac=ready&requests=0&backup=off");
 
-/** Installing updates at night turned off. */
+/** Installing updates by itself turned off. */
 export const AutoUpdateOff: StoryObj = desktopWindow("window=popover&scenario=here&mac=ready&requests=0", {
   setup: () => writePref(AUTO_UPDATE_PREF, false),
   covers: ["essential/autoUpdate"],

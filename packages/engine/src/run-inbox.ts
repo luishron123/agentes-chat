@@ -8,6 +8,7 @@ import {
   gt,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lt,
   ne,
@@ -16,10 +17,13 @@ import {
   schema,
   sql,
 } from "@agenteschat/db";
+import { earlierEmails } from "./agent-mail/inside";
+import { lockWorkspaceMail } from "./agent-mail/limits";
 import { readsOfRun } from "./agents-dm-reads";
 import { scalarParams } from "./approvals";
-import { runAuthorityById, strangerMail } from "./authority";
+import { mailFed, runAuthorityById, strangerMail } from "./authority";
 import { callAskBehind } from "./calls/asked";
+import { getChannelCached } from "./context";
 import { mayJoin, type RunTrigger, startOrJoinRun, writerFor } from "./dispatch";
 import { isAgentOnlyDm } from "./dms";
 import { publishChannelEvent } from "./events";
@@ -27,6 +31,7 @@ import { cutText } from "./format";
 import type { Message } from "./messages";
 import { callAskOf } from "./notices";
 import { stripSentinel } from "./reply-policy";
+import { isMailRoomKey } from "./routine-brief";
 import { holdsMessages } from "./run-hold";
 import type { StoredTranscript } from "./run-resume";
 import { inChannelRun } from "./run-scope";
@@ -562,12 +567,17 @@ export async function heldHereIds(
  * meanwhile gets a run of its own: it must know what is already asked, so it neither asks for it again nor
  * restates it; and the held run, once it resumes, must know what its sibling asked meanwhile. The
  * conversation is the one `startOrJoinRun` finds a run by: its thread (a run asked in the main timeline
- * also answers the replies under its trigger), plus the main timeline for a run asked there.
+ * also answers the replies under its trigger), plus the main timeline for a run asked there. In an email's room, a
+ * stranger's run hears only which of their emails have no answer (`earlierEmails`).
  */
 export async function heldHere(
   db: Executor,
   run: Pick<AgentRun, "id" | "orgId" | "agentId" | "channelId" | "threadRootId" | "triggerMessageId" | "replyInThread">,
 ): Promise<string | null> {
+  if (isMailRoomKey((await getChannelCached(db as Database, run.orgId, run.channelId))?.dmKey)) {
+    const authority = await runAuthorityById(db, run.orgId, run.id);
+    if (mailFed(authority) && strangerMail(authority)) return earlierEmails(db, run, authority.mail);
+  }
   const held = await db
     .select({ title: approvals.title, params: approvals.params, status: approvals.status, runId: approvals.runId })
     .from(approvals)
@@ -705,6 +715,46 @@ export async function unreadUnanswered(
     .where(eq(agentRuns.id, run.id));
 }
 
+/**
+ * Of messages a run hands on, those that still are in its room. An email moved to Spam since it left the inbox lost its
+ * work there, as one still in it does (`cutWork`): that is written on it, and it is answered once it is back.
+ */
+async function withoutSpam(tx: Executor, run: Pick<AgentRun, "id" | "orgId">, found: Message[]): Promise<Message[]> {
+  await lockWorkspaceMail(tx, run.orgId);
+  const hidden = await tx
+    .select({ id: messages.id, itemId: sql<string | null>`${messages.meta}->'mail'->>'itemId'` })
+    .from(messages)
+    .where(
+      and(
+        inArray(
+          messages.id,
+          found.map((m) => m.id),
+        ),
+        isNotNull(messages.deletedAt),
+      ),
+    );
+  const items = hidden.flatMap((m) => m.itemId ?? []);
+  if (items.length > 0)
+    await tx
+      .update(agentMailItems)
+      .set({
+        setAside: sql`${agentMailItems.setAside} || jsonb_build_object('owedBy',
+          coalesce(${agentMailItems.setAside}->'owedBy', '[]') || ${JSON.stringify([run.id])}::jsonb)`,
+      })
+      .where(
+        and(
+          eq(agentMailItems.orgId, run.orgId),
+          inArray(agentMailItems.id, items),
+          eq(agentMailItems.runId, run.id),
+          eq(agentMailItems.state, "held"),
+          sql`${agentMailItems.setAside} ? 'was'`,
+          sql`not exists (select 1 from agent_mail_items o where o.answers_id = agent_mail_items.id
+            and o.state <> 'failed')`,
+        ),
+      );
+  return found.filter((m) => !hidden.some((h) => h.id === m.id));
+}
+
 /** Messages taken from a run's inbox go on: to a run of their own, or the agent's run already active there. */
 async function handOn(
   db: Database,
@@ -731,28 +781,37 @@ async function handOn(
   const betweenAgents = Boolean(channel && isAgentOnlyDm(channel));
   // Between agents, a colleague's result the run didn't read is already in the answer it owes (`handBack`): no run
   // starts to read it.
-  const rows = (
+  const found = (
     await db
       .select()
       .from(messages)
-      .where(and(eq(messages.orgId, run.orgId), inArray(messages.id, ids), isNull(messages.deletedAt)))
+      .where(
+        and(
+          eq(messages.orgId, run.orgId),
+          inArray(messages.id, ids),
+          // An email hidden by now is settled under the lock (`withoutSpam`).
+          or(isNull(messages.deletedAt), sql`${messages.meta} ? 'mail'`),
+        ),
+      )
       .orderBy(asc(messages.createdAt))
   ).filter((m) => {
     const kind = (m.meta.notice as { kind?: unknown } | undefined)?.kind;
     // A work's check-in or move note speaks to the turn it was delivered to: never a run of its own once that turn ends.
     return kind !== "work_check_in" && !(betweenAgents && kind === "consult_reply");
   });
-  // The trigger: the last person's message, else the last notice (a routine's report, another agent's
-  // answer: events the agent must act on), else another agent's call. The agent's own fast reply
-  // (talker) is context only: it never starts a run by itself.
-  const callers = rows.filter((m) => !m.meta.talker);
-  const last =
-    callers.filter((m) => m.authorType === "person").at(-1) ??
-    callers.filter((m) => m.meta.notice).at(-1) ??
-    callers.at(-1);
-  if (!last) return null;
-  const trigger = await triggerFor(db, run, last);
-  const started = await db.transaction(async (tx) => {
+  const handed = await db.transaction(async (tx) => {
+    // Before any run: a move to Spam holds an email's row first and then its run's, and this takes them the other way.
+    const rows = found.some((m) => m.meta.mail) ? await withoutSpam(tx, run, found) : found;
+    // The trigger: the last person's message, else the last notice (a routine's report, another agent's
+    // answer: events the agent must act on), else another agent's call. The agent's own fast reply
+    // (talker) is context only: it never starts a run by itself.
+    const callers = rows.filter((m) => !m.meta.talker);
+    const last =
+      callers.filter((m) => m.authorType === "person").at(-1) ??
+      callers.filter((m) => m.meta.notice).at(-1) ??
+      callers.at(-1);
+    if (!last) return null;
+    const trigger = await triggerFor(tx, run, last);
     // A question or note from another agent (ADR 0095), or an email, is answered by the run that has it now.
     const adopt = async (runId: string, adopted: Message[]) => {
       await tx
@@ -780,7 +839,7 @@ async function handOn(
     };
     // Where the run answered (ADR 0214): what it took goes on there.
     const out = await startOrJoinRun(tx, last, run.agentId, trigger, { after: run });
-    if (!out) return out;
+    if (!out) return null;
     const taker = "created" in out ? out.created.id : out.joined;
     // A new run that answers under the message that asked (ADR 0214) reads that thread, not the main timeline.
     const thread = "created" in out && out.created.replyInThread ? out.created.threadRootId : null;
@@ -803,9 +862,10 @@ async function handOn(
       taken.push(m);
     }
     await adopt(taker, taken);
-    return out;
+    return { started: out, last, rows };
   });
-  if (!started) return null;
+  if (!handed) return null;
+  const { started, last, rows } = handed;
   const newRunId = "created" in started ? started.created.id : started.joined;
   const messageIds = rows.map((m) => m.id);
   await addRunStep(db, run, "context", {

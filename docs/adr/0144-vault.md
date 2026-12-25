@@ -8,6 +8,7 @@
 - Addendum, 2026-12-10: a key's owner approves one command with it; refusals say the real reason
 - Amended 2026-12-08: §6, the card asks at once, takes a username, and shares what the person already keeps; §7, the
   Vault is a line of Settings of its own
+- Addendum, 2026-12-25: a new team item starts with every agent
 - Date: 2026-11-03
 - Amends: ADR 0027 (§7: a site's password is kept in the runner's memory only, never in `store.json`; a request may
   carry a username and ask for a code; the card can save the value to the Vault), ADR 0040 and 0054 (the browser
@@ -60,7 +61,8 @@ An agent may use an item in a run when:
 
 The check runs at every use, with no cache: someone who leaves a role or the workspace stops counting at once. A
 person who leaves takes their personal items and connections with them. New team items start open to everyone and
-to no agent; an item saved from a request card starts with the agent that asked.
+to every agent (amended 2026-12-25, addendum below); an item saved from a request card, or from the
+page an agent sends to an outside chat (ADR 0187), starts with the agents that card or page names.
 
 **A saved value never comes back to a person.** Once a password or a key is saved, no answer carries it to anyone:
 not its owner, not the people who manage credentials. An item's page says one is saved (a key, by its last four
@@ -285,11 +287,11 @@ an item has some. A person's new value clears them.
 
 What it makes: for a login, the page's own origin with `match: site`, since sign-up and sign-in are often on different
 hosts of one site, and the `username` it must give. The same login again (the person's own first, then the team's) takes the
-new value, on the terms of §2, and an agent may always change what it made. A new one is the team's, open to everyone,
-for this agent, or for every agent of the shared browser profile it is made in: the session it opens stays in the
-agent's browser for all its work (§5), so the agent's next run needs it whoever asked. It shows in Settings, Vault with
-its site and username, where people replace it as any other, and the value comes back to nobody (§2). Every step is in
-the audit log, never with the value. Desktop apps stay out: nothing types a password there.
+new value, on the terms of §2, and an agent may always change what it made. A new one is the team's, open to everyone
+and to every agent as any new team item (amended 2026-12-25), so a shared browser profile takes it too: the session it
+opens stays in the agent's browser for all its work (§5), so the agent's next run needs it whoever asked. It shows in
+Settings, Vault with its site and username, where people replace it as any other, and the value comes back to nobody
+(§2). Every step is in the audit log, never with the value. Desktop apps stay out: nothing types a password there.
 
 ### 9. Logins agents save in a connected password manager
 
@@ -371,10 +373,10 @@ A team connection used to start with no agent, like a team item, and connecting 
 The person finished connecting, asked an agent for a login, and the agent answered as if nothing were connected: its
 empty answer was the same in both cases. The product's defaults are open, and admins narrow them.
 
-- **Default at connect.** A connection made without an access gets `DEFAULT_CONNECTION_ACCESS`: `allAgents` for both
+- **Default at connect.** A connection made without an access gets `DEFAULT_ACCESS`: `allAgents` for both
   scopes (a team one: everyone in the workspace asks, any agent uses, a personal one: its owner asks, any agent
   uses). `allAgents` is a standing choice, not a list taken that day, so an agent created later is in. Items saved
-  by hand keep §2's default (a team item: no agent yet): a person saves those one at a time and picks there.
+  by hand kept a team default of no agent until 2026-12-25 (addendum below).
 - **The end of connecting.** The same as a tool's: "<name> connected", one sentence on who can use it (the access
   sentence the server's rule gives), "Ajustar" (the connection's default access) and "Pronto". On the phone, the
   same note and buttons on the connect screen.
@@ -515,3 +517,12 @@ SQL so a read-only mark written meanwhile stays), and the connection shows it (`
 and the phone with a way out: `organization` (a membership not confirmed yet, so no key: an organization admin
 confirms the account, then sync) or `unreadable` (encryption this client doesn't read: save a copy in the password
 manager, then sync). Choosing a collection instead of a folder is still left for later.
+
+## Addendum (2026-12-25): a new team item starts with every agent
+
+A team password, key or contact used to start shared with no agent, while a personal item and a connection (§10) started with every one. The person saved a key, asked an agent to use it, and the agent couldn't, until someone opened the item and picked.
+
+- **One default for all of them.** `DEFAULT_ACCESS` is `allAgents` for both scopes, and a connection uses it too. It holds wherever an access isn't given: the API, a login or key an agent makes (§8), an imported passwords file (§12) and an imported `.env` (§11). The web's forms start from `defaultAccess` (`packages/client/src/lib/vault.ts`), its mirror, and show it before saving, so whoever saves can narrow it there.
+- **What it lets through.** A team item open to everyone is also used by runs nobody is behind (§2), as "all agents" already meant when picked by hand: a schedule's, and those outside text starts (a webhook, an app's message). One that shouldn't be is narrowed to some agents or to some people.
+- **A name is one service's.** With every agent reaching every team key, an agent making a key under a name already taken would replace another service's value. It is refused unless that agent made the one there, and picks another name, also when the one there is shared with picked agents only or comes from a password manager: a command takes the newest of a name, so a second one would answer for the first. A login is not: the same site and username is the same account.
+- **Unchanged.** Items already saved keep their access. An item saved from a request card starts with the agent that asked, one saved from the page an agent sends to an outside chat with the agents that page names, and a plugin's key with the agent the plugin was installed for, or with none when only the server signs with it.

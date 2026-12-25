@@ -162,6 +162,9 @@ export const SF_SYMBOLS: Record<IconName, { sf: SFSymbolName; fill?: SFSymbolNam
   video: { sf: "video", fill: "video.fill" },
   videoOff: { sf: "video.slash", fill: "video.slash.fill" },
   captions: { sf: "captions.bubble", fill: "captions.bubble.fill" },
+  // Three waves: the iPhone's own mark for a call's loudspeaker.
+  speakerphone: { sf: "speaker.wave.3", fill: "speaker.wave.3.fill" },
+  headphones: { sf: "headphones" },
   hand: { sf: "hand.raised", fill: "hand.raised.fill" },
 };
 

@@ -7,11 +7,13 @@ import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/tran
 import type { jsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/types.js";
 import {
   ARTIFACT_LIMITS,
+  type ArtifactActor,
   type ArtifactDeps,
   createFileArtifact,
   fileBytesOf,
   fileReach,
   hearForModel,
+  readableTitles,
 } from "../artifacts";
 import { recordAudit } from "../audit";
 import {
@@ -28,19 +30,20 @@ import { CONFIDENTIAL_META_KEY } from "../confidential";
 import { connectorKeyOf } from "../connector-usage";
 import { signJwtHs256 } from "../crypto";
 import { openForModel } from "../file-reader";
-import { cutText, formatBytes } from "../format";
+import { cutText, formatBytes, valueAtPath } from "../format";
 import { type GitHubAppAccess, githubCallAuth, githubListingHeaders } from "../git/github-call";
 import { githubItemOfCall, recordGitHubItem } from "../git/github-events";
 import { enqueueMerge, needsMergeQueue } from "../git/merge-queue";
 import { creditedMessage, runCoAuthors, signatureLine, signedBody } from "../git/signature";
 import type { Judge } from "../judge";
+import { oneLine } from "../mail/text";
 import { assertPublicHttpsUrl, outboundFetch, type ResolveHost } from "../net-guard";
 import { replyThreadOf } from "../runs";
 import { maskValues } from "../tool-detail";
 import { MAX_RESULT_CHARS } from "../tools/gateway";
 import type { ToolContext, ToolDefinition, ToolSource, UnlistedWhy } from "../tools/types";
 import { untrustedBlock } from "../untrusted";
-import { CONNECTOR_CATALOG, type ConnectorTool, connectorScope, fillTitle } from "./catalog";
+import { CONNECTOR_CATALOG, type ConnectorTool, connectorScope, exposedToolName, fillTitle } from "./catalog";
 import { sqlArgOf } from "./classify";
 import { composioFailure, composioFileArgs, composioServiceOf } from "./composio";
 import {
@@ -467,9 +470,7 @@ export function tolerantMcpFetch(base: FetchLike = fetch): FetchLike {
 /** A GitHub App connection with no installation that gives a token (none bound, all suspended, or no App here). */
 class NoGitHubAppToken extends Error {}
 
-/** Name the model sees for a connector tool: `github_merge_pull_request`. */
-export const exposedToolName = (connector: string, tool: string) =>
-  `${connector}_${tool}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
+export { exposedToolName };
 
 /** Above the servers' blocks: what they are, and that they rank below everything else the agent is told. */
 const SERVER_INSTRUCTIONS_LINE =
@@ -509,6 +510,15 @@ const STALE_MAX_MS = 10 * LIST_TTL_MS;
 /** Where a tool call's signed caller statement goes in the request's `params._meta` (ADR 0181). */
 export const CALLER_META_KEY = "chat.agentes/caller";
 const CALLER_STATEMENT_SECONDS = 60;
+
+/** Google Drive's actions whose card names their files, by the argument that holds the id of Google's. */
+const DRIVE_FILE_ARG: Readonly<Record<string, string>> = {
+  GOOGLEDRIVE_UPLOAD_UPDATE_FILE: "fileId",
+  GOOGLEDRIVE_TRASH_FILE: "file_id",
+  GOOGLEDRIVE_UNTRASH_FILE: "file_id",
+};
+/** How long a card waits for its file's name before it asks without it. */
+const FILE_NAME_WAIT_MS = 5_000;
 
 /** Read before Composio's own words in its executor's description: what asks a person and what doesn't. */
 const EXECUTOR_NOTE =
@@ -773,6 +783,23 @@ export function createConnectorToolSource(
     return { [CALLER_META_KEY]: signJwtHs256(claims, secret) };
   }
 
+  /**
+   * A Google Drive file's name, a folder's with "/" at its end, for the card that replaces or trashes it: the call holds
+   * only its id. Throws when it can't be read in time.
+   */
+  async function driveFileName(connection: ConnectorConnection, fileId: unknown): Promise<string> {
+    if (typeof fileId !== "string" || !fileId) throw new Error("the call names no file");
+    const args = { fileId, fields: "id,name,mimeType" };
+    const answer = await Promise.race([
+      withSession(connection, (s) => s.callTool("get_file_metadata", args)),
+      Bun.sleep(FILE_NAME_WAIT_MS),
+    ]);
+    const data = valueAtPath(answer?.data, "response_data") ?? answer?.data;
+    const name = valueAtPath(data, "name");
+    if (typeof name !== "string" || !name.trim()) throw new Error("the file has no name to show");
+    return `${oneLine(name)}${valueAtPath(data, "mimeType") === "application/vnd.google-apps.folder" ? "/" : ""}`;
+  }
+
   /** Which of a connection's tools are watched for changes (ADR 0117): not Composio's (pinned by toolkit version), not ours. */
   function pinnedTool(connection: ConnectorConnection): (name: string) => boolean {
     if (isCustom(connection)) return composioServiceOf(connection.serverUrl) ? () => false : () => true;
@@ -833,6 +860,16 @@ export function createConnectorToolSource(
       const said = executor
         ? [EXECUTOR_NOTE, tool.description].filter(Boolean).join(" ")
         : (tool.description ?? tool.name);
+      const describe = (input: Record<string, unknown>) => {
+        const actions = executor ? composioActions(input) : null;
+        return {
+          title: `${named}: ${actions ? actions.join(", ") : row.label}`,
+          detail: `${tool.name} · ${Object.entries(input)
+            .map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
+            .join(" · ")}`,
+        };
+      };
+      const fileArg = composio ? DRIVE_FILE_ARG[composioAction(composio.way, tool.name) ?? ""] : undefined;
       const built: ToolDefinition = {
         name: exposedToolName(prefix, tool.name),
         description: cutText(`[${named}] ${row.label}: ${said}`, 1024),
@@ -859,15 +896,20 @@ export function createConnectorToolSource(
         rememberAs: tool.name,
         ...(executor ? { actions: composioActions, readScope: customScope(connection.id, "read") } : {}),
         ...(sqlArg ? { sqlReads: { tool: tool.name, arg: sqlArg } } : {}),
-        describe: (input) => {
-          const actions = executor ? composioActions(input) : null;
-          return {
-            title: `${named}: ${actions ? actions.join(", ") : row.label}`,
-            detail: `${tool.name} · ${Object.entries(input)
-              .map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
-              .join(" · ")}`,
-          };
-        },
+        describe,
+        // The names before the call's own line, each on one: Google's file, then the one of our Drive that goes in, a
+        // name that can't be read an empty line. The client titles the card with them (`driveFileOf`).
+        ...(fileArg
+          ? {
+              cardDetail: async (input: Record<string, unknown>, ctx: ToolContext) => {
+                const names = await Promise.all([
+                  driveFileName(connection, input[fileArg]).catch(() => ""),
+                  ...composioFileArgs(tool.inputSchema).map((arg) => uploadTitle(ctx, input[arg]).catch(() => "")),
+                ]);
+                return [...(names.some(Boolean) ? names : []), describe(input).detail].join("\n");
+              },
+            }
+          : {}),
         execute: async (input, ctx) => {
           // Never through Composio: no server at its address ever reads a request of ours.
           const meta = composio ? undefined : await callerStatement(connection, ctx);
@@ -1076,12 +1118,29 @@ export function createConnectorToolSource(
   }
 }
 
-const DRIVE_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** With the format a file written here goes as, `<id>.docx`: `fileBytesOf` says which it takes. */
+const DRIVE_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.\w+)?/i;
+
+const actorOf = (ctx: ToolContext): ArtifactActor => ({
+  type: "agent",
+  agentId: ctx.agentId,
+  channelId: ctx.channelId,
+  threadId: replyThreadOf(ctx),
+  runId: ctx.runId,
+});
+
+/** The title of the Drive file a call uploads (`uploadComposioFiles`), for its card; empty when the agent can't read it. */
+async function uploadTitle(ctx: ToolContext, given: unknown): Promise<string> {
+  // Without the format it may end with (`<id>.docx`).
+  const id = DRIVE_ID.exec(String(given))?.[0].slice(0, 36);
+  const [title = ""] = id ? await readableTitles(ctx.db, actorOf(ctx), ctx.orgId, [id]) : [];
+  return oneLine(title);
+}
 
 /**
  * A Composio action's file arguments (`composioFileArgs`), from the Drive file ids the agent gave to what the action
- * takes: each file the agent may read, sent to Composio's storage as it is. A string is the answer to show instead,
- * nothing having run: a path, an id that isn't a file it may read.
+ * takes: each file the agent may read, sent to Composio's storage (`fileBytesOf`). A string is the answer to show
+ * instead, nothing having run: a path, an id that isn't a file it may read.
  */
 export async function uploadComposioFiles(
   deps: { client: Pick<ComposioClient, "uploadFile">; artifacts?: ArtifactDeps },
@@ -1094,13 +1153,6 @@ export async function uploadComposioFiles(
   if (names.length === 0) return input;
   const slug = composioAction(way, tool.name);
   if (!slug || !deps.artifacts) return "Files can't be uploaded from this server.";
-  const actor = {
-    type: "agent" as const,
-    agentId: ctx.agentId,
-    channelId: ctx.channelId,
-    threadId: replyThreadOf(ctx),
-    runId: ctx.runId,
-  };
   const out = { ...input };
   for (const name of names) {
     const given = String(input[name]).trim();
@@ -1109,7 +1161,13 @@ export async function uploadComposioFiles(
       return `${name} takes a file of the workspace's Drive by its id, and "${cutText(given, 80)}" isn't one. A file on your computer goes to the Drive first with upload_file, which answers with its id. Nothing was uploaded.`;
     let file: Awaited<ReturnType<typeof fileBytesOf>>;
     try {
-      file = await fileBytesOf({ ...deps.artifacts, db: ctx.db }, actor, ctx.orgId, id);
+      file = await fileBytesOf(
+        { ...deps.artifacts, db: ctx.db },
+        actorOf(ctx),
+        ctx.orgId,
+        id,
+        ARTIFACT_LIMITS.fileBytes,
+      );
     } catch (error) {
       return `File ${id} can't be uploaded: ${error instanceof Error ? error.message : "it isn't a file you can read"}. Nothing was uploaded.`;
     }
@@ -1174,18 +1232,14 @@ export async function keepComposioFiles(
     }
     if (!artifacts) return { file: name, error: "Files can't be kept on this server." };
     try {
-      const saved = await createFileArtifact(
-        { ...artifacts, db: ctx.db },
-        {
-          type: "agent",
-          agentId: ctx.agentId,
-          channelId: ctx.channelId,
-          threadId: replyThreadOf(ctx),
-          runId: ctx.runId,
-        },
-        ctx.orgId,
-        { title: name, name, bytes: bytes.data, contentType: type || null, note: `From ${from}`, byProduct: true },
-      );
+      const saved = await createFileArtifact({ ...artifacts, db: ctx.db }, actorOf(ctx), ctx.orgId, {
+        title: name,
+        name,
+        bytes: bytes.data,
+        contentType: type || null,
+        note: `From ${from}`,
+        byProduct: true,
+      });
       const reach = await fileReach(ctx.db, ctx.orgId, saved.id);
       return { file: name, savedAs: `file ${saved.id} (untrusted content). ${reach}` };
     } catch (error) {

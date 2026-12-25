@@ -422,7 +422,8 @@ const REFUSED_BEFORE_KEYS = new Set([
  * provider keeps the runner's error as the `cause` of the words it gives.
  */
 export function keysMayHaveRun(error: unknown): boolean {
-  if (error instanceof MachineDroppedError) return true;
+  // Also behind a `canceled` said while the computer was away: the command had started there.
+  for (let e = error; e instanceof Error; e = e.cause) if (e instanceof MachineDroppedError) return true;
   if (error instanceof MachineOfflineError || error instanceof MachinePausedError) return false;
   const runner =
     error instanceof MachineRequestError
@@ -531,7 +532,7 @@ const keepsRunning = (info: ComputerInfo): info is Extract<ComputerInfo, { kind:
 /** A `keep_running` call that takes or changes a hold: not a listing (no arguments) and not an `end`. */
 const keepChanges = (input: Record<string, unknown>) =>
   !str(input.end).trim() &&
-  (["hold", "what", "why", "until"].some((k) => str(input[k]).trim() !== "") ||
+  (["hold", "what", "why", "until", "restart"].some((k) => str(input[k]).trim() !== "") ||
     typeof input.pid === "number" ||
     input.browser === true);
 
@@ -2479,7 +2480,7 @@ export function createSandboxToolSource(
     },
   });
 
-  const KEEP_SAYS = `Keep a program you started on your computer running while nobody uses it (a bot, a tunnel, a server called from outside, a job on its own timer), or a page in your browser that must stay live (\`browser\`), and show people what runs for them: they see it on your computer and can stop it. Give \`what\` (a few words people read) and \`why\`, with the program's \`pid\` (the hold ends when it exits), \`browser: true\` with \`until\`, or \`until\` alone (an ISO date and time, at most 7 days ahead). To keep a hold longer, call with \`hold\` (its id) and a new \`until\` before then; the same pid or the browser again changes that hold too. \`end\` with a hold's id ends it (the program keeps running until you stop it); no arguments lists them. At most ${MAX_HOLDS_PER_AGENT} at once.`;
+  const KEEP_SAYS = `Keep a program you started on your computer running while nobody uses it (a bot, a tunnel, a server called from outside, a job on its own timer), or a page in your browser that must stay live (\`browser\`), and show people what runs for them: they see it on your computer and can stop it. Give \`what\` (a few words people read) and \`why\`, with the program's \`pid\` (the hold ends when it exits), \`browser: true\` with \`until\`, or \`until\` alone (an ISO date and time, at most 7 days ahead). With a \`pid\` give \`restart\` too: if the computer restarts, you are called to start the program again. To keep a hold longer, call with \`hold\` (its id) and a new \`until\` before then; the same pid or the browser again changes that hold too. \`end\` with a hold's id ends it (the program keeps running until you stop it); no arguments lists them. At most ${MAX_HOLDS_PER_AGENT} at once.`;
 
   /**
    * `keep_running` (ADR 0176): a program the agent left running, its browser or a time, kept running on its own
@@ -2509,6 +2510,13 @@ export function createSandboxToolSource(
           description: "The program's process id on your computer",
         },
         browser: { type: "boolean", description: "Your browser, with the page it shows (with `until`)" },
+        restart: {
+          type: "string",
+          minLength: 1,
+          maxLength: 1000,
+          description:
+            "The command that starts the program again, from any folder, leaving it running. No secret in it: what looks like one is kept masked",
+        },
         until: { type: "string", maxLength: 40, description: "When it ends at the latest, ISO (2026-11-20T18:00:00Z)" },
         hold: {
           type: "string",
@@ -2560,6 +2568,7 @@ export function createSandboxToolSource(
         const why = str(input.why).trim() || kept?.why || "";
         const pid = typeof input.pid === "number" ? input.pid : (kept?.pid ?? undefined);
         const browser = input.browser === true || kept?.browser === true;
+        const restart = str(input.restart).trim();
         const untilText = str(input.until).trim();
         if (!what || !why) return { content: "Give `what` and `why`: people read both.", isError: true };
         if (pid !== undefined && browser)
@@ -2592,6 +2601,7 @@ export function createSandboxToolSource(
           why,
           ...(pid !== undefined ? { pid } : {}),
           ...(browser ? { browser } : {}),
+          ...(restart ? { restart } : {}),
           ...(until ? { until } : {}),
         });
         if ("full" in out) {

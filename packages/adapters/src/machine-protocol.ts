@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 125;
+export const MACHINE_PROTOCOL_VERSION = 126;
 /** Named DMs and their hand-offs work in a separate folder, with the agent's normal permissions and process limits. */
 export const NAMED_CHAT_PROTOCOL = 114;
 export const MIN_RUNNER_PROTOCOL = 1;
@@ -1162,6 +1162,14 @@ export const VOICE_BRAIN_PROTOCOL = 124;
  * decides, so the server never asks it to decide.
  */
 export const VOICE_YIELDS_PROTOCOL = 125;
+/**
+ * From this protocol on, an `exec` sent with `hold` outlives a dropped link as a brain turn does (`HELD_TURN_PROTOCOL`):
+ * it runs on for `HELD_TURN_MS`, and an `exec` with the same `hold` on the next link takes it over. A runner starts one
+ * command per `hold`: asked again once it is gone, it answers `not_found`. A runner that restarted knows no `hold`, so
+ * the server says `reattach` whenever it asks again: that never starts anything. An older runner ignores both fields
+ * and would run the command again, so the server sends it no `reattach`.
+ */
+export const HELD_EXEC_PROTOCOL = 126;
 /** A form summary's bounds: its fields, its submit controls and one label, in characters. */
 export const CAPTCHA_FORM_LIMITS = { fields: 24, submits: 8, label: 120 } as const;
 /** The most UTF-8 bytes one serialized CAPTCHA challenge takes. */
@@ -4292,6 +4300,10 @@ export type MachineRequest = (
       label?: string;
       /** `EXEC_BACKGROUND_PROTOCOL`: bytes kept per stream (head and tail), in place of the runner's default. */
       maxOutputBytes?: number;
+      /** `HELD_EXEC_PROTOCOL`: the server's own key for this one command, which then outlives its link. */
+      hold?: string;
+      /** `HELD_EXEC_PROTOCOL`: take over the command held under `hold`, never start one; `stop`: and end it. */
+      reattach?: true | "stop";
     }
   | { op: "read"; path: string; maxBytes: number }
   /** `internal`: the platform's own file (the script run_code writes before running it), kept out of the Activity. */

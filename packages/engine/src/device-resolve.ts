@@ -636,7 +636,7 @@ function statusWords(s: DeviceStatus, people: Map<string, string>) {
     case "moving":
       return s.maintenance ? maintenancePhrase(s.maintenance) : "moving to another server, back in a few minutes";
     case "offline":
-      return `${s.withHost ? "offline with its computer" : "offline"} (${seenAgo(s.lastSeenAt)})`;
+      return `${s.withHost ? "offline with its computer" : "offline"}${s.lastSeenAt ? ` (${seenAgo(s.lastSeenAt)})` : ""}`;
     case "unsupported":
       return `can't be used (${s.reason})`;
   }
@@ -756,7 +756,7 @@ export async function devicesForRequester(
   const requester = await deviceRequester(ctx);
   if (!requester) return { text: "" };
   // Someone no longer in the workspace sees no devices.
-  const all = await listDevices(ctx.db, ctx.orgId, requester).catch(() => null);
+  const all = await listDevices(ctx.db, ctx.orgId, requester, undefined, { forAgent: true }).catch(() => null);
   if (!all) return { text: "" };
   const { devices } = all;
   const people = await firstNames(ctx.db, [

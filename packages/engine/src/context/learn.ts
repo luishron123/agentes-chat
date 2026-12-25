@@ -194,6 +194,7 @@ const OTHERS_WORDS = new Set([
   "list_tasks",
   "task_status",
   "list_events",
+  "get_event",
 ]);
 
 /** A teammate's instructions this run read (`read_agent`) that someone besides `person` may have written. */

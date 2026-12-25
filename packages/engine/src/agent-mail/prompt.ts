@@ -32,7 +32,7 @@ export function mailOf(m: { authorType: string; meta: Record<string, unknown> | 
   return app ? { app, member, limited, checks } : null;
 }
 
-/** Put with what a person typed on a card of a stranger's run, whose answer leaves with nobody reading it first. */
+/** Put with what a person typed on a card of a stranger's run, whose answer goes to somebody outside. */
 export const FOR_YOU_ALONE = "for you alone, never repeat it in your answer";
 
 /** Where whoever wrote the email gets the answer: they could reword it until no check warns. */
@@ -65,5 +65,5 @@ const whatItIs = (mail: MailMessage): string =>
 export const mailPlace = (latest: MailMessage | null): string =>
   [
     "# Where you are",
-    `An email thread${latest ? ` with ${senderOf(latest)}` : ""} at your own address. No person reads this conversation, and what you write here is not sent. To answer, call mail_own_reply, in the language they write in. If no answer is needed, end your turn. If a person must decide something, call request_approval. Never say you will check or write again unless in this turn you asked a person for it or set a follow_up.`,
+    `An email thread${latest ? ` with ${senderOf(latest)}` : ""} at your own address. No person reads this conversation, and what you write here is not sent. It is not shown to you again when the next email comes. mail_own_read has what was sent. To answer, call mail_own_reply, in the language they write in. If no answer is needed, end your turn. If a person must decide something, call request_approval. Never say you will check or write again unless in this turn you asked a person for it or set a follow_up.`,
   ].join("\n");

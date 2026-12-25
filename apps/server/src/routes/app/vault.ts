@@ -246,7 +246,7 @@ const ItemInput = z
     contact: VaultContactFields.optional(),
     access: VaultAccess.optional().openapi({
       description:
-        "Absent: a personal item for every agent of its owner; a team item for everyone in the workspace and no agent yet.",
+        "Absent: every agent, for its owner on a personal item and for everyone in the workspace on a team one.",
     }),
   })
   .openapi("VaultItemInput");

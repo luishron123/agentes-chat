@@ -256,7 +256,7 @@ switch (args.replace(/^auth login --email \S+$/, "auth login")) {
       end(0, "You are logged in with grok.com.\n\nDefault model: grok-4.6\n");
     else end(0, "You are not authenticated.\n\nDefault model: grok-4.6\n");
     break;
-  case "app-server": {
+  case "app-server -c features.plugins=false": {
     // Codex's usage probe (`probeCodexUsage`): its limits while signed in, refused once signed out.
     const lines = createInterface({ input: process.stdin });
     lines.on("line", (line) => {

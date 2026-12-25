@@ -34,7 +34,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use std::sync::Mutex;
+use std::sync::{Mutex, TryLockError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -1183,6 +1183,15 @@ fn save_here(app: &AppHandle, here: &HereFile) {
     if let Ok(text) = serde_json::to_string_pretty(here) {
         let _ = fs::write(path, text);
     }
+}
+
+/// Quitting now would cut something short in it: a setup, a backup, a restore, a start still moving its files.
+pub fn busy(app: &AppHandle) -> bool {
+    if matches!(app.state::<LocalServer>().busy.try_lock(), Err(TryLockError::WouldBlock)) {
+        return true;
+    }
+    let inner = state(app);
+    inner.setting_up.is_some() || files_moving(inner.launching, inner.pid, inner.phase)
 }
 
 /// Whether the app runs the server here.

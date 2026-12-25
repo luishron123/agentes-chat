@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
-import { Directory } from "expo-file-system";
+import { Directory, File } from "expo-file-system";
 
 /**
  * Where the faces of the app's pushes are saved (ADR 0071, addendum of 2026-12-10), through modules/push-faces: the
@@ -8,9 +8,16 @@ import { Directory } from "expo-file-system";
  */
 interface PushFacesNative {
   directory(): string | null;
+  /** Android alone: an agent's drawings for a call that rings with the app closed (`ringNumbers`). */
+  keepRing?(id: string, drawings: Float32Array): void;
 }
 
 const native = requireOptionalNativeModule<PushFacesNative>("PushFaces");
+
+/** Keeps an agent's drawings for its ring beside its face; null where the phone draws no ring of ours (the iPhone). */
+export const keepRing = native?.keepRing
+  ? (id: string, drawings: Float32Array) => native.keepRing?.(id, drawings)
+  : null;
 
 /** The faces' folder, made if missing; null in a build without it. */
 export function pushFacesFolder(): Directory | null {
@@ -20,6 +27,13 @@ export function pushFacesFolder(): Directory | null {
   } catch {
     return null;
   }
+}
+
+/** The saved face of this agent or person, a file's address; null without one. */
+export function pushFace(id: string): string | null {
+  const folder = id ? pushFacesFolder() : null;
+  const file = folder && new File(folder, `${id}.png`);
+  return file?.exists ? file.uri : null;
 }
 
 /** Signing out: the faces go with the account (the next one's are saved anew). */

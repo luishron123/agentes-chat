@@ -69,7 +69,7 @@ describe("saving", () => {
     expect(v.events.some((e) => (e as { event?: { type?: string } }).event?.type === "vault.changed")).toBe(true);
   });
 
-  test("a team item takes the permission to manage credentials, and starts shared with everyone and no agent", async () => {
+  test("a team item takes the permission to manage credentials, and starts shared with everyone and every agent", async () => {
     v = await vaultSetup();
     const input = {
       kind: "key" as const,
@@ -82,7 +82,7 @@ describe("saving", () => {
       code: "vault.team_needs_permission",
     });
     const item = await createVaultItem(v.deps, v.carla.id, v.f.org.id, input);
-    expect(item.access).toEqual({ everyone: true, roleIds: [], userIds: [], allAgents: false, agentIds: [] });
+    expect(item.access).toEqual({ everyone: true, roleIds: [], userIds: [], allAgents: true, agentIds: [] });
     expect(item.keyHint).toBe("1234");
     expect(item.keyName).toBe("STRIPE_KEY");
     // One key name per scope; a personal one of the same name is another scope.

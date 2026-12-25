@@ -15,7 +15,7 @@ import {
 import { humanize } from "./custom-tools";
 import { formatShortDate, formatTime, isUuid, lowerFirst, relativeDay } from "./format";
 import { agentGrammar } from "./grammar";
-import { sentLine, sentText, visibleText } from "./text";
+import { sentLine, sentText } from "./text";
 import { catalogLabel, labelIsName, toolKey } from "./tool-labels";
 import { firstVerb, nameWords, partsOf, toolName } from "./tool-review";
 
@@ -196,7 +196,39 @@ function githubObjectTitle(t: TFunction, own: string, p: Record<string, unknown>
 }
 
 type TitledApproval = Pick<Approval, "tool" | "title" | "params" | "email"> &
-  Partial<Pick<Approval, "connector" | "scope" | "why" | "origin">>;
+  Partial<Pick<Approval, "connector" | "scope" | "why" | "origin" | "detail">>;
+
+/**
+ * The file a connected Google Drive's call replaces, trashes or restores, by the name the server read when it asked:
+ * the detail's first line, a folder's with "/" at its end; on a replace the second line is the file that goes in
+ * (`source`). A name that couldn't be read is empty (engine `connectors/mcp.ts` `cardDetail`). Null for any other call,
+ * and where none could be read: the detail then starts with the tool's own name (`trash_file · …`).
+ */
+function driveFileOf(a: Partial<Pick<Approval, "tool" | "connector" | "detail">>) {
+  const action = a.connector ? /(?:^|_)(upload_update_file|trash_file|untrash_file)$/.exec(a.tool ?? "")?.[1] : null;
+  const [line = "", next = "", ...rest] = (a.detail ?? "").split("\n");
+  const replaces = action === "upload_update_file";
+  if (!action || line.startsWith(`${action} · `) || (replaces ? rest.length === 0 : !next)) return null;
+  return { action, name: line.replace(/\/$/, ""), folder: line.endsWith("/"), source: replaces ? next : "" };
+}
+
+/** The longest each name in a title of two: both, and the words between them, fit what a push keeps of a title. */
+const NAME_OF_TWO_MAX = 50;
+
+/** "Replace Price list.xlsx with prices-october.xlsx", "Move the folder Drafts to the trash". */
+function driveFileTitle(t: TFunction, file: NonNullable<ReturnType<typeof driveFileOf>>): string {
+  if (file.source) {
+    const source = oneLine(file.source, NAME_OF_TWO_MAX);
+    const target = oneLine(file.name, NAME_OF_TWO_MAX);
+    return target
+      ? t("approval.titles.replaceNamedWith", { target, source })
+      : t("approval.titles.replaceWith", { source });
+  }
+  const target = oneLine(file.name);
+  if (file.action === "upload_update_file") return t("approval.titles.replaceNamed", { target });
+  if (file.action === "untrash_file") return t("approval.titles.restoreNamed", { target });
+  return t(file.folder ? "approval.titles.trashFolderNamed" : "approval.titles.trashNamed", { target });
+}
 
 /** The strings of a list value (`artifact_ids`, `folders`). */
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -218,7 +250,12 @@ function trashTitle(t: TFunction, approval: TitledApproval): string {
 function wordedTitle(t: TFunction, approval: TitledApproval): string | null {
   if (approval.email) {
     const words = emailTitleWords(approval.email);
-    return (t as unknown as Tt)(words.key, words.values);
+    const label = (t as unknown as Tt)(words.key, words.values);
+    const files = approval.email.files ?? [];
+    // Every one, whatever the length: where nothing else names them, a yes rests on this line.
+    return files.length > 0
+      ? t("approval.valueLine", { label, value: files.map((file) => file.name).join(", ") })
+      : label;
   }
   if (driveTrash(approval)) return trashTitle(t, approval);
   const plan = planAskOf(approval);
@@ -274,6 +311,8 @@ function wordedTitle(t: TFunction, approval: TitledApproval): string | null {
     });
   const github = githubObjectTitle(t, own, p);
   if (github) return github;
+  const file = driveFileOf(approval);
+  if (file) return driveFileTitle(t, file);
   // A database's question: the server's title is the connection's name after "Query".
   if (isPgQuery(approval)) return t("approval.titles.pg_query", { target: approval.title.replace(/^Query /, "") });
   // Composio's executor: the server's title lists the actions it would run ("Slack: SLACK_SEND_MESSAGE, …").
@@ -489,6 +528,9 @@ export function ownRequestWords(approval: Pick<Approval, "tool" | "params">): st
 export const approvalValues = (approval: ValuedApproval, options: ValueOptions = {}): [string, string][] =>
   readValues(approval, options).values;
 
+/** An id alone, as tools take one: a Drive file's may come after "file" and end with the format it goes as. */
+const isBareId = (text: string) => isUuid(text.replace(/^file /i, "").replace(/\.\w+$/, ""));
+
 type ValuedApproval = Pick<Approval, "params" | "connector" | "email"> &
   Partial<Pick<Approval, "tool" | "scope" | "detail">>;
 interface ValueOptions {
@@ -523,7 +565,9 @@ function readValues(
   const letter = !long && approvalLetter(approval);
   // The Drive's trash names its files by the titles the server read when the call asked, never by their ids.
   const titles = driveTrash(approval) ? sentLine(approval.detail ?? "") : "";
-  const out: [string, string][] = [];
+  const file = driveFileOf(approval);
+  // The title cuts a long name: the details say it whole.
+  const out: [string, string][] = long && file?.name ? [[sentLine(humanize("file")), sentLine(file.name)]] : [];
   let whole = true;
   const plain = (v: unknown) => typeof v === "string" || typeof v === "number" || typeof v === "boolean";
   const walk = (obj: Record<string, unknown>, top: boolean, inside = "") => {
@@ -534,11 +578,17 @@ function readValues(
         continue;
       }
       const label = inside + sentLine(humanize(k));
+      // The file that goes in, by its name: on a card the title says it.
+      if (top && file?.source && k === "file_to_upload") {
+        if (long) out.push([label, sentLine(file.source)]);
+        continue;
+      }
       if (letter && (k === "subject" || k === "to" || (BODY_KEYS as readonly string[]).includes(k))) continue;
       if (plain(v)) {
         const text = typeof v === "number" && formatNumber ? formatNumber(v) : sentText(String(v).trim());
-        if (long || (text && text.length <= 60 && !isUuid(text))) out.push([label, text]);
+        if (long || (text && text.length <= 60 && !isBareId(text))) out.push([label, text]);
       } else if (Array.isArray(v) && v.length > 0 && v.every(plain)) {
+        if (!long && v.every((item) => isBareId(String(item).trim()))) continue;
         // A list of names (the branches to delete) is one value; on a card it is cut, never left out.
         const text = sentText(v.map(String).join(", "));
         out.push([label, long || text.length <= 60 ? text : `${text.slice(0, 59)}…`]);
@@ -635,8 +685,8 @@ export function alwaysRoutineName(t: TFunction, approval: Pick<Approval, "approv
 }
 
 /**
- * The line under "Aprovar sempre", on the card's face: exactly what approving for good covers (with any values, one
- * branch, or only the reads of one project) and where to undo it.
+ * Exactly what approving for good covers: with any values, one branch, or only the reads of one project. Says nothing of
+ * requests already waiting, which a card that only keeps the rule leaves waiting (`approveAlwaysMenuHint` adds them).
  */
 export function approveAlwaysHint(
   t: TFunction,
@@ -659,6 +709,13 @@ export function approveAlwaysHint(
   return t(key, { ...agentGrammar(agentName), actions: approveAlwaysWords(t, approval), target: target ?? "" });
 }
 
+/** Under "Aprovar sempre" on a request, which also approves the agent's waiting ones it covers (engine `waitingCovered`). */
+export const approveAlwaysMenuHint = (
+  t: TFunction,
+  approval: Parameters<typeof approveAlwaysHint>[1],
+  agentName: string,
+) => t("approval.always.andWaiting", { note: approveAlwaysHint(t, approval, agentName) });
+
 /** Covers its kind with any values from now on, and no narrower: what "Aprovar sempre: <request>" can say in a line. */
 const coversAnyValue = (kind: Approval["approveAlways"]) =>
   !!kind &&
@@ -680,7 +737,7 @@ export function approveAlwaysSeveralHint(
 ) {
   return coversAnyValue(approval.approveAlways)
     ? t("approval.always.several", { count: also + 1 })
-    : approveAlwaysHint(t, approval, agentName);
+    : approveAlwaysMenuHint(t, approval, agentName);
 }
 
 /**
@@ -701,12 +758,18 @@ export function approveAlwaysOffWhy(
 }
 
 /**
- * On a read an outsider's email asked for, while it waits: that a yes lets what it finds into the answer to them. Null on
- * any other request.
+ * What a no does with its note, said under it: a lesson for the agent; on an email of the agent's own that teaches
+ * nothing (`Approval.learns`), another version, or none without a note. Null: nothing to say.
  */
-export function approvalAnswersTo(t: TFunction, a: Pick<Approval, "origin" | "status">): string | null {
-  const to = a.status === "pending" && a.origin?.kind === "unattended" ? a.origin.answersTo : undefined;
-  return to ? t("approval.answersTo", { address: visibleText(to) }) : null;
+export function refuseHelp(
+  t: TFunction,
+  a: Pick<Approval, "tool" | "connector" | "learns">,
+  agentName: string,
+): string | null {
+  if (a.learns !== false) return t("approvals.refuseLearn", agentGrammar(agentName));
+  return !a.connector && a.tool.startsWith("mail_own_")
+    ? t("approvals.refuseEmailHelp", agentGrammar(agentName))
+    : null;
 }
 
 /** Where a rule applies, for its list: the connection's name, or the agent's computer for a command. */

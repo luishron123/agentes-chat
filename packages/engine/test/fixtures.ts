@@ -232,7 +232,7 @@ export async function setup(
     chatTools?: boolean;
     /** Add the issue tools (create_issue, comment_issue…). */
     issueTools?: boolean;
-    /** Add the calendar tools (list_events, find_free_time, propose_event). */
+    /** Add the calendar tools (list_events, get_event, find_free_time, propose_event). */
     calendarTools?: boolean;
     /** Add the skill tools (load_skill, read_skill_file). */
     skillTools?: boolean;
@@ -409,6 +409,7 @@ export async function setup(
             judge: context.judge,
             tools: (): ToolGateway | undefined => tools,
             gif: createAgentGifPoster(options.gifs),
+            artifacts: artifactDeps,
           }),
         ]
       : []),
@@ -574,6 +575,7 @@ export async function insertRuns(f: Pick<Fixture, "db" | "org" | "agent" | "gene
       costNanoUsd: 1,
     })),
   );
+  return runs;
 }
 
 /** The operator's deletion hold lands on the workspace right after the next statement that deletes from `table`. */

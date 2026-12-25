@@ -1382,18 +1382,27 @@ export async function routeMessage(
   const lastBefore = before[0];
   const quotedAuthor = (message.meta.replyTo as ReplyRef | undefined)?.author;
   const otherPerson = (userId: string | null | undefined) => !!userId && userId !== message.authorUserId;
+  const personJustSpoke =
+    otherPerson(lastBefore?.authorUserId) &&
+    message.createdAt.getTime() - (lastBefore?.createdAt.getTime() ?? 0) <= PEOPLE_WINDOW_MS;
   const peopleTalking =
     toPerson ||
     (quotedAuthor?.type === "person" && otherPerson(quotedAuthor.id)) ||
     (otherPerson(root?.authorUserId) && !history.some((m) => m.authorAgentId)) ||
-    (otherPerson(lastBefore?.authorUserId) &&
-      message.createdAt.getTime() - (lastBefore?.createdAt.getTime() ?? 0) <= PEOPLE_WINDOW_MS);
+    personJustSpoke;
+  // Right after another person's message, this one may be the answer to it: the talk with an agent before that gives
+  // the agent no lean (the lower bar, a short follow-up, the rule with no step, the default pick), unless this one
+  // replies to it or names it.
+  const leansOnTalk =
+    !personJustSpoke ||
+    repliedAgentId !== null ||
+    address.some((n) => n.agent && n.id === (continuityAgentId ?? lastTalkedTo));
   // "valeu", "ok", "👍", "ありがとうございます": a few words, no question, little need. No word list, so it holds in
   // any language.
   const isAck = (needsAgent: number) =>
     !hasQuestionMark(saidText) && wordCount(saidText) <= ACK_MAX_WORDS && needsAgent < DEFAULT_NEED;
   const justSpokeId = justSpoke && candidateIds.has(justSpoke) ? justSpoke : null;
-  const talkingWith = repliedAgentId ?? lastTalkedTo ?? justSpokeId;
+  const talkingWith = leansOnTalk ? (repliedAgentId ?? lastTalkedTo ?? justSpokeId) : null;
   // The best placed agent: the step's tie-break, else the top score, then whoever spoke here last, then the oldest.
   const bestPlaced = (scoreOf: (agentId: string) => number, best?: RoutingResult["best"]) => {
     if (best && members.some((c) => c.agentId === best.agentId)) return best.agentId;
@@ -1584,7 +1593,7 @@ export async function routeMessage(
       ? { rule: "reply", agentId: repliedAgentId }
       : onlyAgentId
         ? { rule: "only_agent", agentId: onlyAgentId }
-        : fromOwn && !namesPerson && !options.forSomeoneElse
+        : fromOwn && leansOnTalk && !namesPerson && !options.forSomeoneElse
           ? { rule: "follow_up", agentId: fromOwn }
           : goesOn
             ? { rule: "follow_up", agentId: goesOn }
@@ -1694,7 +1703,9 @@ export async function routeMessage(
       : []
     : namedAll
       ? listed.slice(0, policy.maxAgents)
-      : selectAgents(candidates, decided, policy, { continuityAgentId: addressee ?? continuityAgentId });
+      : selectAgents(candidates, decided, policy, {
+          continuityAgentId: addressee ?? (leansOnTalk ? continuityAgentId : null),
+        });
   // A workspace admin's message the policy gave nobody goes to the agent far ahead of the others (`adminLeadScore`):
   // a standing instruction for its area asks nothing, so the need score stays low. Never among people talking, in
   // another person's thread, an ok (`isAck`), or what the step hears needs no agent at all (`NO_AGENT_NEED`).
@@ -1739,7 +1750,9 @@ export async function routeMessage(
       ? addressee
       : resumes
         ? lastTalkedTo
-        : continuityAgentId;
+        : leansOnTalk || (continuityAgentId !== null && picked.includes(continuityAgentId))
+          ? continuityAgentId
+          : null;
   // A short follow-up without a mention ("and now?"), or a reply to an agent (quote or thread), goes only to the agent
   // the person is talking to, unless the router heard it as for several agents, or (not replying) clearly
   // for another one ("tem sim ada, tenta dnv" right after Theo spoke: a name beats who spoke last). So does a

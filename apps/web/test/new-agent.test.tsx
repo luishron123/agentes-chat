@@ -192,7 +192,7 @@ describe("Criar agente: steps", () => {
     expect(metaOf("Painel de vendas e atendimento da filial sul")).toBe(HOST);
     expect(metaOf("GitHub")).toBeNull();
     // Never on a line of its own under the logo.
-    for (const row of rows) expect(row.querySelector(".ac-mediarow__body")?.textContent).not.toContain(HOST);
+    for (const row of rows) expect(row.querySelector(".ac-mediarow__body")?.textContent ?? "").not.toContain(HOST);
   });
 
   test("a role is required; picking one fills the rest (name, @, look, instructions, levels, channels, model)", async () => {
@@ -1556,6 +1556,24 @@ describe("Criar agente: what gets created", () => {
     });
     const channels = state.calls.find((c) => c.method === "agents.setChannels")?.args[2] as { channelId: string }[];
     expect(channels.map((c) => c.channelId).sort()).toEqual([ENG_ID, GENERAL_ID].sort());
+  });
+
+  test("a department, once there are any: picked beside the channels, reviewed, and where it goes", async () => {
+    const state = seedState();
+    state.agentGroups = [{ id: "g-1", name: "Qualidade", agentIds: [] }];
+    await open(state);
+    await startAs("QA");
+    await proceed(3);
+    await pick(screen().getByRole("combobox", { name: "Setor" }), "Qualidade");
+    await proceed(2);
+    expect(document.querySelector(".newag__review")?.textContent).toContain("SetorQualidade");
+    await click(screen().getByRole("button", { name: "Criar Iris" }));
+    await settle(8);
+    const iris = state.agents.find((a) => a.name === "Iris")?.id;
+    expect(state.calls.find((c) => c.method === "agentGroups.move")?.args.slice(1)).toEqual([
+      iris,
+      { groupId: "g-1", index: undefined },
+    ]);
   });
 
   test("'Só o responsável' needs an owner", async () => {

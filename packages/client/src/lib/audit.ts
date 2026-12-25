@@ -102,6 +102,8 @@ export function auditPhrase(t: TFunction, row: AuditRow, locale?: string): strin
   if (row.action === "agent.merged_without_asking") {
     return t("audit.change.mergedWithoutAsking", { repo: row.target.id ?? "" });
   }
+  if (row.action === "agent.approval_rule_added") return t("audit.change.approvalRuleAdded");
+  if (row.action === "agent.approval_rule_removed") return t("audit.change.approvalRuleRemoved");
   const [area = "", rest = ""] = row.action.split(".");
   if (area === "coding") {
     const what = (["destination_changed", "started", "sent", "stopped", "merged"] as const).find((s) => s === rest);

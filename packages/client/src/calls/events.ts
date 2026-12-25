@@ -3,10 +3,12 @@ import type { ApiClient } from "../api/client";
 import { keys } from "../api/keys";
 import { cacheMessageMeta } from "../api/queries";
 import type { Me } from "../api/types";
-import { callMeetingOf, callRecapOf, callRecordingOf, meetingInviteOf } from "../lib/call-card";
+import { agentCallMarkOf, callMeetingOf, callRecapOf, callRecordingOf, meetingInviteOf } from "../lib/call-card";
 import { SHARED_SEAT, screenId } from "../lib/seat";
 import { callKeys } from "./queries";
 import {
+  AGENT_CALL_UPDATED,
+  type AgentCallMark,
   CALL_CHANNEL_EVENTS,
   CALL_DESKTOP_POINTER,
   CALL_MEDIA,
@@ -103,6 +105,17 @@ export function callRecapUpdateOf(event: {
   return recap ? { channelId: e.channelId, messageId: e.messageId, recap } : null;
 }
 
+/** `agent_call.updated`: closed, or taken back, for the cached meta of what the call left in the conversation. */
+export function agentCallUpdateOf(event: {
+  type: string;
+}): { channelId: string; messageId: string; agentCall: AgentCallMark } | null {
+  if (event.type !== AGENT_CALL_UPDATED) return null;
+  const e = event as { channelId?: unknown; messageId?: unknown; agentCall?: unknown };
+  if (typeof e.channelId !== "string" || typeof e.messageId !== "string") return null;
+  const agentCall = agentCallMarkOf(e);
+  return agentCall ? { channelId: e.channelId, messageId: e.messageId, agentCall } : null;
+}
+
 /** `call.ringing` for me: who calls, from where (null for any other event). */
 export function callRingingOf(event: { type: string }): CallRinging | null {
   if (event.type !== CALL_RINGING) return null;
@@ -141,7 +154,14 @@ export function callRingOf(event: { type: string }): CallRing | null {
     orgName: strOrNull(e.orgName) ?? "",
     ...(typeof e.channelId === "string" ? { channelId: e.channelId } : {}),
     kind: e.kind === "channel" ? "channel" : "dm",
-    from: { kind: from.kind, id: from.id, name: strOrNull(from.name) ?? "", image: strOrNull(from.image) },
+    from: {
+      kind: from.kind,
+      id: from.id,
+      name: strOrNull(from.name) ?? "",
+      image: strOrNull(from.image),
+      ...(from.appearance ? { appearance: from.appearance } : {}),
+    },
+    ...(typeof e.reason === "string" ? { reason: e.reason } : {}),
     endsAt: e.endsAt,
   };
 }

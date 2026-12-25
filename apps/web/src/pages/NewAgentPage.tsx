@@ -1,5 +1,7 @@
 import type { Agent, AgentAudience } from "@agenteschat/client";
 import {
+  useAgentGroupAction,
+  useAgentGroups,
   useAiAccounts,
   useAllAgents,
   useBrainMachines,
@@ -111,6 +113,7 @@ import { MailIcon } from "@/components/MailConnect";
 import { useMediaQuery } from "@/components/NavDrawer";
 import { AppsPickerDialog } from "@/components/new-agent/AppsPicker";
 import { useOrg } from "@/components/org-context";
+import { SectorSelect } from "@/components/SectorSelect";
 import { InstallSkillDialog, SkillPicker } from "@/components/Skills";
 import { AgentBornSky, AgentPreviewSky, agentLightGround, OnboardingHorizon } from "@/components/Sky";
 import { StepRail } from "@/components/StepRail";
@@ -210,6 +213,7 @@ interface SavedDraft {
   mailLevels: Record<string, Level>;
   skillIds: string[] | null;
   channelIds: string[];
+  groupId?: string | null;
   owner: string;
   audience: AgentAudience;
   model: string;
@@ -283,6 +287,8 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
   const settings = useSettings(org.id);
   const library = useSkills(org.id);
   const create = useCreateAgent(org.id);
+  const sectors = useAgentGroups(org.id).data ?? [];
+  const groupAction = useAgentGroupAction(org.id);
   const connected = useConnectedById();
   const connectedList = useMemo(() => [...connected.values()], [connected]);
   const mail = useMailAccounts(org.id);
@@ -340,6 +346,9 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
   // The channel it was asked for stays picked whatever role is chosen (the roles' presets add theirs).
   const asked = channelId ? [channelId] : [];
   const [channelIds, setChannelIds] = useState<Set<string>>(new Set(was?.channelIds ?? asked));
+  const [groupId, setGroupId] = useState<string | null>(was?.groupId ?? null);
+  // One deleted meanwhile is none.
+  const sector = sectors.find((g) => g.id === groupId);
   const [owner, setOwner] = useState(was?.owner ?? me.user.id);
   // A personal workspace's new agent answers only its owner until they say otherwise (ADR 0159), as the server makes
   // its agents; a team's answers everyone.
@@ -460,6 +469,7 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
       mailLevels,
       skillIds: skillIds ? [...skillIds] : null,
       channelIds: [...channelIds],
+      groupId,
       owner,
       audience,
       model,
@@ -732,6 +742,8 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
       ))
         ? joined
         : [];
+    if (sector)
+      await savePart(failures, () => groupAction.mutateAsync({ type: "move", agentId: agent.id, groupId: sector.id }));
     // New agents start with the built-in defaults and every connected app (`createAgent`); the levels chosen here go
     // on top, "none" too, in one write that reads the agent's grants first (nothing written afterwards replaces them).
     const chosen = Object.fromEntries(
@@ -814,6 +826,7 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
     setLevels(presetLevels("custom", connectedList));
     setSkillIds(library.data ? new Set(library.data.filter((s) => s.defaultForNewAgents).map((s) => s.id)) : null);
     setChannelIds(new Set(asked));
+    setGroupId(null);
     setOwner(me.user.id);
     setAudience(audienceAtFirst());
     startWith(startOf(me.user.id));
@@ -1442,6 +1455,17 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
         ) : (
           <p className="small muted">{t("newAgent.noChannels")}</p>
         )}
+        {managesAgents && sectors.length > 0 && (
+          <>
+            <div className="newag__sect">
+              <h2>
+                <Icon name="members" />
+                <label htmlFor="ag-sector">{t("agentGroups.group")}</label>
+              </h2>
+            </div>
+            <SectorSelect id="ag-sector" value={sector?.id ?? null} onChange={setGroupId} manage={false} />
+          </>
+        )}
         {!ownerHidden && (
           <>
             <div className="newag__sect">
@@ -1687,6 +1711,7 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
                 t("newAgent.noChannelsReview"),
               ),
             )}
+            {sector && row("where", "members", t("agentGroups.group"), <span>{sector.name}</span>)}
             {!ownerHidden &&
               row(
                 "where",

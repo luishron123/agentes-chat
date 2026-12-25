@@ -473,6 +473,7 @@ export async function openSfu<T extends SfuTrack>(deps: SfuDeps<T>, first: { mic
             const code = String(codeOf(error));
             if (ENDED.has(code) || code === NOT_IN || code === REPLACED) throw error;
           });
+          if (closed) return;
         }
         await republishMissing(await openSession());
         await sync();

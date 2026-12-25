@@ -590,6 +590,32 @@ describe("Review: the new agent's card filled in with the proposal", () => {
     expect(joined).toEqual([{ channelId: ENG_ID }]);
   });
 
+  test("a department, once there are any: none at first, listed with the changes, and where it goes", async () => {
+    narrowScreen();
+    const id = "00000000-0000-4000-8000-0000000000e1";
+    const state = seedState({ agentGroups: [{ id, name: "Integrations", agentIds: [ATLAS_ID] }] });
+    state.messages.push(proposal("p-1"));
+    const { dialog } = await review(state, "Nina");
+    const field = within(dialog).getByRole("combobox", { name: "Setor" });
+    expect(field.textContent).toBe("Sem setor");
+    expect(side(dialog).textContent).toContain("Nada ainda.");
+    const pick = async () => {
+      field.focus();
+      await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+      await click(screen().getByRole("option", { name: "Integrations" }));
+    };
+    await pick();
+    expect(side(dialog).textContent).toContain("Setor · Integrations");
+    await click(within(side(dialog)).getByRole("button", { name: "Desfazer" }));
+    expect(field.textContent).toBe("Sem setor");
+    await pick();
+    await click(within(dialog).getByRole("button", { name: "Criar Nina" }), 12);
+    const nina = state.agents.find((a) => a.name === "Nina")?.id;
+    expect(state.calls.filter((c) => c.method === "agentGroups.move").map((c) => c.args.slice(1))).toEqual([
+      [nina, { groupId: id }],
+    ]);
+  });
+
   test("its first task waits in its chat's composer, and the button says it creates and tries", async () => {
     const state = seedState();
     state.messages.push(proposal("p-1"));

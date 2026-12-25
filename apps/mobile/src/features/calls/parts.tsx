@@ -6,7 +6,7 @@ import type { OfficeView } from "@agenteschat/ui/camera/office";
 import type { TFunction } from "i18next";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -39,8 +39,10 @@ import { chipText, faceGaze, gazeOf, nameMarks, rippleModeOf, type Tile, tileRin
 import type { VideoName } from "./room-sfu";
 import { type FaceState, videoOf, watchVideo } from "./session";
 
-/** A round call control: 56 across, its words under it; on while `on` (it keeps its plate), red for leaving. */
+/** A round call control: 56 across, its words under it. */
 export const CONTROL = 56;
+/** One long word ("Lautsprecher") among five controls with large text gets smaller, never broken: down to this. */
+const LABEL_MIN_SCALE = 0.6;
 /** Narrower than this (the strip), a tile says why an AI can't answer with its icon alone: the words are a press away. */
 const WORDS_FROM = 120;
 /** A reaction plays on an agent's face this long (the web's run 1 to 3 s). */
@@ -57,22 +59,23 @@ export function RingingFace({
   agent,
   size,
   rings = true,
-  style,
+  color,
   children,
 }: {
   agent: boolean;
   size: number;
   rings?: boolean;
-  style?: StyleProp<ViewStyle>;
+  /** The rings', where an outline's own wouldn't be seen on what is behind them. */
+  color?: string;
   children: ReactNode;
 }) {
   const still = useReducedMotion();
   return (
-    <View style={[{ width: size, height: size }, style]}>
+    <View style={{ width: size, height: size }}>
       {rings && !still ? (
         <>
-          <RingOut delay={0} size={size} agent={agent} />
-          <RingOut delay={600} size={size} agent={agent} />
+          <RingOut delay={0} size={size} agent={agent} color={color} />
+          <RingOut delay={600} size={size} agent={agent} color={color} />
         </>
       ) : null}
       {children}
@@ -80,7 +83,17 @@ export function RingingFace({
   );
 }
 
-function RingOut({ delay, size, agent }: { delay: number; size: number; agent: boolean }) {
+function RingOut({
+  delay,
+  size,
+  agent,
+  color,
+}: {
+  delay: number;
+  size: number;
+  agent: boolean;
+  color: string | undefined;
+}) {
   const { colors } = useTheme();
   const k = useSharedValue(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: started once, as it mounts.
@@ -93,7 +106,7 @@ function RingOut({ delay, size, agent }: { delay: number; size: number; agent: b
       pointerEvents="none"
       style={[
         styles.ringOut,
-        { borderColor: colors.outline, borderRadius: size * 0.3 },
+        { borderColor: color ?? colors.outline, borderRadius: size * 0.3 },
         agent && { borderBottomLeftRadius: size * 0.09 },
         style,
       ]}
@@ -101,9 +114,16 @@ function RingOut({ delay, size, agent }: { delay: number; size: number; agent: b
   );
 }
 
+/**
+ * A call control. One that turns something on and off keeps one label, the thing's name ("Microphone"), and says which
+ * it is in `checked`: a screen reader hears a switch. Its circle is filled while `on`, what the person should notice:
+ * the loudspeaker on, the microphone off. Red (`danger`) for leaving.
+ */
 export function RoundControl({
   icon,
   label,
+  hint,
+  checked,
   on = false,
   danger = false,
   disabled = false,
@@ -111,6 +131,9 @@ export function RoundControl({
 }: {
   icon: IconName;
   label: string;
+  /** Read after its label by a screen reader, where the label alone doesn't say what a press does. */
+  hint?: string;
+  checked?: boolean;
   on?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -124,15 +147,23 @@ export function RoundControl({
       <PressScale
         onPress={onPress}
         disabled={disabled}
-        accessibilityRole="button"
+        accessibilityRole={checked === undefined ? "button" : "switch"}
         accessibilityLabel={label}
-        accessibilityState={{ selected: on, disabled }}
+        accessibilityHint={hint}
+        accessibilityState={{ ...(checked === undefined ? { selected: on } : { checked }), disabled }}
         style={[styles.circle, { backgroundColor: fill, opacity: disabled ? 0.5 : 1 }]}
         contentStyle={styles.center}
       >
         <Icon name={icon} size={24} color={ink} />
       </PressScale>
-      <Text variant="caption" tone="muted" numberOfLines={2} style={styles.controlLabel}>
+      <Text
+        variant="caption"
+        tone="muted"
+        numberOfLines={label.includes(" ") ? 2 : 1}
+        adjustsFontSizeToFit
+        minimumFontScale={LABEL_MIN_SCALE}
+        style={styles.controlLabel}
+      >
         {label}
       </Text>
     </View>

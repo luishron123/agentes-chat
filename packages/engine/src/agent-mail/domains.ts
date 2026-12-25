@@ -104,6 +104,8 @@ export interface OwnDomain {
   /** Agents whose address is still on its way to where the workspace wants it. */
   moving: number;
   zone: string;
+  /** The zone's name servers, as of the last look that got an answer: they tell where it is managed. */
+  nameServers: string[] | null;
   /**
    * Null while the provider doesn't have the domain. On a `ready` or `broken` one that is for good, whatever its DNS
    * has: it has to be removed and added again, which gives other records.
@@ -189,13 +191,17 @@ export async function checkNewDomain(typed: string): Promise<void> {
   await refuseElsewhere(ownable(typed, { mail, own }), { mail, own });
 }
 
-/** The zone a name is managed in: the closest name up that has name servers, else its registrable domain. */
-async function zoneOf(own: OwnDomains, name: string): Promise<string> {
+/**
+ * The zone a name is managed in: the closest name up that has name servers, else its registrable domain, whose name
+ * servers nobody told then.
+ */
+async function zoneOf(own: OwnDomains, name: string): Promise<{ zone: string; nameServers: string[] | null }> {
   const site = siteDomain(name) ?? name;
   const labels = name.split(".");
   const up = labels.slice(site.split(".").length - 1).map((_, n) => labels.slice(n).join("."));
-  const managed = await Promise.all(up.map((zone) => own.dns.hasNs(zone).catch(() => false)));
-  return up.find((_, n) => managed[n]) ?? site;
+  const servers = await Promise.all(up.map((zone) => own.dns.ns(zone).catch(() => [])));
+  const n = servers.findIndex((hosts) => hosts.length > 0);
+  return { zone: up[n] ?? site, nameServers: servers[n] ?? null };
 }
 
 /** The proof's record; `found` as of the last look. */
@@ -238,6 +244,7 @@ async function view(db: Executor, row: DomainRow): Promise<OwnDomain> {
     // While it is broken nobody moves, so nobody is on the way.
     moving: row.inUse && row.state !== "ready" ? 0 : await db.$count(...unsettled(row.orgId, row)),
     zone: row.zone,
+    nameServers: row.nameServers,
     records:
       records?.map((r) => ({
         ...r,
@@ -329,6 +336,7 @@ export async function addOwnDomain(
       needsProof,
       // Until `attach` has looked.
       zone: siteDomain(domain) ?? domain,
+      nameServers: null,
       proofFound: false,
       readyAt: null,
       createdAt: now,
@@ -440,10 +448,17 @@ async function attach(db: Database, mail: AgentMail, own: OwnDomains, row: Domai
   // One it verified, for another workspace that waits for the name, it keeps.
   const gone = provider.verified ? Number.POSITIVE_INFINITY : new Date(provider.createdAt).getTime() + PENDING_MS;
   const expiresAt = new Date(Math.min(row.expiresAt.getTime(), gone));
-  const zone = await zoneOf(own, domain);
+  const managed = await zoneOf(own, domain);
   const [kept] = await db
     .update(agentMailDomains)
-    .set({ providerId: provider.id, asked: ours, records, zone, expiresAt, ...(ours ? {} : { needsProof: true }) })
+    .set({
+      providerId: provider.id,
+      asked: ours,
+      records,
+      ...managed,
+      expiresAt,
+      ...(ours ? {} : { needsProof: true }),
+    })
     .where(and(its, eq(agentMailDomains.state, "pending")))
     .returning({ id: agentMailDomains.id });
   if (!kept) await releaseDomain(db, { domain, providerId: provider.id, asked: ours });
@@ -607,10 +622,12 @@ async function look(db: Database, mail: AgentMail, own: OwnDomains, row: DomainR
   const home = await mail.receivingMx();
   const proof = proofRecord(row);
   // Together, since each may take seconds and a person waits for both. Null: no answer, which is never read as missing.
-  const [mx, proofs] = await Promise.all([
+  const [mx, proofs, servers] = await Promise.all([
     own.dns.mx(row.domain).catch(() => null),
     row.needsProof ? own.dns.txt(proof.name).catch((): string[] => []) : ([] as string[]),
+    own.dns.ns(row.zone).catch((): string[] => []),
   ]);
+  const nameServers = servers.length > 0 ? servers : row.nameServers;
   const best = mx?.filter((r) => r.priority === Math.min(...mx.map((m) => m.priority)));
   // "Nothing there" may be what a resolver here remembers from before the record was added, where the domain's own name
   // servers can't be reached: the provider looks from elsewhere.
@@ -624,7 +641,11 @@ async function look(db: Database, mail: AgentMail, own: OwnDomains, row: DomainR
     receives === null
       ? { found: before?.found ?? false, ...(before?.conflict ? { conflict: before.conflict } : {}) }
       : // A record that says "no email here" has no host.
-        { found: receives, ...(other ? { conflict: other.host || "." } : {}) };
+        // Ours may be there beside another's: then only that one has to go.
+        {
+          found: Boolean(seenThere || mx?.some((r) => r.host === home.host)),
+          ...(other ? { conflict: other.host || "." } : {}),
+        };
   // One it lost or gave up it never verifies again, whatever its DNS has.
   const lost = !provider || (provider.failed && row.state !== "pending");
   const records = lost ? null : recordsOf(row.domain, provider, home, seen);
@@ -634,8 +655,8 @@ async function look(db: Database, mail: AgentMail, own: OwnDomains, row: DomainR
   const works = sends && receives === true;
 
   if (row.state === "pending") {
-    if (works) return becomeReady(db, { ...row, records, proofFound }, now);
-    await db.update(agentMailDomains).set({ records, proofFound }).where(its);
+    if (works) return becomeReady(db, { ...row, records, proofFound, nameServers }, now);
+    await db.update(agentMailDomains).set({ records, proofFound, nameServers }).where(its);
     if (refused) throw refused;
     return;
   }
@@ -654,7 +675,7 @@ async function look(db: Database, mail: AgentMail, own: OwnDomains, row: DomainR
   await db.transaction(async (tx) => {
     const [kept] = await tx
       .update(agentMailDomains)
-      .set({ records, ...found })
+      .set({ records, nameServers, ...found })
       .where(its)
       .returning();
     // Brings along an agent the last move missed, onto the domain or off it; nobody moves onto a broken one.
@@ -680,7 +701,7 @@ async function becomeReady(db: Database, looked: DomainRow, now: Date): Promise<
       )
       .for("update");
     if (!row) return;
-    const { records, proofFound } = looked;
+    const { records, proofFound, nameServers } = looked;
     // Asked for by another workspace since we looked: the next look has the proof to look for.
     const ready = (!row.needsProof || proofFound) && !(await holder(tx, row.domain));
     await tx
@@ -688,6 +709,7 @@ async function becomeReady(db: Database, looked: DomainRow, now: Date): Promise<
       .set({
         records,
         proofFound,
+        nameServers,
         // With its proof there, it is this workspace's to delete too.
         ...(ready
           ? { state: "ready" as const, asked: true, readyAt: now, nextCheckAt: new Date(now.getTime() + DAY_MS) }

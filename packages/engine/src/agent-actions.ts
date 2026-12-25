@@ -14,6 +14,9 @@ const { agentActions, messages, users } = schema;
  */
 export const UNDO_WINDOW_MS = 5 * 60_000;
 
+/** Nobody may be there when a routine ends itself: Undo waits for them this long. */
+export const ROUTINE_END_UNDO_MS = 7 * 24 * 3600_000;
+
 /**
  * What an agent did. Covered: issues (created, fields changed, assigned),
  * memory (saved, changed, forgotten), routines (created, changed, deleted), an agent
@@ -142,6 +145,12 @@ export interface ActionRecord {
   after?: Record<string, unknown> | null;
   /** Nothing undoes it: its receipt is plain history from the start. */
   final?: boolean;
+  /** How long Undo is there (default `UNDO_WINDOW_MS`). */
+  undoMs?: number;
+  /** Who it was for, where nobody is behind the run (a routine's creator); they may undo it. */
+  requestedByUserId?: string | null;
+  /** The message that carries it, already posted; without it, the run's reply (`linkRunActions`). */
+  messageId?: string;
 }
 
 /** The receipt of every catalog action (`workspace-actions.ts`, `params.action` says which): Undo runs the entry's own inverse. */
@@ -204,7 +213,8 @@ export async function recordAgentActions(
           runId: ctx.runId,
           agentId: ctx.agentId,
           channelId: ctx.channelId,
-          requestedByUserId,
+          messageId: r.messageId ?? null,
+          requestedByUserId: r.requestedByUserId ?? requestedByUserId,
           kind: r.kind,
           targetType: type,
           targetId: id,
@@ -214,7 +224,7 @@ export async function recordAgentActions(
           after: r.after ?? null,
           // Several in one call keep their order.
           createdAt: new Date(now.getTime() + i),
-          undoableUntil: new Date(now.getTime() + i + (r.final ? 0 : UNDO_WINDOW_MS)),
+          undoableUntil: new Date(now.getTime() + i + (r.final ? 0 : (r.undoMs ?? UNDO_WINDOW_MS))),
         };
       }),
     )
@@ -330,7 +340,7 @@ export function describeAction(a: Pick<AgentActionView, "kind" | "target" | "par
     case "routine.created":
       return `created the routine${title}`;
     case "routine.updated":
-      return `changed the routine${title}`;
+      return p.ended === true ? `ended the routine${title}, its goal met` : `changed the routine${title}`;
     case "routine.deleted":
       return `deleted the routine${title}`;
     case "channel.agent_added":

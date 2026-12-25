@@ -680,21 +680,25 @@ test("at its limit the next account answers the same line, and stays for the res
   expect(await w.seat()).toBeNull();
 });
 
-test("at its limit with no other account: the workspace's key where it chose that, else when it resets", async () => {
-  const w = await world({ reply: () => ({ chunks: ["From the key."] }) });
-  w.run(async (_, io) => {
-    await io.event({ type: "limit", resetsAt: RESETS });
-    return failed("plan_limit");
+for (const lodi of [false, true]) {
+  test(`${lodi ? "Lodi" : "an agent"} at its limit with no other account: the workspace's key where it chose that, else when it resets`, async () => {
+    const w = await world({ lodi, reply: () => ({ chunks: ["From the key."] }) });
+    if (lodi) await w.agentSet({ brain: "claude_code", brainAccountId: OWNS }, w.agentId);
+    w.run(async (_, io) => {
+      await io.event({ type: "limit", resetsAt: RESETS });
+      return failed("plan_limit");
+    });
+    const refused = await w.ask();
+    // The right hand's plan is each person's, so only the person who asked hears why.
+    expect(refused).toMatchObject({ ai: "limit", forYou: lodi, say: expect.stringContaining("reached its limit") });
+    if (!lodi) expect(await w.seat()).toEqual({ code: "limit", reason: "plan_limit", resetsAt: RESETS });
+    await setPlanKeyFallback(w.fx.db, w.fx.owner.id, w.fx.org.id, true);
+    await w.look();
+    expect(await w.seat()).toBeNull();
+    expect(await w.ask()).toEqual({ said: "From the key.", cost: 0 });
+    expect(w.turns).toHaveLength(1);
   });
-  const refused = await w.ask();
-  expect(refused).toMatchObject({ ai: "limit", forYou: false, say: expect.stringContaining("reached its limit") });
-  expect(await w.seat()).toEqual({ code: "limit", reason: "plan_limit", resetsAt: RESETS });
-  await setPlanKeyFallback(w.fx.db, w.fx.owner.id, w.fx.org.id, true);
-  await w.look();
-  expect(await w.seat()).toBeNull();
-  expect(await w.ask()).toEqual({ said: "From the key.", cost: 0 });
-  expect(w.turns).toHaveLength(1);
-});
+}
 
 test("only its model at a limit: a chosen one says so, Automático goes on with another of the plan", async () => {
   const w = await world();

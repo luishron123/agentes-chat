@@ -248,8 +248,15 @@ const updates = (options: WindowOptions) =>
     { answers: { "/api/desktop/latest": NEW_RELEASE }, ...options },
   );
 
-/** Check now found a newer version. */
-export const UpdateAvailable: StoryObj = updates({ play: () => press(words().prefs.updates.checkNow) });
+/** With the server elsewhere the app updates itself at any quiet hour, and the switch says so. */
+export const UpdatesServerElsewhere: StoryObj = desktopWindow(
+  `window=app&scenario=cloud&${routeAt({ screen: "settings", section: "app", focus: "updates" })}`,
+);
+
+/** A newer version is out. */
+export const UpdateAvailable: StoryObj = updates({
+  play: async () => void (await within(document.body).findByRole("button", { name: words().prefs.updates.install })),
+});
 
 /** Update and reopen, downloading: its progress and Cancel. */
 export const UpdateDownloading: StoryObj = updates({
@@ -265,19 +272,11 @@ export const UpdateDownloading: StoryObj = updates({
       return new Promise(() => {});
     };
   },
-  play: async () => {
-    await press(words().prefs.updates.checkNow);
-    await press(words().prefs.updates.install);
-  },
+  play: () => press(words().prefs.updates.install),
 });
 
 /** An update that couldn't install itself: the download and the steps by hand. */
-export const UpdateByHand: StoryObj = updates({
-  play: async () => {
-    await press(words().prefs.updates.checkNow);
-    await press(words().prefs.updates.install);
-  },
-});
+export const UpdateByHand: StoryObj = updates({ play: () => press(words().prefs.updates.install) });
 
 /** agentes.chat no longer runs here; its data is kept. */
 export const ServerNotRunHere: StoryObj = settings("server", "&run=0");

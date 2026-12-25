@@ -880,6 +880,7 @@ export class IosHelper {
   private readonly now: () => number;
   /** A build or a setup check under way, per phone (`simulator` for every simulator). */
   private readonly busy = new Map<string, Promise<void>>();
+  private builds = 0;
   private readonly failed = new Map<string, Failure>();
   private readonly running = new Map<string, WdaRun>();
   private readonly starting = new Map<string, Promise<WdaRun>>();
@@ -892,6 +893,11 @@ export class IosHelper {
   constructor(private readonly opts: IosHelperOptions) {
     this.dir = path.join(opts.home, ".agentes-runner", "wda");
     this.now = opts.now ?? Date.now;
+  }
+
+  /** A helper is being built now: cut, it starts over. */
+  get building() {
+    return this.builds > 0;
   }
 
   keyOf(kind: PhoneKind, udid: string) {
@@ -982,6 +988,7 @@ export class IosHelper {
     // Every runner of this OS user (one per workspace) shares the builds: one of them builds each.
     const lock = acquireLock(path.join(this.dir, "locks"), "phone", { file: `${key}.lock` });
     if (!lock.ok) return Promise.resolve();
+    this.builds++;
     const job = this.buildNow(key, xcrun, target)
       .then(() => {
         this.failed.delete(key);
@@ -1002,6 +1009,7 @@ export class IosHelper {
       })
       .finally(() => {
         lock.release();
+        this.builds--;
         this.busy.delete(key);
       });
     this.busy.set(key, job);

@@ -53,6 +53,7 @@ import {
   desktopWindowButtons,
   followWindowSeen,
   inDesktopApp,
+  offerReloadCuts,
 } from "./lib/desktop";
 import { dropKeylessKeyEvents, tolerateForeignDomEdits } from "./lib/dom-guard";
 import { announceConfirmation, emailConfirmedToast } from "./lib/email-confirmation";
@@ -153,6 +154,7 @@ if (platform) {
 // Out of sight, skies, agents and the stylesheets' loops stand still; behind another window or with no input for a
 // while, only decoration does (`data-sight`, ADR 0228).
 followWindowSeen();
+offerReloadCuts();
 watchSight();
 // Focus rings only while the keys move the focus (`data-pointer` on <html>, read by the stylesheet).
 trackInput();

@@ -2,7 +2,7 @@ import type { PubSub } from "@agenteschat/adapters";
 import { and, type Database, eq, schema, sql } from "@agenteschat/db";
 import { deliverNotice, publishDelivery } from "./delivery";
 import { openPersonAgentDm } from "./dms";
-import { ownTyped } from "./message-origin";
+import { asksAsPerson } from "./message-origin";
 
 const { channels, messages } = schema;
 
@@ -79,7 +79,7 @@ export async function sendHeldToDm(deps: { db: Database; pubsub?: PubSub }, run:
           heldFrom: run.runId,
           heldIn: run.channelId,
           personId: userId,
-          ...(ownTyped(asked) ? {} : { relayed: "1" }),
+          ...(asksAsPerson(asked) ? {} : { relayed: "1" }),
         },
       },
     });

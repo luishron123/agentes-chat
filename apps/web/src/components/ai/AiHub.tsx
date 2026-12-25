@@ -42,7 +42,7 @@ import {
 } from "@agenteschat/client/lib/ai-hub";
 import { computerNameOf } from "@agenteschat/client/lib/computer";
 import { errorText } from "@agenteschat/client/lib/errors";
-import { firstName, formatTokensShort, formatUsd, joinNames, namesText } from "@agenteschat/client/lib/format";
+import { firstName, formatTokensShort, joinNames, namesText } from "@agenteschat/client/lib/format";
 import {
   accountName,
   accountShares,
@@ -483,9 +483,7 @@ export function AiAccountsTab({ keys, notes }: { keys?: ReactNode; notes?: React
       {grokLogins.length > 1 && <RemoveGrokLogins logins={grokLogins} />}
       {blocks.length > 0 && <AtTheLimit hub={hub} />}
       {shown && <AccountDialog logins={shown} onClose={() => setOpen(null)} />}
-      {ownShown && (
-        <OwnSignInDialog used={ownShown} money={planUsage.data?.money ?? false} onClose={() => setOwnOpen(null)} />
-      )}
+      {ownShown && <OwnSignInDialog used={ownShown} onClose={() => setOwnOpen(null)} />}
     </section>
   );
 }
@@ -526,25 +524,23 @@ function AccountUse({
   used,
   usage,
   provider,
-  money,
 }: {
   /** The usage views' row of the account: its agents' parts. */
   used: PlanAccountUsage | undefined;
   /** Its newest windows, where the usage views have none. */
   usage: PlanUsage | null;
   provider: string | null;
-  money: boolean;
 }) {
   return (
     <>
       <AccountLimits used={used} usage={usage} provider={provider} />
-      {used && <AccountUseDetail used={used} money={money} />}
+      {used && <AccountUseDetail used={used} />}
     </>
   );
 }
 
 /** The computer's own sign-in ("Conta deste computador"): its use alone, since it has no permissions of its own. */
-function OwnSignInDialog({ used, money, onClose }: { used: PlanAccountUsage; money: boolean; onClose: () => void }) {
+function OwnSignInDialog({ used, onClose }: { used: PlanAccountUsage; onClose: () => void }) {
   const { t } = useTranslation();
   return (
     <Dialog
@@ -563,7 +559,7 @@ function OwnSignInDialog({ used, money, onClose }: { used: PlanAccountUsage; mon
           info={{ name: t("common.about", { label: t("aiHub.detail.limits") }), text: t("usageViews.estimate") }}
         >
           {used.usage ? (
-            <AccountUse used={used} usage={null} provider={used.provider} money={money} />
+            <AccountUse used={used} usage={null} provider={used.provider} />
           ) : (
             <p className="plan-empty">{noWindowsText(t, used)}</p>
           )}
@@ -648,7 +644,6 @@ function AccountDialog({ logins, onClose }: { logins: readonly AiHubAccount[]; o
     (planUsage.data?.accounts ?? []).filter((u) => u.accountId !== null && logins.some((l) => l.id === u.accountId)),
     ai.data,
   )[0];
-  const money = planUsage.data?.money ?? false;
   const agentIds = accountAgentIds(logins);
   const main = page === "main";
   const back = () => setPage("main");
@@ -759,7 +754,7 @@ function AccountDialog({ logins, onClose }: { logins: readonly AiHubAccount[]; o
                 </SettingRows>
               </>
             )}
-            {page === "usage" && used && <AccountUseDetail used={used} money={money} />}
+            {page === "usage" && used && <AccountUseDetail used={used} />}
             {(page === "manage" || page === "use" || page === "reply") && (
               <OptionList<AccountAudienceMode>
                 aria-label={t(`aiHub.detail.${page}`)}
@@ -880,7 +875,7 @@ function AccountLimits({
 }
 
 /** "Uso": its agents and its kinds of use, biggest first, then the month's tokens. */
-function AccountUseDetail({ used, money }: { used: PlanAccountUsage; money: boolean }) {
+function AccountUseDetail({ used }: { used: PlanAccountUsage }) {
   const { t, i18n } = useTranslation();
   const text = planMeterText(t, i18n.language);
   const shares = accountShares(used);
@@ -892,9 +887,6 @@ function AccountUseDetail({ used, money }: { used: PlanAccountUsage; money: bool
       {used.monthTokens > 0 && (
         <div className="plan-details__facts">
           {t("usageViews.monthTokens", { tokens: formatTokensShort(t, i18n.language, used.monthTokens) })}
-          {money && typeof used.equivalentUsd === "number"
-            ? ` · ${t("usageViews.equivalent", { amount: formatUsd(i18n.language, used.equivalentUsd) })}`
-            : null}
         </div>
       )}
     </>

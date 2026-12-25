@@ -46,6 +46,27 @@ One time, in GitHub → Settings → Secrets and variables → Actions:
 
 A preview APK installs over an earlier one only when both were signed with the same key.
 
+### A call's ring without a server
+
+The preview app (never production's, whose build leaves the code out) rings the phone from a link, by the same way in as
+Firebase's push. Open it in the phone's browser, or `adb shell am start -a android.intent.action.VIEW -d '<link>'`:
+
+- `agentesring://start?after=8`: a ring in 8 seconds, time to lock the phone or leave the app. Also `name`,
+  `workspace`, `kind=agent`, `seconds` (how long it rings), and `org` and `call` (the ids of a call going on, which
+  Answer then joins and Decline refuses; made-up ones otherwise).
+- `agentesring://over?after=3`: that ring was answered elsewhere.
+- `agentesring://miss?after=3`: that ring was missed.
+
+**Android build** with `screens` (an emulator run's number) and `rings` in `tours` walks them on the emulator, the phone
+in use and locked, and keeps a picture of each moment (`.github/scripts/android-rings.sh`).
+
+### A call without a server
+
+With `pictures` on as well, that run opens the app on the made-up workspace (`apps/mobile/pictures`), whose calls connect
+inside the app: a call's id is its script (`pictures/calls.ts`), and `agenteschat://call/<id>?answer=1` joins one that
+rings. `calls` in `tours` walks one with the app away, swiped away, on another workspace and locked, and fails when a
+heartbeat or the way back is missing (`.github/scripts/android-calls.sh`).
+
 ## iOS on GitHub Actions
 
 Run **iOS build** (Actions → Run workflow): production only, sent to TestFlight (or, with "Send to TestFlight" off,

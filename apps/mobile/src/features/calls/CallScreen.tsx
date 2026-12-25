@@ -23,7 +23,9 @@ import { INACTIVE_GRACE_MS, useAppActive } from "@/lib/useAppActive";
 import { useOrg } from "@/providers/org";
 import { useRealtime } from "@/providers/realtime";
 import {
+  AgentAvatar,
   Button,
+  CHROME_MAX_SCALE,
   IconButton,
   Notice,
   PersonAvatar,
@@ -48,8 +50,9 @@ import { pickOne, showActionSheet } from "../shared/PickerSheet";
 import { usePersonPhoto } from "../shared/photo";
 import { usePickerShown } from "../shared/sheet-up";
 import { CallAiCard, useCallAiBefore } from "./CallAi";
+import { CallElsewhere } from "./CallElsewhere";
 import { CallWorkView, useStageWork } from "./CallWork";
-import { useCallPlace, useCallRing, useJoinCall, useStartCall } from "./entry";
+import { useCallElsewhere, useCallPlace, useCallRing, useJoinCall, useStartCall } from "./entry";
 import {
   callClock,
   callDropOf,
@@ -68,9 +71,10 @@ import {
   voiceBackOn,
   walksKey,
 } from "./logic";
-import { CallTile, RingingFace, RoundControl } from "./parts";
+import { CallTile, RoundControl } from "./parts";
 import { findWorkspace, useCall, useCalls, useCallsTakeGuests } from "./queries";
 import { RecordingMark, useRecordingControl, useRecordingJoinNotice } from "./RecordingMark";
+import { RingPage } from "./RingPage";
 import { isCapturing, liveRecordingOf } from "./recording";
 import { endRing, holdCallScreen, holdRing, isRinging, type RingHeard, takeRingAlong, useRing } from "./rings";
 import { ScreenAgain, SharedScreen } from "./SharedScreen";
@@ -78,6 +82,8 @@ import {
   type CallSession,
   flipCamera,
   forgetCall,
+  hereInCall,
+  holdCallInFront,
   leaveCall,
   markActive,
   myHand,
@@ -93,6 +99,7 @@ import {
   useCallSession,
   useInCall,
 } from "./session";
+import { ringIsHere, ringIsOver } from "./system-ring";
 import type { CallView } from "./types";
 
 /** A tile in the people's strip under live work: room for the face, the name and the ring. */
@@ -113,7 +120,10 @@ export function CallScreen({ callId, answer = false }: { callId: string; answer?
   const orgId = useOrgId();
   // Another workspace's ring: this one has no such call to ask about.
   const there = (useRing(callId)?.orgId ?? orgId) !== orgId;
-  const call = useCall(there ? null : callId);
+  const elsewhere = useCallElsewhere(mine);
+  // Opened there it goes to the call's own; left up as the app goes elsewhere, it never takes it back.
+  const [goes] = useState(elsewhere);
+  const call = useCall(there || elsewhere ? null : callId);
   const { ring, rings, called } = useCallRing(callId, call);
   /** It rang here last: once that stops it goes, never turning into "Join". */
   const rang = useRef(false);
@@ -128,9 +138,11 @@ export function CallScreen({ callId, answer = false }: { callId: string; answer?
   // A menu or a list over the call: the stage's faces and skies hold still under it, so the sheet slides in smoothly.
   const sheetUp = usePickerShown();
   useEffect(() => () => forgetCall(), []);
+  useEffect(() => hereInCall(callId), [callId]);
   if (mine && mine.status !== "ended") {
     rang.current = false;
     answers.current = false;
+    if (elsewhere) return <CallElsewhere session={mine} goes={goes} />;
     return (
       <LivePause paused={sheetUp}>
         {/* The right hand's screen in here is the place its work in this conversation is on. */}
@@ -154,7 +166,7 @@ export function CallScreen({ callId, answer = false }: { callId: string; answer?
     };
     return <Ring ring={ring} over={!rings} there={there} answer={answers.current} onOver={close} />;
   }
-  if (mine) return <Ended session={mine} call={call.data} />;
+  if (mine) return <Ended session={mine} call={call.data} elsewhere={elsewhere} />;
   if (call.isPending) return <SheetSurface>{null}</SheetSurface>;
   // Not mine to see (any more): a guest taken out while it rang, or whose call ended. The last answer stays in the cache.
   if (call.isError && rejoinIsOver(call.error)) return <Ended session={null} call={undefined} />;
@@ -194,7 +206,7 @@ function Ring({
   // Answer pressed on the notification, or here before moving to the call's workspace: answered as the screen opens.
   const [answering, setAnswering] = useState(answer);
   const [finding, setFinding] = useState(false);
-  const { from, callId, channelId } = ring;
+  const { from, callId, channelId, ringId } = ring;
   const photo = usePersonPhoto(from?.image);
   const known = there || !from ? "" : dir.nameOf({ type: from.kind, id: from.id });
   const name = known || from?.name || "";
@@ -233,6 +245,7 @@ function Ring({
   /** Decline, pressed while an Answer still finds its way there, is the last word. */
   const declined = useRef(false);
   const accept = async () => {
+    ringIsOver(ringId);
     if (!there) return setAnswering(true);
     setFinding(true);
     try {
@@ -261,10 +274,14 @@ function Ring({
     if (done) close.current();
   }, [done]);
   const busy = acting || answering || finding || over;
-  // Away, the call's end can't reach this screen, and Android goes on with the vibration by itself: the repeated push
-  // rings meanwhile. In a call, a ring whose screen was under it makes no sound over people talking.
+  // Away, the call's end can't reach this screen, and Android goes on with the vibration by itself: the system's
+  // notification rings meanwhile, or the repeated push. In a call, a ring whose screen was under it makes no sound over
+  // people talking.
   const inCall = useInCall();
   const rings = useAppActive(INACTIVE_GRACE_MS) && !busy && focused && !inCall;
+  useEffect(() => {
+    if (rings) ringIsHere(ringId);
+  }, [rings, ringId]);
   useEffect(() => {
     if (!rings) return;
     playSound("ring");
@@ -276,6 +293,7 @@ function Ring({
     };
   }, [rings]);
   const decline = async () => {
+    ringIsOver(ringId);
     declined.current = true;
     setAnswering(false);
     setDeclining(true);
@@ -284,53 +302,73 @@ function Ring({
       endRing(ring);
     } catch (error) {
       declined.current = false;
-      failed.current(error);
+      if (isRinging(ring)) failed.current(error);
     } finally {
       setDeclining(false);
     }
   };
+  const agent = from?.kind === "agent";
+  // One of a workspace not on screen has the look its ring brought.
+  const look = from && agent ? agentLook(dir.anyAgent(from.id) ?? from) : null;
   return (
-    <SheetSurface>
-      <View style={styles.centre}>
-        {from ? (
-          <RingingFace agent={from.kind === "agent"} size={RING_FACE} style={styles.ringFace}>
-            {known || from.kind === "agent" ? (
-              <Face who={{ type: from.kind, id: from.id }} size={RING_FACE} />
-            ) : (
-              <PersonAvatar name={name || "?"} size={RING_FACE} photo={photo} />
-            )}
-          </RingingFace>
-        ) : null}
-        <Text variant="display2" numberOfLines={2} style={styles.centred}>
-          {name || place || ring.orgName}
+    <RingPage
+      agent={agent}
+      color={look?.color}
+      face={
+        from
+          ? (size) =>
+              look ? (
+                <AgentAvatar agent={look} size={size} />
+              ) : known ? (
+                <Face who={{ type: from.kind, id: from.id }} size={size} />
+              ) : (
+                <PersonAvatar name={name || "?"} size={size} photo={photo} />
+              )
+          : null
+      }
+      actions={
+        <>
+          <RoundControl
+            icon="callEnd"
+            label={t("mobile.phoneCall.decline")}
+            danger
+            disabled={acting || over}
+            onPress={() => void decline()}
+          />
+          <RoundControl
+            icon="call"
+            label={t("mobile.phoneCall.answer")}
+            on
+            disabled={busy}
+            onPress={() => void accept()}
+          />
+        </>
+      }
+    >
+      <Text variant="display2" style={styles.centred}>
+        {name || place || ring.orgName}
+      </Text>
+      {ring.reason ? (
+        <Text maxFontSizeMultiplier={CHROME_MAX_SCALE} style={styles.centred}>
+          {ring.reason}
         </Text>
-        <Text variant="callout" tone="muted" style={styles.centred}>
+      ) : null}
+      {ring.reason && !there ? null : (
+        <Text
+          variant="callout"
+          tone="muted"
+          maxFontSizeMultiplier={ring.reason ? CHROME_MAX_SCALE : undefined}
+          style={styles.centred}
+        >
           {where
             ? t("mobile.phoneCall.ringingIn", { place: where })
             : t(there || channelId ? "mobile.phoneCall.ringing" : "call.guestName")}
         </Text>
-      </View>
-      <View style={styles.ringActions}>
-        <RoundControl
-          icon="callEnd"
-          label={t("mobile.phoneCall.decline")}
-          danger
-          disabled={acting || over}
-          onPress={() => void decline()}
-        />
-        <RoundControl
-          icon="call"
-          label={t("mobile.phoneCall.answer")}
-          on
-          disabled={busy}
-          onPress={() => void accept()}
-        />
-      </View>
-    </SheetSurface>
+      )}
+    </RingPage>
   );
 }
 
-const RING_FACE = 120;
 /**
  * A second on, a second off, over and over. An iPhone reads every number as a wait before its own fixed buzz, so the
  * same pattern buzzes there once a second.
@@ -365,7 +403,16 @@ function Join({ call }: { call: CallView }) {
   );
 }
 
-function Ended({ session, call }: { session: CallSession | null; call: CallView | undefined }) {
+/** `elsewhere`: the call was of another workspace or account than the one on screen, which can't join or start it. */
+function Ended({
+  session,
+  call,
+  elsewhere = false,
+}: {
+  session: CallSession | null;
+  call: CallView | undefined;
+  elsewhere?: boolean;
+}) {
   const { t } = useTranslation();
   const { join, pending: joining } = useJoinCall();
   const { start, pending: starting } = useStartCall();
@@ -412,7 +459,7 @@ function Ended({ session, call }: { session: CallSession | null; call: CallView 
                     : t("mobile.phoneCall.endedOther")}
           </Text>
         )}
-        {(moved || failed || noAnswer) && session && (
+        {(moved || failed || noAnswer) && session && !elsewhere && (
           <Button
             variant="primary"
             wide
@@ -451,6 +498,8 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
   useRecordingJoinNotice(session, call);
   const recording = liveRecordingOf(call);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  const focused = useIsFocused();
+  useEffect(() => (focused ? holdCallInFront(session.callId) : undefined), [focused, session.callId]);
   const cantAnswer = useCallAiBefore();
   const [tipFor, setTipFor] = useState<string | null>(null);
   /** The open explanation is of its voice time, on a tile whose AI can't answer either. */
@@ -1072,8 +1121,6 @@ function Stage({ session, call }: { session: CallSession; call: CallView | undef
 const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: "center", justifyContent: "center", gap: SPACE[4], padding: SPACE[6] },
   centred: { textAlign: "center" },
-  ringFace: { marginVertical: SPACE[4] },
-  ringActions: { flexDirection: "row", justifyContent: "space-around", paddingBottom: SPACE[8] },
   // The sheet's grabber (Android's handle band) sits over the top: the title starts below it.
   stage: { flex: 1, paddingTop: SHEET_TOP, paddingHorizontal: SPACE[4], gap: SPACE[3] },
   head: { flexDirection: "row", alignItems: "center", gap: SPACE[2] },

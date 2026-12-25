@@ -470,6 +470,11 @@ export async function runCase(c: BehaviorCase, options: RunOptions): Promise<Cas
         judge: resourceful,
         tools: () => tools,
         gif: createAgentGifPoster(c.noGifs ? null : createFakeGifs()),
+        artifacts: {
+          db,
+          blobs: createBlobStoreResolver({ db, keyWrappers: [keyWrapper], platform: createMemoryBlobStore() }),
+          pubsub,
+        },
       }),
       ...(c.web
         ? [createWebToolSource({ fetch: fakeWebFetch(c.web), resolveHost: async () => ["93.184.216.34"] })]

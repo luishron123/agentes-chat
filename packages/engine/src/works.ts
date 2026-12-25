@@ -19,7 +19,7 @@ import type { AppLocale } from "@agenteschat/i18n/locale";
 import { plainLines } from "@agenteschat/ui/markdown";
 import { linkRunActions, publishMessageActions } from "./agent-actions";
 import { notifiedIds } from "./approvals";
-import { type AuthorityRun, runAuthority, samePrincipal } from "./authority";
+import { type AuthorityRun, runAuthority, samePrincipal, sentViaApp } from "./authority";
 import { callOfRun } from "./calls/tools";
 import { confidentialThreadSql, threadIsConfidential } from "./confidential";
 import { answersHandOffs, consultationOrigin, settleHandedWorkTrace } from "./consultations";
@@ -35,13 +35,14 @@ import { cutMarked, cutText, untilClock } from "./format";
 import { linkIssueToWork, setWorkIssueState } from "./issues";
 import { deliverLive, renderSteered } from "./live-steer";
 import { messageLink } from "./message-links";
-import { ownTyped } from "./message-origin";
+import { asksAsPerson } from "./message-origin";
 import { insertMessage, type Message, messageView, replyExcerpt, workRequest } from "./messages";
 import { missionOfThread } from "./missions";
 import { WITHDRAW_REQUEST_TOOL } from "./open-requests";
 import { enqueue } from "./outbox";
 import { lineLocale } from "./requester";
 import { personCanPost } from "./routine-state";
+import { personQuestionOf } from "./run-hold";
 import { ACTIVE_RUN_STATUSES, appendToWorkInbox, markPassedOn, passedOnTo } from "./run-inbox";
 import { deliverNoticeToRun } from "./run-resume";
 import { type RunRow, runColumns, runState } from "./run-state";
@@ -53,6 +54,7 @@ import { ago, stepLine } from "./talker-snapshot";
 import { channelReaderSql } from "./task-access";
 import { nameWork } from "./thread-assess";
 import { maskCredentials } from "./tool-detail";
+import { currentWaits, type WaitKind } from "./waits";
 import { recordReportedAsks, reportedAsks, type WorkEndAsks } from "./work-report";
 
 const {
@@ -356,6 +358,64 @@ function workPause(run: { status: string; code?: string | null; resetsAt?: strin
     words: `paused ${why}${Number.isFinite(reset) ? ` until ${untilClock(new Date(reset), now)} UTC` : " (no reset time known)"}`,
     room: run.code !== "usage_pause",
   };
+}
+
+/** What a work can wait on besides usage and its computer, in the agent's words. `how`: what settles it. */
+const WAITS_FOR: Partial<Record<WaitKind, { words: string; how?: string }>> = {
+  secret: { words: "a secret a person gives on its card", how: "Only that card takes it, never a message." },
+  browser_handoff: { words: "a person's help in its browser" },
+  consultation: { words: "another agent's answer" },
+  device: { words: "a device" },
+  mission: { words: "a decision in its mission" },
+};
+
+/**
+ * Why a work's run reads nothing new for now, in the agent's words: parked on usage (`workPause`), or waiting on a
+ * question, an approval or another open request. What is passed on to it (`steerWork`) only joins its inbox: it never
+ * answers or wakes that wait, as a message sent to the waiting run itself does. Null: it reads at its next step (a wait
+ * for its computer too, often only moments).
+ */
+async function workHold(
+  db: Executor,
+  run: {
+    id: string;
+    orgId: string;
+    threadRootId: string;
+    status: string;
+    code?: string | null;
+    resetsAt?: string | null;
+  },
+  now = new Date(),
+): Promise<{ words: string; room: boolean; how?: string } | null> {
+  const paused = workPause(run, now);
+  if (paused) return paused;
+  const waiting = (words: string, how?: string) => ({
+    words: `waiting for ${words}`,
+    room: false,
+    ...(how && { how }),
+  });
+  if (run.status === "waiting_approval")
+    return waiting("a person's decision on its approval card", "Only that card decides it, never a message.");
+  if (run.status !== "waiting_input" || run.code) return null;
+  const question = await personQuestionOf(db, run.orgId, run.id);
+  if (question) {
+    // Whom a confidential thread asked stays there (ADR 0190).
+    const name = (await threadIsConfidential(db, run.orgId, run.threadRootId)) ? null : question.name;
+    return waiting(
+      `an answer${name ? ` from ${name}` : ""} to its question`,
+      "Passing a message on doesn't answer it: they answer on the question's card, or by replying to that card.",
+    );
+  }
+  const [row] = await db
+    .select({ transcript: agentRuns.transcript })
+    .from(agentRuns)
+    .where(and(eq(agentRuns.orgId, run.orgId), eq(agentRuns.id, run.id)));
+  if (!row) return null;
+  for (const w of await currentWaits(db, { id: run.id, orgId: run.orgId, transcript: row.transcript })) {
+    const known = WAITS_FOR[w.kind];
+    if (known) return waiting(known.words, known.how);
+  }
+  return null;
 }
 
 /** Views of these works (by id), with their current runs' sub-states. */
@@ -1738,7 +1798,9 @@ export async function followUpWork(
               ...(input.stopped ? { stopped: "1" } : {}),
               ...(home ? {} : { away: "1" }),
               // Not all typed in our apps (ADR 0250): the run it wakes answers them, never learns from them as theirs.
-              ...(theirs.every(ownTyped) ? {} : { relayed: "1" }),
+              ...(theirs.every(asksAsPerson) ? {} : { relayed: "1" }),
+              // All sent by an AI app of theirs: the answer is that app's to read (`appBehindRun`), no news for them.
+              ...(theirs.every((a) => sentViaApp(a.meta)) ? { viaApp: "1" } : {}),
             },
           },
           trigger: run.trigger === "dm" ? "dm" : "mention",
@@ -1997,9 +2059,12 @@ export async function workBrief(
         })
       : null;
   const now = new Date();
-  // Each work's current run, newest first: parked on usage, it reads nothing new until it goes on.
+  // Each work's current run, newest first: parked on usage or waiting on a request, it reads nothing new until it goes on.
   const current = await db
     .select({
+      id: agentRuns.id,
+      orgId: agentRuns.orgId,
+      threadRootId: agentRuns.threadRootId,
       workId: agentRuns.workId,
       status: agentRuns.status,
       code: sql<string | null>`${runState}->'waitingForBrain'->>'code'`,
@@ -2016,10 +2081,12 @@ export async function workBrief(
       ),
     )
     .orderBy(desc(agentRuns.createdAt));
-  const pauses = list.map((w) => {
-    const r = current.find((c) => c.workId === w.id);
-    return r ? workPause(r, now) : null;
-  });
+  const pauses = await Promise.all(
+    list.map((w) => {
+      const r = current.find((c) => c.workId === w.id);
+      return r ? workHold(db, r, now) : null;
+    }),
+  );
   const lines = await Promise.all(
     list.map(async (w, i) => {
       const minutes = Math.max(0, Math.round((now.getTime() - w.startedAt.getTime()) / 60_000));
@@ -2097,7 +2164,7 @@ export async function workBrief(
     `A work with a place in its line runs in that conversation, for the person behind this message: what they say here about it goes to it the same way. A person's message here comes to you, not to the work, which keeps running: answer it now. A question about the work (how it goes, what it covers, what it found): answer from the lines above, plainly, without starting that work again. If the message changes the work (a correction, a narrower or wider scope, more detail) or asks for a next step once it is done, pass it on with ${STEER_WORK_TOOL} and tell them in one short line what it answers: the work takes it on, or, from someone who didn't ask for the work, it runs once the work ends or is stopped, as them. Never say you will do it yourself later: this turn ends here. To stop one, ${STOP_WORK_TOOL}. Anything else, answer it normally here. Never poll or wait for your own work.`,
     ...(paused.length
       ? [
-          `A paused work reads nothing new until it goes on: never say it takes something on now.${paused.some((p) => p.room) ? ` If what they ask can't wait, do it here in this run and stop that work with ${STOP_WORK_TOOL}.` : ""}`,
+          `A paused or waiting work reads nothing new until it goes on: never say it takes something on now.${paused.some((p) => p.room) ? ` If what they ask can't wait, do it here in this run and stop that work with ${STOP_WORK_TOOL}.` : ""}`,
         ]
       : []),
   ].join("\n");
@@ -2134,7 +2201,7 @@ export async function returnedToWork(db: Executor, run: AgentRun, target: string
  * its author asked for the work (live on a steerable turn), so it keeps their words and their authority. Anyone else's
  * never reaches the work, which acts on its asker's access: it waits on the work's anchor (`heldAsks`) and its end
  * gives them a follow-up of their own, with their own access (`queueWorkFollowUp`). `kept`: their names. `paused`:
- * the work's run is parked on usage (`workPause`), so it reads them only when it goes on.
+ * the work's run is parked on usage or waits on an open request (`workHold`), so it reads them only when it goes on.
  */
 export async function steerWork(
   deps: { db: Database; pubsub?: PubSub },
@@ -2144,7 +2211,8 @@ export async function steerWork(
   >,
   workId: string,
 ): Promise<
-  { ok: true; delivered: number; kept: string[]; paused: ReturnType<typeof workPause> } | { ok: false; reason: string }
+  | { ok: true; delivered: number; kept: string[]; paused: Awaited<ReturnType<typeof workHold>> }
+  | { ok: false; reason: string }
 > {
   const [work] = await deps.db
     .select()
@@ -2236,7 +2304,7 @@ export async function steerWork(
       await deliverLive({ db: deps.db, pubsub: deps.pubsub }, target, { messageId: m.id, urgent: false });
   }
   const wait = (target.state as { waitingForBrain?: { code?: string; resetsAt?: string } } | null)?.waitingForBrain;
-  return { ok: true, delivered, kept: [...kept], paused: workPause({ status: target.status, ...wait }) };
+  return { ok: true, delivered, kept: [...kept], paused: await workHold(deps.db, { ...target, ...wait }) };
 }
 
 /** A stop, like a change of scope, must match the person's direct reply. cancelRun checks who may stop it. */

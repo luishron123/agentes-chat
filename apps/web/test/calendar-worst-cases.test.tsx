@@ -219,6 +219,23 @@ const go = async (view: "agenda" | "week" | "month", { phone = false, day = 0 } 
       ],
     };
   };
+  api.calendar.external = async () => ({
+    events: [
+      {
+        id: "g1",
+        title: `Google${NO_SPACES}`,
+        start: on(3, 10),
+        end: on(3, 11),
+        allDay: false,
+        startDate: null,
+        endDate: null,
+        location: `${NO_SPACES}${NO_SPACES}`,
+        meetUrl: MEET,
+        url: "https://calendar.example.com/g1",
+      },
+    ],
+    reconnectId: "conn-1",
+  });
   await renderApp(`/org/${ORG_ID}/calendar?view=${view}&day=${toYmd(addDays(monday, day))}`, { api });
   await settle(8);
 };
@@ -298,6 +315,18 @@ describe("the calendar at its worst", () => {
       await settle(2);
       await click(people.getByRole("button", { name: "Mais 32" }));
       expect(faces()).toHaveLength(40);
+    });
+
+  for (const phone of [false, true])
+    test(`one of my Google Calendar, its name and place with no spaces${phone ? " (phone)" : ""}`, async () => {
+      await go("agenda", { phone, day: 2 });
+      const title = `Google${NO_SPACES}`;
+      await click(within(screen().getByText(title).closest("li") as HTMLElement).getAllByRole("button")[0] as Element);
+      const card = within(screen().getByRole("region", { name: title }));
+      expect(card.getByText(`${NO_SPACES}${NO_SPACES}`)).toBeTruthy();
+      expect(card.getByText("Google Meet")).toBeTruthy();
+      expect(card.getByRole("link", { name: "Abrir no Google Calendar" })).toBeTruthy();
+      expect(screen().getByRole("link", { name: "Reconectar o Google Calendar" })).toBeTruthy();
     });
 
   for (const phone of [false, true])

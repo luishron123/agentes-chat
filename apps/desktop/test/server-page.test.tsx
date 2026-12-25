@@ -12,9 +12,12 @@ import { createFakeHost, type FakeHost, type HereOptions } from "../src/host/fak
 import { createDesktopI18n } from "../src/i18n";
 import { Settings } from "../src/layer/settings/Settings";
 import { ToastProvider } from "../src/ui/Toast";
+import { noRelease } from "./release";
 import { until } from "./until";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+noRelease();
 
 /** Settings › Server on this Mac, on a fake host where agentes.chat runs here; how many sign-ins it made. */
 async function serverPage(here: HereOptions, check: (made: () => number) => Promise<void>) {

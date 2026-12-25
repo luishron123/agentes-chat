@@ -27,6 +27,8 @@ export function createDraftFiles<F>() {
     },
     /** The composers with files waiting, by their keys. */
     keys: () => [...lists.keys()],
+    /** Whether any composer holds a file. */
+    any: () => lists.size > 0,
     /** Empties every composer; answers what was in them. */
     clear(): F[] {
       const files = [...lists.values()].flat();

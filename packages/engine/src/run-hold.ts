@@ -14,7 +14,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * person's message) gets a run of its own. A run waiting on a question to people, another agent's answer,
  * help in its browser or its computer still takes them (the message answers, wakes or resumes it), unless the
  * question is for one person and `from`, the person or other agent writing, is someone else: their message answers
- * nothing here.
+ * nothing here. Not so for what `steer_work` passes on to a background work: that only joins its inbox, read once the
+ * wait is settled (`workHold`, `works.ts`).
  * `transcript` left out: read here when it matters (only for `waiting_input`).
  */
 export async function holdsMessages(

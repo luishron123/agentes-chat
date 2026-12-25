@@ -773,6 +773,10 @@ export function createFakeHost(
           reject("cancelled");
         };
       }),
+    // Someone is at the computer.
+    updateMoment: async () => ({ idleSecs: 0, cuts: false, unopened: false, busy: false, serverHere: local.run }),
+    fetchUpdate: async () => false,
+    finishUpdate: async () => {},
     cancelUpdate: async () => dropUpdate?.(),
     onUpdateProgress: (cb) => {
       progressListeners.add(cb);

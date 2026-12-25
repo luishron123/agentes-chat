@@ -151,6 +151,8 @@ describe("agents use the recording itself", () => {
     const file = await fileBytesOf(f.artifactDeps, agent, f.org.id, clipId);
     expect(file).toMatchObject({ contentType: "audio/mp4", bytes: new Uint8Array([1, 2, 3, 4]) });
     expect(file.name).toMatch(/^voice-message-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.m4a$/);
+    expect((await fileBytesOf(f.artifactDeps, agent, f.org.id, `${clipId}.m4a`)).name).toBe(file.name);
+    await expect(fileBytesOf(f.artifactDeps, agent, f.org.id, clipId, 3)).rejects.toThrow("too large");
     expect(await storedFileOfArtifact(f.artifactDeps, agent, f.org.id, clipId)).toMatchObject({ size: 4 });
     // A link this server signed for a vendor (ADR 0170 §4) opens it too.
     expect(await storedFileById(f.artifactDeps, f.org.id, clipId)).toMatchObject({ contentType: "audio/mp4", size: 4 });

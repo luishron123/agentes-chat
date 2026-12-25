@@ -49,7 +49,7 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { MeetingCard } from "@/calls/MeetingCard";
 import { MeetingInvite } from "@/calls/MeetingInvite";
-import { MissedCall } from "@/calls/MissedCall";
+import { AgentMissedCall, MissedCall } from "@/calls/MissedCall";
 import { RecapCard } from "@/calls/RecapCard";
 import { RecordingCard } from "@/calls/RecordingCard";
 import { AgentTalkLine } from "@/chat/AgentTalkLine";
@@ -286,7 +286,10 @@ export function SystemLine({ message }: { message: Message }) {
       </div>
     );
   const missed = callMissedOf(message.meta);
-  if (missed) return <MissedCall message={message} line={missed} />;
+  if (missed) {
+    const Line = missed.from.kind === "agent" ? AgentMissedCall : MissedCall;
+    return <Line message={message} line={missed} />;
+  }
   return (
     <EventPill className="cn-pill" mark={<Icon name="micOff" size={14} />} time={time} data-message-id={message.id}>
       {serverBody(t, message.body, message.meta, i18n.language)}

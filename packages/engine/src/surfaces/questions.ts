@@ -321,7 +321,7 @@ export async function answerSurfaceQuestion(
         await answerChoices({ ...deps, ...artifactDeps }, userId, orgId, asked.id, {
           picks: [pick(input.option, only.options.length)],
           // A surface message, so the run it starts answers on the surface (`surfaceOfRun`).
-          via: { kind: "surface", surface: surface.id, linkId: link.id },
+          meta: { via: { kind: "surface", surface: surface.id, linkId: link.id } },
         });
       } catch (error) {
         if (error instanceof ConflictError && error.code === "choices.answered") return done("already_answered");

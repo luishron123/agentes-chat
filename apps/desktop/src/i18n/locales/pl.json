@@ -977,6 +977,8 @@
       "downloading": "Pobieranie…",
       "installing": "Instalowanie…",
       "installFailed": "Nie udało się zaktualizować automatycznie. Pobierz i zainstaluj ręcznie.",
+      "autoInstallAway": "Instaluj aktualizacje samodzielnie, gdy nikt nie używa komputera",
+      "autoInstallAwayDesc": "Aplikacja sama się zamyka i otwiera ponownie, nigdy podczas pracy agenta ani rozmowy.",
       "autoInstall": "Instaluj aktualizacje samodzielnie, w nocy",
       "autoInstallDesc": "Serwer i agenci uruchamiają się ponownie na minutę. Jeśli nowa wersja się nie uruchomi, aplikacja sama wróci do poprzedniej.",
       "download": "Pobierz wersję {{version}}",
@@ -1109,7 +1111,7 @@
       "reachAddress": "Twój adres nie prowadzi teraz tutaj.",
       "checkAgain": "Sprawdź ponownie",
       "backup": "Kopia zapasowa co noc",
-      "autoUpdate": "Aktualizuje się samo w nocy",
+      "autoUpdate": "Aktualizuje się samo",
       "updateRequired": "Ta wersja nie może dalej działać.",
       "awake": "Nie usypia, gdy agenci pracują",
       "powerRestart": "Włącza się samo po awarii zasilania"

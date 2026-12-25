@@ -89,8 +89,8 @@ test("team items: who manages credentials creates and edits; a member sees them 
     website: "https://acme.example",
     username: "ops@acme.example",
     hasSecret: true,
-    // A new team item: everyone in the workspace sees it, no agent uses it yet.
-    access: { everyone: true, allAgents: false, agentIds: [] },
+    // A new team item: everyone in the workspace sees it, every agent uses it.
+    access: { everyone: true, allAgents: true, agentIds: [] },
     can: { edit: true, delete: true },
   });
   const key = await create(w.owner, w.vault, {

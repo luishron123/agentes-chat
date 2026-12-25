@@ -63,6 +63,7 @@ import {
   workspaceHeadline,
 } from "@agenteschat/client/lib/notifications";
 import { usageLimitLine } from "@agenteschat/client/lib/person-usage";
+import { planNearLimitLine } from "@agenteschat/client/lib/plan-usage";
 import { proposerOf } from "@agenteschat/client/lib/proposals";
 import { routineNotificationWords } from "@agenteschat/client/lib/routine-view";
 import { secretNoticeLine } from "@agenteschat/client/lib/secret-requests";
@@ -203,6 +204,8 @@ function sourceOf(t: TFunction, n: AppNotification, channelName: (id: string) =>
   // Agents failing in many conversations: each says its own when the row opens. Several skipped catch-ups open
   // the agent's queue, which lists where each was.
   if (runFailedGroupOf(n) || (n.kind === "catch_up_closed" && n.count > 1)) return null;
+  // A plan almost at its limit is no place's: its row has room for when it renews.
+  if (n.kind === "plan_near_limit") return null;
   let icon: IconName = "channel";
   let label = "";
   const device = deviceNoticeOf(n);
@@ -631,9 +634,11 @@ function itemWords(t: TFunction, n: AppNotification, dir: Dir, channelName: (id:
                 ? (l.title ?? null)
                 : why
                   ? sayWords(t, why, l.text ?? "")
-                  : media === "voice"
-                    ? mediaWord(t, media)
-                    : latestText(t, l) || (media ? mediaWord(t, media) : l.text);
+                  : n.kind === "plan_near_limit"
+                    ? planNearLimitLine(t, locale, l)
+                    : media === "voice"
+                      ? mediaWord(t, media)
+                      : latestText(t, l) || (media ? mediaWord(t, media) : l.text);
   const statusMove = n.kind === "issue_status" && (l.statusFrom || l.statusTo);
   // Where it happened and a task's move, in plain words.
   const where =
@@ -769,7 +774,8 @@ function InboxRow({
       )}
       data-n={n.id}
       aria-current={s.cur || undefined}
-      aria-label={unread ? t("notifications.unreadItem", { name: accessible }) : accessible}
+      // With nobody behind it and no subject, the row's own words are its name, "unread" among them.
+      aria-label={accessible ? (unread ? t("notifications.unreadItem", { name: accessible }) : accessible) : undefined}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey) h.onOpenNew(n);
         else h.onSelect(n);
@@ -800,6 +806,7 @@ function InboxRow({
       <span className="ib-row__end">
         {clock ? formatTime(i18n.language, n.updatedAt) : whenText(t, i18n.language, n.updatedAt)}
       </span>
+      {unread && !accessible && <span className="ac-visually-hidden">{t("shell.unreadMark")}</span>}
     </Button>
   );
 }

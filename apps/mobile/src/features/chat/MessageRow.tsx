@@ -28,6 +28,7 @@ import { actionCardOf, agentProposalOf, costlyProposalOf, teamProposalOf } from 
 import { APP_BRANDS } from "@agenteschat/client/lib/apps";
 import { artifactRefs, talkFileOf } from "@agenteschat/client/lib/artifacts";
 import { managesAgent } from "@agenteschat/client/lib/audience";
+import { agentMissedOf } from "@agenteschat/client/lib/call-card";
 import { channelRefsOf } from "@agenteschat/client/lib/channel-refs";
 import { type RunPosition, runAround } from "@agenteschat/client/lib/chat";
 import { mineOnRight } from "@agenteschat/client/lib/chat-look";
@@ -121,6 +122,7 @@ import { OfferCard } from "../ai/OfferCard";
 import { UsagePauseCard, UsageWaitCancel } from "../ai/UsagePauseCard";
 import { HandoffCard } from "../browser/HandoffCard";
 import { TrailCard } from "../browser/TrailCard";
+import { AgentMissedCall } from "../calls/MissedCall";
 import { CodeSuggestionCard } from "../coding/SuggestionCard";
 import { SessionCard } from "../coding/session/SessionCard";
 import { MentionedSessions } from "../coding/session/SessionMention";
@@ -182,6 +184,7 @@ import {
   consultationsOf,
   DOUBLE_TAP_MS,
   endsInWords,
+  eventRowFrame,
   HEADING_FACE,
   hangsUnder,
   incomingFill,
@@ -491,7 +494,10 @@ function RowBody({
   const tasks = isAgent ? chippedTasksOf(meta, new Set(linedTasks?.split(" "))) : [];
   // The agents it asked first: the talk line before the reply (its face and name again under it).
   const pairRow = isAgent && m.author.id && paired.length > 0;
-  const grouped = groupedIn && !pairRow;
+  // What it called to say, when nobody answered: how that call ended, on a line of its own over the message.
+  const missedCall = agentMissedOf(m);
+  const lineOver = pairRow || missedCall !== null;
+  const grouped = groupedIn && !lineOver;
   // A question to another agent (in their DM) carries the asking run: its work shows on that run's reply.
   const ownWork = isAgent && Boolean(m.agentRunId) && !meta?.consultation && !mediaAfter;
   const steps = ownWork ? workStepsOf(meta) : null;
@@ -620,7 +626,10 @@ function RowBody({
   const mine = m.author.type === "person" && Boolean(meId) && m.author.id === meId;
   const onRight = mine && mineOnRight(look.style);
   const page = isPage(look.style);
-  const rowGap = rowGapOf(look.style, { grouped, card: cardRow, mine: onRight });
+  // Closer to the line of the call it was left for than that line is to what came before.
+  const rowGap = missedCall
+    ? Math.max(SPACE[2], rhythm.part)
+    : rowGapOf(look.style, { grouped, card: cardRow, mine: onRight });
   const plateGap = rowGap < rhythm.turn || runAt === "start" || runAt === "mid" ? rhythm.part : rhythm.turn;
   const cardTop = body || media ? cardGap - rhythm.part : 0;
   // Where it browsed, or what it did on its desktop, after the run (as on the web): the steps' card.
@@ -674,9 +683,11 @@ function RowBody({
   const nameColor = roleColor ? nameInk(roleColor as AgentColorName, scheme === "dark") : undefined;
   const voiceColor = bubbled && isAgent ? nameInk(color, scheme === "dark") : nameColor;
   const solidInk = bubbled ? bubbleInk(look.tone, c) : undefined;
+  // My words that asked for the call it left this for, over its own.
+  const asked = missedCall?.to?.id === meId ? missedCall?.words : undefined;
   // ponytail: a message from an outside surface shows the first post it replied to or quoted (`outsideQuotesOf`) in
   // the reply's place, the web all of them. Several lines here once a surface sends more than one.
-  const quote = replyOf(meta) ?? outsideQuotesOf(meta)[0] ?? null;
+  const quote = asked ? t("call.missed.asked", { words: asked }) : (replyOf(meta) ?? outsideQuotesOf(meta)[0] ?? null);
   // The picture and caption meet at the speaker's side. Replies still lead with what they answer.
   const captioned =
     bubbled &&
@@ -891,7 +902,7 @@ function RowBody({
   // The gap above the row, empty: its hold lifts the message without it (ADR 0310). Someone's mention of me has a
   // plate reaching into its lower half, and a consultation's line stands a turn under what is above.
   const plated = !onRight && tintsMe && !inBubble && !quoteAbove && liveRef === null;
-  const emptyTop = pairRow ? Math.min(rowGap, rhythm.turn) : plated ? rowGap - plateGap / 2 : rowGap;
+  const emptyTop = lineOver ? Math.min(rowGap, rhythm.turn) : plated ? rowGap - plateGap / 2 : rowGap;
   const bare = !bubbled && !onRight;
   useEffect(() => {
     if (!holdParts) return;
@@ -1429,6 +1440,11 @@ function RowBody({
           <ConsultPairRow askerId={m.author.id} channelId={m.channelId} items={paired} />
         </View>
       ) : null}
+      {missedCall ? (
+        <View style={eventRowFrame(rhythm.turn)}>
+          <AgentMissedCall message={m} line={missedCall} canWrite={canReply} readOnly={readOnly} />
+        </View>
+      ) : null}
       {liveRef ? (
         <View style={[styles.aboutAbove, { paddingLeft: aboveInset(look), marginTop: rowGap }]}>
           <MessageAbout liveRef={liveRef} messageId={m.id} />
@@ -1622,12 +1638,7 @@ function RowBody({
                   {m.author.type === "person" && m.mentionedAgentIds.length > 0 ? <TalkAskLines message={m} /> : null}
                   {isAgent && feedbackOfferOf(meta) ? <FeedbackOfferRow message={m} /> : null}
                   {isAgent && meta?.contactOffer ? <ContactOfferRow message={m} /> : null}
-                  {work
-                    ? cardAt(
-                        <MessageWorkLine message={m} threaded={Boolean(thread)} canMove={canReply && !readOnly} />,
-                        workIndex,
-                      )
-                    : null}
+                  {work ? cardAt(<MessageWorkLine message={m} threaded={Boolean(thread)} />, workIndex) : null}
                   {routines.map((ref, i) => cardAt(<RoutineRunBubble routineRef={ref} />, routineIndex + i, ref.runId))}
                   {!m.local && works?.length ? <HandedWorkLines message={m} works={works} before={before} /> : null}
                   {captioned ? null : attachments}

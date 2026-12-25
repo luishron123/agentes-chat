@@ -22,6 +22,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::comeback::Opens;
 use crate::servers;
 
 pub const LABEL: &str = "main";
@@ -267,21 +268,75 @@ pub fn open(app: &AppHandle, url: Option<Url>) -> Result<(), String> {
         }
         return front(app);
     }
-    build(app, Some(url.unwrap_or(site)), true)?;
+    build(app, Some(url.unwrap_or(site)), Opens::Front)?;
     front(app)
 }
 
 /// Started at login (lib.rs): the window made hidden on the server open now, so its page runs as it does closed to
 /// the tray (conversations live, notifications, the badge) and opening the app shows it already loaded.
 pub fn load_hidden(app: &AppHandle) -> Result<(), String> {
+    come_back(app, Opens::Hidden, None)
+}
+
+/// The window as it was before the app updated itself (comeback.rs), on `page`, or on the first run with no server
+/// chosen yet: never in front, nor with the keyboard.
+pub fn come_back(app: &AppHandle, opens: Opens, page: Option<Url>) -> Result<(), String> {
     if app.get_webview(LABEL).is_some() {
         return Ok(());
     }
-    let site = site(app).ok_or("no server chosen yet")?;
-    build(app, Some(site.clone()), false)?;
+    let site = site(app);
+    let page = page.filter(|u| site.as_ref().is_some_and(|s| same_site(u, s))).or_else(|| site.clone());
+    if opens == Opens::Hidden {
+        build(app, page, opens)?;
+    } else {
+        #[cfg(target_os = "windows")]
+        let in_use = crate::comeback::window_in_use();
+        crate::background::showing(app);
+        build(app, page, opens)?;
+        OPENED.store(true, Ordering::Relaxed);
+        let window = app.get_window(LABEL).ok_or("window not found")?;
+        #[cfg(target_os = "linux")]
+        crate::comeback::show_behind(&window);
+        if site.is_none() {
+            crate::app_layer::show_in_place(app, crate::app_layer::Route::first_run(None))?;
+        }
+        // Made on screen and then minimized: none of the systems makes a window minimized.
+        if opens == Opens::Minimized {
+            let _ = window.minimize();
+        } else {
+            crate::cover::window_shown(app);
+        }
+        #[cfg(target_os = "windows")]
+        crate::comeback::settle_behind(&window, in_use);
+    }
     // After it is made: before its cover is, a page on its way reads as one that is there.
-    load_until_there(app, &site);
+    if let Some(site) = site.filter(|_| opens != Opens::Behind) {
+        load_until_there(app, &site);
+    }
     Ok(())
+}
+
+/// The window was on screen since the app started.
+static OPENED: AtomicBool = AtomicBool::new(false);
+
+pub fn was_opened() -> bool {
+    OPENED.load(Ordering::Relaxed)
+}
+
+/// The page the window was made on, until it paints: one that was refused (the server here still starting) is asked for
+/// again, not the server's first page.
+static MADE_ON: Mutex<Option<Url>> = Mutex::new(None);
+
+/// Where a load that never arrived goes again: the page the window was made on, or the server open now.
+pub fn first_page(app: &AppHandle) -> Option<Url> {
+    let site = site(app)?;
+    let made_on = MADE_ON.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    Some(made_on.filter(|u| same_site(u, &site)).unwrap_or(site))
+}
+
+/// The site painted (`cover::page_ready`).
+pub fn painted() {
+    *MADE_ON.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// How often the server is asked while the page of a window made at login isn't there.
@@ -356,7 +411,7 @@ pub fn ensure_window(app: &AppHandle) -> Result<(), String> {
     if app.get_webview(LABEL).is_some() {
         return Ok(());
     }
-    build(app, site(app), true)
+    build(app, site(app), Opens::Front)
 }
 
 /// The site moves to `url`, a page of the server it shows (the app layer's settings list): in the page, or a whole
@@ -399,10 +454,20 @@ fn tune_url_cache() {
     }
 }
 
-/// Makes the window, its site web view on `page` (blank when None), the cover and its bookkeeping; out of sight until
-/// `front` when not `shown`.
-fn build(app: &AppHandle, page: Option<Url>, shown: bool) -> Result<(), String> {
+/// Where each download under way goes, oldest first: macOS says only its address when it ends, and the same address may
+/// be under way twice.
+static DOWNLOADS: Mutex<Vec<(Url, PathBuf)>> = Mutex::new(Vec::new());
+
+pub fn downloading() -> bool {
+    !DOWNLOADS.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+}
+
+/// Makes the window, its site web view on `page` (blank when None), the cover and its bookkeeping; one that isn't
+/// `Front` never takes the keyboard, and a hidden one is out of sight until `front`. On Linux only `Front` shows here
+/// (`comeback::show_behind`).
+fn build(app: &AppHandle, page: Option<Url>, opens: Opens) -> Result<(), String> {
     let splash = page.is_some();
+    *MADE_ON.lock().unwrap_or_else(|e| e.into_inner()) = page.clone();
     let start = match page {
         Some(page) => page,
         None => BLANK.parse().map_err(|_| "not a URL")?,
@@ -420,9 +485,6 @@ fn build(app: &AppHandle, page: Option<Url>, shown: bool) -> Result<(), String> 
     let on_nav = app.clone();
     let on_new = app.clone();
     let on_download = app.clone();
-    // Where each download under way goes, oldest first: macOS says only its address when it ends, and the
-    // same address may be under way twice.
-    let downloads = Mutex::new(Vec::<(Url, PathBuf)>::new());
     let on_load = app.clone();
     let on_title = app.clone();
     let on_permission = app.clone();
@@ -437,10 +499,10 @@ fn build(app: &AppHandle, page: Option<Url>, shown: bool) -> Result<(), String> 
         .unwrap_or(Theme::Light);
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(start))
         .title("agentes.chat")
-        .visible(shown)
-        // Out of sight it takes no focus: wry brings the whole app forward on a Mac for a focused web view, over what the
+        .visible(opens == Opens::Front || (opens != Opens::Hidden && !cfg!(target_os = "linux")))
+        // Otherwise it takes no focus: wry brings the whole app forward on a Mac for a focused web view, over what the
         // person types in as they log in. On Linux the window manager would keep the keyboard from its first showing.
-        .focused(shown || cfg!(target_os = "linux"))
+        .focused(opens == Opens::Front || cfg!(target_os = "linux"))
         .min_inner_size(960.0, 600.0)
         // As the person left it (window_state.rs), on a screen that is still there.
         .inner_size(place.map_or(size.0, |p| p.width), place.map_or(size.1, |p| p.height))
@@ -545,14 +607,14 @@ fn build(app: &AppHandle, page: Option<Url>, shown: bool) -> Result<(), String> 
         .on_download(move |_, event| match event {
             DownloadEvent::Requested { url, destination } => match downloads_path(&on_download, destination) {
                 Some(path) => {
-                    downloads.lock().unwrap_or_else(|e| e.into_inner()).push((url, path.clone()));
+                    DOWNLOADS.lock().unwrap_or_else(|e| e.into_inner()).push((url, path.clone()));
                     *destination = path;
                     true
                 }
                 None => false,
             },
             DownloadEvent::Finished { url, path, success } => {
-                let mut under_way = downloads.lock().unwrap_or_else(|e| e.into_inner());
+                let mut under_way = DOWNLOADS.lock().unwrap_or_else(|e| e.into_inner());
                 let started = under_way.iter().position(|(u, _)| *u == url).map(|i| under_way.remove(i).1);
                 drop(under_way);
                 let path = path.or(started);
@@ -616,6 +678,7 @@ fn build(app: &AppHandle, page: Option<Url>, shown: bool) -> Result<(), String> 
     if let Ok(hwnd) = built.hwnd() {
         crate::seen::follow(app, hwnd.0 as isize);
         crate::snap::attach(app, hwnd.0 as isize);
+        crate::alt_key::attach(&built.as_ref().window());
     }
     // A new window starts with the bundle's icon on Windows and Linux: the person's pick (ADR 0179).
     crate::app_icon::show(app);
@@ -626,10 +689,10 @@ fn build(app: &AppHandle, page: Option<Url>, shown: bool) -> Result<(), String> 
     if let Some(step) = saved.zoom {
         let _ = built.set_zoom(crate::menus::restore_zoom(app, step));
     }
-    crate::cover::attach(app, &window, splash, shown).map_err(|e| e.to_string())?;
+    crate::cover::attach(app, &window, splash, opens == Opens::Front).map_err(|e| e.to_string())?;
     // The next opening's check that this one painted: only for a site (a blank window never paints one).
     if splash {
-        crate::cover::opening(app, shown);
+        crate::cover::opening(app, matches!(opens, Opens::Front | Opens::Behind));
     }
     #[cfg(target_os = "macos")]
     follow_lights(app);
@@ -1193,6 +1256,7 @@ pub fn front(app: &AppHandle) -> Result<(), String> {
     crate::background::showing(app);
     let _ = window.unminimize();
     window.show().map_err(|e| e.to_string())?;
+    OPENED.store(true, Ordering::Relaxed);
     crate::cover::window_shown(app);
     window.set_focus().map_err(|e| e.to_string())?;
     focus_top(app, false);

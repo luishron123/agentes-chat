@@ -3,7 +3,13 @@ import { and, type Database, type Executor, eq, inArray, isNull, type SQL, schem
 import { linkRunActions, publishMessageActions } from "./agent-actions";
 import { announceAgentStatus, followWork } from "./agent-status";
 import { PLAN_ANSWER_TOOL } from "./ai-accounts/reply";
-import { openApprovalCard, publishApproval, replacedApprovals, supersedeApprovals } from "./approvals";
+import {
+  approvalOriginOf,
+  openApprovalCard,
+  publishApproval,
+  replacedApprovals,
+  supersedeApprovals,
+} from "./approvals";
 import { authorityOfRun } from "./authority";
 import type { BrainTool, ToolResult } from "./brains/types";
 import { withCallSignal } from "./cancel";
@@ -37,7 +43,7 @@ import { PASS_TOOL } from "./reply-policy";
 import { routineBriefOf } from "./routine-brief";
 import { BOUNDARY_IN_FLIGHT, heldHereIds } from "./run-inbox";
 import { type RunRow, runColumns } from "./run-state";
-import type { BridgeIdentity } from "./run-tool-tokens";
+import { type BridgeIdentity, runTokenRevoked } from "./run-tool-tokens";
 import { type AgentRun, replyThreadOf } from "./runs";
 import { isSayNow, type SaidNow } from "./say-now";
 import { publishSecret, type SecretRequestRow, secretLabelOf, secretRequestView, syncSecretMessage } from "./secrets";
@@ -854,7 +860,7 @@ async function locate(db: Database, id: BridgeIdentity, read?: RunRow): Promise<
       readRun: run,
       ...(codeSession ? { codeSession } : {}),
       replyInThread: run.replyInThread,
-      ...(id.machineId ? { bridge: { machineId: id.machineId } } : {}),
+      ...(id.machineId ? { bridge: { machineId: id.machineId, ...(id.tokenId ? { tokenId: id.tokenId } : {}) } } : {}),
       ...(id.askOnly ? { askOnly: true } : {}),
       ...(run.brain ? { thinksWith: run.brain } : {}),
       // Tools on demand (ADR 0043): the same list the run's turns see.
@@ -974,7 +980,8 @@ export async function invokeToolForRun(
   if (run && where) await recordBridgeEffects(deps, run, where, use, outcome);
   const wait = outcome.type === "result" && !outcome.output.isError ? waitOf(outcome.output.data) : null;
   const suspend = async (pause: RunPause, r: RunRow): Promise<BridgeCallResult> => {
-    const result = await suspendRunForTool(deps, r, { id: call.id, name: call.name }, pause);
+    const from = { id: call.id, name: call.name, ...(id.tokenId ? { tokenId: id.tokenId } : {}) };
+    const result = await suspendRunForTool(deps, r, from, pause);
     return result.isError ? { result, code: "bridge.run_not_running" } : { result };
   };
   if (wait && run) {
@@ -1286,7 +1293,7 @@ export async function postPauseCards(tx: Executor, run: RunRow, requests: PauseR
       ...bodyCode("approval_request", { title: approval.title }),
       approvalId: approval.id,
       ...(approval.why ? { why: approval.why } : {}),
-      ...(approval.origin ? { origin: approval.origin } : {}),
+      ...(approval.origin ? { origin: approvalOriginOf(approval.origin) } : {}),
     };
     const elsewhere = !brief && approval.channelId !== run.channelId;
     const placed = elsewhere ? await cardOrigin(tx, run.orgId, run.id, run.channelId) : null;
@@ -1368,7 +1375,8 @@ export async function publishPauseCards(deps: { db: Database; pubsub?: PubSub },
  * The run row is locked first and its state decides before anything is
  * posted: `running` → it suspends; already waiting on a call bridged in this
  * turn (two gated calls at once) → this call joins the pending calls; anything
- * else (ended, canceled, waiting for its computer) → nothing is posted, the
+ * else (ended, canceled, waiting for its computer, or the call's own turn ended:
+ * another may be running in its place) → nothing is posted, the
  * gated request is canceled and the brain reads an error.
  *
  * Returns the `ToolResult` the brain reads: stop and end the turn.
@@ -1376,7 +1384,7 @@ export async function publishPauseCards(deps: { db: Database; pubsub?: PubSub },
 export async function suspendRunForTool(
   deps: RunToolsDeps,
   run: RunRow,
-  call: { id: string; name: string },
+  call: { id: string; name: string; tokenId?: string },
   gated: RunPause,
 ): Promise<ToolResult> {
   const { db } = deps;
@@ -1387,7 +1395,7 @@ export async function suspendRunForTool(
   const posted = await db.transaction(async (tx) => {
     // Lock and decide first: the card is posted only when the pending call is kept too.
     const [locked] = await tx
-      .select({ status: agentRuns.status, transcript: agentRuns.transcript })
+      .select({ status: agentRuns.status, transcript: agentRuns.transcript, cut: agentRuns.mailSetAside })
       .from(agentRuns)
       .where(eq(agentRuns.id, run.id))
       .for("update");
@@ -1403,7 +1411,9 @@ export async function suspendRunForTool(
       (locked?.status === "waiting_approval" || locked?.status === "waiting_input") &&
       !transcript?.waitingForBrain &&
       (transcript?.pending?.calls ?? []).some((c) => c.bridged === true);
-    if (!locked || (locked.status !== "running" && !joinsPause)) {
+    // Read under the run's lock: who ended that turn revokes first, then waits for this lock to see the pause.
+    const turnOver = call.tokenId !== undefined && (await runTokenRevoked(tx, call.tokenId));
+    if (!locked || locked.cut || turnOver || (locked.status !== "running" && !joinsPause)) {
       // Nothing waits on it: the request the gateway made is canceled, nothing is posted.
       if (gated.type === "approval") {
         await tx

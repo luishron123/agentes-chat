@@ -14,8 +14,8 @@ import {
   cancelRun,
   canTalkTo,
   canViewCost,
-  continuePausedRuns,
   continueRun,
+  continueTasks,
   editorsOf,
   GIF_RATINGS,
   getMembership,
@@ -64,6 +64,7 @@ import {
   runErrorDetail,
   SIDEBAR_DM_SHOWS,
   SIDEBAR_FAVORITE_LIMIT,
+  SIDEBAR_HIDDEN_LIMIT,
   SIDEBAR_ITEMS,
   SIDEBAR_PIN_LIMIT,
   SIDEBAR_PLACES,
@@ -110,6 +111,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { CallPace } from "./call-schemas";
 import {
   type AppDeps,
+  aiStatusDeps,
   body,
   createAppRouter,
   errors,
@@ -647,6 +649,11 @@ const EndedTask = z
         agentId: z.string().optional().openapi({ description: "The agent that stopped it at their word." }),
       })
       .nullable(),
+    stopped: z.enum(["credit"]).nullable().openapi({ description: "`credit`: it stopped for lack of credit." }),
+    canContinue: z.boolean().openapi({
+      description:
+        "You may continue it (`POST …/task-manager/continue`). False too for one it can't take on: already made up for, its message deleted, its agent archived, its task finished, asked by another agent, or a routine's run that had acted.",
+    }),
   })
   .openapi("EndedTask");
 
@@ -654,6 +661,10 @@ const TaskManagerView = z
   .object({
     tasks: z.array(ManagedTask),
     ended: z.array(EndedTask),
+    stoppedEarlier: z.array(EndedTask).openapi({
+      description:
+        "What stopped for lack of credit in the last 7 days that you may continue and `ended` leaves out: before `since`, or past its maximum.",
+    }),
     hidden: z
       .object({
         total: z.number().int(),
@@ -1278,11 +1289,18 @@ export function managementRoutes(deps: AppDeps) {
         .optional()
         .openapi({
           description:
-            "Your own channel sections, in order, each with its channels in order (a channel in one at most). A section with no channel or no name is dropped. Left out: kept as stored.",
+            "Your own sections, in order, each with its channels and agents in order (each in one at most): in `channelIds`, a channel's id or `agent:<id>`. A section holding nothing or with no name is dropped. Left out: kept as stored.",
         }),
       dms: z.enum(SIDEBAR_DM_SHOWS).optional().openapi({
         description: "Mensagens diretas lists everyone (`all`) or only who you talked to (`recent`). Left out: kept.",
       }),
+      hiddenAgents: z
+        .array(z.string().min(1).max(64))
+        .max(SIDEBAR_HIDDEN_LIMIT)
+        .optional()
+        .openapi({
+          description: `Ids of the agents you took off your own list, at most ${SIDEBAR_HIDDEN_LIMIT}. They keep working, and stay in Team and in search. Left out: kept as stored.`,
+        }),
     })
     .openapi("SidebarView");
 
@@ -1292,7 +1310,7 @@ export function managementRoutes(deps: AppDeps) {
       path: "/organizations/{orgId}/me/sidebar/view",
       tags: ["Members"],
       security,
-      summary: "How your sidebar shows the agents, your Favoritos and your channel sections, in this workspace",
+      summary: "How your sidebar shows the agents, your Favoritos and your sections, in this workspace",
       request: { params: OrgParams },
       responses: { 200: json(z.object({ view: SidebarView })), ...errors },
     }),
@@ -1308,7 +1326,7 @@ export function managementRoutes(deps: AppDeps) {
       path: "/organizations/{orgId}/me/sidebar/view",
       tags: ["Members"],
       security,
-      summary: "Keep how your sidebar shows the agents, your Favoritos and your channel sections, in this workspace",
+      summary: "Keep how your sidebar shows the agents, your Favoritos and your sections, in this workspace",
       description:
         "Yours alone, on every device. Replaces the fields given; a field left out, the tools' places and the orders stay.",
       request: { params: OrgParams, body: body(z.object({ view: SidebarView })) },
@@ -2022,9 +2040,9 @@ export function managementRoutes(deps: AppDeps) {
       path: "/organizations/{orgId}/task-manager/continue",
       tags: ["Usage"],
       security,
-      summary: "Continuar agora on several runs paused near a limit (ADR 0118): each goes on until that window resets",
+      summary: "Continue several tasks: paused near a limit (ADR 0118), or stopped for lack of credit",
       description:
-        "For who may press it on each run's card or routine (`wait.canContinue`). Runs that moved on are skipped. Refused for every run, the first refusal comes back: 403 `run.answer_forbidden`, or 409 `run.continue_extra_off` / `run.continue_extra_used_up` when going on would pass the plan without paid extra usage.",
+        "For who may press it on each run's card or routine (`wait.canContinue`, or `canContinue` of one that ended). A paused run goes on until its window resets; one that stopped for lack of credit starts again on the message that asked, or goes on from what it had done, and a routine's that had done nothing runs again now. 403 `org.paused` while the workspace is still on hold. Runs that moved on are skipped. Refused for every run, the first refusal comes back: 403 `run.answer_forbidden`, or 409 `run.continue_extra_off` / `run.continue_extra_used_up` when going on would pass the plan without paid extra usage.",
       request: {
         params: OrgParams,
         body: {
@@ -2037,7 +2055,12 @@ export function managementRoutes(deps: AppDeps) {
     async (c) => {
       const { orgId } = c.req.valid("param");
       const { runIds } = c.req.valid("json");
-      const out = await continuePausedRuns({ db, pubsub: adapters.pubsub }, c.get("user").id, orgId, runIds);
+      const out = await continueTasks(
+        { ...aiStatusDeps(deps), db, pubsub: adapters.pubsub },
+        c.get("user").id,
+        orgId,
+        runIds,
+      );
       if (out.continued > 0) deps.wakeWorkers?.();
       return c.json(out, 200);
     },

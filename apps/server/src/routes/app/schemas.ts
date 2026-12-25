@@ -544,6 +544,10 @@ export const AgentBrakes = z
       description: "Its project (a repository, a product): agents of different projects don't call each other.",
     }),
     otherProjects: z.boolean().openapi({ description: "It may call agents of other projects too." }),
+    callPeople: z.boolean().openapi({
+      description:
+        "It may ring a person, in a call, when something is urgent. Off: only calls people ask for. Where `GET /calls/available` says `agentCalls`.",
+    }),
   })
   .openapi("AgentBrakes");
 

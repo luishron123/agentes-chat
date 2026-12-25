@@ -1,6 +1,6 @@
 import { AgentMailError, MailAuthError, type PubSub } from "@agenteschat/adapters";
 import { and, type Database, type Executor, eq, isNull, schema } from "@agenteschat/db";
-import { publishAgentsChanged } from "../events";
+import { publishAgentsChanged, publishListChanged } from "../events";
 import type { NotificationDeps } from "../notifications";
 import { BusyJobError, enqueue, type JobContext, type JobHandlers, type OutboxJob, PermanentJobError } from "../outbox";
 import { claimSweep } from "../server-tasks";
@@ -206,9 +206,12 @@ export function agentMailJobHandlers({ db, pubsub }: Pick<NotificationDeps, "db"
           since: String(since),
         });
     },
-    [AGENT_MAIL_RECEIVED_JOB]: run((p) => receiveMail(db, { inboxId: String(p.inboxId), emailId: String(p.emailId) })),
+    [AGENT_MAIL_RECEIVED_JOB]: run(async (p) => {
+      const orgId = await receiveMail(db, { inboxId: String(p.inboxId), emailId: String(p.emailId) });
+      if (orgId) await publishListChanged(pubsub, orgId, "email");
+    }),
     [AGENT_MAIL_STATUS_JOB]: async ({ payload }, { finalAttempt }) => {
-      const written = await setSentStatus(db, payload as unknown as SentStatus);
+      const written = await setSentStatus(db, payload as unknown as SentStatus, new Date(), pubsub);
       // The sweep saves its id with its next attempt.
       if (written === "unknown" && !finalAttempt)
         throw new AgentMailError("No email here has this id yet", true, "unknown_email");

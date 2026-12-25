@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { countQueries, eq, schema, sql } from "@agenteschat/db";
+import { and, countQueries, eq, schema, sql } from "@agenteschat/db";
 import { runMigration } from "@agenteschat/db/testing";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -1108,7 +1108,7 @@ describe("custom MCP servers", () => {
   });
 
   test.each(["direct", "desktop"])(
-    "a package's personal MCP sign-in grants only the chosen agents still owned by that person (%s)",
+    "a new account grants only the agents chosen before it: a personal one's still owned by that person, a team one's its own (%s)",
     async (route) => {
       const viaComputer = route === "desktop";
       f = await setup();
@@ -1126,7 +1126,6 @@ describe("custom MCP servers", () => {
       const other = await add("other", null);
       const initialAgentIds = [selected.id, other.id, crypto.randomUUID()];
       const input = { serverUrl: SERVER, initialAgentIds };
-      await expect(connectCustomServer(deps, f.owner.id, f.org.id, input)).rejects.toThrow(ValidationError);
       const started = await connectCustomServer(deps, f.owner.id, f.org.id, { ...input, personal: true, viaComputer });
       if (started.status !== "oauth") throw new Error("expected oauth");
       expect(started.via === "computer").toBe(viaComputer);
@@ -1144,6 +1143,17 @@ describe("custom MCP servers", () => {
           .filter((row) => row.connectionId === id)
           .map((row) => row.agentId);
       expect(await granted(connection.id)).toEqual([selected.id]);
+      // The team's: any of its agents, nobody else's.
+      const team = await connectCustomServer(deps, f.owner.id, f.org.id, { ...input, apiKey: "example-key" });
+      if (team.status !== "connected") throw new Error("expected connected");
+      expect((await granted(team.server.id)).sort()).toEqual([selected.id, other.id].sort());
+      const [audited] = await f.db
+        .select({ details: schema.auditLog.details })
+        .from(schema.auditLog)
+        .where(
+          and(eq(schema.auditLog.action, "connector.custom_connected"), eq(schema.auditLog.targetId, team.server.id)),
+        );
+      expect(audited?.details).toMatchObject({ everyAgent: false });
       const key = await connectCustomServer(deps, f.owner.id, f.org.id, {
         ...input,
         personal: true,

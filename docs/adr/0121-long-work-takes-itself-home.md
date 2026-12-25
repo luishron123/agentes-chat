@@ -369,3 +369,15 @@ ADR 0089 and ADR 0015 removed.
   computer is lost, nothing works on it, so the one that asked doesn't wait for the outer bound.
 - **Still shorter:** the computer's git credential lives 6 hours (ADR 0024). A turn that pushes later than that renews it
   with `git_clone`; commits stay in the checkout meanwhile.
+
+## Addendum 2026-12-25: where a job posts its updates is a setting of its card
+
+"Continue in a thread" and "Continue in the main chat" (addendum 2026-12-20) stood on the card's face, beside "Open
+thread" and "See question", like the next thing to do. Nothing waits for them, and they start nothing: they only choose
+where the job's updates are posted, which their names don't say.
+
+- **In the card's menu, never beside the ways in.** On the web the card has a "More options" button beside its stop. On the
+  phone the choice is in the menu of the held message (ADR 0310), under More, with the message's other actions.
+- **Named for what it does**: "Post updates in a thread" and "Post updates in the chat". The first covers a card that
+  already has replies too, which used to read "Continue in this thread": the job joins their thread either way.
+- Who may use it, when it shows and what it does stay as they were.

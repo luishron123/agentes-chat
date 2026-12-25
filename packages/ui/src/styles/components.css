@@ -111,7 +111,8 @@ html:not([data-pointer]) .ac-rings-inside :is(.ac-btn, .ac-select__trigger):focu
  * `--scroll-thumb: transparent` on a box hides its thumb. It doesn't inherit: inherited, each hover or Tab that changed
  * it on a long scroller restyled everything inside. The thumb asks its box for it (`@container style()`), as an
  * `inherit` there would restyle every child too. An engine without that question (the ones with view transitions have
- * it, but Firefox) keeps it inherited.
+ * it, but Firefox) keeps it inherited. WebKit has it, but answers by restyling everything inside the box: there a rule
+ * that sets the token clear also names the box's thumb (`@supports (hanging-punctuation: first)`, WebKit's alone).
  */
 @supports selector(::-webkit-scrollbar) and (view-transition-name: none) {
   @property --scroll-thumb {
@@ -162,9 +163,11 @@ html:not([data-pointer]) .ac-rings-inside :is(.ac-btn, .ac-select__trigger):focu
     border-radius: var(--radius-full);
     background: var(--scroll-thumb, var(--scroll-thumb-rest)) padding-box;
   }
-  @container style(--scroll-thumb: transparent) {
-    ::-webkit-scrollbar-thumb {
-      background-color: transparent;
+  @supports not (hanging-punctuation: first) {
+    @container style(--scroll-thumb: transparent) {
+      ::-webkit-scrollbar-thumb {
+        background-color: transparent;
+      }
     }
   }
   ::-webkit-scrollbar-thumb:vertical {
@@ -189,9 +192,11 @@ html:not([data-pointer]) .ac-rings-inside :is(.ac-btn, .ac-select__trigger):focu
    the thumb of what scrolls inside is clear with it. The token doesn't inherit, so each such box is named, here or in
    the app (the geometry check's `scrollthumb` finds one that isn't). A question to the column, not a selector under its
    `:hover`: a hover restyles whatever any `:hover` rule could reach below, half a conversation. */
-@container scroll-column style(--scroll-thumb: transparent) {
-  :is(pre, textarea, .ac-approval__detail, .ac-diff, .ac-menu, .ac-tabpanel, .ac-tools__io) {
-    --scroll-thumb: transparent;
+@supports not (hanging-punctuation: first) {
+  @container scroll-column style(--scroll-thumb: transparent) {
+    :is(pre, textarea, .ac-approval__detail, .ac-diff, .ac-menu, .ac-tabpanel, .ac-tools__io) {
+      --scroll-thumb: transparent;
+    }
   }
 }
 
@@ -996,6 +1001,13 @@ textarea.ac-input--grow {
 /* Its thumb shows on hover or while typing, as a scrolling column's (through the token: see the columns' rule). */
 textarea.ac-input:not(:hover, :focus-visible) {
   --scroll-thumb: transparent;
+}
+@supports (hanging-punctuation: first) {
+  @media (hover: hover) and (pointer: fine) {
+    textarea.ac-input:not(:hover, :focus-visible)::-webkit-scrollbar-thumb {
+      background-color: transparent;
+    }
+  }
 }
 /* Under a field with a limit (`LimitLine`): its own line in any parent, the counter quiet at the field's end. */
 .ac-limit {
@@ -8116,6 +8128,12 @@ html:not([data-pointer]) .ac-btn--primary:focus-visible {
   padding: 0 10px;
   font-size: var(--text-sm);
 }
+/* Filling a phone's row, the choices share its room: only a tight one is as narrow as this. */
+@media (max-width: 640px) {
+  .ac-seg--sm.ac-seg--block > .ac-seg__item {
+    padding: var(--space-1);
+  }
+}
 .ac-seg__item[data-on] {
   color: var(--ink);
 }
@@ -9532,7 +9550,7 @@ article.ac-msg[data-look="bubbles"]:has(> .ac-msg__body > :is(.ac-msgcard, .ac-e
  * to the row's top end. A receipt on the bubble's corner gets its 8px of room first. Without anchor positioning, the
  * row's top end as before.
  */
-@supports (anchor-name: --a) {
+@supports (anchor-name: --a) and (not (hanging-punctuation: first)) {
   @media not ((hover: none) or (pointer: coarse)) {
     .ac-msg[data-look="bubbles"]:not(.ac-msg--own) > .ac-msg__body > .ac-msg__text {
       anchor-name: --msg-words;
@@ -9551,6 +9569,40 @@ article.ac-msg[data-look="bubbles"]:has(> .ac-msg__body > :is(.ac-msgcard, .ac-e
       > .ac-msg__body
       > .ac-msg__actions {
       left: calc(anchor(right) + var(--space-3));
+    }
+  }
+}
+/*
+ * WebKit (the desktop app on Linux and the Mac, Safari; it alone has `hanging-punctuation`) places every anchored box
+ * again on each frame of a scroll, styles included: a bar on every row made each frame of a conversation several times
+ * dearer. There only the row in use has its bar anchored; the others' are unseen. And the bar comes at once: WebKitGTK
+ * 2.50 starts a transition over on every frame on a box with `position-try-fallbacks`, so the bar never showed and the
+ * page kept a core busy.
+ */
+@supports (anchor-name: --a) and (hanging-punctuation: first) {
+  @media not ((hover: none) or (pointer: coarse)) {
+    .ac-msg[data-look="bubbles"]:not(.ac-msg--own) > .ac-msg__body > .ac-msg__actions {
+      transition: none;
+    }
+    .ac-msg[data-look="bubbles"]:not(.ac-msg--own):is(
+        :hover,
+        :has(:focus-visible, .ac-msg__actions[data-open="true"], [aria-expanded="true"])
+      )
+      > .ac-msg__body {
+      > .ac-msg__text {
+        anchor-name: --msg-words;
+      }
+      > .ac-msg__text ~ .ac-msg__actions {
+        position-anchor: --msg-words;
+        top: calc(anchor(top) + var(--space-2) + var(--msg-line) / 2 - var(--cap-mid));
+        left: calc(anchor(right) + var(--space-1));
+        right: auto;
+        margin-bottom: calc(-1 * (var(--bar-btn) + 2 * var(--bar-pad)));
+        position-try-fallbacks: --msg-bar-row-end;
+      }
+      > .ac-msg__text:has(> .ac-msg__bubble-check) ~ .ac-msg__actions {
+        left: calc(anchor(right) + var(--space-3));
+      }
     }
   }
 }
@@ -16001,6 +16053,84 @@ html:not([data-pointer]) .ac-setrow--open:focus-visible {
     flex-basis: content;
   }
 }
+/*
+ * `mark`: a tile and the words beside it, the title over its one quiet line, both on the tile's middle; the value and
+ * the chevron on the row's. A row with no quiet line is as tall as one with it, its title on the tile's middle. A title
+ * of more lines grows down from the tile, which stays by the first.
+ */
+.ac-setrows:has(> .ac-setrow--mark) {
+  container: ac-marks / inline-size;
+}
+.ac-setrow.ac-setrow--mark {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(45%) auto;
+  align-content: center;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+.ac-setrows > .ac-setrow.ac-setrow--mark {
+  min-height: calc(var(--control-h-md) + 2 * var(--row-py));
+}
+.ac-setrow--mark > .ac-setrow__mark {
+  grid-area: 1 / 1 / span 2;
+  align-self: start;
+  display: inline-flex;
+  /* The tile (36) in the height of two lines. */
+  margin-block: 2px;
+}
+.ac-setrow--mark > :is(.ac-setrow__text, .ac-setrow__end) {
+  display: contents;
+}
+.ac-setrow--mark > .ac-setrow__text > * {
+  grid-area: 1 / 2 / span 2;
+}
+.ac-setrow--mark > .ac-setrow__text:has(> .ac-setrow__status) > .ac-setrow__title {
+  grid-row: 1;
+}
+.ac-setrow--mark > .ac-setrow__text > .ac-setrow__status {
+  grid-row: 2;
+}
+.ac-setrow--mark > .ac-setrow__end > .ac-setrow__value {
+  grid-area: 1 / 3 / span 2;
+  justify-content: flex-end;
+  text-align: end;
+}
+.ac-setrow--mark > .ac-setrow__end > .ac-setrow__chevron {
+  grid-area: 1 / 4 / span 2;
+}
+/* No room for a value beside the names: it starts the quiet line, so every name keeps the row's width. */
+@container ac-marks (max-width: 519px) {
+  .ac-setrow.ac-setrow--mark {
+    grid-template-columns: auto fit-content(100%) minmax(0, 1fr) auto;
+    column-gap: 0;
+  }
+  .ac-setrow--mark > .ac-setrow__mark {
+    margin-inline-end: var(--space-3);
+  }
+  .ac-setrow--mark > .ac-setrow__text > * {
+    grid-column: 2 / span 2;
+  }
+  .ac-setrow--mark:has(> .ac-setrow__end > .ac-setrow__value) > .ac-setrow__text > .ac-setrow__title {
+    grid-row: 1;
+  }
+  .ac-setrow--mark > .ac-setrow__end > .ac-setrow__value {
+    grid-area: 2 / 2;
+    line-height: 18px;
+    text-align: start;
+  }
+  .ac-setrow--mark:has(> .ac-setrow__end > .ac-setrow__value) > .ac-setrow__text > .ac-setrow__status {
+    grid-column: 3;
+    display: flex;
+    align-self: start;
+  }
+  .ac-setrow--mark:has(> .ac-setrow__end > .ac-setrow__value) > .ac-setrow__text > .ac-setrow__status::before {
+    content: "·";
+    margin-inline: var(--space-1);
+  }
+  .ac-setrow--mark > .ac-setrow__end > .ac-setrow__chevron {
+    margin-inline-start: var(--space-3);
+  }
+}
 /* A list of settings with the same action on several rows. Only reserve space for logos and switches
    when present. The heading, disclosures and anything under a row still take the full width. */
 .ac-section--aligned {
@@ -16167,7 +16297,8 @@ html:not([data-pointer]) .ac-setrow--open:focus-visible {
 /* `SettingRows dialog`: a dialog's settings rows in its body, after its fields, or in its list, with no card around
    them. On the dialog's inset and from edge to edge, so a row's hover reaches the dialog's sides; in a body with
    nothing under it, the last ends on the dialog's bottom edge. */
-:is(.ac-dialog__body, .ac-dialog__body > .ac-locked, .ac-dialog__list) > .ac-setrows--dialog {
+:is(.ac-dialog__body, .ac-dialog__body > .ac-locked, .ac-dialog__body > .ac-section, .ac-dialog__list)
+> .ac-setrows--dialog {
   --card-pad: var(--dialog-pad);
   margin: 0 calc(-1 * var(--dialog-pad));
 }
@@ -16937,6 +17068,18 @@ html:not([data-pointer]) .ac-carousel__arrow:focus-visible {
 .ac-actrow > .ac-actrow__text + * {
   margin-inline-start: auto;
 }
+/* Words that are a box's label: the whole row toggles it, not only the words. What follows them stays its own. */
+.ac-actrow:has(> label.ac-actrow__text) {
+  position: relative;
+}
+.ac-actrow > label.ac-actrow__text::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ac-actrow > label.ac-actrow__text ~ * {
+  position: relative;
+}
 
 /*
  * Words and their actions (a title and its buttons, a notice and its fix, a toast and Desfazer): one row that wraps.
@@ -17437,7 +17580,7 @@ html:not([data-pointer]) .ac-disclosure__summary:not(.ac-foldrow__head):focus-vi
 }
 /* After a card's settings rows, one of them: a row's height, and what it opens keeps the rows' rhythm to the card's
    edges, its hovers inside the card's corners. */
-.ac-setrows + .ac-disclosure:last-child {
+.ac-setrows:not(.ac-setrows--dialog) + .ac-disclosure:last-child {
   margin-bottom: calc(-1 * var(--card-py, var(--card-pad)));
 }
 .ac-setrows + .ac-disclosure > .ac-disclosure__summary {

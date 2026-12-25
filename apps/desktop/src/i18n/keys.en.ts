@@ -1113,6 +1113,9 @@ export const desktopEn = {
       downloading: "Downloading…",
       installing: "Installing…",
       installFailed: "Couldn't update on its own. Download and install it by hand.",
+      autoInstallAway: "Install updates by itself, when nobody is using the computer",
+      autoInstallAwayDesc: "The app closes and reopens by itself, never during an agent's work or a call.",
+      /** The same switch where agentes.chat's server runs on this computer: only at night, since others use it. */
       autoInstall: "Install updates by itself, at night",
       autoInstallDesc:
         "The server and agents restart for a minute. If the new version doesn't start, it goes back by itself.",
@@ -1250,7 +1253,7 @@ export const desktopEn = {
       /** Reach asked again (Tailscale connected elsewhere than an app, or the person's address back up). */
       checkAgain: "Check again",
       backup: "Backup every night",
-      autoUpdate: "Updates by itself at night",
+      autoUpdate: "Updates by itself",
       updateRequired: "This version can't keep working.",
       awake: "Doesn't sleep while agents work",
       powerRestart: "Starts by itself after a power cut",

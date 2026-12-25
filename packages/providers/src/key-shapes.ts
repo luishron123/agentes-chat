@@ -74,16 +74,17 @@ export interface FoundKey {
   name: string;
 }
 
-/** The first key-shaped token in `text`, or null. */
-export function looksLikeApiKey(text: string): FoundKey | null {
-  for (const m of text.matchAll(KEY_SHAPES)) {
-    const key = m[2];
-    if (!key || !random(key)) continue;
+/** Every key-shaped token in `text`, in its order. */
+export function apiKeysIn(text: string): FoundKey[] {
+  return [...text.matchAll(KEY_SHAPES)].flatMap(([, , key]) => {
+    if (!key || !random(key)) return [];
     const kind = KINDS.find(([shape]) => shape.test(key));
-    return { key, ai: kind?.[2] ?? false, name: kind?.[1] ?? "" };
-  }
-  return null;
+    return [{ key, ai: kind?.[2] ?? false, name: kind?.[1] ?? "" }];
+  });
 }
+
+/** The first key-shaped token in `text`, or null. */
+export const looksLikeApiKey = (text: string): FoundKey | null => apiKeysIn(text)[0] ?? null;
 
 /** `text` with its key-shaped tokens taken out ("Tirar do texto"), or each put as `mark`. */
 export function withoutApiKeys(text: string, mark = ""): string {

@@ -174,6 +174,9 @@ const JOB_DRAIN_MS = 5_000;
 /** How long the `agentes` tool calls of computers' tasks still running here get at least to store their answers. */
 const MCP_DRAIN_MS = 5_000;
 
+/** With links handed over (`SHUTDOWN_HANDOVER_MS`), how long a proxy's health check, one a second, gets to see the 503. */
+const PROXY_NOTICE_MS = 2_000;
+
 /** How long error reports still on their way get before the process exits. */
 const EXIT_FLUSH_MS = 2_000;
 
@@ -996,7 +999,10 @@ async function boot(
     setServerLending(false);
     // `/api/health` answers 503 from now on: the proxy's health check takes this instance out before it stops
     // listening, and holds new requests for the next one instead of failing them.
-    if (config.SHUTDOWN_DELAY_MS > 0) await Bun.sleep(config.SHUTDOWN_DELAY_MS);
+    const handOverMs = worker ? 0 : config.SHUTDOWN_HANDOVER_MS;
+    const delayMs = Math.max(config.SHUTDOWN_DELAY_MS, handOverMs > 0 ? PROXY_NOTICE_MS : 0);
+    engine.machineHub.askNoMoreLinks();
+    if (delayMs > 0) await Bun.sleep(delayMs);
     // HTTP stops taking requests (the new deploy serves them). Not awaited: the
     // promise resolves only once every socket is closed, and browser tabs never close theirs.
     telemetry?.stop();
@@ -1005,21 +1011,28 @@ async function boot(
     processHealth.stop();
     void server?.stop();
     void operator?.stop();
+    // One by one, so no computer is away for more than its own dial. The runs go on meanwhile, so this comes out of
+    // their time to finish below.
+    const handingFrom = Date.now();
+    if (handOverMs > 0) await engine.machineHub.handOverLinks(handOverMs);
+    const handedMs = Date.now() - handingFrom;
     // Runners reconnect to the next instance, and people's desktops and terminals open again there.
     await engine.machineHub.stop();
     engine.streams.stop();
     // People's live files open again on the next instance; what their apps sent that isn't stored yet goes again from
     // their state vectors there. The documents stay here for the agents' tools in the runs still finishing.
     liveSockets.stop();
+    // Another process has the computers and serves people now; its pub/sub brings them the runs finishing here.
+    if (handOverMs > 0) realtime.closeForRestart();
     // Runs in progress get up to 20 s to finish (`SHUTDOWN_RUN_DRAIN_MS`); the rest are checkpointed and resume on the next instance. The other
     // jobs running here get as long, 5 s at least, then go back to the queue, due at once, instead of waiting out
     // their lease. A task's call cut by the stop is sent again to the next instance, which answers it from what is
     // stored: the calls still running here get as long too, 5 s at least, to store their answers. The runs that just let
     // go get up to 2 s more for their jobs to be written back (`HAND_BACK_MS`). All at once, so the whole stop fits the
     // container's stop grace (40 s in docker-compose.yml).
-    const runs = drainLocalRuns(
-      config.SHUTDOWN_RUN_DRAIN_MS ?? (config.INSTALL_MODE === "desktop" ? DESKTOP_RUN_DRAIN_MS : RUN_DRAIN_MS),
-    );
+    const drainMs =
+      config.SHUTDOWN_RUN_DRAIN_MS ?? (config.INSTALL_MODE === "desktop" ? DESKTOP_RUN_DRAIN_MS : RUN_DRAIN_MS);
+    const runs = drainLocalRuns(Math.max(0, drainMs - handedMs));
     const [interrupted, handed] = await Promise.all([
       runs,
       workers.drain(Promise.all([runs, Bun.sleep(JOB_DRAIN_MS)])).catch((error: unknown) => {

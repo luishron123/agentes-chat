@@ -6,6 +6,7 @@ import { canceledBy, mayStopRun, runRequester } from "./cancel";
 import { catchUpText } from "./catch-up";
 import { ANSWER_ANYWAY_MS, type ClosedNote } from "./catch-up-triage";
 import { settleHandedWorkTrace } from "./consultations";
+import { outcomeUnknown } from "./cut-turn";
 import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { publishChannelEvent } from "./events";
 import { continuedTranscript, type Transcript } from "./executor";
@@ -17,7 +18,7 @@ import { personCanPost } from "./routine-state";
 import { ACTIVE_RUN_STATUSES, takeInbox } from "./run-inbox";
 import { placeAfter } from "./run-scope";
 import { runState } from "./run-state";
-import { continuableEnd, INTERRUPTED_BY_RESTART, replyThreadOf } from "./runs";
+import { addRunStep, continuableEnd, creditStopSql, INTERRUPTED_BY_RESTART, replyThreadOf } from "./runs";
 import { announceWork, progressNoteText, reopenWork, updatesThreadOf } from "./works";
 
 const { agentRuns, agents, messages, channels, users } = schema;
@@ -27,7 +28,7 @@ const { agentRuns, agents, messages, channels, users } = schema;
  * a new run of the same agent, in the same conversation, picks up from the
  * stopped run's conversation plus "[Ana asked you to continue from where you
  * stopped.]". Same people as stopping it (`mayStopRun`). Only a run a person
- * stopped while it ran, long work its AI provider cut off (its end home has
+ * stopped while it ran, long work its AI provider or a lack of credit cut off (its end home has
  * `meta.workEnd`), or an answer cut off midway (`cutAnswerOf`); that reply is the new run's trigger, so it continues once,
  * and never while the agent already works in that conversation. The reply gets
  * `continuedRunId` in that meta (`meta.canceled`, `workEnd`…) and the
@@ -49,6 +50,7 @@ export async function continueRun(
       requester: runRequester,
       request: messages.body,
       channelKind: channels.kind,
+      creditStop: creditStopSql(),
     })
     .from(agentRuns)
     .innerJoin(agents, eq(agents.id, agentRuns.agentId))
@@ -88,7 +90,7 @@ export async function continueRun(
   const reply = await getMessage(db, orgId, replyId);
   // How it ended decides, as at a work's end (`continuableEnd`); a catch-up the check skipped is answered anyway.
   const cut = cutOff && reply?.agentRunId === stopped.id ? cutAnswerOf(reply.meta) : null;
-  if (!reply || (!skipped && !cut && !continuableEnd(stopped))) throw notContinuable();
+  if (!reply || (!skipped && !cut && !row.creditStop && !continuableEnd(stopped))) throw notContinuable();
   // Each continuation reuses the work. After it finishes, resultMessageId points to a different run.
   // A delayed retry of Continue must never revive the old failure from that newer report.
   if (providerCut && (reply.agentRunId !== stopped.id || work?.status !== "failed")) throw notContinuable();
@@ -179,6 +181,7 @@ export async function continueRun(
       .returning({ id: agentRuns.id });
     if (!inserted) return false;
     if (work) await reopenWork(tx, work);
+    if (providerCut) await addRunStep(tx, stopped, "context", { continuedRunId: newRunId });
     // A skipped note says who asked for the answer, in its own words ("Ana pediu para eu responder mesmo assim").
     const mark = JSON.stringify({
       continuedRunId: newRunId,
@@ -242,12 +245,13 @@ export async function continueRun(
  */
 function cutAnswerOf(meta: Record<string, unknown>) {
   for (const key of ["brainInterrupted", "interrupted"] as const) {
-    const end = meta[key] as { continuable?: unknown; text?: unknown; tools?: unknown } | undefined;
+    const end = meta[key] as { continuable?: unknown; text?: unknown; tools?: unknown; open?: unknown } | undefined;
     if (end?.continuable === true)
       return {
         key,
         text: typeof end.text === "string" ? end.text : "",
         tools: Array.isArray(end.tools) ? end.tools.filter((x): x is string => typeof x === "string") : [],
+        open: Array.isArray(end.open) ? end.open.filter((x): x is string => typeof x === "string") : [],
       };
   }
   return null;
@@ -259,6 +263,7 @@ function cutText(cut: NonNullable<ReturnType<typeof cutAnswerOf>>) {
   return [
     `\n\n[You were cut off by ${why}, before finishing.`,
     cut.tools.length ? ` Already run, don't repeat what they did: ${cut.tools.join(", ")}.` : "",
+    cut.open.length ? ` ${outcomeUnknown(cut.open)}` : "",
     cut.text ? " What you had written is below. People already read it: go on after it, don't write it again.]" : "]",
     cut.text ? `\n\n${cut.text}` : "",
   ].join("");

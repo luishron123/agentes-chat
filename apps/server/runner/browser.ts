@@ -2379,6 +2379,10 @@ export class BrowserManager {
     (this.infoTimer as { unref?: () => void }).unref?.();
   }
 
+  installingChrome() {
+    return this.installer?.installing === true;
+  }
+
   /** No Google Chrome on the computer: installed now from Google, unless that failed a moment ago. */
   private async installChrome(): Promise<string | null> {
     if (!this.installer || this.chrome()) return null;

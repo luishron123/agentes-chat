@@ -25,7 +25,15 @@ import {
 import { useTranslation } from "react-i18next";
 import { Platform, type ScrollEvent, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { isStill, landsOnRoot, overTabs, STILL_PARAM, withConversationUnder } from "@/features/links/landing";
+import {
+  isStill,
+  landsOnRoot,
+  overTabs,
+  STILL_PARAM,
+  type StackRoute,
+  withConversationUnder,
+  withScreenUnder,
+} from "@/features/links/landing";
 import { goesTo } from "@/features/links/place-asked";
 import { androidStackProps, needsHeaderBlur, pushAnimation, pushOnce } from "@/lib/nav";
 import { withAlpha } from "./palette";
@@ -287,25 +295,41 @@ export function LandOn({ href }: { href: Href }) {
 }
 
 /**
- * A thread's screen puts its conversation under it when it came from anywhere else (`withConversationUnder`), once:
- * the stack is reset with the same routes and that one more, so nothing on screen moves or loads again. `threadId`
- * null (not a thread, or not known yet to be one a conversation holds): nothing yet.
+ * Puts a screen under this one, once `put` gives the stack with it (null: nothing yet, or it is there): the stack is
+ * reset with the same routes and that one more, so nothing on screen moves or loads again.
  */
-export function useConversationUnder(channelId: string, threadId: string | null) {
+function usePutUnder(put: ((routes: readonly StackRoute[], key: string) => object[] | null) | null) {
   const navigation = useNavigation();
   const route = useRoute();
   const done = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as soon as it is a thread
+  const ready = put !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as soon as it is known
   useEffect(() => {
-    if (!threadId || done.current) return;
+    if (!put || done.current) return;
     done.current = true;
     const state = navigation.getState();
-    const routes = state && withConversationUnder(state.routes, route.key, channelId, threadId);
+    const routes = state && put(state.routes, route.key);
     if (!routes) return;
     // No `stale: false`: the navigator gives the new route its key and keeps the others as they are.
     navigation.dispatch({ type: "RESET", payload: { index: state.index + 1, routes } });
-  }, [threadId]);
+  }, [ready]);
 }
+
+/**
+ * A thread's screen puts its conversation under it when it came from anywhere else (`withConversationUnder`).
+ * `threadId` null: not a thread, or not known yet to be one a conversation holds.
+ */
+export const useConversationUnder = (channelId: string, threadId: string | null) =>
+  usePutUnder(threadId ? (routes, key) => withConversationUnder(routes, key, channelId, threadId) : null);
+
+/**
+ * A screen opened by a link or a push puts its list under it (`name`, of the same `id`), as if it was opened from
+ * there. `params` null: not known yet which list it belongs to.
+ */
+export const useListUnder = (name: string, params: { id: string; [key: string]: string } | null) =>
+  usePutUnder(
+    params ? (routes, key) => withScreenUnder(routes, key, { name, params }, (below) => below?.id === params.id) : null,
+  );
 
 /**
  * Whether the tabs are right under this screen, so its way back is a list's. Read as the screen opens: what stands under

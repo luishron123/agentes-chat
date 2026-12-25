@@ -969,6 +969,8 @@
       "downloading": "Downloaden…",
       "installing": "Installeren…",
       "installFailed": "Automatisch bijwerken lukte niet. Download en installeer het met de hand.",
+      "autoInstallAway": "Updates vanzelf installeren als niemand de computer gebruikt",
+      "autoInstallAwayDesc": "De app sluit en opent vanzelf weer, nooit terwijl een agent werkt of tijdens een gesprek.",
       "autoInstall": "Updates 's nachts vanzelf installeren",
       "autoInstallDesc": "De server en de agents starten een minuut opnieuw. Start de nieuwe versie niet, dan gaat hij vanzelf terug.",
       "download": "Versie {{version}} downloaden",
@@ -1099,7 +1101,7 @@
       "reachAddress": "Je adres leidt nu niet hierheen.",
       "checkAgain": "Opnieuw controleren",
       "backup": "Elke nacht een back-up",
-      "autoUpdate": "Werkt 's nachts vanzelf bij",
+      "autoUpdate": "Werkt vanzelf bij",
       "updateRequired": "Deze versie kan niet blijven werken.",
       "awake": "Slaapt niet terwijl agents werken",
       "powerRestart": "Start vanzelf na een stroomstoring"

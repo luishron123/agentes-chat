@@ -1,30 +1,27 @@
 /* A background job is part of the reply. Its title, status and update start where the reply's words do. */
 .work-card {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+  display: grid;
+  gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
   line-height: var(--msg-line-tight);
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 [data-look="bubbles"] .work-card {
   padding: var(--bubble-card-y) var(--bubble-x);
 }
-/* Keep the full button target centred on the first title line as the job gains detail or wraps. */
-.work-card__stop {
+/*
+ * Its menu and Stop. Each keeps its full target centred on the title's first line. Everything under that line runs the
+ * card's whole width: beside the two, a phone's card would leave the words a sliver.
+ */
+.work-card__tools {
+  float: inline-end;
   display: flex;
   align-items: center;
-  flex: none;
+  gap: var(--space-2);
   height: var(--msg-line-tight);
-  margin-inline-end: calc(var(--space-2) - var(--bubble-x, var(--space-4)));
-}
-.work-card__body {
-  flex: 1;
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
+  margin-inline: var(--space-2) calc(var(--space-2) - var(--bubble-x, var(--space-4)));
 }
 .work-card__title,
 .work-card__state,

@@ -2330,12 +2330,17 @@ export interface Admission {
   roomPollMs?: number;
 }
 
-/** How long a brain turn runs on after its link to the server dropped, for the next link to take it over. */
+/** How long a brain turn, or a command, runs on after its link dropped, for the next link to take it over. */
 export const HELD_TURN_MS = 2 * 60_000;
+/** The command keys remembered as used (`HeldTurns.started`): far more than one server asks again about. */
+const HELD_KEYS = 10_000;
 /** The most frames a held turn keeps for the next link: past it the oldest go (its result carries the final event). */
 const HELD_TURN_FRAMES = 2_000;
 
-/** One brain turn, wherever its link is: `send` and `reply` are the link's while one has it, null while it is held. */
+/**
+ * One brain turn (or command), wherever its link is: `send` and `reply` are the link's while one has it, null while it
+ * is held.
+ */
 class HeldTurn {
   /** The link that has it: only that one's end holds it (a later link may have taken it over meanwhile). */
   owner: unknown = null;
@@ -2361,10 +2366,16 @@ class HeldTurn {
  * The brain turns of one runner by run (`HELD_TURN_PROTOCOL`), across its links to the server: a link that drops
  * leaves them running for `HELD_TURN_MS`, and a `brain.turn` of the same run on a later link takes the turn over, the
  * frames it sent meanwhile first. A turn the next link doesn't take by then is aborted, as every turn was on a drop.
+ * `once`: the runner's commands by their `hold` (`HELD_EXEC_PROTOCOL`), in an instance of their own. Each key starts one
+ * command ever, and how it ended stays for `holdMs` too: its result may have gone into a link that was already dead.
  */
 export class HeldTurns {
   private readonly byRun = new Map<string, HeldTurn>();
-  constructor(private readonly holdMs = HELD_TURN_MS) {}
+  private readonly used = new Set<string>();
+  constructor(
+    private readonly holdMs = HELD_TURN_MS,
+    private readonly once = false,
+  ) {}
 
   /** Turns running on this computer now, held or not. */
   get size() {
@@ -2379,7 +2390,19 @@ export class HeldTurns {
     return turn !== undefined && !turn.controller.signal.aborted;
   }
 
+  /** `once`: a command was started under this key, whatever became of it. */
+  started(key: string) {
+    return this.used.has(key);
+  }
+
   open(runId: string, controller: AbortController, session: string): HeldTurn {
+    if (this.once) {
+      this.used.add(runId);
+      for (const oldest of this.used) {
+        if (this.used.size <= HELD_KEYS) break;
+        this.used.delete(oldest);
+      }
+    }
     // Another run's held turn on this CLI: that run moved on (canceled or failed while away), and both would share it.
     for (const [id, other] of this.byRun) {
       if (id === runId || other.session !== session || other.owner !== null) continue;
@@ -2394,10 +2417,16 @@ export class HeldTurns {
 
   /** The turn ended: its link gets the result, or it waits for one with its frames. */
   finish(runId: string, turn: HeldTurn, outcome: RequestOutcome) {
-    if (turn.reply) {
-      if (this.byRun.get(runId) === turn) this.byRun.delete(runId);
-      turn.reply(outcome);
-    } else turn.outcome = outcome;
+    if (turn.reply) this.answer(runId, turn, turn.reply, outcome);
+    else turn.outcome = outcome;
+  }
+
+  private answer(runId: string, turn: HeldTurn, reply: (outcome: RequestOutcome) => void, outcome: RequestOutcome) {
+    if (this.once) {
+      turn.outcome = outcome;
+      this.hold(runId, turn, turn.owner);
+    } else if (this.byRun.get(runId) === turn) this.byRun.delete(runId);
+    reply(outcome);
   }
 
   /** Its link dropped: it runs on, its frames kept, until a link takes it or `holdMs` ends it. */
@@ -2427,8 +2456,7 @@ export class HeldTurns {
     turn.timer = undefined;
     for (const frame of turn.frames.splice(0)) send(frame);
     if (turn.outcome !== undefined) {
-      this.byRun.delete(runId);
-      reply(turn.outcome);
+      this.answer(runId, turn, reply, turn.outcome);
       return turn;
     }
     turn.owner = owner;
@@ -2455,8 +2483,8 @@ export class HeldTurns {
  */
 export class RequestRunner {
   private readonly inflight = new Map<string, AbortController>();
-  /** The brain turns this link has (`held`), by request id. */
-  private readonly turnsHere = new Map<string, { runId: string; turn: HeldTurn }>();
+  /** The turns and commands this link has that outlive it, by request id: where each is held, and its key there. */
+  private readonly keptHere = new Map<string, { by: HeldTurns; key: string; turn: HeldTurn }>();
   private closed = false;
   /** Brain turns running now. */
   private turns = 0;
@@ -2483,6 +2511,8 @@ export class RequestRunner {
     private readonly observer?: RequestObserver,
     /** The runner's turns across its links: a turn here outlives this link's end (`HELD_TURN_PROTOCOL`). */
     private readonly held?: HeldTurns,
+    /** Its commands sent with `hold`, the same way (`HELD_EXEC_PROTOCOL`). */
+    private readonly commands?: HeldTurns,
   ) {}
 
   /**
@@ -2659,7 +2689,10 @@ export class RequestRunner {
     }
     // Its run's turn still runs here (its link dropped, or the server lost track of it): taken over, never run twice.
     if (req.op === "brain.turn" && this.held && (this.held.has(req.runId) || req.reattach)) {
-      return this.takeOver(id, req.runId, req.reattach === "stop");
+      return this.takeOver(id, req.op, this.held, req.runId, req.reattach === "stop");
+    }
+    if (req.op === "exec" && (req.reattach || this.commands?.started(req.hold ?? ""))) {
+      return this.takeOver(id, req.op, this.commands, req.hold ?? "", req.reattach === "stop");
     }
     if (this.inflight.size >= MAX_IN_FLIGHT && !PEOPLE_OPS.has(req.op)) {
       this.reply(id, { ok: false, error: { code: "internal", message: "busy" } });
@@ -2736,23 +2769,32 @@ export class RequestRunner {
   }
 
   /** `stop`: its run was canceled while the link was down; the turn ends now, its result to this ask. */
-  private takeOver(id: string, runId: string, stop: boolean): Promise<void> {
+  private takeOver(
+    id: string,
+    op: "brain.turn" | "exec",
+    by: HeldTurns | undefined,
+    key: string,
+    stop: boolean,
+  ): Promise<void> {
     return new Promise((resolve) => {
-      const turn = this.held?.take(runId, this, this.emitFrame, (outcome) => {
+      // A command's output goes out under the id of the request that has it now.
+      const send = (frame: RunnerFrame) => this.emitFrame(frame.type === "output" ? { ...frame, id } : frame);
+      const turn = by?.take(key, this, send, (outcome) => {
         this.inflight.delete(id);
-        this.turnsHere.delete(id);
+        this.keptHere.delete(id);
         this.reply(id, outcome);
         resolve();
       });
-      if (!turn) {
-        const message = "The turn stopped on the computer while it was away from the server";
+      if (!by || !turn) {
+        const what = op === "exec" ? "command" : "turn";
+        const message = `The ${what} stopped on the computer while it was away from the server`;
         this.reply(id, { ok: false, error: { code: "not_found", message } });
         return resolve();
       }
-      this.log(stop ? "held brain.turn stopped: its run was canceled" : "brain.turn taken over on the new link");
+      this.log(stop ? `held ${op} stopped: its run was canceled` : `${op} taken over on the new link`);
       if (turn.owner === this) {
         this.inflight.set(id, turn.controller);
-        this.turnsHere.set(id, { runId, turn });
+        this.keptHere.set(id, { by, key, turn });
       }
       if (stop) turn.controller.abort();
     });
@@ -2817,15 +2859,24 @@ export class RequestRunner {
     if (counted) this.turns++;
     if (req.op === "brain.turn") this.waiting.delete(req.runId);
     this.inflight.set(id, controller);
-    const held =
+    const keep = (by: HeldTurns, key: string, session: string) => ({
+      by,
+      key,
+      turn: by.open(key, controller, session),
+    });
+    const kept =
       req.op === "brain.turn" && this.held && !spoken
-        ? this.held.open(req.runId, controller, brainKey(req.agent?.id ?? "", req.session?.id ?? ""))
-        : null;
-    if (held && req.op === "brain.turn") {
+        ? keep(this.held, req.runId, brainKey(req.agent?.id ?? "", req.session?.id ?? ""))
+        : req.op === "exec" && this.commands && req.hold
+          ? // Its own session: no command ends another.
+            keep(this.commands, req.hold, req.hold)
+          : null;
+    const held = kept?.turn;
+    if (kept && held) {
       held.owner = this;
       held.send = this.emitFrame;
       held.reply = (outcome) => this.reply(id, outcome);
-      this.turnsHere.set(id, { runId: req.runId, turn: held });
+      this.keptHere.set(id, kept);
     }
     // A browser or desktop command is logged when it ends, with how long it took (`browser.act snapshot 812ms`) and
     // what it waited on first (`(install 28.1 s, launch 1.4 s)`).
@@ -2852,7 +2903,10 @@ export class RequestRunner {
     const scope: RequestScope = {
       signal: controller.signal,
       output: (stream, chunk) => {
-        if (!this.closed && chunk) this.send({ type: "output", id, stream, chunk });
+        if (!chunk) return;
+        // Not kept while the link is down: the result has all of it.
+        if (held) held.send?.({ type: "output", id, stream, chunk });
+        else if (!this.closed) this.send({ type: "output", id, stream, chunk });
       },
       emit: (frame) => {
         if (turn && frame.type === "brain.event" && frame.event.type !== "session_fresh") firstEventAt ??= Date.now();
@@ -2896,12 +2950,12 @@ export class RequestRunner {
         }
         settled?.(outcome);
         if (!spoken) this.observe(() => this.observer?.finished(id, req, outcome));
-        if (held && this.held && req.op === "brain.turn") this.held.finish(req.runId, held, outcome);
+        if (kept) kept.by.finish(kept.key, kept.turn, outcome);
         else this.reply(id, outcome);
       })
       .finally(() => {
         this.inflight.delete(id);
-        this.turnsHere.delete(id);
+        this.keptHere.delete(id);
         if (counted) this.turns--;
         endCallWork?.();
         if (this.reserved === id) this.reserved = null;
@@ -2928,8 +2982,8 @@ export class RequestRunner {
     this.closed = true;
     this.stopRoomWatch();
     for (const [id, c] of this.inflight) {
-      const here = this.turnsHere.get(id);
-      if (here && this.held) this.held.hold(here.runId, here.turn, this);
+      const here = this.keptHere.get(id);
+      if (here) here.by.hold(here.key, here.turn, this);
       else c.abort();
     }
   }

@@ -117,6 +117,38 @@ export async function pickMore(scope: HTMLElement, name: string) {
   await settle(4);
 }
 
+/** A row of an agent's Apps tab (an app, a mailbox, a database, Approvals…), by its name; null when it isn't there. */
+export const agentAppRow = (name: string): HTMLElement | null =>
+  [...document.querySelectorAll<HTMLElement>(".ac-setrow--mark")].find(
+    (row) => row.querySelector(".ac-setrow__title")?.textContent === name,
+  ) ?? null;
+
+const topDialog = () => screen().getAllByRole("dialog").at(-1) as HTMLElement;
+
+/** Opens that row, and hands back its dialog. */
+export async function openAgentApp(name: string) {
+  const row = agentAppRow(name);
+  if (!row) throw new Error(`no "${name}" on the Apps tab`);
+  await act(async () => fireEvent.click(row));
+  await settle(6);
+  return topDialog();
+}
+
+/** Gives the agent an app it doesn't use yet, from "Adicionar app", and hands back the dialog it opens. */
+export async function addAgentApp(name: string) {
+  const trigger = screen().getByRole("button", { name: "Adicionar app" });
+  trigger.focus();
+  await act(async () => fireEvent.keyDown(trigger, { key: "Enter" }));
+  await settle(4);
+  const item = within(screen().getByRole("menu"))
+    .getAllByRole("menuitem")
+    .find((i) => entryName(i) === name);
+  if (!item) throw new Error(`no "${name}" to add`);
+  await act(async () => fireEvent.click(item));
+  await settle(6);
+  return topDialog();
+}
+
 /**
  * A channel's settings, opened as a person does: the channel's name in its header opens the channel's menu, and
  * "Editar canal" ("Detalhes" for one who doesn't manage it) opens them. Returns the dialog.

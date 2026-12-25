@@ -1,4 +1,5 @@
 import type { DeletionProofInput } from "@agenteschat/client";
+import { leaveCallOf } from "@/features/calls/session";
 import { liveActivitySignOut } from "@/features/live-activity/sign-out";
 import { forgetPushFaces } from "@/features/push-faces/native";
 import { forgetSuggestions } from "@/features/share/suggestions";
@@ -35,11 +36,12 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Signs out of one server: it stops pushing to this phone, its session ends (the Expo plugin clears its stored cookie
+ * Signs out of one server: its call here ends, it stops pushing to this phone, its session ends (the Expo plugin clears its stored cookie
  * and session before asking the server), and what the phone kept of it goes (its remembered workspace, its saved
  * chats, its waiting messages, the words left unsent). `last`: no server is left, so the phone's own remembered values go as well.
  */
 export async function signOutOf(server: string, last = false): Promise<void> {
+  await leaveCallOf(server);
   if (last) await unregisterPush({ optOut: false });
   else await unregisterPushOn(server);
   // The agents' Live Activity too (ADR 0210): the previous account's would keep reaching this phone.
@@ -83,6 +85,7 @@ export async function deleteAccount(proof: DeletionProofInput = {}): Promise<Del
     // The account is gone from this server; the others stay signed in (ADR 0154).
     const server = placeKey();
     const next = serverAfter(signedInServers(), server);
+    await leaveCallOf(server);
     await authClient(server)
       .signOut()
       .catch(() => {});

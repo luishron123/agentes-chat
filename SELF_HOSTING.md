@@ -525,9 +525,9 @@ server {
 
     client_max_body_size 110m;
 
-    # AI apps' MCP endpoint (Apps de IA, below): small JSON requests only.
+    # AI apps' MCP endpoint (Apps de IA, below): JSON requests, files in them.
     location ~ ^/mcp/?$ {
-        client_max_body_size 128k;
+        client_max_body_size 16m;
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -870,7 +870,7 @@ nothing to configure: Settings → Apps de IA shows the address and the steps fo
   needs a public https address (a domain, or Tailscale Funnel: What needs a public URL). Claude Code, Cursor and
   VS Code call from the computer they run on.
 - **Proxies**: the compose file's Caddy needs nothing more (answers are JSON, never streamed) and caps `/mcp`
-  bodies at 128 KB. With nginx, add the `location ~ ^/mcp/?$` block shown above. Behind Cloudflare, never challenge
+  bodies at 16 MB (the server takes files only from a signed-in connection). With nginx, add the `location ~ ^/mcp/?$` block shown above. Behind Cloudflare, never challenge
   `/mcp`, `/.well-known/oauth-protected-resource*`, `/.well-known/oauth-authorization-server`,
   `/.well-known/openid-configuration` and `/api/oauth/*` (a WAF skip rule: no Bot Fight Mode, no managed
   challenge, no rate limits there). On the free plan, which can't skip Bot Fight Mode per path, allow Claude's
@@ -2406,6 +2406,15 @@ takes at most `MACHINE_HELLOS_AT_ONCE` computers' reconnects at once and asks th
 few seconds later. `/api/health` is the readiness check (whether to send requests); `/api/health/live`
 answers 200 whenever the process answers at all, database down or draining included, for a supervisor
 that restarts a stuck process.
+
+With two app processes or more behind such a proxy, restart them one at a time and set
+`SHUTDOWN_HANDOVER_MS` (5000 is enough for a few hundred computers) on all of them: a process that stops
+then closes its computers' links one by one over that time, and each is back on another process in about
+a second, its turns and commands still running. The proxy must send every new WebSocket to the first
+healthy process (Caddy: `lb_policy first`), since an agent's live browser, desktop or terminal only shows
+on the process that holds its computer's link: one opened on another process asks for the link, at most
+once a minute for one computer and never while someone watches it there. Leave it at 0 with a single
+process.
 
 </details>
 

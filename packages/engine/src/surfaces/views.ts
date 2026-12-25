@@ -222,7 +222,8 @@ async function subjectOf(
   }
   if (grant.kind === "approval") {
     const approval = await getApproval(db, grant.userId, grant.orgId, grant.targetId);
-    if (approval.status !== "pending" || !approval.canDecide) throw new NotFoundError();
+    // The page draws a card, not all that one to read first holds: it is decided in the app.
+    if (approval.status !== "pending" || !approval.canDecide || approval.readFirst) throw new NotFoundError();
     return { kind: "approval", approval };
   }
   if (grant.kind === "secret") return secretSubject(db, grant);

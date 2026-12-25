@@ -26,6 +26,11 @@ const variant = process.env.APP_VARIANT ?? "production";
  */
 const platform = process.env.APP_PLATFORM ?? process.env.EAS_BUILD_PLATFORM;
 const version = platform === "android" ? versions.android : versions.ios;
+/**
+ * Whether a call rings over the lock screen on Android (ADR 0298): Google Play wants its use declared before a build
+ * may ask for it (`USE_FULL_SCREEN_INTENT`). Without it a call rings as a banner. `true` once production's is.
+ */
+const RINGS_FULL_SCREEN = variant === "preview";
 const suffix = variant === "production" ? "" : `.${variant}`;
 const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "https://app.agentes.chat";
 // Links to this host open the app (universal links / App Links); the server publishes the matching /.well-known
@@ -151,6 +156,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: "#03101f",
     },
     predictiveBackGestureEnabled: false,
+    ...(RINGS_FULL_SCREEN ? { permissions: ["android.permission.USE_FULL_SCREEN_INTENT"] } : {}),
     // Never read the phone's photos: the image picker is Android's photo picker and Salvar em Fotos only adds
     // (MediaStore needs no permission for it). Google Play asks a justification for the media reads, so keep them out
     // even if a library's manifest brings them. Playing in the background is wanted (a voice message, an audio file or
@@ -163,6 +169,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // Location only while in use (expo-location below): never in the background, never as a foreground service.
       "android.permission.ACCESS_BACKGROUND_LOCATION",
       "android.permission.FOREGROUND_SERVICE_LOCATION",
+      // Nor from a library's manifest, while it isn't declared.
+      ...(RINGS_FULL_SCREEN ? [] : ["android.permission.USE_FULL_SCREEN_INTENT"]),
     ],
     intentFilters: [
       {

@@ -66,6 +66,7 @@ export interface RoutineBrief {
   /** "Um documento no Drive" (target `artifact`): its files go to the shared Drive, whatever `deliverTo` is. */
   toDrive?: boolean;
   access: RoutineAccess;
+  /** As it fired: `always` on a run a person started by hand (they wait for its answer), whatever the routine's own is. */
   report: RoutineReport;
   /** How it fired: `schedule`, `manual` or `event`. */
   trigger: string;

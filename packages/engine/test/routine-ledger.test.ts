@@ -25,7 +25,7 @@ test("fatigue: the first failure after a good run notifies once, the fifth in a 
   f = await setup();
   const routine = await channelRoutine(f);
   const failOnce = async (minutesAgo: number) => {
-    const rr = await fire(f, routine.id, minutesFromNow(-minutesAgo));
+    const rr = await fire(f, routine.id, minutesFromNow(-minutesAgo), "schedule");
     const run = await agentRunRow(f, rr.agentRunId);
     await closeRoutineRun(ledger(), run, { status: "failed", code: "provider_error", detail: "provider_error: 529" });
     await f.db.update(schema.agentRuns).set({ status: "failed" }).where(eq(schema.agentRuns.id, run.id));
@@ -65,7 +65,7 @@ test("fatigue: the first failure after a good run notifies once, the fifth in a 
   expect((await notificationsOf(f, "routine_paused"))[0]?.doneAt).not.toBeNull();
 
   // A good run ends the streak's notification.
-  const good = await fire(f, routine.id, minutesFromNow(-10));
+  const good = await fire(f, routine.id, minutesFromNow(-10), "schedule");
   await closeRoutineRun(ledger(), await agentRunRow(f, good.agentRunId), { status: "done", text: "Tudo certo." });
   expect(await routineRunRow(f, good.id)).toMatchObject({ status: "silent", summary: "Tudo certo." });
   expect((await notificationsOf(f, "routine_failed"))[0]?.doneAt).not.toBeNull();

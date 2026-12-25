@@ -335,6 +335,9 @@ export const ICONS = {
   video: [r(3, 6.5, 12.5, 11, 2.5), p("M15.5 10.5 21 7.5v9l-5.5-3")],
   videoOff: [r(3, 6.5, 12.5, 11, 2.5), p("M15.5 10.5 21 7.5v9l-5.5-3"), p("M3 3.5l18 17")],
   captions: [r(3, 5.5, 18, 13, 2.5), p("M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6")],
+  // Where a call sounds: the loudspeaker (the phone sending its sound out), and headphones or earbuds.
+  speakerphone: [r(7.5, 3, 9, 18, 2.2), p("M11 17.8h2"), p("M4.4 8.6a6 6 0 0 0 0 6.8M19.6 8.6a6 6 0 0 1 0 6.8")],
+  headphones: [p("M4 16V12a8 8 0 0 1 16 0v4"), r(4, 14, 4, 6, 1.6), r(16, 14, 4, 6, 1.6)],
   // A raised hand in a call: the web's (kit `hand`) on this grid.
   hand: [
     p(

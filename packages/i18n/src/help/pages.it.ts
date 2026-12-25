@@ -333,7 +333,7 @@ export const helpIt: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           {
             list: [
-              "Gli agenti, con nome, ruolo, istruzioni e aspetto.",
+              "Gli agenti, con nome, ruolo, reparto, istruzioni e aspetto.",
               "Le skill, attive per gli agenti che le avevano.",
               "I canali pubblici, con i loro agenti.",
               "Le routine, attive e con i loro orari. Se vuoi, mettile in pausa in **Routine**.",
@@ -388,14 +388,16 @@ export const helpIt: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "export",
         heading: "Esporta uno spazio di lavoro",
         blocks: [
-          "**Impostazioni › Importa ed esporta › Esporta** scarica un file .json, per portare i tuoi agenti in un altro spazio di lavoro o per tenerne una copia. Nel file:",
+          "**Impostazioni › Importa ed esporta › Esporta** scarica un file .zip, per portare i tuoi agenti in un altro spazio di lavoro o per tenerne una copia. Nel file:",
           {
             list: [
-              "Gli agenti, con istruzioni, modello e aspetto",
+              "Gli agenti, con reparto, istruzioni, modello e aspetto",
               "Le skill, con tutto lo SKILL.md",
               "I canali pubblici, con i loro agenti",
               "Le routine programmate (dall’altra parte arrivano attive)",
               "La memoria verificata e non contestata, del team e dei canali pubblici, fino a 5.000 elementi",
+              "Le pagine della wiki, in Markdown, nelle loro cartelle",
+              "I file del Drive, nelle loro cartelle",
             ],
           },
           "Mai nel file:",
@@ -405,10 +407,11 @@ export const helpIt: Partial<Record<HelpSlug, HelpDocument>> = {
               "Connettori e accessi",
               "Computer",
               "Conversazioni, messaggi e canali privati",
+              "Pagine della wiki e file che vedono solo alcune persone, come quelli dei canali privati e dei messaggi diretti",
               "Utilizzo, costi e cronologia delle attività",
             ],
           },
-          "Per usare il file, apri **Impostazioni › Importa ed esporta** nell’altro spazio di lavoro e trascina lì il .json.",
+          "Per usare il file, apri **Impostazioni › Importa ed esporta** nell’altro spazio di lavoro e trascina lì il .zip. Così arriva tutto tranne la wiki e i file, che restano nello .zip. Il file dell’app per telefono è un .json, senza la wiki e senza i file.",
         ],
       },
     ],
@@ -1170,7 +1173,7 @@ export const helpIt: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "Solo un proprietario può eliminare uno spazio di lavoro: **Impostazioni\u00a0›\u00a0Generali**, in **Reimposta o elimina**. Vengono chiesti il nome dello spazio di lavoro e una prova che sei tu, come un codice inviato alla tua email.",
           "Da quel momento tutti possono solo leggerlo, e i suoi agenti e le sue routine si fermano. 7 giorni dopo viene eliminato per sempre: le conversazioni, i file, gli agenti e la loro memoria, con app e caselle email scollegate. I file nel tuo spazio di archiviazione restano lì. Se ha un piano agentes.chat, il piano non si rinnova più e nulla viene rimborsato.",
-          "Fino a quel giorno, qualsiasi proprietario può recuperarlo con **Ripristina spazio di lavoro**, in alto nell'app. Dopo non si può annullare. Per tenere i suoi agenti, [esporta lo spazio di lavoro](/help/import#export) prima. L'esportazione non contiene conversazioni né file.",
+          "Fino a quel giorno, qualsiasi proprietario può recuperarlo con **Ripristina spazio di lavoro**, in alto nell'app. Dopo non si può annullare. Per tenere i suoi agenti, [esporta lo spazio di lavoro](/help/import#export) prima. L'esportazione non contiene conversazioni, né pagine o file che vedono solo alcune persone.",
         ],
       },
       {

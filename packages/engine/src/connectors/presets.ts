@@ -124,6 +124,11 @@ export interface ComposioWay {
   actions: readonly string[];
   /** Actions that always ask a person, whatever their words say (they publish, spend or invite). */
   ask?: readonly string[];
+  /**
+   * Arguments agents don't get, by action: each would make the call do something its name and card don't say. One sent
+   * anyway is refused.
+   */
+  without?: Readonly<Record<string, readonly string[]>>;
   /** What the actions start with when it isn't the toolkit in capitals. */
   prefix?: string;
 }
@@ -178,7 +183,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
     id: "drive",
     category: "docs",
     label: "Google Drive",
-    description: "Google Drive files and folders: search, read, create, upload and share.",
+    description: "Google Drive files and folders: search, read, create, upload, replace, trash and share.",
     icon: "drive",
     serverUrl: composioToolkitUrl("googledrive"),
     // One billed call names the account: its Google address.
@@ -201,10 +206,16 @@ export const MCP_PRESETS: readonly McpPreset[] = [
         "GOOGLEDRIVE_UPLOAD_FILE",
         "GOOGLEDRIVE_CREATE_FOLDER",
         "GOOGLEDRIVE_MOVE_FILE",
+        "GOOGLEDRIVE_UPLOAD_UPDATE_FILE",
+        "GOOGLEDRIVE_TRASH_FILE",
+        "GOOGLEDRIVE_UNTRASH_FILE",
         "GOOGLEDRIVE_CREATE_COMMENT",
         "GOOGLEDRIVE_CREATE_PERMISSION",
       ],
-      ask: ["GOOGLEDRIVE_CREATE_PERMISSION"],
+      // A replace is an upload by its words, and "untrash" is no word of ours. The trash asks by its own.
+      ask: ["GOOGLEDRIVE_UPLOAD_UPDATE_FILE", "GOOGLEDRIVE_UNTRASH_FILE", "GOOGLEDRIVE_CREATE_PERMISSION"],
+      // They move the file to other folders, and so to who those are shared with.
+      without: { GOOGLEDRIVE_UPLOAD_UPDATE_FILE: ["addParents", "removeParents"] },
     },
   },
   {

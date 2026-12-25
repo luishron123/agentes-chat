@@ -1,5 +1,5 @@
 import { type PubSub, redactCommon } from "@agenteschat/adapters";
-import { and, type Database, eq, inArray, isNotNull, isNull, or, schema } from "@agenteschat/db";
+import { and, type Database, eq, inArray, isNotNull, isNull, or, schema, sql } from "@agenteschat/db";
 import {
   type CodingAppId,
   codingApps,
@@ -20,11 +20,12 @@ import {
 } from "../connectors/connections";
 import { customScope, isCustom, type ToolAccess } from "../connectors/custom";
 import { connectOverHttp, exposedToolName } from "../connectors/mcp";
+import { signedInBySql } from "../connectors/signed-in-by";
 import { activeConnection, activeService } from "../connectors/transport";
 import { ForbiddenError, ValidationError } from "../errors";
 import type { GitHubAppAccess } from "../git/github-call";
 import type { MachineCaller } from "../machine-hub";
-import { ownTyped } from "../message-origin";
+import { ownBody, ownTyped } from "../message-origin";
 import { getMessage } from "../messages";
 import { codeRunning } from "../sandbox";
 import { assertCanWork } from "../standing";
@@ -171,7 +172,7 @@ export async function codingOptions(deps: CodingDeps, ctx: ToolContext, userId: 
     request.authorUserId === userId &&
     !request.deletedAt &&
     ownTyped(request)
-      ? requestedApp([request.body])
+      ? requestedApp([ownBody(request)])
       : undefined;
   const candidates = connections.flatMap(({ id, label, providers }) =>
     providers.map((provider) => ({ provider, targetId: id, label })),
@@ -331,7 +332,7 @@ export async function ownSessionSources(
     .where(
       and(
         activeService(orgId),
-        eq(connectorConnections.createdByUserId, userId),
+        eq(sql`coalesce(${signedInBySql}, ${connectorConnections.createdByUserId})`, userId),
         // Theirs alone, or the team's that they signed in to.
         or(isNull(connectorConnections.ownerUserId), eq(connectorConnections.ownerUserId, userId)),
         eq(connectorConnections.status, "active"),

@@ -100,9 +100,12 @@ export function useNoticeTitle(n: AppNotification) {
                   names: NAMES,
                   // `catch_up_closed`: the conversations it skipped; `proposal_applied`: the changes applied.
                   count: n.kind === "catch_up_closed" || n.kind === "proposal_applied" ? n.count : who.total,
-                  // `plan_reset_unknown`: the plan's name (`plan_lent`, `plan_model_dropped`: in `plan`).
+                  // `plan_reset_unknown`: the plan's name (`plan_lent`, `plan_model_dropped`, `plan_near_limit`: in `plan`).
                   plan:
-                    (n.kind === "plan_lent" || n.kind === "plan_serves" || n.kind === "plan_model_dropped"
+                    (n.kind === "plan_lent" ||
+                    n.kind === "plan_serves" ||
+                    n.kind === "plan_model_dropped" ||
+                    n.kind === "plan_near_limit"
                       ? n.latest.plan
                       : n.latest.title) ?? "",
                   // `plan_model_dropped`: the model that left the plan's list and what runs now.

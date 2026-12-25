@@ -424,6 +424,48 @@ describe("what waits on a plan's limit: Não rodar", () => {
     expect(state.calls.some((c) => c.method === "agents.cancelUsageQueue" && c.args[1] === ATLAS_ID)).toBe(true);
   });
 
+  test("a routine waiting in the line: Não rodar asks first", async () => {
+    const state = seedState();
+    state.messages.push(note("w-routine", {}));
+    state.usageQueues = {
+      [ATLAS_ID]: {
+        agentId: ATLAS_ID,
+        reason: "plan",
+        plan: "Claude",
+        resetsAt: null,
+        sharedWith: [],
+        rows: [
+          {
+            runId: "r-routine",
+            kind: "routine",
+            channelId: "room",
+            threadId: null,
+            channelKind: "dm",
+            channelName: null,
+            messageId: "m-room",
+            askers: [],
+            since: NOW.toISOString(),
+            after: { count: 0, names: [] },
+            state: "queued",
+            title: "Backups",
+            mayStop: true,
+          },
+        ],
+        hidden: 0,
+        mayStopAll: false,
+        closed: [],
+      },
+    };
+    await open(state);
+    await seeQueue();
+    const canceled = () => state.calls.some((c) => c.method === "agents.cancelRun" && c.args[1] === "r-routine");
+    await click(within(await screen().findByRole("dialog")).getByRole("button", { name: "Não rodar" }));
+    const ask = screen().getByRole("dialog", { name: "Parar “Backups”?" });
+    expect(canceled()).toBe(false);
+    await click(within(ask).getByRole("button", { name: "Não rodar" }));
+    expect(canceled()).toBe(true);
+  });
+
   test("the whole row opens its conversation, with the dialog closed", async () => {
     const state = seedState();
     state.messages.push(note("w-open", {}));

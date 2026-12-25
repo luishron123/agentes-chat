@@ -100,6 +100,12 @@ test("a click that was meant for the app in use neither declines nor answers the
     await mouse(within(dialog()).getByRole("button", { name: "Atender" }));
     expect(called()).toEqual([]);
     expect(rings()).toEqual(["on"]);
+    // Its window lands only now: a click in the half second after that is no more for it.
+    at += 550;
+    document.dispatchEvent(new Event("visibilitychange"));
+    at += 100;
+    await mouse(within(dialog()).getByRole("button", { name: "Atender" }));
+    expect(called()).toEqual([]);
     // Beside the dialog it is never an answer to the call, the window's focus come with that click or not.
     at += 600;
     focus.mockReturnValue(true);

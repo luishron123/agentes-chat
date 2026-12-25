@@ -116,11 +116,11 @@ import {
 import type { AgentTab } from "@agenteschat/client/lib/agent-edit";
 import { foldTalk, TALK_LINE_CHARS, talksToAgent } from "@agenteschat/client/lib/agent-talk";
 import { returnsHere } from "@agenteschat/client/lib/agent-work";
-import { type FoundKey, looksLikeApiKey } from "@agenteschat/client/lib/api-key-text";
+import { type FoundKey, looksLikeApiKey, withoutApiKeys } from "@agenteschat/client/lib/api-key-text";
 import { asOfNow, cardDeadline } from "@agenteschat/client/lib/approval-card";
 import { artifactRefs, talkFileOf } from "@agenteschat/client/lib/artifacts";
 import { canTalk, planKeepsOut, unavailableNotice } from "@agenteschat/client/lib/audience";
-import { callRecapOf, callRecordingOf } from "@agenteschat/client/lib/call-card";
+import { agentMissedOf, callRecapOf, callRecordingOf } from "@agenteschat/client/lib/call-card";
 import { accessInput, accessOf, accessValid, type ChannelAccess } from "@agenteschat/client/lib/channel-access";
 import { channelRefsOf } from "@agenteschat/client/lib/channel-refs";
 import {
@@ -309,6 +309,7 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { useInCall } from "@/calls/CallProvider";
 import { ConversationCall } from "@/calls/ConversationCall";
+import { AgentMissedCall } from "@/calls/MissedCall";
 import { RecapCard } from "@/calls/RecapCard";
 import { RecordingCard } from "@/calls/RecordingCard";
 import {
@@ -540,6 +541,7 @@ import { useChannelSearch } from "@/hooks/useChannelSearch";
 import { type DraftStore, useComposerDraft, useDraftText } from "@/hooks/useComposerDraft";
 import { MAX_ATTACHMENTS, useComposerFiles } from "@/hooks/useComposerFiles";
 import { useDirectory } from "@/hooks/useDirectory";
+import { useEscAgain } from "@/hooks/useEscAgain";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { useDmSidebar, useMembersColumn } from "@/hooks/useMembersColumn";
 import { useMentionSearch } from "@/hooks/useMentionSearch";
@@ -668,7 +670,7 @@ export interface ChannelChrome {
         searching: boolean;
         session?: ThreadSession | undefined;
       }) => ReactNode);
-  emptyText?: string;
+  emptyText?: ReactNode;
   /** Composer label/placeholder target, e.g. "Ada" instead of "#eng". */
   composerTarget?: string;
   /** A DM with this agent: it answers every message (optimistic "pensando…" is allowed). */
@@ -778,6 +780,7 @@ function DraftComposer({
   onTyped,
   silent,
   header,
+  escAgain,
   channels,
   onSend,
   ...props
@@ -791,6 +794,8 @@ function DraftComposer({
   onTyped: (text: string) => void;
   /** Where no agent answers me (`nobodyAnswers`): said the first time I write there, by this key. */
   silent: string | undefined;
+  /** Esc was pressed once: what the second press does, over everything else while the box is empty. */
+  escAgain: ReactNode;
 }) {
   const text = useDraftText(draft);
   const untold = nobodyAnswersSeen.useFresh(silent ?? "") && silent !== undefined;
@@ -804,6 +809,7 @@ function DraftComposer({
       {...props}
       channels={channels && { ...channels, search: (q) => [...channels.search(q), ...sessions(q)] }}
       header={
+        (!text.trim() && escAgain) ||
         header ||
         (finishing ? (
           finishingHint
@@ -1190,7 +1196,7 @@ function ChannelView({
   // A first task handed with a blank at its end ("…para este cliente:"): a hint to finish it, gone at the first key.
   const [handed, setHanded] = useState(() => (draftKey ? peekDraft(draftKey) : undefined));
   // Stopping is immediate, nothing asked (what it did stays, "Continuar" picks it up): the composer's
-  // button when the box is empty, or Esc anywhere on the page (composer empty, nothing open).
+  // button when the box is empty, or Esc twice anywhere on the page (composer empty, nothing open).
   const { canStop: mayStop, stop: stopRun } = useStopRun();
   const stoppableKey = useStreams((s) =>
     scopedRuns(s)
@@ -1210,8 +1216,9 @@ function ChannelView({
         .filter((r) => isStoppable(r) && !r.stopping && mayStop(r))
         .at(-1)
     : undefined;
-  const escStopRef = useRef({ stopTarget, stopRun, panel: Boolean(chrome?.panel) });
-  escStopRef.current = { stopTarget, stopRun, panel: Boolean(chrome?.panel) };
+  const escAgain = useEscAgain(stopTarget?.runId);
+  const escStopRef = useRef({ stopTarget, stopRun, escAgain, panel: Boolean(chrome?.panel) });
+  escStopRef.current = { stopTarget, stopRun, escAgain, panel: Boolean(chrome?.panel) };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || draft.get().trim()) return;
@@ -1220,10 +1227,10 @@ function ChannelView({
       if (typingInField(e.target)) return;
       // An Esc from a panel is that panel's, and one from the conversation beside a thread isn't the thread's.
       const inPanel = e.target instanceof Element && Boolean(e.target.closest(".thread-panel"));
-      const { stopTarget: target, stopRun: stop, panel: isPanel } = escStopRef.current;
+      const { stopTarget: target, stopRun: stop, escAgain: again, panel: isPanel } = escStopRef.current;
       if (!target || inPanel !== isPanel) return;
       e.preventDefault();
-      stop(target);
+      if (!e.repeat && again.press()) stop(target);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -3164,8 +3171,19 @@ function ChannelView({
         stopLabel: t("run.stopAgent", stopGrammar),
         stopText: `${t("run.stopAgent", stopGrammar)} · Esc`,
         onStop: () => stopRun(stopTarget),
+        confirmEsc: escAgain.press,
       }
     : null;
+  // What stands where the message box would has no header for the line over the field: it goes right above it.
+  const boxless = Boolean(
+    adjustThreadId || org.deletion || chrome?.composerReplacement || !isMember || channel.can?.post === false,
+  );
+  const escLine = escAgain.armed && stopTarget && (
+    <div className={cx("composer-hint ac-iconline", boxless && "channel__notice")} role="status">
+      <AgentAvatar agentId={stopTarget.agentId} name={stopName} size="xs" />
+      <span>{t("run.escAgain", stopGrammar)}</span>
+    </div>
+  );
   // The round button's count (red for a mention of me), and its label: how many, who spoke, who is writing now.
   const myHandle = dir.memberById.get(me.user.id)?.handle?.toLowerCase();
   const unseenSummary = useMemo(
@@ -3974,6 +3992,7 @@ function ChannelView({
                           {dockOn || (isMember && approvalsAway.length > 0) ? (
                             <RequestDockHost dock={requestDock} />
                           ) : null}
+                          {boxless && escLine}
                           {adjustThreadId ? (
                             <RangeBar adjust={adjust} />
                           ) : org.deletion ? (
@@ -4038,6 +4057,7 @@ function ChannelView({
                                   }}
                                   silent={!chrome && !thread && silence ? `${me.user.id}.${channel.id}` : undefined}
                                   onFocus={() => sendIntent("focus")}
+                                  escAgain={escLine}
                                   header={
                                     quote ? (
                                       <>
@@ -4133,13 +4153,13 @@ function ChannelView({
                               <KeyGuardDialog
                                 ask={keyAsk}
                                 onClose={() => setKeyAsk(null)}
-                                onSend={() => {
+                                onAnyway={() => {
                                   setKeyAsk(null);
                                   if (keyAsk) onSend(keyAsk.text, { interrupt: keyAsk.interrupt, keyChecked: true });
                                 }}
-                                onEdit={(text) => {
+                                onRemove={() => {
                                   setKeyAsk(null);
-                                  setDraft(text);
+                                  if (keyAsk) setDraft(withoutApiKeys(keyAsk.text));
                                   composer.current?.focus();
                                 }}
                               />
@@ -4200,6 +4220,7 @@ function ChannelView({
                     />
                   ) : panel || searchOpen ? (
                     <SidePanel
+                      resizable
                       inAddress={Boolean(panel)}
                       label={t(panel ? "threads.side.label" : "searchPage.panel.label")}
                       onClose={() => {
@@ -5873,6 +5894,12 @@ export const TimelineMessage = memo(function TimelineMessage({
     m.author.type === "agent" && m.author.id && consults.length > 0 ? (
       <ConsultPairRow askerId={m.author.id} items={consults} />
     ) : null;
+  // What it called to say, when nobody answered: how that call ended, on a line of its own over the message.
+  const missedCall = agentMissedOf(m);
+  // A line of its own over the message: its name and time show again under it.
+  const over = pair !== null || missedCall !== null;
+  // My words that asked for that call, over its own.
+  const askedWords = missedCall?.to?.id === me.user.id ? missedCall.words : undefined;
   // Another agent's message in an agent's DM (it helps that agent): its name on its first line, the DM names only one.
   const look = useContext(MessageLookContext);
   const helpingLook = useMemo(
@@ -6042,11 +6069,11 @@ export const TimelineMessage = memo(function TimelineMessage({
   // A run of rows shares its app (`sameByline`): its "via" line stands once, where the run's time is seen. Under the
   // last bubble, or my last row in Confortável, else on the first row's head.
   const footsRun = rowLook?.style === "bubbles" || (own && (rowLook?.style ?? "comfortable") === "comfortable");
-  const viaHere = footsRun ? run !== "start" && run !== "mid" : !(grouped && !waiting && !pair);
+  const viaHere = footsRun ? run !== "start" && run !== "mid" : !(grouped && !waiting && !over);
   const askOnly =
     !live &&
     !own &&
-    !(grouped && !waiting && !pair) &&
+    !(grouped && !waiting && !over) &&
     rowLook?.style !== "compact" &&
     !bodyShown &&
     !media &&
@@ -6082,6 +6109,7 @@ export const TimelineMessage = memo(function TimelineMessage({
   const row = (
     <>
       {pair}
+      {missedCall && <AgentMissedCall message={m} line={missedCall} />}
       <Message
         agent={m.author.type === "agent"}
         data-message-id={live ? undefined : m.id}
@@ -6098,15 +6126,18 @@ export const TimelineMessage = memo(function TimelineMessage({
                 ? m.id
                 : undefined
         }
-        grouped={grouped && !waiting && !pair}
+        grouped={grouped && !waiting && !over}
         own={own}
         run={run}
         bare={waiting || (!bodyShown && !voiceInBubble)}
         timeUnder={timeUnder}
         bubbleTail={changes.length > 0 || laterBubble}
         quote={
-          quoted || liveRef || outside.length > 0 ? (
+          quoted || liveRef || askedWords || outside.length > 0 ? (
             <>
+              {askedWords && (
+                <span className="msg-quote msg-quote--asked">{t("call.missed.asked", { words: askedWords })}</span>
+              )}
               {quoted && <QuotedMessage reply={quoted} />}
               {outside.map((post, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: the posts are fixed with the message, in order

@@ -6,6 +6,7 @@ import { cardPlace, NO_PERSON_READS } from "./consultations";
 import { publishDelivery } from "./delivery";
 import { ConflictError, NotFoundError } from "./errors";
 import { publishMessageCreated } from "./events";
+import { ownBodySql } from "./message-origin";
 import { insertMessage, messageView } from "./messages";
 import type { Notice } from "./notices";
 import { personBehindCall } from "./requester";
@@ -70,7 +71,7 @@ export function proxiesIn(text: string): ProxyAddress[] {
 /** The people's last messages of this conversation where a proxy on `host` was typed, newest first. */
 async function typedProxy(ctx: ToolContext, host: string) {
   const rows = await ctx.db
-    .select({ id: messages.id, body: messages.body, authorUserId: messages.authorUserId })
+    .select({ id: messages.id, body: ownBodySql(), authorUserId: messages.authorUserId })
     .from(messages)
     .where(
       and(

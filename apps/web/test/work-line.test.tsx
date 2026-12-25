@@ -70,6 +70,23 @@ async function open(view: WorkView) {
   return document.querySelector(".work-card") as HTMLElement;
 }
 
+/** The card's menu, only there while who asked may choose where the job posts. */
+const moveMenu = (card: HTMLElement) => within(card).queryByRole("button", { name: "Mais opções" });
+
+/** Opens the card's menu and picks where its updates go. */
+async function postIn(card: HTMLElement, name: string) {
+  // Radix menus open from the keyboard in a test.
+  const more = moveMenu(card) as HTMLElement;
+  more.focus();
+  await act(async () => {
+    fireEvent.keyDown(more, { key: "Enter" });
+    fireEvent.keyUp(more, { key: "Enter" });
+  });
+  await act(async () => fireEvent.click(screen().getByRole("menuitem", { name })));
+}
+const IN_THREAD = "Postar o andamento em uma thread";
+const IN_CHAT = "Postar o andamento no chat";
+
 test("the failure reason and recovery belong to the published report, never a placeholder in the work card", async () => {
   const line = await open(
     work({
@@ -102,28 +119,26 @@ test("a finished job keeps its status, duration and result link together, withou
   expect(line.querySelector(".work-card__state")?.textContent).toContain("Pronto · 1\u00a0min");
   expect(within(line).getByRole("button", { name: "Ver resultado" })).toBeTruthy();
   expect(within(line).queryByRole("button", { name: /^Parar/ })).toBeNull();
-  expect(within(line).queryByRole("button", { name: /^Continuar/ })).toBeNull();
+  expect(moveMenu(line)).toBeNull();
 });
 
 describe("moving a live job from its progress card", () => {
   test("the asker moves the question with the job, then returns the same card to the channel", async () => {
     const line = await open(work({ threadId: null }));
-    const enter = within(line).getByRole("button", { name: "Continuar em uma thread" });
     expect(document.querySelector(".thread-panel")).toBeNull();
-    await act(async () => fireEvent.click(enter));
+    await postIn(line, IN_THREAD);
     await settle(8);
     const panel = document.querySelector(".thread-panel") as HTMLElement;
     expect(panel?.textContent).toContain(QUESTION);
     expect(line.querySelector(".work-card__question")).toBeNull();
     expect(within(line).getByRole("button", { name: "Abrir thread" })).toBeDefined();
     expect(document.querySelectorAll('[data-message-id="ask"]').length).toBe(1);
-    const back = within(panel).getByRole("button", { name: "Continuar no chat principal" });
-    await act(async () => fireEvent.click(back));
+    await postIn(panel.querySelector(".work-card") as HTMLElement, IN_CHAT);
     await settle(8);
     expect(document.querySelector(".thread-panel")).toBeNull();
     expect(document.querySelectorAll('[data-message-id="ask"]').length).toBe(1);
     expect(document.querySelector(".thread-line")).toBeNull();
-    expect(within(line).getByRole("button", { name: "Continuar em uma thread" })).toBeDefined();
+    expect(moveMenu(line)).toBeTruthy();
   });
 
   test("reusing the card's existing discussion brings the pending question to the same history", async () => {
@@ -133,18 +148,17 @@ describe("moving a live job from its progress card", () => {
       await api.chat.post(ORG_ID, ENG_ID, { threadId: "anchor", body: "O envio é amanhã.", openThread: true });
       await queryClient.invalidateQueries({ queryKey: keys.channelThreads(ORG_ID, ENG_ID, "all") });
     });
-    const move = await within(line).findByRole("button", { name: "Continuar nesta thread" });
-    expect(within(line).queryByRole("button", { name: "Continuar em uma thread" })).toBeNull();
-    await act(async () => fireEvent.click(move));
+    await settle(4);
+    await postIn(line, IN_THREAD);
     await settle(8);
     const panel = document.querySelector(".thread-panel") as HTMLElement;
     expect(panel?.textContent).toContain("O envio é amanhã.");
     expect(panel?.textContent).toContain(QUESTION);
     expect(document.querySelectorAll('[data-message-id="ask"]')).toHaveLength(1);
-    await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Continuar no chat principal" })));
+    await postIn(panel.querySelector(".work-card") as HTMLElement, IN_CHAT);
     await settle(8);
     expect(document.querySelectorAll(".thread-line")).toHaveLength(1);
-    expect(within(line).getByRole("button", { name: "Continuar nesta thread" })).toBeDefined();
+    expect(moveMenu(line)).toBeTruthy();
   });
 
   test("when a live update removes the clicked row before the response, the thread still opens once", async () => {
@@ -159,10 +173,8 @@ describe("moving a live job from its progress card", () => {
       await response.promise;
       return result;
     };
-    await act(async () => {
-      fireEvent.click(within(line).getByRole("button", { name: "Continuar em uma thread" }));
-      await sent.promise;
-    });
+    await postIn(line, IN_THREAD);
+    await act(async () => sent.promise);
     await act(async () => {
       queryClient.setQueryData(keys.messages(ORG_ID, ENG_ID), []);
     });
@@ -179,16 +191,16 @@ describe("moving a live job from its progress card", () => {
     rendered.services.api.agents.setWorkThread = async () => {
       throw new ApiError(409, "work.cannot_move", "The destination was archived");
     };
-    await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Continuar em uma thread" })));
+    await postIn(line, IN_THREAD);
     await waitFor(() => expect(document.body.textContent).toContain("Não foi possível mover esta tarefa agora."));
     expect(document.querySelector(".thread-panel")).toBeNull();
     expect(document.querySelectorAll('[data-message-id="ask"]')).toHaveLength(1);
-    expect(within(line).getByRole("button", { name: "Continuar em uma thread" }).hasAttribute("disabled")).toBe(false);
+    expect(moveMenu(line)?.hasAttribute("disabled")).toBe(false);
   });
 
   test("another channel member can find a question but cannot move the job", async () => {
     const line = await open(work({ threadId: null, requestedByUserId: "other" }));
-    expect(within(line).queryByRole("button", { name: "Continuar em uma thread" })).toBeNull();
+    expect(moveMenu(line)).toBeNull();
     expect(within(line).getByRole("button", { name: "Ver pergunta" })).toBeDefined();
   });
 });
@@ -243,7 +255,7 @@ describe("Esperando sua resposta, in the chat", () => {
     expect(line.querySelector(".work-card__label")?.textContent).toBe("Esperando sua resposta");
     const asked = line.querySelector(".work-card__question") as HTMLElement;
     expect(asked.textContent).toBe(QUESTION);
-    expect(within(line).queryByRole("button", { name: /^Continuar/ })).toBeNull();
+    expect(moveMenu(line)).toBeNull();
     expect(asked.getAttribute("title")).toBe(QUESTION);
     expect(line.querySelector(".work-card__update")).toBeNull();
     await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Abrir thread" })));

@@ -89,7 +89,7 @@ test("a routine set to act tells another agent: it wakes, and its reply reaches 
   });
   const iris = await agentIn(f, "Iris", "iris");
   const routine = await channelRoutine(f, { access: "act", prompt: "Cobre a Iris até o PR #42 ficar pronto." });
-  await runRoutineNow(routineDeps(f), f.owner.id, f.org.id, routine.id);
+  await fire(f, routine.id, new Date(), "schedule");
   await drainOutbox(f.db, f.handlers);
 
   const [brief] = await briefs(f);
@@ -199,7 +199,7 @@ test("a routine posts only where its creator can post, and writes in a DM only t
   await addChannelMember(f.db, f.owner.id, f.org.id, dev.id, { agentId: iris.id });
   const vendas = await createChannel(f.db, bob.id, f.org.id, { name: "vendas" });
   const routine = await channelRoutine(f, { access: "act", prompt: "Cobre a Iris até o PR #42 ficar pronto." });
-  await runRoutineNow(routineDeps(f), f.owner.id, f.org.id, routine.id);
+  await fire(f, routine.id, new Date(), "schedule");
   await drainOutbox(f.db, f.handlers);
 
   expect(results[0]).toContain("No channel #vendas that this routine's creator can post in.");
@@ -376,7 +376,7 @@ test("agents a routine's post set off go on with no pause card, until the hop ba
   const dev = await createChannel(f.db, f.owner.id, f.org.id, { name: "dev" });
   for (const agentId of [iris.id, f.agent.id]) await addChannelMember(f.db, f.owner.id, f.org.id, dev.id, { agentId });
   const routine = await channelRoutine(f, { access: "act", prompt: "Cobre a Iris até o PR #42 ficar pronto." });
-  await runRoutineNow(routineDeps(f), f.owner.id, f.org.id, routine.id);
+  await fire(f, routine.id, new Date(), "schedule");
   await drainOutbox(f.db, createJobHandlers({ ...f.jobDeps, maxHops: 15 }), { maxBatches: 2000 });
 
   const [brief] = await briefs(f);

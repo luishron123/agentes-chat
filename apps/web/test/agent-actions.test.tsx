@@ -234,6 +234,40 @@ describe("receipts under the agent's reply", () => {
     expect((row.querySelector(".ag-rc__ic svg") as SVGElement).style.width).toBe("16px");
   });
 
+  const ended = (over: Partial<AgentAction> = {}) =>
+    action({
+      kind: "routine.updated",
+      target: { type: "routine", id: "rt-1", title: "Transferência do domínio" },
+      params: { name: "Transferência do domínio", fields: ["active"], active: false, ended: true },
+      ...over,
+    });
+
+  test("a routine its agent ended says why, and one press of Desfazer turns it on again", async () => {
+    const { state } = await open(withActions([ended()]));
+    const row = receipts().querySelector(".ag-rc") as HTMLElement;
+    expect(row.querySelector(".ag-rc__sentence")?.textContent).toBe(
+      "Encerrei a rotina Transferência do domínio: o objetivo foi cumprido",
+    );
+    (globalThis as { geometrySnapshot?: () => void }).geometrySnapshot?.();
+    await click(within(row).getByRole("button", { name: "Desfazer" }));
+    expect(state.calls.find((c) => c.method === "actions.undo")?.args).toEqual([ORG_ID, "act-1"]);
+    expect(within(receipts()).queryByRole("button", { name: "Desfazer" })).toBeNull();
+    expect(receipts().textContent).toContain("Desfeito por você");
+  });
+
+  test("who may not undo a routine's end, or came too late, reads it with nothing to press", async () => {
+    const late = ended({ id: "act-late", undoableUntil: inMs(-1_000) });
+    await open(
+      withActions([ended({ requestedByUserId: "u-joao" })], (s) => {
+        s.agents = s.agents.map((a) => (a.id === ADA_ID ? { ...a, owns: false, canManage: false } : a));
+      }),
+    );
+    expect(within(receipts()).queryAllByRole("button")).toHaveLength(0);
+    cleanup();
+    await open(withActions([late]));
+    expect(within(receipts()).queryAllByRole("button")).toHaveLength(0);
+  });
+
   test("Drive files moved to the trash together are one line naming each, the longest name whole", async () => {
     const trashed = (n: number, title: string) =>
       action({

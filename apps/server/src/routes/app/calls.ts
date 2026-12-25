@@ -1,4 +1,5 @@
 import {
+  agentCallsOn,
   type CallsEngine,
   ConflictError,
   callActivity,
@@ -11,6 +12,7 @@ import {
   callsRinging,
   callToken,
   callTranscript,
+  closeAgentCall,
   declineCall,
   ForbiddenError,
   getCall,
@@ -36,6 +38,7 @@ import {
 import { createRoute, z } from "@hono/zod-openapi";
 import { apiError, errorResponse } from "../../http/errors";
 import {
+  AgentCallClosed,
   CallAgentInvite,
   CallAgentQuiet,
   CallJoin,
@@ -161,7 +164,7 @@ export function callRoutes(deps: AppDeps) {
       const user = c.get("user");
       if (!(await allowed("read", user.id, READS))) return slow(c);
       const calls = deps.extras?.calls;
-      const none = { available: false, recording: false, guests: false, ownAi: false };
+      const none = { available: false, recording: false, guests: false, ownAi: false, agentCalls: false };
       if (!calls || !joinsCalls(c.req.raw.headers, deps.config.VOICE_SERVICE_TRANSPORT)) return c.json(none, 200);
       // Each app asks this when it opens: a phone updated since it last registered its push rings from now on.
       if (c.req.header(APP_CLIENT_HEADER) === MOBILE_CLIENT)
@@ -174,6 +177,7 @@ export function callRoutes(deps: AppDeps) {
           recording: available && (await recordingAvailable(calls)),
           guests: available && (await guestsAvailable(calls)),
           ownAi: available && (await callsOnOwnAi(calls, orgId)),
+          agentCalls: await agentCallsOn(calls, orgId),
         },
         200,
       );
@@ -335,6 +339,29 @@ export function callRoutes(deps: AppDeps) {
       },
     );
   }
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/organizations/{orgId}/calls/{callId}/agent-call",
+      tags,
+      security,
+      summary: "Don't call me for this: no agent calls you again about what this call was for",
+      description:
+        "For the person an agent called. A new call you ask for still rings. The messages of the call say so in " +
+        "`meta.agentCall`, and `agent_call.updated` tells the other devices.",
+      request: { params: CallParams, body: body(AgentCallClosed) },
+      responses: { ...noContent, ...errors, ...tooMany },
+    }),
+    async (c) => {
+      const { orgId, callId } = c.req.valid("param");
+      const user = c.get("user");
+      if (!(await allowed("agent-call", user.id, ACTIONS))) return slow(c);
+      const { closed } = c.req.valid("json");
+      await closeAgentCall({ db: deps.db, pubsub: deps.adapters.pubsub }, user.id, orgId, callId, closed);
+      return c.body(null, 204);
+    },
+  );
 
   app.openapi(
     createRoute({

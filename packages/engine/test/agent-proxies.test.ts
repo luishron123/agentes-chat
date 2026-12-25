@@ -237,7 +237,15 @@ test("from the chat: the card holds no password; saving reads it from the messag
   });
   expect(redone.type === "result" && redone.output.isError).toBe(true);
 
-  // A host nobody typed: no card.
+  // A host nobody typed, in the agent's own question even: no card.
+  const question = "Use socks5://other.example.com:1080 ?";
+  await insertMessage(f.db, {
+    orgId: f.org.id,
+    channelId: f.general.id,
+    author: { type: "person", userId: f.owner.id },
+    body: `${question} no`,
+    meta: { choiceReply: { answers: [{ question, answer: "no" }] } },
+  });
   const none = await gateway.invoke(ctx, {
     toolUseId: "tu_2",
     name: "offer_proxy",

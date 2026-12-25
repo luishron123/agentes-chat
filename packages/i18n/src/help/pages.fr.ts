@@ -335,7 +335,7 @@ export const helpFr: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           {
             list: [
-              "Les agents, avec leur nom, leur rôle, leurs instructions et leur apparence.",
+              "Les agents, avec leur nom, leur rôle, leur service, leurs instructions et leur apparence.",
               "Les compétences, activées pour les agents qui les avaient.",
               "Les canaux publics, avec les agents qui s’y trouvent.",
               "Les routines, actives et selon leur planning. Mettez-les en pause dans **Routines** si vous le souhaitez.",
@@ -390,14 +390,16 @@ export const helpFr: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "export",
         heading: "Exporter un espace de travail",
         blocks: [
-          "**Paramètres › Importer et exporter › Exporter** télécharge un fichier .json, pour emmener vos agents dans un autre espace de travail ou garder une copie. Dans le fichier :",
+          "**Paramètres › Importer et exporter › Exporter** télécharge un fichier .zip, pour emmener vos agents dans un autre espace de travail ou garder une copie. Dans le fichier :",
           {
             list: [
-              "Les agents, avec leurs instructions, leur modèle et leur apparence",
+              "Les agents, avec leur service, leurs instructions, leur modèle et leur apparence",
               "Les compétences, avec tout le SKILL.md",
               "Les canaux publics, avec leurs agents",
               "Les routines planifiées (elles arrivent actives de l’autre côté)",
               "La mémoire vérifiée et non contestée, de l’équipe et des canaux publics, jusqu’à 5 000 éléments",
+              "Les pages du wiki, en Markdown, dans leurs dossiers",
+              "Les fichiers du Drive, dans leurs dossiers",
             ],
           },
           "Jamais dedans :",
@@ -407,10 +409,11 @@ export const helpFr: Partial<Record<HelpSlug, HelpDocument>> = {
               "Les connecteurs et les identifiants",
               "Les ordinateurs",
               "Les conversations, les messages et les canaux privés",
+              "Les pages du wiki et les fichiers que seules certaines personnes voient, comme ceux des canaux privés et des messages directs",
               "L’utilisation, les coûts et l’historique d’activité",
             ],
           },
-          "Pour utiliser le fichier, ouvrez **Paramètres › Importer et exporter** dans l’autre espace de travail et déposez-y le .json.",
+          "Pour utiliser le fichier, ouvrez **Paramètres › Importer et exporter** dans l’autre espace de travail et déposez-y le .zip. Tout arrive, sauf le wiki et les fichiers, qui restent dans le .zip. Le fichier de l’app mobile est un .json, sans le wiki ni les fichiers.",
         ],
       },
     ],
@@ -1175,7 +1178,7 @@ export const helpFr: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "Seul un propriétaire peut supprimer un espace de travail : **Paramètres\u00a0›\u00a0Général**, sous **Réinitialiser ou supprimer**. L'app demande le nom de l'espace de travail et une preuve que c'est bien vous, comme un code envoyé à votre adresse e-mail.",
           "À partir de là, tout le monde peut seulement le lire, et ses agents et ses routines s'arrêtent. 7 jours plus tard, il est supprimé définitivement : ses conversations, fichiers, agents et leur mémoire, avec ses apps et boîtes mail déconnectées. Les fichiers dans votre propre stockage y restent. S'il a un abonnement agentes.chat, celui-ci n'est plus renouvelé et rien n'est remboursé.",
-          "Jusqu'à ce jour, n'importe quel propriétaire peut le récupérer avec **Restaurer l'espace de travail**, en haut de l'app. Ensuite, c'est irréversible. Pour garder ses agents, [exportez l'espace de travail](/help/import#export) d'abord. L'export ne contient ni conversations ni fichiers.",
+          "Jusqu'à ce jour, n'importe quel propriétaire peut le récupérer avec **Restaurer l'espace de travail**, en haut de l'app. Ensuite, c'est irréversible. Pour garder ses agents, [exportez l'espace de travail](/help/import#export) d'abord. L'export ne contient pas de conversations, ni de pages ou de fichiers que seules certaines personnes voient.",
         ],
       },
       {

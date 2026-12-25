@@ -4222,6 +4222,24 @@ test.if(posix)(
 );
 
 test.if(posix)(
+  "the same permissions with their fields in another order go on with the open process; other ones start a new one",
+  async () => {
+    const { spawns, turn } = setup();
+    const on = (permissions: BrainTurnRequest["permissions"], resume = true) => ({
+      system: "S1",
+      permissions,
+      session: { id: SESSION(1), resume },
+    });
+    await turn(1, "hi", on({ mode: "work", branchPrefix: "agentes/ada/", asks: "never" }, false));
+    const same = await turn(2, "again", on({ asks: "never", mode: "work", branchPrefix: "agentes/ada/" }));
+    expect(same.final).toMatchObject({ type: "done", timings: { warm: true } });
+    expect(spawns()).toHaveLength(1);
+    const other = await turn(3, "more", on({ asks: "always", mode: "work", branchPrefix: "agentes/ada/" }));
+    expect(other.final).toMatchObject({ type: "done", timings: { cold: "settings", changed: ["perm"] } });
+  },
+);
+
+test.if(posix)(
   "brain.warm guesses from the agent's last kept turn, not from a background turn's own text",
   async () => {
     const { m, ws, spawns, turn } = setup();

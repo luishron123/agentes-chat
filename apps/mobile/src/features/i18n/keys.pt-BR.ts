@@ -1073,6 +1073,8 @@ export const featureKeysPtBR = {
       /** An agent's model left its plan's list (`plan_model_dropped`): `runs` the model it uses now. */
       plan_model_dropped_one: "O {{model}} saiu do {{plan}}. {{names}} está usando o {{runs}} por enquanto",
       plan_model_dropped_other: "O {{model}} saiu do {{plan}}. {{names}} está usando o {{runs}} por enquanto",
+      /** A plan almost at its weekly or monthly limit (`plan_near_limit`). */
+      plan_near_limit: "{{plan}} usou {{percent}}% do limite",
       /** Someone else's plan left the agent (`audience_narrowed`): its owner's own plan answers only them. */
       audience_narrowed_one: "Só você fala com {{names}} agora: o plano de outra pessoa saiu",
       audience_narrowed_other: "Só você fala com {{names}} agora: o plano de outra pessoa saiu",
@@ -3532,7 +3534,11 @@ export const featureKeysPtBR = {
     unmute: "Ativar som",
     cameraOn: "Câmera",
     cameraOff: "Desligar câmera",
-    speaker: "Alto-falante",
+    microphone: "Microfone",
+    camera: "Câmera",
+    speaker: "Viva-voz",
+    earpiece: "Telefone",
+    headphones: "Fones",
     more: "Mais",
     leave: "Sair",
     captionsOn: "Mostrar legendas",
@@ -3541,6 +3547,8 @@ export const featureKeysPtBR = {
     inviteTitle: "Convidar para a chamada",
     you: "Você",
     speaking: "{{name}} está falando",
+    thinking: "{{name}} está pensando",
+    otherCall: "Você está em outra ligação",
     chip: {
       thinking: "Pensando",
       working: "Trabalhando",
@@ -3580,6 +3588,9 @@ export const featureKeysPtBR = {
     voiceNoteWaits: "As mensagens de voz esperam a chamada terminar",
     channel: "Chamadas",
     channelDescription: "Alguém ligando para você",
+    fullScreen: "Chamadas em tela cheia",
+    fullScreenHint:
+      "Seu celular mostra as chamadas num aviso no topo. Permita a tela cheia para vê-las na tela de bloqueio.",
     recap: {
       title: "Resumo da chamada",
       outside: "Reunião de fora",

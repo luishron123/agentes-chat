@@ -768,11 +768,11 @@ describe("a routine's own files", () => {
         .filter((m) => m.authorAgentId === f.agent.id)
         .map((m) => ((m.meta.artifacts ?? []) as { title: string }[]).map((a) => a.title));
     const routine = await channelRoutine(f);
-    await runRoutineNow(routineDeps(f), f.owner.id, f.org.id, routine.id);
+    await fire(f, routine.id, new Date(), "schedule");
     await drainOutbox(f.db, f.handlers);
     expect(await cards()).toEqual([["Relatório 1"]]);
     // The same routine later that day: added to its post of today, still one card for the same bytes.
-    await runRoutineNow(routineDeps(f), f.owner.id, f.org.id, routine.id);
+    await fire(f, routine.id, new Date(), "schedule");
     await drainOutbox(f.db, f.handlers);
     const [posted] = (await messagesIn(f, f.general.id)).filter((m) => m.authorAgentId === f.agent.id);
     expect(posted?.body).toContain("Relatório pronto.\n\nRelatório pronto.");

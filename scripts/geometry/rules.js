@@ -2022,6 +2022,8 @@
         );
         const count = new Map();
         for (const [, c] of controls) {
+          // A field that grows with its words is as tall as they are (a test's page, laid out nowhere, leaves it none).
+          if (c.matches(".ac-input--grow")) continue;
           const h = Math.round(heightOf(c) * 2) / 2;
           count.set(h, (count.get(h) ?? 0) + 1);
         }

@@ -1,6 +1,8 @@
 import { type MediaInput, VoiceServiceError } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors";
+import { personLocale } from "../requester";
+import { followAgentRing } from "./agent-rings";
 import {
   type CallsDeps,
   callHere,
@@ -52,10 +54,12 @@ export async function callMediaStep(
   const answer = await mediaStep(deps, call, {
     identity: `u:${userId}`,
     name: await personName(deps.db, userId),
+    ...(request.op === "open" ? { locale: await personLocale(deps.db, userId) } : {}),
     publish: meeting ? WATCH_ONLY : PERSON_PUBLISH,
     request,
   });
   if (answer.op === "open") await personSeated(deps, call, userId);
+  if (answer.op === "answer" && call.agentRing?.personId === userId) await followAgentRing(deps, call.id);
   if (answer.op === "state") await clearGone(deps, call, people, answer.members, seatedBy);
   return answer;
 }

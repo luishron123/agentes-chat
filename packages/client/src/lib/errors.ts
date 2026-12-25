@@ -193,6 +193,7 @@ const KNOWN = {
   "artifact.sharing_too_many": "errors.artifact.sharingTooMany",
   "artifact.not_in_drive": "errors.artifact.notInDrive",
   "drive.folder_into_itself": "errors.drive.folderIntoItself",
+  "drive.zip_too_big": "errors.drive.zipTooBig",
   "drive.link_changed": "publicLink.review",
   "drive.link_unavailable": "publicLink.unavailable",
   "agent_package.changed": "agentPackage.changed",
@@ -757,6 +758,9 @@ const KNOWN = {
   "agent_mail.off": "errors.said.offHere",
   "agent_mail.rule": "errors.said.validEmail",
   "agent_mail.thread_not_found": "chat.consultPanel.missing",
+  "agent_mail.still_held": "errors.agentEmail.stillHeld",
+  "agent_mail.release_off": "errors.agentEmail.releaseOff",
+  "agent_mail.held_gone": "errors.agentEmail.heldGone",
   // The workspace's own domain for its agents' email (ADR 0333).
   "agent_mail.no_domain": "errors.said.gone",
   "agent_mail.domain_invalid": "errors.emailDomain.invalid",

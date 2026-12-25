@@ -19,6 +19,7 @@ import Animated from "react-native-reanimated";
 import { Entering } from "@/features/auth/Entering";
 import { forgetInvite, loadPendingInvite, waitingAsk } from "@/features/auth/invite";
 import { resumesAsk } from "@/features/auth/invite-steps";
+import { CallLineOutside } from "@/features/calls/CallLine";
 import { AfterLaunch } from "@/features/launch/after-launch";
 import { LaunchSplash } from "@/features/launch/LaunchSplash";
 import { markLaunched, markShown, useComing } from "@/features/launch/launched";
@@ -314,6 +315,7 @@ function Gate() {
       >
         {rootStack}
       </Animated.View>
+      {!session.pending && (!signedIn || org.none) ? <CallLineOutside /> : null}
       {entering ? <Entering org={org.state?.org?.name ?? null} /> : null}
       {org.state && suspended && suspendedShown ? <SuspendedWorkspace state={org.state} suspended={suspended} /> : null}
       {accountDeletion ? <DeletingAccount dueAt={accountDeletion.dueAt} /> : null}

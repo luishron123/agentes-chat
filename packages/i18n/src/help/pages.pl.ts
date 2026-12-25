@@ -332,7 +332,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           {
             list: [
-              "Agenci, z nazwą, rolą, instrukcjami i wyglądem.",
+              "Agenci, z nazwą, rolą, działem, instrukcjami i wyglądem.",
               "Umiejętności, włączone dla agentów, którzy je mieli.",
               "Kanały publiczne, razem z agentami, którzy w nich są.",
               "Rutyny, aktywne i według swojego harmonogramu. Jeśli chcesz, wstrzymaj je w **Rutyny**.",
@@ -387,14 +387,16 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "export",
         heading: "Eksport przestrzeni roboczej",
         blocks: [
-          "**Ustawienia › Import i eksport › Eksportuj** pobiera plik .json, żeby przenieść agentów do innej przestrzeni roboczej albo zachować kopię. W pliku są:",
+          "**Ustawienia › Import i eksport › Eksportuj** pobiera plik .zip, żeby przenieść agentów do innej przestrzeni roboczej albo zachować kopię. W pliku są:",
           {
             list: [
-              "Agenci, z instrukcjami, modelem i wyglądem",
+              "Agenci, z działem, instrukcjami, modelem i wyglądem",
               "Umiejętności, z całym plikiem SKILL.md",
               "Kanały publiczne, z ich agentami",
               "Zaplanowane rutyny (po drugiej stronie trafiają jako aktywne)",
               "Pamięć zweryfikowana i niesporna, z zespołu i kanałów publicznych, do 5000 wpisów",
+              "Strony wiki, jako Markdown, w swoich folderach",
+              "Pliki z Drive, w swoich folderach",
             ],
           },
           "Nigdy nie ma w nim:",
@@ -404,10 +406,11 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
               "Konektorów i loginów",
               "Komputerów",
               "Rozmów, wiadomości i kanałów prywatnych",
+              "Stron wiki i plików, które widzą tylko niektóre osoby, na przykład z kanałów prywatnych i wiadomości bezpośrednich",
               "Użycia, kosztów i historii aktywności",
             ],
           },
-          "Żeby użyć pliku, otwórz **Ustawienia › Import i eksport** w drugiej przestrzeni roboczej i upuść plik .json.",
+          "Żeby użyć pliku, otwórz **Ustawienia › Import i eksport** w drugiej przestrzeni roboczej i upuść plik .zip. Trafi tam wszystko oprócz wiki i plików, które zostają w pliku .zip. Plik z aplikacji na telefon to .json, bez wiki i bez plików.",
         ],
       },
     ],
@@ -1163,7 +1166,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "Przestrzeń roboczą może usunąć tylko właściciel: **Ustawienia\u00a0›\u00a0Ogólne**, w sekcji **Zresetuj lub usuń**. Trzeba podać jej nazwę i potwierdzić, że to Ty, na przykład kodem wysłanym na Twój e-mail.",
           "Od tej chwili wszyscy mogą ją tylko czytać, a jej agenci i rutyny się zatrzymują. Po 7 dniach zostaje trwale usunięta: rozmowy, pliki, agenci i ich pamięć, a aplikacje i skrzynki pocztowe zostają odłączone. Pliki w Twoim własnym magazynie tam zostają. Jeśli ma plan agentes.chat, plan nie będzie odnawiany i nic nie zostanie zwrócone.",
-          "Do tego dnia każdy właściciel może ją odzyskać przyciskiem **Przywróć przestrzeń roboczą** u góry aplikacji. Potem nie da się tego cofnąć. Aby zachować jej agentów, najpierw [wyeksportuj przestrzeń roboczą](/help/import#export). Eksport nie zawiera rozmów ani plików.",
+          "Do tego dnia każdy właściciel może ją odzyskać przyciskiem **Przywróć przestrzeń roboczą** u góry aplikacji. Potem nie da się tego cofnąć. Aby zachować jej agentów, najpierw [wyeksportuj przestrzeń roboczą](/help/import#export). Eksport nie zawiera rozmów ani stron i plików, które widzą tylko niektóre osoby.",
         ],
       },
       {

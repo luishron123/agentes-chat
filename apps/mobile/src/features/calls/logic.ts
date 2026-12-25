@@ -37,6 +37,8 @@ import type {
 
 /** A lone person silent this long sees "Still here?" with a soft sound. */
 export const IDLE_PROMPT_MS = 4 * 60_000;
+/** The kind of the notification that asks it with the app away. */
+export const STILL_HERE_KIND = "call_still_here";
 /** And leaves the call at this. The server ends it soon after on its own. */
 export const IDLE_LEAVE_MS = 5 * 60_000;
 /** The server hears this device's activity at most this often. */
@@ -61,8 +63,11 @@ export type IdlePhase = "awake" | "prompt" | "leave";
  */
 export const JOIN_LIMIT_MS = 30_000;
 
-/** How this phone's call ended. `moved`: the person joined from another device, which took the seat. */
-export type CallEnd = "left" | "idle" | "ended" | "failed" | "moved" | "removed";
+/**
+ * How this phone's call ended. `moved`: the person joined from another device, which took the seat; `lost`: it couldn't
+ * reconnect, and nobody was there to try again.
+ */
+export type CallEnd = "left" | "idle" | "ended" | "failed" | "moved" | "removed" | "lost";
 
 /** Whether ending tells the server: not when it ended the call, nor when the person's other device has the seat now. */
 export const endTellsServer = (end: CallEnd) => end !== "ended" && end !== "moved" && end !== "removed";
@@ -104,9 +109,24 @@ export type TileChip = "ai" | "thinking" | "working" | "ringing" | "connecting" 
 /** Being called, or on their way in: on screen, and not in the call yet. */
 export const tileWaits = (tile: Pick<Tile, "chip">) => tile.chip === "ringing" || tile.chip === "connecting";
 
-/** Where the call's clock counts from (ms since the epoch): its pick-up, or this phone's own join. */
+/**
+ * Where the call's clock counts from (ms since the epoch): this phone's own connection, or the pick-up of a call it
+ * placed, which comes later.
+ */
 export const clockStart = (line: Pick<CallSeats, "since">, joinedAt: number): number =>
-  line.since ? Date.parse(line.since) : joinedAt;
+  Math.max(joinedAt, line.since ? Date.parse(line.since) : 0);
+
+/** Whom a call's one line is about now: someone else who speaks, or else an agent that thinks of its answer. */
+export function onTheFloor(
+  members: readonly RoomMember[],
+  me: string,
+): { kind: "person" | "agent"; id: string; does: "speaking" | "thinking" } | null {
+  const others = members.filter((m) => m.identity !== me);
+  const speaks = others.find((m) => m.speaking);
+  const on = speaks ?? others.find((m) => activityOf(m.attributes.state) === "thinking");
+  const who = on && identityOf(on.identity);
+  return who ? { ...who, does: speaks ? "speaking" : "thinking" } : null;
+}
 
 /** Who the room has, for `callSeats`; null until it says. */
 export const roomIdentities = (room: readonly RoomMember[]): ReadonlySet<string> | null =>

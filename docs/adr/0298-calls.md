@@ -2,8 +2,8 @@
 
 - Status: Proposed
 - Date: 2026-12-12
-- Code: `packages/engine/src/calls/` (`calls.ts` start, join, ring, agents, idle end; `recap.ts` recap card and its
-  tasks; `bridge.ts` what the voice service reports and asks; `tools.ts` `read_call_transcript`), tables in
+- Code: `packages/engine/src/calls/` (`calls.ts` start, join, ring, agents, idle end; `agent-rings.ts` an agent
+  calling a person; `recap.ts` recap card and its tasks; `bridge.ts` what the voice service reports and asks; `tools.ts` `read_call_transcript`), tables in
   `packages/db/src/schema/calls.ts`, the voice-service adapter `packages/adapters/src/voice-service.ts`, app routes
   `apps/server/src/routes/app/calls.ts`, the voice bridge `apps/server/src/voice-bridge/app.ts`
 
@@ -50,7 +50,7 @@ declines or the ring is over anywhere; a browser gets it once. It is kept for a 
 ends (`ttlSeconds`, which the push relay passes on). The open phone app vibrates and sounds for as long as its ring
 screen is up. Only someone who may be in the conversation rings: a DM's own people, a channel's members, or someone the
 caller may add to the channel (its creator or an admin), who is added first (else 403 `call.person_not_member`). Someone
-who declined or missed it can be rung again, each ring with its own 45 s. The phone's native call screens (the system's
+who declined or missed it can be rung again, each ring with its own 45 s. An iPhone's native call screens (the system's
 incoming call UI and call list) are not used yet: they need a VoIP push token per device.
 
 **One ring, one id.** A ring is its `call_incoming` row: written first, then announced, and its push carries the same id.
@@ -78,6 +78,46 @@ yet, so the constant stands above them all. iPhones never get it. An app that jo
 person's phones registered as too old with the first version that joins calls, never its own: another phone would be
 sent what only that version understands.
 
+**An Android phone rings by itself** (`apps/mobile/modules/push-faces`: `RingBook` decides, `CallRings` does it). A
+ring's push with `endsAt`, the app away, is one notification in the system's call style that Android itself keeps
+sounding (`FLAG_INSISTENT`, on the `calls_ring` channel, whose sound is the phone's ringtone) and stops
+(`setTimeoutAfter`): silent mode, Do Not Disturb, a normal call and the volume are Android's to follow, and it goes on
+and stops with the app's process gone (Android 7 can't stop one by itself: there it sounds once). A volume key silences
+it, as any notification from Android 11, and so does a call beginning on the phone (from Android 12). No Telecom, no
+foreground service. `calls_ring` is made at the first such ring and takes over what the person chose on `calls` (off,
+quieter, no sound, their own sound, no vibration). What they chose to hide on a locked phone an app can't copy, so each
+ring reads it: hidden there, it never shows in full. `calls` stays, for servers that push again and again. In front, the
+app's ring screen sounds instead, and each side gives the ring to the other as the app comes and goes. Decline ends it
+on the phone at once, then runs the app's code with no screen, on the push's own server and account, until the server
+takes it or the ring's time is up; an Answer on a locked phone is tried again as long. Over the lock screen go two
+activities alone: the ring's, and `LockedCallActivity`, a root with the answered call and nothing else. The app's own
+activity never does, so Android keeps the rest behind the lock. React Native isn't told of the locked call's activity,
+so the app behind it stays in the background: it marks nothing read, opens no socket, shows no dialog there, and loses
+none of its open sheets as the call ends. The ring over the lock screen is the open app's ring screen (`RingPage`) drawn
+again in Android's views (`RingScene`), as none of the app's code runs yet: the same sky, face, sizes and icons. What it
+can't work out there the app saves ahead beside the push faces: an agent's drawings, as numbers for the drawer the app's
+faces use, and the app's own light or dark. The answered call keeps that sky, face and name, and the app's code draws
+only what is under them. Full screen needs `USE_FULL_SCREEN_INTENT`, which Google Play wants declared:
+`RINGS_FULL_SCREEN` in `app.config.ts` gives it to the preview app only. Android throws at a call style from an app that
+doesn't ask for it, so there the ring is a plain notification with the same two buttons. The release that brings this
+sets `ANDROID_RINGS_ALONE_SINCE` to its own Android version (`apps/mobile/versions.json`), in the server released with
+it.
+
+**The phone's call is its own, not a screen's** (`apps/mobile/src/features/calls/session.ts`). It carries the server and
+account it was joined as, its workspace and its name; its requests go there with that session, and it has a live
+connection of its own for as long as it lasts, whatever the app has on screen or in the background. Opened from anywhere
+(its notification, Android's chip, the line over the tabs), the app first goes to the call's workspace, account or
+server; until it is there, and where something not saved keeps the person, a small page shows what the call itself knows.
+Signing out of its account leaves it first. On Android a foreground service (`modules/call-service`) keeps the
+microphone, and a task of the app's code beside it keeps the timers: React Native stops them as the app's screen goes,
+and the heartbeat with them. Its notification has Mute and Hang up on the locked phone too, unless the person hid calls
+there. The service also keeps the processor awake, which a muted call would not. "Still here?" is a notification with a
+sound where the call's page isn't in front, and pressing it is the answer. A call that couldn't reconnect ends by itself
+a minute later, or then as the app goes behind, and says so: on Android alone, as an iPhone stops the app once the call's
+sound is closed. With nobody signed in on screen (adding an account), a line at the foot shows the call, with the way
+back to it and Leave. Its clock counts from this phone's connection, or from the
+pick-up of a call it placed.
+
 **On the web and in the desktop app** a browser is one device: a ring answered, declined or silenced in one tab ends in
 all of them and never starts again there, a reload included (`call-rings.ts` in `packages/client`, `ringsOver` in
 localStorage), and one tab sounds it (a Web Lock). Esc and a press outside only silence it; only Decline declines. Its
@@ -94,7 +134,70 @@ a declined ring, a channel's call or a guest, whose conversation it isn't. It is
 words: a quiet notice (`call_missed`), so no unread, preview, search, notification or push comes of it (Activity's own
 `call_missed` says it), nobody quotes, answers or reacts to it, and agents read the bare fact (`missedCallText`), except
 one speaking in a call there, whose chat notes hold only what people typed. That notice has no `text`, so an app from
-before it shows the message's body, in the language of who missed the call. `meta.callMissed.from` may be an agent.
+before it shows the message's body, in the language of who missed the call.
+
+**An agent calls a person** (`agent-rings.ts`). One ring, no retry, always in their own direct conversation, kept on the
+call (`calls.agent_ring`), which `started_by_agent_id` names.
+
+- **On what ground.** They asked, in words of theirs the server finds: typed to that agent there or in their direct
+  conversation in the last 7 days (`ownTyped`, never a forwarded, relayed or deleted message), said to it in a call here,
+  or written in the routine that runs. Whole sentences only (`quotesWhole`): part of one may say the opposite. With no
+  such words it is urgent, and says so. Whom: the person the work is for; someone else only in a message of that person's
+  that names them, told who asked; for a routine whoever made it; for work nobody asked for the agent's owner. Never who
+  may not talk to the agent, nor from what an outside app, an email, a message a program relayed in a person's name or a
+  confidential thread started.
+- **Text from outside.** The server finds that the words exist, not that they ask for a call, so such text could have the
+  agent quote any line. Once the work read some, only words of that work count (the message it began with, or one written
+  into it), and a routine its webhook or mailbox feeds needs a sentence of its own instructions. Even so a call to the
+  person the work is for, or to a routine's maker, also one on a schedule that read a page, or from what a routine's
+  report woke (it may tell of a page), is held as one nobody asked for: under the switches, the three a day and the one a
+  night, though not said to be urgent. A firing that read nothing itself is held the same when it began with such words
+  (`firingGivenOutside`): the record of a last firing that read some, or was given some, and what was said where it
+  reports. So a routine's firings hand this on for as long as they hand on the words.
+- **The tool** is `call_person`, for every agent: two cases to call in, else it writes. It answers what happened and
+  whether its words are left, so nothing is sent twice. An agent that always asks has a card first (ADR 0173). With
+  `stop`, who the work is for turns off the calls they didn't ask for, at once and for themselves alone.
+- **The switches.** A person's (`agentCalls`, with their notifications in that workspace) and an agent's
+  (`callPeople`, with its brakes, ADR 0131), both on. Off, a call the person asked for still rings, unless the work read
+  something from outside, and anything else is left as a message. The agent's leaves alone what somebody asked for
+  someone else, the person's doesn't.
+- **Where.** The workspaces the voice service's configuration lists in `agentCallOrgs` (`all`, or their ids), of those
+  whose agents speak on their own AI. Unlisted, or with a service from before the list, no agent has the tool and
+  `GET /calls/available` says `agentCalls: false`. It is read at most once a minute, so it changes with no deploy here.
+  Listed only once every server runs this, and unlisted before going back: one from before it loses the first words, and
+  leaves no message when it ends such a call.
+- **How often.** Once for each matter, by any agent and whatever came of it: the message the work began with and the one
+  asked in, either of which rung before closes it. A routine's is each firing, three a day, and a decline closes that day.
+  Three a day they didn't ask for themselves and ten in all, for each person across agents and workspaces, under one
+  lock. From 22:00 to 8:00 on their clock, one urgent ring and none for somebody else. Only what rang counts. One run
+  calls and writes to five people at most (`dmsSpent`), and the same agent trying the same matter again is told so, its
+  words not written a second time.
+- **"Don't call me for this"** (`closeAgentCall`, `PUT /calls/{callId}/agent-call`), pressed by the person called on what
+  the call left in the conversation, closes the matter for good, for any agent. Its message or its routine never rings
+  again, whatever is quoted: only their own Undo there opens it, asking the agent doesn't, and the agent is told so with
+  the day of that call. The same reason (`signatureOf`) come up in other work isn't rung for either, unless they ask for
+  a call then. The server knows a reason again only in the same words, numbers aside ("Invoice 12 is overdue" closes
+  invoice 13 too), so `call_person` also lists the agent what whoever it works for closed of its own calls, never to call
+  about in other words: only in their own conversation with it, and never for work asked in an outside meeting, whose
+  answer others hear. Whoever else asks it to call them is told only that it can't be now. What it calls to say is left as
+  a message.
+  `meta.agentCall` (whom, why, closed or not) is on that message, on the recap of a call they answered, or, where too
+  little was said for a recap, on one quiet line of that call's own (`call_answered`, `writeAnsweredLine`), nobody's
+  words as a missed call's. `agent_call.updated` tells their other devices.
+- **The agent comes in first**, and the ring starts after that, so an answer never meets silence. Before it no app lists
+  the call. It speaks on its own AI alone: with none for that person now, or no voice time left, or not in within 30 s, or
+  nothing of theirs that can ring, it doesn't ring, and what it had to say is left as a message, told as any it sends.
+  The same when, by the time it is in, they left the workspace, turned such calls off or are in another call.
+- **Its first words** are the message it called with, given to the voice service once, by a `call.say` job queued as the
+  person's device takes the agent's voice (its media `answer`: at `open` it hears nothing yet), or as the agent comes in
+  to someone who is there. What is under a line of `---` is written instead, and all of it if the call can't say it. The
+  job may run again after a restart: words the service may have had are never given again, only written, and once.
+- **The end.** Its people alone keep such a call going, and an agent gone before its first words, or out of voice time
+  while it rings, ends it. Missed or declined, it ends and leaves one ordinary message of the agent's with those words
+  and `meta.callMissed` (`from` the agent, `how`, `reason`, their own `words`), so an app from before it shows what the
+  agent wanted. It notifies nobody: a missed call has its notice, and a decline was seen.
+- **Who calls** is an agent in `call.ring`, `call.ringing`, `GET /calls/ringing`, the pushes and the missed call. `reason`
+  is optional there, in the person's language, written for a locked screen, and is those pushes' text.
 
 **Being called.** Nobody looks in a call before they can hear it. Someone called and not in yet, a person or an agent,
 rings on every device in it: their tile, their line in the people list, and nowhere counted. `callSeats`
@@ -572,6 +675,12 @@ their reach. Work asked before they came answers in the conversation, and the ca
 
 **Pace.** `agents.call_pace` (slower, normal, faster) is how fast an agent speaks, changed by whoever edits it, on its page or
 by asking it. Asked by someone who may not, it holds for that call alone.
+
+**Where a call sounds on a phone** (`apps/mobile/src/features/calls/audio-route.ts`, its rules in `sound-rules.ts`).
+What is connected comes first, and the sound follows what is connected or taken away during the call. The call library
+alone chooses the output (its audio session owns the phone's audio mode), and `modules/call-audio` reads back where the
+sound really is: a button shows that, never what was pressed. The app's own short sounds play as part of the call on
+Android, so at the ear they stay there.
 
 **Realtime.** A call's roster goes only on its conversation's topic (`call.started`, `call.updated`, `call.ended`),
 where every subscriber passed the access check; rings on the callee's own topics; and the sidebar's lists hear an

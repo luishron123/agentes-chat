@@ -38,7 +38,7 @@ import {
   publishRecorderEvent,
   publishUserEvent,
 } from "../events";
-import { clockOf, firstName } from "../format";
+import { clockOf, firstName, splitAtRule } from "../format";
 import type { ModelGateway, ServerModel } from "../gateway";
 import type { Judge } from "../judge";
 import { deliverLive } from "../live-steer";
@@ -54,6 +54,7 @@ import { NO_AI } from "../runs";
 import { accountInUse, assertCanWork } from "../standing";
 import { tellSurfaceMeeting } from "../surfaces/deliveries";
 import { untrustedBlock } from "../untrusted";
+import { agentRingNote, followAgentRing } from "./agent-rings";
 import { askedBeforeGuest, callAskBehind, callHears, otherWork } from "./asked";
 import {
   agentGone,
@@ -61,6 +62,7 @@ import {
   CALL_RECAP_JOB,
   CALL_SAY_JOB,
   type CallsDeps,
+  callPerson,
   callRoomTitle,
   callsOnOwnAi,
   endCall,
@@ -297,6 +299,7 @@ async function applyOne(deps: BridgeDeps, call: CallRow, event: VoiceEvent): Pro
           .returning({ id: callParticipants.id });
         return updated.length > 0 && event.voice === "capped" && Number(before?.n ?? 0) === 0;
       });
+      if (call.agentRing && event.state === "joined") await followAgentRing(deps, call.id);
       if (firstCap) await postCappedLine(deps, call);
       return true;
     }
@@ -460,13 +463,18 @@ export async function relayRoomEvents(deps: BridgeDeps, callId: string, events: 
 /** The right hand's one line in a call whose workspace used its voice time for the month. */
 async function postCappedLine(deps: BridgeDeps, call: CallRow) {
   const { db } = deps;
+  if (call.agentRing) {
+    // An agent's call that ended for it, before anyone was rung.
+    const [now] = await db.select({ state: calls.state }).from(calls).where(eq(calls.id, call.id));
+    if (now?.state !== "live") return;
+  }
   const [lodi] = await db
     .select({ id: agents.id })
     .from(agents)
     .where(and(eq(agents.orgId, call.orgId), eq(agents.builtin, "right_hand"), isNull(agents.archivedAt)));
   if (!lodi) return;
   const bodyParams = { date: voiceBackOn(nowOf(deps)) };
-  const locale = await personLocale(db, call.startedByUserId);
+  const locale = await personLocale(db, callPerson(call));
   const m = await insertMessage(db, {
     orgId: call.orgId,
     channelId: call.channelId,
@@ -787,7 +795,8 @@ export async function voiceReply(
   if (guested && speaker && (await guestRefusal(deps.db, call, agent, speaker)))
     throw notTheirs(await personLocale(deps.db, speaker, input.lang ?? (await spokenLang(deps.db, call.id, speaker))));
   const since = new Date((seat.joinedAt ?? call.startedAt).getTime() - JOIN_GRACE_MS);
-  const [stage, control, off, zone, wait, chat] = await Promise.all([
+  const [placed, stage, control, off, zone, wait, chat] = await Promise.all([
+    !guested && input.agentId === call.startedByAgentId ? agentRingNote(deps.db, call) : null,
     stageNote(deps, call, input.agentId, guested),
     controlNote(deps.db, call.id, input.agentId),
     callScreenOff({ db: deps.db, orgId: call.orgId, agentId: input.agentId, channelId: call.channelId }),
@@ -820,7 +829,7 @@ export async function voiceReply(
             chat: input.speaker ? undefined : (appLocale([input.lang]) ?? "en"),
           }),
       ]
-    : [chatNote(chat, input.agentId, zone), guested && guestNote(guests), stage, control, screenOff, waits];
+    : [placed, chatNote(chat, input.agentId, zone), guested && guestNote(guests), stage, control, screenOff, waits];
   const notes = [input.notes, ...inside, now].filter(Boolean).join("\n\n");
   const part = ours && (await memberPart(deps, call, agent, ours, await chatBefore(deps.db, call, agent.id, ours)));
   const system = [input.system, part].filter(Boolean).join("\n\n");
@@ -1657,11 +1666,7 @@ export async function callAnswer(
     unanswered?: boolean;
   },
 ): Promise<{ say: string | null; post: string }> {
-  const line = /^[ \t]*-{3,}[ \t]*$/m.exec(input.text);
-  // A `---` inside a code block is the code's own.
-  const cut = line && !input.text.slice(0, line.index).includes("```") ? line : null;
-  const said = input.text.slice(0, cut?.index).trim();
-  const chat = cut ? input.text.slice(cut.index + cut[0].length).trim() : "";
+  const [said, chat] = splitAtRule(input.text);
   const post = [said, chat].filter(Boolean).join("\n\n");
   if (await outsideCall(db, input.callId))
     return { say: input.confidential || input.unanswered ? null : spokenPart(said || chat, {}) || null, post };

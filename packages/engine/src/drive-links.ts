@@ -17,6 +17,7 @@ import { driveLinkToken, sha256 } from "./crypto";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import { writeCheckpoint } from "./live/checkpoints";
 import { officePreview } from "./live/office";
+import { isReadFile } from "./live/read-file";
 import { docOf } from "./live/store";
 import { officeFormatOf } from "./office";
 import { OFFICE_LIMITS } from "./office/limits";
@@ -190,13 +191,18 @@ const DIRECT_MEDIA = new Map([
   ["image/gif", "gif"],
   ["image/webp", "webp"],
   ["image/avif", "avif"],
+  ["image/bmp", "bmp"],
+  ["image/x-icon", "ico"],
   ["video/mp4", "mp4"],
   ["video/webm", "webm"],
   ["video/quicktime", "mov"],
+  ["video/x-m4v", "m4v"],
   ["audio/mpeg", "mp3"],
   ["audio/wav", "wav"],
   ["audio/mp4", "m4a"],
   ["audio/ogg", "ogg"],
+  ["audio/aac", "aac"],
+  ["audio/flac", "flac"],
 ]);
 const directName = (type: string | null) => (type ? `file.${DIRECT_MEDIA.get(type)}` : "file");
 const itemKey = (id: string) => Buffer.from(id.replaceAll("-", ""), "hex").toString("base64url");
@@ -249,7 +255,9 @@ const media = (r: Entry) => {
 };
 const previewable = (r: Entry) =>
   ["table", "document", "spreadsheet", "diff", "diagram"].includes(r.kind) ||
-  (r.kind === "file" && r.size <= OFFICE_LIMITS.inputBytes && Boolean(officeFormatOf(r.name ?? "", r.contentType)));
+  (r.kind === "file" &&
+    r.size <= OFFICE_LIMITS.inputBytes &&
+    (Boolean(officeFormatOf(r.name ?? "", r.contentType)) || isReadFile(r.name ?? "", r.contentType)));
 
 /** This is the entire anonymous projection. No artifact ids, workspace, actors, channel or storage locations. */
 export async function openPublicDrive(deps: PublicLinkDeps, token: string) {

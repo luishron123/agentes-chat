@@ -2451,6 +2451,35 @@ describe("a dropped call", () => {
     expect(within(stage()).queryByRole("alert")).toBeNull();
   });
 
+  test("media that would go on retrying for ever is let go past the limit: Couldn't reconnect", async () => {
+    const state = withCall(seedState(), {});
+    await open(state);
+    await click(screen().getByRole("button", { name: "Entrar" }));
+    const media = state.voiceCalls?.room?.signal;
+    expect(media?.aborted).toBe(false);
+    const realNow = Date.now;
+    const realTimeout = globalThis.setTimeout;
+    let atLimit: (() => void) | undefined;
+    try {
+      globalThis.setTimeout = ((run: () => void, ms?: number) => {
+        if (ms === undefined || ms < 110_000 || ms > 120_000) return realTimeout(run, ms);
+        atLimit = run;
+        return realTimeout(() => {}, 0);
+      }) as typeof setTimeout;
+      await drop("reconnecting");
+      globalThis.setTimeout = realTimeout;
+      expect(atLimit).toBeDefined();
+      Date.now = () => realNow() + 2 * 60_000;
+      await act(async () => atLimit?.());
+      await settle(10);
+    } finally {
+      globalThis.setTimeout = realTimeout;
+      Date.now = realNow;
+    }
+    expect(within(stage()).getByRole("alert").textContent).toContain("Não foi possível reconectar");
+    expect(media?.aborted).toBe(true);
+  });
+
   test("Leave after Couldn't reconnect leaves the call", async () => {
     const state = withCall(seedState(), { down: true });
     await open(state);

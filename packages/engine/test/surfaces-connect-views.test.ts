@@ -342,6 +342,9 @@ describe("approval pages", () => {
 
     const decide = (decision: "approve" | "refuse") =>
       decideViewApproval({ db: f.db, pubsub: f.pubsub }, page.secret, page.view, { decision });
+    // An email's files are in the page's title, so one with files is decided here too.
+    const email = { tool: "mail_own_send", params: { file_ids: [crypto.randomUUID()] } };
+    await f.db.update(approvals).set(email).where(eq(approvals.id, asked.id));
     expect(await decide("approve")).toEqual({ status: "approved" });
     const [decided] = await f.db.select().from(approvals).where(eq(approvals.id, asked.id));
     expect([decided?.status, decided?.decidedByUserId]).toEqual(["approved", f.owner.id]);

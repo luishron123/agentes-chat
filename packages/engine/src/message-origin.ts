@@ -31,6 +31,47 @@ export const ownTypedSql = (alias?: string): SQL => {
     and (${origin} = 'app' or (${origin} in ('surface', 'mcp') and coalesce(${meta}->>'ownWords', '') = 'true')))`;
 };
 
+/** An answer on an agent's choice card (ADR 0124), as `meta.choiceReply` keeps it. */
+interface CardReply {
+  answers?: { question: string; answer: string }[];
+  /** What was written instead of picked, at its question's place. */
+  others?: (string | null)[];
+  /** Its agent had read outside when it wrote the card. */
+  outside?: true;
+}
+export const cardReplyOf = (meta: Record<string, unknown> | null | undefined) =>
+  meta?.choiceReply as CardReply | undefined;
+
+/**
+ * What its author said in a message: its body, or on a choice card only the answers. The agent wrote the questions,
+ * maybe from an email or a page, so an address or a name in one is not the person's, whatever they answered. Of a card
+ * whose words came from outside (`readOutside`), only what they wrote: its options aren't theirs either.
+ */
+export const ownBody = (m: { body: string; meta?: Record<string, unknown> | null }): string => {
+  const reply = cardReplyOf(m.meta);
+  if (!reply) return m.body;
+  const said = m.meta?.readOutside === true ? reply.others : reply.answers?.map((a) => a.answer);
+  return (said ?? []).filter(Boolean).join("\n");
+};
+
+/** `ownBody` as SQL, over `messages`. */
+export const ownBodySql = () => sql<string>`case when ${messages.meta} ? 'choiceReply' then coalesce((
+    select string_agg(said #>> '{}', chr(10)) from jsonb_path_query(${messages.meta}, case
+      when ${messages.meta}->>'readOutside' = 'true' then '$.choiceReply.others[*]'::jsonpath
+      else '$.choiceReply.answers[*].answer'::jsonpath end) said), '') else ${messages.body} end`;
+
+/**
+ * Whether a person's message asks as them, with none of a relayed one's refusals: their own words, or a card they
+ * answered themselves. They read the option before it went as theirs, as on an approval, even where its words came from
+ * outside.
+ */
+export const asksAsPerson = (m: Parameters<typeof ownTyped>[0]): boolean =>
+  ownTyped(m) || (Boolean(m.meta?.choiceReply) && (m.origin === "app" || m.meta?.ownWords === true));
+
+/** `asksAsPerson` as SQL, over `messages`. */
+export const asksAsPersonSql = () => sql<boolean>`(${ownTypedSql()} or (${messages.meta} ? 'choiceReply'
+    and (${messages.origin} = 'app' or coalesce(${messages.meta}->>'ownWords', '') = 'true')))`;
+
 /** Origins that carry text from beyond our apps under a person's name: the prompt marks such a message as relayed. */
 const RELAYED: ReadonlySet<MessageOrigin> = new Set(["mcp", "surface"]);
 

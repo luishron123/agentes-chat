@@ -2593,6 +2593,11 @@ export class AccountManager {
     };
   }
 
+  /** A sign-in goes on: starting, or waiting for the person until its time runs out. */
+  signingIn(): boolean {
+    return this.starting.size > 0 || [...this.logins.values()].some((l) => l.state === "waiting");
+  }
+
   /** Stops a sign-in and removes its folder; false when there was nothing to stop. */
   async cancel(loginId: string): Promise<boolean> {
     const login = this.logins.get(loginId);

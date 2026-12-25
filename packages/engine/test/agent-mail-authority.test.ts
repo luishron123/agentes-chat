@@ -205,6 +205,53 @@ async function mailRoom(threadId = crypto.randomUUID(), agentId = f.agent.id) {
   return room;
 }
 
+/** The row of an email of that room's conversation, as `email` marks its message. */
+async function mailRow(
+  roomId: string,
+  mark: { memberId?: string; fromMember?: string; fromAgent?: boolean; fromAccount?: string },
+) {
+  const at = new Date();
+  const { orgId, agentId } = { orgId: f.org.id, agentId: f.agent.id };
+  const ours = "dev@acme.agents.example.com";
+  await f.db
+    .insert(schema.agentAddresses)
+    .values({ orgId, agentId, address: ours, state: "ready" })
+    .onConflictDoNothing();
+  const [address] = await f.db.select().from(schema.agentAddresses).where(eq(schema.agentAddresses.address, ours));
+  if (!address) throw new Error("no address");
+  const { agentMailItems, agentMailThreads } = schema;
+  const internal = !!(mark.memberId ?? mark.fromMember ?? mark.fromAgent);
+  const outsider = !mark.memberId && !mark.fromAgent;
+  let [thread] = await f.db.select().from(agentMailThreads).where(eq(agentMailThreads.providerThreadId, roomId));
+  thread ??= (
+    await f.db
+      .insert(agentMailThreads)
+      .values({ orgId, agentId, addressId: address.id, providerThreadId: roomId, outsider, lastAt: at })
+      .returning()
+  )[0];
+  const [item] = await f.db
+    .insert(agentMailItems)
+    .values({
+      orgId,
+      agentId,
+      threadId: thread?.id,
+      addressId: address.id,
+      direction: "in",
+      state: "received",
+      verified: true,
+      internal,
+      memberId: mark.memberId ?? mark.fromMember ?? mark.fromAccount,
+      fromAddress: internal ? (mark.fromAgent ? ours : f.owner.email) : "rui@example.net",
+      toAddresses: [ours],
+      // Beside an outsider: he is on it.
+      ccAddresses: mark.fromMember ? ["rui@example.net"] : [],
+      at,
+    })
+    .returning();
+  if (!item) throw new Error("no email");
+  return item.id;
+}
+
 /** An email that reached the agent, and the run it started or joined. */
 async function email(
   room: { id: string },
@@ -213,6 +260,7 @@ async function email(
 ) {
   const appId = "00000000-0000-4000-8000-0000000000aa";
   const { sender, ...mark } = from;
+  const itemId = await mailRow(room.id, mark);
   return f.db.transaction(async (tx) => {
     const { message } = await insertMessageWithRuns(
       tx,
@@ -227,7 +275,7 @@ async function email(
           readOutside: true,
           mail: {
             threadId: room.id,
-            itemId: crypto.randomUUID(),
+            itemId,
             subject: "Opening hours",
             ...mark,
           },
@@ -521,6 +569,9 @@ describe("a stranger's email", () => {
     const told = await find(f.owner.id);
     const stranger = await find();
     expect(stranger).toContain("desk_thing_");
+    // So its answer may still leave by itself (`holdsInside`).
+    const steps = await f.db.select().from(schema.agentRunSteps).where(eq(schema.agentRunSteps.kind, "tool_result"));
+    expect(steps.map((s) => s.data.nothingInside ?? null).sort()).toEqual([null, true]);
     for (const name of ["@harbor", "ledger_query"]) {
       expect(told).toContain(name);
       expect(stranger).not.toContain(name);
@@ -1007,7 +1058,9 @@ describe("what the run reads", () => {
     for (const kept of [...KEPT, asMember, membersOwn]) expect(text).not.toContain(kept);
     // The outsiders of one thread are one conversation.
     expect(text).toContain("Which bus stops nearby?");
-    expect(text).toContain("The blue line.");
+    // What it wrote there is its own thinking: what was sent is in its email tools.
+    expect(text).not.toContain("The blue line.");
+    expect(text).toContain("It is not shown to you again when the next email comes.");
     // At "never" a stranger's calls still ask: the rules never tell it otherwise.
     expect(text).not.toContain("none of your tools waits for a person's approval");
     // Every block of the prompt is on the list: one more has to be put there on purpose.
@@ -1344,8 +1397,8 @@ describe("what the run reads", () => {
       ];
     };
     for (const text of await heard(waiting.stranger)) {
-      for (const said of strangers) expect(text).toContain(said);
-      for (const said of [...members, ...hers]) expect(text).not.toContain(said);
+      expect(text).toContain(strangers[0] ?? "");
+      for (const said of [strangers[1], ...members, ...hers]) expect(text).not.toContain(said);
     }
     for (const text of await heard(waiting.member))
       for (const said of [...strangers, ...members, ...hers]) expect(text).toContain(said);
@@ -1353,7 +1406,8 @@ describe("what the run reads", () => {
     // What a tool a person approved reads there: search, summaries, pages of the conversation, files.
     const reads = await readsOfRun(f.db, await runRow(waiting.stranger.runId));
     if (!reads) throw new Error("the whole room");
-    expect(await reads.ofMessages(open.ids)).toBe(true);
+    expect(await reads.ofMessages(open.ids.slice(0, 1))).toBe(true);
+    expect(await reads.ofMessages(open.ids)).toBe(false);
     expect(await reads.ofRun(open.runId)).toBe(true);
     for (const { ids, runId } of [theirs, left]) {
       for (const id of ids) expect(await reads.ofMessages([id])).toBe(false);

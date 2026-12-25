@@ -95,7 +95,7 @@ describe("scopes", () => {
       ...APP_FIRST_AGENT_TOOL_NAMES,
     ]);
     const [grant] = await t.db.select().from(schema.appGrants).where(eq(schema.appGrants.displayName, "Claude"));
-    expect(grant?.scopes).toEqual(["read", "write", "manage"]);
+    expect(grant?.scopes).toEqual(["read", "write", "manage", "files"]);
   });
 
   test("Settings shows manage access, and whether apps on the internet can reach the server", async () => {

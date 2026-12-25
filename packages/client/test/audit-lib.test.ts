@@ -360,6 +360,14 @@ describe("Auditoria in words (web and phone)", () => {
     expect(auditSentence(t, merged, "en").text).toBe("audit.change.mergedWithoutAsking(acme/app)");
   });
 
+  test("an action approved for good, and one that asks again, each say so", () => {
+    const said = (action: string) =>
+      auditSentence(t, row({ action, target: { type: "agent", id: "a-1" }, details: { tool: "send_message" } }), "en")
+        .text;
+    expect(said("agent.approval_rule_added")).toBe("audit.change.approvalRuleAdded");
+    expect(said("agent.approval_rule_removed")).toBe("audit.change.approvalRuleRemoved");
+  });
+
   test("a waiting call says what became of its approval or of the secret it asked for", () => {
     expect(auditOutcome(t, row())).toMatchObject({ mood: "done", text: "audit.outcome.done" });
     const waiting = row({ outcome: "pending", approval: { id: "ap", status: "pending", decidedBy: null } });

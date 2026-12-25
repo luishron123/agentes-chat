@@ -9,7 +9,7 @@ import { type Judge, type JudgeGroup, startJudgmentState } from "./judge";
 import { queueLiveActivityRun } from "./live-activity-queue";
 import { requirePermission } from "./organizations";
 import { type OutOfOffice, officeOf } from "./out-of-office";
-import { rightHandId } from "./right-hand";
+import { isRightHand, rightHandId } from "./right-hand";
 import { routineSeer } from "./routines";
 import { runState } from "./run-state";
 import { outageParkedSql } from "./runs";
@@ -280,6 +280,7 @@ export async function loadAgentStatuses(
     [...works.values()].flat().map((w) => w.channelId),
   );
   const ms = now.getTime();
+  const rightHands = new Set(list.filter(isRightHand).map((a) => a.id));
   // A running run without a recent heartbeat lost its worker: it doesn't count (recovery takes it within a minute).
   const alive = open
     .filter(
@@ -292,8 +293,10 @@ export async function loadAgentStatuses(
       r.status === "running" && r.waitingMachineId ? { ...r, status: "waiting_input" as const, waitCode: "busy" } : r,
     )
     // Parked on a sign-in's limit while its agent has room on another: it goes on there (`wakeLimitWaitsElsewhere`), so
-    // it says nothing of the agent, which answers meanwhile.
+    // it says nothing of the agent, which answers meanwhile. Nor does the right hand's: its plans are each person's, so
+    // it still answers everyone else (its own plan at its limit is `office`'s).
     .filter((r) => {
+      if (r.catchUp === "plan_limit" && rightHands.has(r.agentId)) return false;
       const room = office.roomOn.get(r.agentId);
       return !(room && r.catchUp === "plan_limit" && r.waitKey !== room);
     });

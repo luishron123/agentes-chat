@@ -363,6 +363,24 @@ test("no calls where the voice service doesn't serve the workspace, or the works
   expect(await callsAvailable(calls, f.org.id)).toBe(true);
 });
 
+test("a person's media session opens with their own app's language, whoever brought the agent", async () => {
+  const room = await channel("own-language");
+  const maya = await addMember(f.db, f.org.id, "member", "maya");
+  await f.db.insert(schema.channelMembers).values({ orgId: f.org.id, channelId: room.id, userId: maya.id });
+  await f.db.update(schema.users).set({ locale: "es" }).where(eq(schema.users.id, maya.id));
+  const { call } = await startOrJoinCall(calls, f.owner.id, f.org.id, room.id);
+  await startOrJoinCall(calls, maya.id, f.org.id, room.id);
+  const locales: unknown[] = [];
+  const real = voice.media;
+  voice.media = (...step) => {
+    locales.push(step[2].locale);
+    return real.apply(voice, step);
+  };
+  await callMediaStep(calls, f.owner.id, f.org.id, call.id, { op: "open" });
+  await callMediaStep(calls, maya.id, f.org.id, call.id, { op: "open" });
+  expect(locales).toEqual(["pt-BR", "es"]);
+});
+
 test("an sfu call: only a person in it takes media steps, and a session the service lost reads as media_gone", async () => {
   const room = await channel("standup-sfu");
   const gil = await addMember(f.db, f.org.id, "member", "gil");

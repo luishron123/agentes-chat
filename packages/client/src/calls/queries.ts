@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "../api/context";
 import { keys } from "../api/keys";
-import type { CallParticipantKind, CallPresence, CallView, CallWork, MeetingPlatform } from "./types";
+import { cacheMessageMeta } from "../api/queries";
+import type { Message } from "../api/types";
+import { agentCallOf } from "../lib/call-card";
+import type { AgentCallMark, CallParticipantKind, CallPresence, CallView, CallWork, MeetingPlatform } from "./types";
 
 /**
  * React Query hooks around calls (ADR 0297). Joining, leaving and the media are the call session's (one per device);
@@ -56,6 +59,11 @@ export function useCallsTakeGuests(orgId: string | null | undefined): boolean {
 /** Whether agents here speak on their own AI in calls: one that has none can't answer there. */
 export function useCallsOnOwnAi(orgId: string | null | undefined): boolean {
   return useAvailableAnswer(orgId)?.ownAi === true;
+}
+
+/** Whether agents here may call a person: false (or a server from before) hides the switches for it. */
+export function useAgentsCallPeople(orgId: string | null | undefined): boolean {
+  return useAvailableAnswer(orgId)?.agentCalls === true;
 }
 
 /** Live calls in conversations I can read, and those I am a guest in (the sidebar's voice rooms and call marks). */
@@ -203,6 +211,51 @@ export function useMakeRecapTasks(orgId: string, channelId: string) {
     mutationFn: (callId: string) => api.calls.makeTasks(orgId, callId),
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.messages(orgId, channelId) }),
   });
+}
+
+/**
+ * "Don't call me for this" and its Undo, on what an agent's call left in a conversation: said at once, and as it was
+ * again if the server refuses. Null on anything but a call an agent placed to `me` (`agentCallOf`).
+ */
+export function useCloseAgentCall(
+  orgId: string,
+  me: string | null,
+  message: Pick<Message, "id" | "channelId" | "meta">,
+) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const call = agentCallOf(message.meta, me);
+  const said = call?.closed === true;
+  // No cache update reaches a page of older messages, which a screen holds by itself: what was pressed stands until the
+  // message says otherwise.
+  const [pressed, setPressed] = useState<boolean | null>(null);
+  const [was, setWas] = useState(said);
+  if (was !== said) {
+    setWas(said);
+    setPressed(null);
+  }
+  const mark = (agentCall: AgentCallMark) =>
+    cacheMessageMeta(qc, orgId, message.channelId, message.id, () => ({ agentCall }));
+  const close = useMutation({
+    mutationFn: (next: AgentCallMark) => api.calls.closeAgentCall(orgId, next.callId, next.closed === true),
+    onMutate: (next) => {
+      setPressed(next.closed === true);
+      mark(next);
+    },
+    onError: (_error, next) => {
+      setPressed(!next.closed);
+      mark({ ...next, closed: !next.closed });
+    },
+  });
+  if (!call) return null;
+  const closed = pressed ?? said;
+  return {
+    call,
+    closed,
+    pending: close.isPending,
+    press: (options?: { onSuccess?: () => void; onError?: (error: Error) => void }) =>
+      close.mutate({ ...call, closed: !closed }, options),
+  };
 }
 
 /**

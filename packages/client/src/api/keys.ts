@@ -205,7 +205,9 @@ export const keys = {
   agentAccess: (orgId: string, agentId: string) => ["org", orgId, "access", "agent", agentId] as const,
   issues: (orgId: string) => ["org", orgId, "issues"] as const,
   /** `project`: a project's id, `none`, or "" for every task. */
-  issueList: (orgId: string, q: string, project = "") => ["org", orgId, "issues", "list", q, project] as const,
+  issueList: (orgId: string, q: string, project = "", idle = false) =>
+    ["org", orgId, "issues", "list", q, project, ...(idle ? ["idle"] : [])] as const,
+  idleTasks: (orgId: string, project: string) => ["org", orgId, "issues", "idle", project] as const,
   issue: (orgId: string, number: number) => ["org", orgId, "issues", "one", number] as const,
   issueActivity: (orgId: string, id: string) => ["org", orgId, "issues", "activity", id] as const,
   issueColumns: (orgId: string) => ["org", orgId, "issues", "columns"] as const,
@@ -242,6 +244,8 @@ export const keys = {
     ["org", orgId, "routines", "runs", id, "calls", runId] as const,
   webhookSetup: (orgId: string, provider: string) => ["org", orgId, "routines", "webhook", provider] as const,
   calendar: (orgId: string) => ["org", orgId, "calendar"] as const,
+  /** Apart from `calendar`: no change of the workspace's calendar changes it. */
+  externalCalendar: (orgId: string, from: string, to: string) => ["org", orgId, "external-calendar", from, to] as const,
   calendarRange: (orgId: string, from: string, to: string) => ["org", orgId, "calendar", from, to] as const,
   artifactList: (orgId: string, filters: object) => ["org", orgId, "artifacts", "list", filters] as const,
   driveFolders: (orgId: string) => ["org", orgId, "artifacts", "folders"] as const,
@@ -305,6 +309,8 @@ export const keys = {
   agentsEmail: (orgId: string) => ["org", orgId, "email", "agent"] as const,
   /** One agent's (prefix). */
   agentEmail: (orgId: string, agentId: string) => ["org", orgId, "email", "agent", agentId] as const,
+  /** Every view of one agent's list (prefix). */
+  agentEmailLists: (orgId: string, agentId: string) => ["org", orgId, "email", "agent", agentId, "list"] as const,
   agentEmailList: (orgId: string, agentId: string, filter: AgentEmailFilter, q: string) =>
     ["org", orgId, "email", "agent", agentId, "list", filter, q] as const,
   agentEmailThread: (orgId: string, agentId: string, threadId: string) =>

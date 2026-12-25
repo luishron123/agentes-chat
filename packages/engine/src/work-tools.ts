@@ -221,7 +221,7 @@ export function createWorkToolSource(deps: { pubsub?: PubSub }): ToolSource {
           ? ""
           : !pause
             ? "Passed on: the work reads it now."
-            : `Passed on, but that work is ${pause.words}: it reads this only when it goes on. ${pause.room ? `You have room now: if it can't wait, do it here in this run and stop that work with ${STOP_WORK_TOOL}; otherwise tell them it waits until then.` : "Tell them it waits until then."}`;
+            : `Passed on, but that work is ${pause.words}: it reads this only when it goes on. ${pause.room ? `You have room now: if it can't wait, do it here in this run and stop that work with ${STOP_WORK_TOOL}; otherwise tell them it waits until then.` : `${pause.how ? `${pause.how} ` : ""}Tell them it waits until then.`}`;
       return {
         content: [passed, kept].filter(Boolean).join(" "),
         ...(out.delivered === 1 && !kept && { data: { steeredWork: str(input.work_id) } }),

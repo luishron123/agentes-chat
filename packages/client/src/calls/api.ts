@@ -63,6 +63,8 @@ export interface CallsApi {
   transcript(orgId: string, callId: string): Promise<{ items: CallTranscriptItem[] }>;
   /** "Make tasks" on a recap: one task per action item, once. */
   makeTasks(orgId: string, callId: string): Promise<CallRecapCard>;
+  /** "Don't call me for this", about what an agent called me for (`closed` false takes it back). */
+  closeAgentCall(orgId: string, callId: string, closed: boolean): Promise<void>;
   /** Starts recording the call for everyone in it; the server refuses with the cause (`recording.*`). */
   startRecording(
     orgId: string,
@@ -126,6 +128,8 @@ export function createCallsApi(request: Requester, options: { base?: string } = 
       request<CallView>(`${call(orgId, callId)}/people/${enc(userId)}/mute`, { json: {} }),
     transcript: (orgId, callId) => request<{ items: CallTranscriptItem[] }>(`${call(orgId, callId)}/transcript`),
     makeTasks: (orgId, callId) => request<CallRecapCard>(`${call(orgId, callId)}/recap/tasks`, { json: {} }),
+    closeAgentCall: (orgId, callId, closed) =>
+      request<void>(`${call(orgId, callId)}/agent-call`, { method: "PUT", json: { closed } }),
     startRecording: (orgId, callId, input) =>
       request<CallRecordingView>(`${call(orgId, callId)}/recordings`, { json: input }),
     stopRecording: (orgId, callId, recordingId) =>

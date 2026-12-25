@@ -114,6 +114,46 @@ export const Today: StoryObj = screen(path, {
   },
 });
 
+/** A plan almost at its weekly limit, named by its account's email, and one at a single model's. */
+export const PlanNearLimit: StoryObj = {
+  ...screen(path, {
+    state: {
+      notifications: [
+        notification({
+          id: "n-near",
+          kind: "plan_near_limit",
+          source: { accountId: "acct-ana", machineId: "mac-1" },
+          latest: {
+            plan: "ana@example.com · Max",
+            provider: "claude_code",
+            percent: 90,
+            window: "seven_day",
+            resetsAt: ago(-3 * 24 * 60),
+          },
+          createdAt: ago(4),
+          updatedAt: ago(4),
+        }),
+        notification({
+          id: "n-near-model",
+          kind: "plan_near_limit",
+          source: { accountId: "acct-max", machineId: "mac-1" },
+          latest: {
+            plan: "Research · Max",
+            provider: "claude_code",
+            percent: 93,
+            window: "seven_day_opus",
+            resetsAt: ago(-24 * 60),
+          },
+          createdAt: ago(6),
+          updatedAt: ago(6),
+        }),
+        ...items(),
+      ],
+    },
+  }),
+  tags: ["narrow", "long-text"],
+};
+
 export const Waiting: StoryObj = screen(`${path}?filter=waiting`, { state: { notifications: items() } });
 
 export const Empty: StoryObj = screen(path, { state: { notifications: [] } });

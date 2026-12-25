@@ -27,6 +27,7 @@ import {
 } from "@agenteschat/client";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { formatInt } from "@agenteschat/client/lib/format";
+import { type WorkMove, workThreadAction } from "@agenteschat/client/lib/long-work";
 import { messagePath } from "@agenteschat/client/lib/message-links";
 import { summaryParts } from "@agenteschat/client/lib/missions";
 import { sectionOfChannel } from "@agenteschat/client/lib/sidebar-view";
@@ -99,6 +100,8 @@ export interface MessageActionsContext {
   onSelectText?: ((m: Message) => void) | undefined;
   /** "+" beside the quick reactions: every other emoji, to react with (`ReactionPicker`). */
   onMoreReactions?: ((m: Message) => void) | undefined;
+  /** Where the message's work posts its updates, changed: in a thread of its own or back here. Absent with `onReply`. */
+  onMoveWork?: ((change: WorkMove) => void) | undefined;
   /** On a page, what a routine's message answers: its row shows it over the words. The other looks say it by the name. */
   onReport?: (() => void) | undefined;
 }
@@ -127,16 +130,27 @@ export interface MessageActionHands {
 /**
  * A message's actions, as the menu of a held message lists them (`HoldMenu`, ADR 0310): the quick reactions, then the
  * actions in groups, as the hand expects them: answer (here, in a thread), keep (copy, pin, resolve a comment on a
- * file, remind, a mission), and the rest (its link, a chart to a dashboard, the agent who wrote it). `close` runs
- * before an action that opens something else, and runs its `then` once the menu is gone. A reaction reads the
- * message's reactions as they are when it is picked.
+ * file, remind, a mission), and the rest (where its work posts, its link, a chart to a dashboard, the agent who wrote
+ * it). `close` runs before an action that opens something else, and runs its `then` once the menu is gone. A reaction
+ * reads the message's reactions as they are when it is picked.
  */
 export function messageActionsOf(
   context: MessageActionsContext,
   close: (then?: () => void) => void,
   hands: MessageActionHands,
 ) {
-  const { message: m, canMission, inThread, thread, onMission, onRemind, onReply, onSelectText, onReport } = context;
+  const {
+    message: m,
+    canMission,
+    inThread,
+    thread,
+    onMission,
+    onRemind,
+    onReply,
+    onSelectText,
+    onMoveWork,
+    onReport,
+  } = context;
   const { t, orgId, meId, dir, toast, qc, toggle, pin, resolve } = hands;
   const pinned = Boolean(m.pinned);
   const togglePin = () => {
@@ -286,7 +300,24 @@ export function messageActionsOf(
         ]
       : []),
   ];
+  // Offered on the message that carries the work: in the conversation, or as the root of the work's own thread. Who may
+  // and when is the web card's rule (`workThreadAction`).
+  const work = m.local || m.threadId || m.meta?.confidential ? null : m.longWork;
+  const inWork = inThread && work?.threadId === m.id;
+  const move = onMoveWork && work && (!inThread || inWork) ? workThreadAction(work, meId, inWork) : null;
   const rest: MessageAction[] = [
+    ...(onMoveWork && move
+      ? [
+          {
+            key: "work",
+            icon: move.inThread ? ("reply" as const) : ("comment" as const),
+            symbol: (move.inThread ? "bubble.left.and.bubble.right" : "bubble.left") as MenuSymbol,
+            label: t(move.label),
+            // It goes to where the work now posts, once the words are back in their place.
+            onPress: () => close(() => onMoveWork(move)),
+          },
+        ]
+      : []),
     ...(onReport && answeredReport(qc, orgId, m)
       ? [
           {

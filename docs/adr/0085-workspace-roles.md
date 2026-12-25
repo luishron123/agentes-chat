@@ -1,6 +1,6 @@
 # 0085. Workspace roles: roles that add up
 
-- Status: Accepted (built: the server, the shared client, the web and the phone app; channel and agent exceptions, and guests, come next). Amended 2026-11-04: §3 and §13 (`use_others_plans`); 2026-11-05: §3 and §14 (`mention_everyone`); 2026-11-12: §14 (judged once); §3 and §13 (`use_others_plans` retired); 2026-11-13: §10 and §12 (the cargo page, the addendum below); 2026-11-14: every member creates agents (the addendum below); 2026-11-17: §5 (who edits an agent, and agent keys reach only the agents a person talks to: the addendum below); 2026-11-21: §5 (a role answers for an agent: the addendum below); 2026-12-02: that addendum's item 4 (choosing the AI of an agent a role answers for)
+- Status: Accepted (built: the server, the shared client, the web and the phone app; channel and agent exceptions, and guests, come next). Amended 2026-11-04: §3 and §13 (`use_others_plans`); 2026-11-05: §3 and §14 (`mention_everyone`); 2026-11-12: §14 (judged once); §3 and §13 (`use_others_plans` retired); 2026-11-13: §10 and §12 (the cargo page, the addendum below); 2026-11-14: every member creates agents (the addendum below); 2026-11-17: §5 (who edits an agent, and agent keys reach only the agents a person talks to: the addendum below); 2026-11-21: §5 (a role answers for an agent: the addendum below); 2026-12-02: that addendum's item 4 (choosing the AI of an agent a role answers for); 2026-12-25: duplicating an agent (the last addendum below)
 - Date: 2026-10-30
 - Revises: ADR 0006 (the fixed owner / admin / member table)
 - Code: `packages/engine/src/permissions.ts`, `packages/engine/src/audience.ts` (addenda: the audience by role; `keysReach`, `managesAgent`, `editsAgent`, `managesRoutinesOf`, `ownsOrManagesAgent`, `setAgentEditors`, `REACH_COLUMNS`, `ACCESS_COLUMNS`), `packages/engine/src/agents.ts` (`requireAgentManager`, `mayUpdateFields`, `editAgent`, `createAgent`), `packages/engine/src/roles.ts`, `packages/engine/src/organizations.ts` (`Membership`, `can`, `outranks`, `heirOf`), `packages/db/src/schema/tenancy.ts` (`org_roles`, `organization_member_roles`), `packages/db/src/schema/agents.ts` (`editor_user_ids`, `editor_role_ids`), migrations `0130_roles`, `0211_own_computers`, `0272_everyone_creates_agents` and `0302_agent_editors`, `apps/server/src/routes/app/roles.ts`, `packages/client/src/lib/permissions.ts`, `packages/client/src/lib/roles.ts`, `packages/client/src/lib/audience.ts` (`managesAgent`, `editsAgent`, `editorsSummary`), `packages/ui/src/components/RoleMark.tsx`, `apps/web/src/components/roles/RolesSection.tsx`, `apps/web/src/components/AgentAudience.tsx` (`EditorsChoice`), `apps/mobile/src/features/agents/AgentEditorsScreen.tsx`
@@ -149,3 +149,24 @@ help everyone, and not in DMs. `talk_to_agents` covered both, so the only way to
    same line in place of its message box. Rows, menus and pickers that lead to a DM to write in ask `startsDm` (it
    opens for me, `opensDm`, and I write there, `writesDm`), and empty DMs with those agents leave the lists
    (`hiddenAgentIds`).
+
+## Addendum (2026-12-25): duplicating an agent
+
+"Duplicar" makes a new agent with another's settings: instructions, AI, skills, apps, repositories, who talks to it and
+who edits it (`duplicateAgent`, `packages/engine/src/agent-duplicate.ts`). Its memories, chats, channels, routines,
+files, email address and "always approve" rules stay with the source, as does what someone gave to that one agent
+(Vault items, browser profiles, a plugin's account, its own keys). The copy gets an address of its own.
+
+1. **Who.** `create_agents`, and owning or managing the source. Never the right hand, nor an agent the server's
+   operator holds.
+2. **Whose.** Who manages the source copies it for the source's owner, a role included. Anyone else (its owner, or who
+   holds its owner role) gets a copy of their own.
+3. **Never wider than its source, nor than a new agent of the copier's.** Without `manage_agents` the budget, the two
+   counts among the brakes and the approvals level are the stricter of the two. The team's apps the source had go along;
+   another person's own connection doesn't, unless they copy the agent or own it. A denied tool stays denied, and
+   "all tools" doesn't reach a plugin's account of the source. Its email is on or off as the source's and answers the
+   same senders, and the copy of an agent with no computer has none.
+4. **What only some may give goes through the call that gives it by hand:** a department, a line, a database (who
+   manages the agent), a mailbox (its owner alone, and sending asks again), a computer, a plan. A refusal leaves that
+   one thing out of the copy, and the answer names it (`left`). A sign-in made for one agent stays with it, and the
+   copy thinks through the API.

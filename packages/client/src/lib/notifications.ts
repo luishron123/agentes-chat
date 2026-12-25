@@ -536,7 +536,7 @@ export function openTarget(n: AppNotification): OpenTarget | null {
     return { to: "/org/$orgId/notifications", search: { filter: "proposals" } };
   // A sign-in on another device: Your account, where a new password ends every other session.
   if (n.kind === "new_sign_in") return { to: "/org/$orgId/settings/$section", params: { section: "account" } };
-  // The agents can't send email, or the workspace's own domain went: Settings, Workspace, Email says why and what to do.
+  // The agents can't send email, or the workspace's own domain went: Settings, Workspace, Agents' email says why and what to do.
   if (n.kind === "mail_paused" || n.kind === "mail_domain")
     return { to: "/org/$orgId/settings/$section", params: { section: "email" } };
   // Who approves for whom (ADR 0139) is set, seen and declined in Configurações › Avançado › Aprovações.
@@ -629,8 +629,10 @@ export function openTarget(n: AppNotification): OpenTarget | null {
   // Only its owner talks to the agent now that someone else's plan left it: its page, on "Quem pode falar".
   if (n.kind === "audience_narrowed" && s.agentId)
     return { to: "/org/$orgId/agents/$agentId", params: { agentId: s.agentId }, search: { sec: "audience" } };
-  // Someone gave an agent the person's plan: IA e uso, where their plans and the agents on them are.
-  if (n.kind === "plan_lent" || n.kind === "plan_serves") return aiAndUsage({ tab: "accounts" });
+  // Someone gave an agent the person's plan, or it is almost at its limit: IA e uso, where their plans and the agents
+  // on them are.
+  if (n.kind === "plan_lent" || n.kind === "plan_serves" || n.kind === "plan_near_limit")
+    return aiAndUsage({ tab: "accounts" });
   // An update of a skill from its link: the skill, in Skills.
   if (n.kind === "skill_update")
     return {

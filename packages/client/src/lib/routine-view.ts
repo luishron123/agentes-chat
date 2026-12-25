@@ -29,9 +29,9 @@ export interface Words {
 
 // ── Runs ─────────────────────────────────────────────────────────────────────
 
-/** A run still at work: queued, running, or waiting for a person or the computer. */
-export const isRunAtWork = (status: RoutineRunStatus) =>
-  status === "queued" || status === "running" || status === "waiting";
+/** A run still at work: queued, running, or waiting for a person or the computer; not one waiting days for an AI. */
+export const isRunAtWork = (status: RoutineRunStatus, code?: string | null) =>
+  (status === "queued" && code !== "waiting_ai_back") || status === "running" || status === "waiting";
 
 /** Parar, not "Rodar agora": a run working now, or one waiting on its plan or budget (it picks up again by itself). */
 export const isStoppable = (r: Pick<Routine, "state">) => r.state === "running" || r.state === "usage_paused";
@@ -90,6 +90,7 @@ export const RUN_CODES = [
   "stale",
   "waiting_plan_late",
   "waiting_budget_late",
+  "ai_late",
   "stopped",
   "declined",
   "stalled",
@@ -154,6 +155,8 @@ export function runOutcome(
   // In line behind another routine of the same agent: which one it waits for.
   if (run.status === "queued" && run.code === "waiting_routine" && run.codeParams?.routine)
     return { key: "routines.outcome.queuedBehind", values: { name: run.codeParams.routine } };
+  if (run.status === "queued" && run.code === "waiting_ai_back")
+    return { key: "routines.outcome.waitingAiBack", values: {} };
   const fallback = `routines.outcome.${run.status}`;
   // A run that told people says so, whatever its code (`auto_report`: its final text became the report).
   if (!run.code || isRunAtWork(run.status) || run.status === "reported" || run.status === "silent")
@@ -359,6 +362,7 @@ const PAUSED_REASONS = [
   "agent_not_in_channel",
   "audience",
   "failing",
+  "done",
 ] as const;
 
 /**
@@ -430,7 +434,13 @@ export function routineStateWords(
     case "paused": {
       const reason = (PAUSED_REASONS as readonly string[]).includes(r.pausedReason ?? "") ? r.pausedReason : null;
       return reason
-        ? { key: `routines.pausedReason.${reason}`, values: {}, icon: "pause", tone: "waiting" }
+        ? // One that ended because it was done asks nothing of anyone.
+          {
+            key: `routines.pausedReason.${reason}`,
+            values: {},
+            icon: "pause",
+            tone: reason === "done" ? "neutral" : "waiting",
+          }
         : { key: "routines.state.paused", values: {}, icon: "pause", tone: "neutral" };
     }
     default:

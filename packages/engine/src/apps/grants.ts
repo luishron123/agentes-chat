@@ -10,6 +10,7 @@ import { queueReceipt } from "./oauth";
 import { revokeAppGrants, revokeMemberApps } from "./revoke";
 import {
   ACCESS_TOKEN_PREFIX,
+  APP_FILES_SCOPE,
   APP_LIMITS,
   type AppAccess,
   type AppScope,
@@ -28,7 +29,7 @@ export interface AppPrincipal {
   orgName: string;
   userId: string;
   personName: string;
-  scopes: AppScope[];
+  scopes: (AppScope | typeof APP_FILES_SCOPE)[];
   /** How the app is named in "via" tags, audit and the agent's context. */
   app: { name: string; brand: string | null; host: string | null; kind: string };
   /** A reason every tool call is refused with (blocked account, paused workspace), instead of a 401 loop. */
@@ -80,6 +81,14 @@ export async function authenticateAppBearer(db: Database, header: string | undef
   return row;
 }
 
+/** What a bearer token may do: the connection's own access, within the grant's. */
+export const scopesHeld = ({ grant, tokenScopes }: NonNullable<Awaited<ReturnType<typeof authenticateAppBearer>>>) =>
+  (tokenScopes ?? grant.scopes).filter((s) => grant.scopes.includes(s)) as AppPrincipal["scopes"];
+
+/** Whether a connection with these scopes has any use for a body of files: on a message, or as an upload (`knowledge`). */
+export const bringsFiles = (scopes: AppPrincipal["scopes"]) =>
+  scopes.includes("manage") || (scopes.includes("write") && scopes.includes(APP_FILES_SCOPE));
+
 /** The second half of the gate, after the rate limit: membership and standing. Null = 401 (grant revoked). */
 export async function appPrincipal(
   db: Database,
@@ -123,8 +132,7 @@ export async function appPrincipal(
     orgName: org?.name ?? "",
     userId: grant.userId,
     personName: row.personName,
-    // The connection's own access, within the grant's.
-    scopes: (row.tokenScopes ?? grant.scopes).filter((s) => grant.scopes.includes(s)) as AppScope[],
+    scopes: scopesHeld(row),
     app: { name: grant.displayName, brand: grant.brand, host: grant.displayHost, kind: grant.displayKind },
     refusal,
     ...(stillOpen.length > 0 ? { stillOpen } : {}),
@@ -293,7 +301,7 @@ export async function createPersonalToken(
       { limit: APP_LIMITS.personalTokensPerWorkspace },
     );
   const secret = `${PERSONAL_TOKEN_PREFIX}${randomBase62(43)}`;
-  const scopes = appScopesFor(input.access);
+  const scopes = [...appScopesFor(input.access), APP_FILES_SCOPE];
   const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000) : null;
   const grant = await db.transaction(async (tx) => {
     const [grant] = await tx

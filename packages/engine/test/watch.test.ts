@@ -122,6 +122,28 @@ describe("watchSnapshotOf", () => {
       expiresAt: approval.expiresAt.getTime(),
     });
 
+    // One to read first can't be read whole there: nothing to decide on the wrist, and its line still says what it is.
+    const origin = { kind: "unattended", stranger: true, inside: true } as const;
+    await f.db.update(approvals).set({ origin }).where(eq(approvals.id, approval.id));
+    const [toRead] = (await watchSnapshotOf(f.db, f.owner.id, "en")).now;
+    expect(toRead?.kind).toBe("approval");
+    expect(toRead?.approval).toBeNull();
+    expect(toRead?.line).toBe(approval.title);
+
+    // Nor an email with files, whose names may not fit: each has to be seen before a yes.
+    const files = { tool: "mail_own_send", params: { file_ids: [crypto.randomUUID()] }, origin: null };
+    await f.db.update(approvals).set(files).where(eq(approvals.id, approval.id));
+    const [withFiles] = (await watchSnapshotOf(f.db, f.owner.id, "en")).now;
+    expect(withFiles).toMatchObject({ kind: "approval", approval: null });
+    // The ones a forward takes from the original are named by its card alone.
+    const detail = "From: ana@example.com\nTo: bia@example.com\nSubject: Fwd: Plan\nFile: - - 3 plan.pdf\n\nHere it is";
+    await f.db
+      .update(approvals)
+      .set({ tool: "mail_box_forward", params: {}, detail })
+      .where(eq(approvals.id, approval.id));
+    const [forwarded] = (await watchSnapshotOf(f.db, f.owner.id, "en")).now;
+    expect(forwarded).toMatchObject({ kind: "approval", approval: null });
+
     // Decided elsewhere: nothing left to decide on the wrist.
     await f.db.update(approvals).set({ status: "approved" }).where(eq(approvals.id, approval.id));
     const after = (await watchSnapshotOf(f.db, f.owner.id, "pt-BR")).now[0];

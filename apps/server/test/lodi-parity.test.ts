@@ -30,6 +30,7 @@ const WORKSPACE_SWITCH = "the workspace's own CAPTCHA switch and cancellation co
 const PUBLIC_LINK = "the person changes or revokes an existing public URL in Share (ADR 0300)";
 const WIKI_GIT_SYNC =
   "a manager controls publication to the repository and reviews competing versions in the app (ADR 0319)";
+const HELD_EMAIL = "Spam of an agent's email: a person alone looks at an email held there and lets it out (ADR 0333)";
 const PLUMBING = "the app's own plumbing: telemetry, vitals, previews, problem reports, parsing helpers";
 const UPLOAD = "takes a file the person uploads from their device";
 const INSTALL = "install-level settings of the server (self-hosted), not a workspace's";
@@ -46,6 +47,12 @@ const LODI_APP_ONLY: Record<string, string> = {
   "PUT /uploads/:uploadId/parts/:number": "bytes from a device, in parts",
   "POST /uploads/:uploadId/finish": "bytes from a device, in parts",
   "DELETE /uploads/:uploadId": "bytes from a device, in parts",
+  "POST /agents/:agentId/email/read": SCREEN_STATE,
+  "POST /agents/:agentId/email/threads/:threadId/read": SCREEN_STATE,
+  "DELETE /agents/:agentId/email/threads/:threadId/read": SCREEN_STATE,
+  "POST /agents/:agentId/email/threads/:threadId/spam": HELD_EMAIL,
+  "DELETE /agents/:agentId/email/threads/:threadId/spam": HELD_EMAIL,
+  "POST /agents/:agentId/email/threads/:threadId/items/:itemId/release": HELD_EMAIL,
   "PUT /captcha": WORKSPACE_SWITCH,
   "POST /captcha/:attemptId/cancel": WORKSPACE_SWITCH,
   "POST /api/app/account/email": PROVES_WHO,
@@ -241,6 +248,7 @@ const LODI_APP_ONLY: Record<string, string> = {
   "PUT /meetings/:meetingId/file": AT_THE_SCREEN,
   "POST /meeting-invites/:inviteId": CARD_TAP,
   "POST /calls/:callId/recap/tasks": CARD_TAP,
+  "PUT /calls/:callId/agent-call": CARD_TAP,
   "PUT /artifacts/:artifactId/wave": AT_THE_SCREEN,
   "POST /blocks/:artifactId/draw": AT_THE_SCREEN,
   "PUT /blocks/:artifactId/state": AT_THE_SCREEN,
@@ -418,9 +426,11 @@ const LODI_GAPS: Record<string, string> = {
   "PUT /agents/:agentId/repositories": AGENT_PAGE,
   "DELETE /agents/:agentId/secrets/:name": AGENT_PAGE,
   "POST /agents/:agentId/unarchive": AGENT_PAGE,
+  "POST /agents/:agentId/approval-rules": AGENT_PAGE,
   "DELETE /agents/:agentId/approval-rules/:ruleId": AGENT_PAGE,
   "POST /agent-setup": AGENT_PAGE,
   "POST /agents": AGENT_PAGE,
+  "POST /agents/:agentId/duplicate": AGENT_PAGE,
   "POST /agents/:agentId/audience/mail-loss": AGENT_PAGE,
   "DELETE /agents/:agentId/holds/:holdId": AGENT_PAGE,
   "PUT /agents/:agentId/notebook": AGENT_PAGE,

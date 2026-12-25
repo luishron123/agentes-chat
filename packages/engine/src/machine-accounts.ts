@@ -99,15 +99,17 @@ import { accountPersonOf, accountServesSql, loginPermissions, managesAccount } f
 import { type AudienceFields, audienceOf } from "./audience";
 import { recordAudit } from "./audit";
 import { liveModelLimits } from "./brains/select";
-import { BRAIN_NAMES, brainRunsOn } from "./brains/types";
+import { BRAIN_NAMES, brainRunsOn, planName } from "./brains/types";
 import { caches } from "./cache";
 import { claudeAuthMethodFor, claudeAuthPolicy } from "./claude-auth-policy";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { type MachineCaller, MachineRequestError, requireAwakeForPerson } from "./machine-hub";
 import { getMachine, MACHINE_CONTROL_TOPIC, type MachineRow, publishMachineUpdated } from "./machines";
+import { resolveNotifications } from "./notifications";
 import { recordAccountFailure } from "./operator-events";
 import { can, requirePermission } from "./organizations";
 import { enqueue } from "./outbox";
+import { mayBeNear, noticePlanNearLimit, ownPlanKey, toldReset } from "./plan-near-limit";
 import { firstIn, productEvent } from "./product-events";
 import { runState } from "./run-state";
 import { runnerUpdateWay } from "./runner-update";
@@ -855,6 +857,145 @@ export const sameLogins = (db: Executor, row: MachineAccountRow) =>
     .where(sameAccountWhere(row, row) ?? and(eq(machineAccounts.orgId, row.orgId), eq(machineAccounts.id, row.id)))
     .orderBy(machineAccounts.createdAt, machineAccounts.id);
 
+/**
+ * What names an account in the keys of its near-limit rows, the same for all its logins, whatever their computer: its
+ * CLI, plan and email, or a key's last 4, else the login itself (as `sameAccountWhere` tells accounts apart).
+ */
+const nearLimitName = sql<string>`concat_ws(':', ${machineAccounts.kind}, ${machineAccounts.provider}, coalesce(case when ${machineAccounts.provider} is null then lower(${machineAccounts.email}) else ${machineAccounts.keyHint} end, ${machineAccounts.id}::text))`;
+/** With Claude's organization where it is known: one email may be in several, each a plan of its own. */
+const nearLimitKey = sql<string>`concat_ws(':', ${nearLimitName}, ${machineAccounts.providerOrgId})`;
+
+/**
+ * An account's reading changed from `was` to what `row` holds: its owner hears when it is almost at its limit
+ * (`noticePlanNearLimit`), once for all its logins, whatever their computer: they share its limits. Never inside a
+ * transaction, which it would tell people of before it is committed. Best effort.
+ */
+const accountNearLimit = (deps: MachineAccountDeps, row: MachineAccountRow, was: MachineAccountRow["usage"]) =>
+  noticePlanNearLimit(
+    deps,
+    {
+      orgId: row.orgId,
+      userId: row.createdBy,
+      name: accountDisplayName({ ...row, ownerId: row.createdBy }, row.createdBy),
+      provider: row.provider ?? row.kind,
+      machineId: row.machineId,
+      accountId: row.id,
+      keys: async () => {
+        const rows = await deps.db
+          .select({ key: nearLimitKey, name: nearLimitName })
+          .from(machineAccounts)
+          .where(and(eq(machineAccounts.orgId, row.orgId), eq(machineAccounts.id, row.id)));
+        // `name`: told before its organization was known.
+        return rows.flatMap((r) => (row.provider ? [r.key] : [r.key, r.name, ownPlanKey(row.kind)]));
+      },
+    },
+    was,
+    row.usage,
+  ).catch(() => undefined);
+
+/**
+ * `accountNearLimit` for a computer's own sign-ins: whoever connected the computer hears it, once where the same plan
+ * is signed in on several of their computers, or as an account too.
+ */
+export async function ownNearLimit(
+  deps: MachineAccountDeps,
+  machine: Pick<MachineRow, "id" | "orgId" | "pairedByUserId">,
+  was: OwnPlanUsage,
+  next: OwnPlanUsage,
+) {
+  const { orgId, pairedByUserId: userId } = machine;
+  if (!userId) return;
+  for (const kind of ACCOUNT_KINDS)
+    await noticePlanNearLimit(
+      deps,
+      {
+        orgId,
+        userId,
+        name: planName(kind),
+        provider: kind,
+        machineId: machine.id,
+        keys: async () => {
+          const accounts = await deps.db
+            .selectDistinct({ key: nearLimitKey, name: nearLimitName })
+            .from(machineAccounts)
+            .where(
+              and(
+                eq(machineAccounts.orgId, orgId),
+                eq(machineAccounts.createdBy, userId),
+                eq(machineAccounts.kind, kind),
+                isNull(machineAccounts.provider),
+                inArray(machineAccounts.status, LISTED_ACCOUNT_STATUSES),
+              ),
+            );
+          return [ownPlanKey(kind), ...new Set(accounts.flatMap((a) => [a.key, a.name]))];
+        },
+      },
+      was[kind],
+      next[kind],
+    ).catch(() => undefined);
+}
+
+/**
+ * Closes near-limit rows with nothing left to say: the limit's reset passed with no reading since, or no login its
+ * person has on a computer may still be near it (`mayBeNear`). Asked by reading, not by name: a computer's own sign-in
+ * never says whose account it is, and either may go while the other stays. The number closed.
+ */
+export async function settlePlanNearLimits(deps: MachineAccountDeps, now = new Date()) {
+  const { notifications: n } = schema;
+  const rows = await deps.db
+    .select({ id: n.id, orgId: n.orgId, userId: n.userId, latest: n.latest })
+    .from(n)
+    .where(and(isNull(n.doneAt), eq(n.kind, "plan_near_limit")));
+  if (rows.length === 0) return 0;
+  const orgs = [...new Set(rows.map((r) => r.orgId))];
+  const people = [...new Set(rows.map((r) => r.userId))];
+  const accounts = await deps.db
+    .select({
+      orgId: machineAccounts.orgId,
+      userId: machineAccounts.createdBy,
+      plan: sql<string>`coalesce(${machineAccounts.provider}, ${machineAccounts.kind})`,
+      usage: machineAccounts.usage,
+    })
+    .from(machineAccounts)
+    .innerJoin(machines, eq(machines.id, machineAccounts.machineId))
+    .where(
+      and(
+        inArray(machineAccounts.orgId, orgs),
+        inArray(machineAccounts.createdBy, people),
+        inArray(machineAccounts.status, LISTED_ACCOUNT_STATUSES),
+        isNull(machines.deletedAt),
+      ),
+    );
+  const own = await deps.db
+    .select({
+      orgId: machines.orgId,
+      userId: machines.pairedByUserId,
+      usage: sql<OwnPlanUsage | null>`${machines.executors}->'ownUsage'`,
+    })
+    .from(machines)
+    .where(and(inArray(machines.orgId, orgs), inArray(machines.pairedByUserId, people), isNull(machines.deletedAt)));
+  const over = rows.filter((row) => {
+    const { provider, window, resetsAt } = row.latest;
+    const resets = toldReset(resetsAt, now.getTime());
+    const near = (usage: PlanUsage | null | undefined) => mayBeNear(usage, { window, resets }, now.getTime());
+    const theirs = (login: { orgId: string; userId: string | null }) =>
+      login.orgId === row.orgId && login.userId === row.userId;
+    return (
+      !resets ||
+      !(
+        accounts.some((a) => theirs(a) && a.plan === provider && near(a.usage)) ||
+        own.some((m) => {
+          const usage = theirs(m) ? m.usage?.[provider as AccountKind] : null;
+          return usage && near(usage);
+        })
+      )
+    );
+  });
+  for (const orgId of new Set(over.map((r) => r.orgId)))
+    await resolveNotifications(deps, orgId, { ids: over.filter((r) => r.orgId === orgId).map((r) => r.id) });
+  return over.length;
+}
+
 /** Another login of the same account (`sameAccountWhere`), the oldest; `forAll`: only one made for all agents. */
 async function sameAccount(
   db: Executor,
@@ -1160,6 +1301,7 @@ export async function syncMachineAccounts(
     let changed = false;
     const released: string[] = [];
     const remove: MachineAccountRef[] = [];
+    const read: { row: MachineAccountRow; was: MachineAccountRow["usage"] }[] = [];
     if (accounts.length < MAX_MACHINE_ACCOUNTS) {
       const left = existing.filter(
         (r) =>
@@ -1200,6 +1342,7 @@ export async function syncMachineAccounts(
       if (row) {
         const settled = await settleAccount(tx, orgId, machine, a, false, now);
         if (settled.changed) changed = true;
+        if (settled.row) read.push({ row: settled.row, was: row.usage });
         released.push(...settled.released);
         continue;
       }
@@ -1237,7 +1380,8 @@ export async function syncMachineAccounts(
             shared: a.shared === true,
           })
           .onConflictDoNothing()
-          .returning({ id: machineAccounts.id });
+          .returning();
+        read.push(...inserted.map((r) => ({ row: r, was: null })));
         changed ||= inserted.length > 0;
         continue;
       }
@@ -1273,16 +1417,19 @@ export async function syncMachineAccounts(
             ),
           ),
         )
-        .returning({ status: machineAccounts.status });
+        .returning();
+      // Its near-limit row closed with the computer it left: null, so a limit still almost full brings it back.
+      if (moved) read.push({ row: moved, was: null });
       if (moved?.status === "removing") remove.push({ kind: a.kind, id: a.id });
       else if (moved) changed = true;
     }
-    return { changed, released, remove };
+    return { changed, released, remove, read };
   });
   if (!out) return [];
   forgetAgents(orgId, out.released);
   await wakeAgentsBrainWaits(deps, orgId, out.released);
   if (out.changed) await publishAccountsChanged(deps.pubsub, orgId, machineId);
+  for (const { row, was } of out.read) await accountNearLimit(deps, row, was);
   return out.remove;
 }
 
@@ -1362,7 +1509,11 @@ export async function storeOwnUsage(deps: MachineAccountDeps, orgId: string, mac
   if (!ACCOUNT_KINDS.some((k) => own[k])) return;
   const where = and(eq(machines.orgId, orgId), eq(machines.id, machineId));
   const [row] = await deps.db
-    .select({ executors: machines.executors, ownCreditsOn: machines.ownCreditsOn })
+    .select({
+      executors: machines.executors,
+      ownCreditsOn: machines.ownCreditsOn,
+      pairedByUserId: machines.pairedByUserId,
+    })
     .from(machines)
     .where(where);
   if (!row) return;
@@ -1380,6 +1531,7 @@ export async function storeOwnUsage(deps: MachineAccountDeps, orgId: string, mac
     if (usage) await wakeOnRoom(deps.db, orgId, machineId, k, undefined, usage, Date.now(), prev[k]).catch(() => []);
   }
   if (moved.length) await publishAccountsChanged(deps.pubsub, orgId, machineId);
+  await ownNearLimit(deps, { id: machineId, orgId, pairedByUserId: row.pairedByUserId }, prev, next);
 }
 
 /** A computer's own sign-ins' readings with its ChatGPT sign-in's switch (`machines.own_credits_on`). */
@@ -2410,6 +2562,7 @@ export async function accountLoginStatus(
       .where(and(eq(schema.machineAccounts.orgId, orgId), eq(schema.machineAccounts.id, settled.row.id)));
   }
   if (settled.changed || settled.row.usage?.models) await publishAccountsChanged(deps.pubsub, orgId, machine.id);
+  await accountNearLimit(deps, settled.row, row.usage);
   // Whoever signed in looks at the account next: its limits are read now, not at its first turn.
   if (USAGE_PROBE_KINDS.includes(info.kind)) void askUsage(deps, machine.id, [info.id]).catch(() => undefined);
   return { state, account: await accountViewOf(deps.db, orgId, settled.row, userId) };

@@ -133,7 +133,10 @@ test("only the right hand has them, and its prompt offers them instead of refusi
     triggerMessageId: trigger.id,
   });
   expect(dev.map((t) => t.name)).not.toContain(OFFER_APPROVALS_TOOL);
-  expect(dev.map((t) => t.name)).not.toContain(WORKSPACE_ACTION_TOOL);
+  // Of the catalog, any other agent has one entry: making a department.
+  expect(dev.find((t) => t.name === WORKSPACE_ACTION_TOOL)?.inputSchema).toMatchObject({
+    properties: { action: { enum: ["department"] }, input: { properties: { op: { enum: ["create"] } } } },
+  });
   const prompt = await rightHandPrompt(
     { db: f.db },
     { orgId: f.org.id, agent: lodi, personId: f.owner.id, inDm: true },

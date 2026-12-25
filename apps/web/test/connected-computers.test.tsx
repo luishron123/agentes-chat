@@ -316,7 +316,9 @@ describe("uploaded files in the Drive", () => {
     const api = createFakeApi(seedState());
     const art = await api.artifacts.upload(
       ORG_ID,
-      new File(["8BPS"], "capa.psd", { type: "image/vnd.adobe.photoshop" }),
+      new File([new Uint8Array([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 4])], "pacote.7z", {
+        type: "application/x-7z-compressed",
+      }),
     );
     const notes = await api.artifacts.upload(
       ORG_ID,
@@ -324,7 +326,7 @@ describe("uploaded files in the Drive", () => {
     );
     await renderApp(`/org/${ORG_ID}/drive?artifact=${art.id}`, { api });
     await settle(8);
-    let dialog = screen().getByRole("dialog", { name: "capa.psd" });
+    let dialog = screen().getByRole("dialog", { name: "pacote.7z" });
     expect(dialog.querySelectorAll("img")).toHaveLength(0);
     expect(dialog.querySelectorAll("iframe")).toHaveLength(0);
     expect(dialog.textContent).toContain("Sem prévia para este tipo de arquivo.");

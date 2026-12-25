@@ -59,6 +59,40 @@ export const Empty: StoryObj = screen(path, {
   },
 });
 
+/** The viewer's own Google Calendar among the workspace's events, one of its events opened. */
+export const GoogleCalendar: StoryObj = screen(path, {
+  prepare: async (api) => {
+    await workday(api);
+    api.calendar.external = async () => ({
+      events: [
+        {
+          id: "g1",
+          title: "Call with a supplier",
+          start: "2026-10-14T17:30:00.000Z",
+          end: "2026-10-14T18:00:00.000Z",
+          allDay: false,
+          startDate: null,
+          endDate: null,
+          location: "Room 2",
+          meetUrl: "https://meet.google.com/abc-defg-hij",
+          url: "https://calendar.google.com/calendar",
+        },
+      ],
+      reconnectId: null,
+    });
+  },
+  play: async () => {
+    await openItem("Call with a supplier");
+  },
+});
+
+/** Its sign-in stopped working: one link in the header. */
+export const GoogleCalendarReconnect: StoryObj = screen(path, {
+  prepare: (api) => {
+    api.calendar.external = async () => ({ events: [], reconnectId: "conn-1" });
+  },
+});
+
 /** An agent's proposed time stands in its day, and is confirmed there. */
 export const Proposal: StoryObj = screen(`${path}?day=2026-10-15`, {
   play: async (context) => {

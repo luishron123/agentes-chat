@@ -2420,6 +2420,9 @@
       "other": "Your {{plan}} now serves the whole workspace"
     }
   },
+  "activity.kind.plan_near_limit": {
+    "value": "{{plan}} used {{percent}}% of its limit"
+  },
   "activity.kind.plan_model_dropped": {
     "value": {
       "one": "{{model}} left {{plan}}. {{names}} is using {{runs}} for now",
@@ -8128,8 +8131,20 @@
   "phoneCall.cameraOff": {
     "value": "Stop camera"
   },
+  "phoneCall.microphone": {
+    "value": "Microphone"
+  },
+  "phoneCall.camera": {
+    "value": "Camera"
+  },
   "phoneCall.speaker": {
     "value": "Speaker"
+  },
+  "phoneCall.earpiece": {
+    "value": "Phone"
+  },
+  "phoneCall.headphones": {
+    "value": "Headphones"
   },
   "phoneCall.more": {
     "value": "More"
@@ -8154,6 +8169,12 @@
   },
   "phoneCall.speaking": {
     "value": "{{name}} is speaking"
+  },
+  "phoneCall.thinking": {
+    "value": "{{name}} is thinking"
+  },
+  "phoneCall.otherCall": {
+    "value": "You're on another call"
   },
   "phoneCall.chip.thinking": {
     "value": "Thinking"
@@ -8262,6 +8283,12 @@
   },
   "phoneCall.channelDescription": {
     "value": "Someone calling you"
+  },
+  "phoneCall.fullScreen": {
+    "value": "Full-screen calls"
+  },
+  "phoneCall.fullScreenHint": {
+    "value": "Your phone shows calls as a banner. Allow full screen to see them over the lock screen."
   },
   "phoneCall.recap.title": {
     "value": "Call recap"

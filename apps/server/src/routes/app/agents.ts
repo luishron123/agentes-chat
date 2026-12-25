@@ -19,6 +19,7 @@ import {
   audienceMailLoss,
   audienceOf,
   budgetPercent,
+  COPY_LEFT,
   cameraScenes,
   cancelUsageQueue,
   canTalkTo,
@@ -41,6 +42,7 @@ import {
   deleteCredential,
   denyAgentProposal,
   denyTeam,
+  duplicateAgent,
   type EndpointNet,
   editAgent,
   editorsOf,
@@ -1216,6 +1218,17 @@ export function agentRoutes(deps: AppDeps) {
     },
   );
 
+  /** A new agent as the person who made it reads it, once the computer it was born on lists its agents again. */
+  const madeAgent = async (agent: AgentRow, userId: string) => {
+    if (agent.machineId) await publishMachineAgentsChanged(adapters.pubsub, agent.orgId);
+    const [seesCost, viewer, emails] = await Promise.all([
+      canViewCost(db, userId, agent.orgId),
+      getMembership(db, userId, agent.orgId),
+      agentEmails(db, agent.orgId, agent.id),
+    ]);
+    return toAgent(agent, userId, seesCost, undefined, undefined, viewer, emails);
+  };
+
   app.openapi(
     createRoute({
       method: "post",
@@ -1299,15 +1312,7 @@ export function agentRoutes(deps: AppDeps) {
       const agent = proposal
         ? await createAgentFromProposal({ db, pubsub: adapters.pubsub }, c.get("user").id, orgId, proposal, make)
         : await make();
-      // Born on the workspace's own computer: it lists its agents again.
-      if (agent.machineId) await publishMachineAgentsChanged(adapters.pubsub, orgId);
-      const userId = c.get("user").id;
-      const [seesCost, viewer, emails] = await Promise.all([
-        canViewCost(db, userId, orgId),
-        getMembership(db, userId, orgId),
-        agentEmails(db, orgId, agent.id),
-      ]);
-      return c.json(toAgent(agent, userId, seesCost, undefined, undefined, viewer, emails), 201);
+      return c.json(await madeAgent(agent, c.get("user").id), 201);
     },
   );
 
@@ -1967,6 +1972,26 @@ export function agentRoutes(deps: AppDeps) {
       await archiveAgent(db, actor, orgId, agentId, adapters.pubsub);
       await publishMachineAgentsChanged(adapters.pubsub, orgId);
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/organizations/{orgId}/agents/{agentId}/duplicate",
+      tags,
+      security,
+      summary:
+        "Duplicate an agent (its owner or who manages it, and may create agents): a new agent with its settings, never its memories, chats, channels, routines or files. What you may not give stays out of the copy, named in `left` (`ai`: the copy thinks through the API)",
+      request: { params: AgentParams, body: body(AgentFields.pick({ name: true })) },
+      responses: { 201: json(z.object({ agent: Agent, left: z.array(z.enum(COPY_LEFT)) }), "Created"), ...errors },
+    }),
+    async (c) => {
+      const { orgId, agentId } = c.req.valid("param");
+      const userId = c.get("user").id;
+      const { name } = c.req.valid("json");
+      const { agent, left } = await duplicateAgent({ db, pubsub: adapters.pubsub }, userId, orgId, agentId, { name });
+      return c.json({ agent: await madeAgent(agent, userId), left }, 201);
     },
   );
 

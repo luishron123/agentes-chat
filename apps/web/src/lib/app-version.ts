@@ -7,6 +7,7 @@
  */
 import { writesInFlight } from "@agenteschat/client";
 import { lastInputAt, onScreenKeyboard, onSight, recordingVoice, type Sight, sight } from "@agenteschat/ui";
+import { boxes } from "./composer-files";
 import { STORAGE_KEYS, sessionStore } from "./storage";
 
 /** How often an open tab asks, besides on focus and after the realtime socket reconnects (a deploy). */
@@ -235,10 +236,11 @@ const textOf = (field: Element) =>
 
 /**
  * A reload now would lose something: text the person typed and hasn't sent or cleared (a composer, a dialog's
- * field), an open dialog, a write on its way (a message, an upload), a voice note being recorded, or a hold.
+ * field), files waiting in any conversation's box, an open dialog, a write on its way (a message, an upload), a voice
+ * note being recorded, or a hold.
  */
 export function reloadWouldCut(doc: Document = document): boolean {
-  if (holds > 0 || writesInFlight() > 0 || recordingVoice()) return true;
+  if (holds > 0 || writesInFlight() > 0 || recordingVoice() || boxes.any()) return true;
   for (const layer of doc.querySelectorAll(OPEN_DIALOG)) if (layer.checkVisibility?.() !== false) return true;
   for (const field of typed) {
     if (!field.isConnected) typed.delete(field);

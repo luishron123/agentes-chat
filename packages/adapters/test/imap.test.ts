@@ -893,6 +893,35 @@ describe("IMAP connector", () => {
     ]);
   });
 
+  test("files of ours go beside a forwarded message's, on a new email and on a draft; past the limit nothing does", async () => {
+    const { imap, smtp, options } = mailbox();
+    imap.add("INBOX", MULTIPART, {
+      structure: MULTIPART_STRUCTURE,
+      parts: { "1": Buffer.from("Report attached.") },
+      decoded: { "2": Buffer.from("%PDF-1.4\n") },
+    });
+    const provider = await createImapMailConnector(options).open(account());
+    const data = new TextEncoder().encode("a;b");
+    const mail = { to: ["carla@x.com"], cc: [], bcc: [], subject: "Prices", text: "Here." };
+    const attachments = [{ filename: "preços.csv", contentType: "text/csv", data }];
+    const names = async (raw = "") =>
+      (await simpleParser(Buffer.from(raw))).attachments.map((a) => [a.filename, a.content.toString()]);
+    await provider.send({ ...mail, attachments });
+    expect(await names(smtp.sent[0]?.raw)).toEqual([["preços.csv", "a;b"]]);
+    await provider.send({ ...mail, attachments, forwardOf: "INBOX:7:1" });
+    expect(await names(smtp.sent[1]?.raw)).toEqual([
+      ["preços.csv", "a;b"],
+      ["report.pdf", "%PDF-1.4\n"],
+    ]);
+    const big = {
+      filename: "big.bin",
+      contentType: "application/octet-stream",
+      data: new Uint8Array(26 * 1024 * 1024),
+    };
+    await expect(provider.send({ ...mail, attachments: [big] })).rejects.toThrow("too large");
+    expect(smtp.sent).toHaveLength(2);
+  });
+
   test("createDraft appends to Drafts with \\Draft and returns its id (also without UIDPLUS)", async () => {
     const { imap, smtp, options } = mailbox();
     const provider = await createImapMailConnector(options).open(account());

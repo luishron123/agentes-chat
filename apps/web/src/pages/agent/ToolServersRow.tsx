@@ -8,39 +8,44 @@ import {
   ownMcpPicks,
   ownMcpPlanNote,
   ownMcpServerStatus,
+  ownMcpSummary,
   ownMcpToolsLine,
 } from "@agenteschat/client/lib/computer";
 import { errorText } from "@agenteschat/client/lib/errors";
 import {
   Button,
-  Card,
   CheckboxPill,
   CloseButton,
+  Dialog,
+  DialogBody,
   Disclosure,
   Icon,
+  InfoHint,
   Select,
   type SelectOption,
   SettingRow,
   Switch,
 } from "@agenteschat/ui";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { GlyphTile } from "@/components/AccessLevels";
 import { useOrg } from "@/components/org-context";
 import { useToast } from "@/lib/toast";
-import { CardHead } from "./context";
 
 type Change = { on?: boolean; keys?: string[]; hidden?: string[] };
 
 /**
- * Apps › the MCP servers on the computer of the person the agent works with (ADR 0032): only the ones it
- * uses, each with one status line, its tools to choose from and its keys under Advanced, and a picker for the others.
- * Whoever connected the computer adds a server, a key or a tool; anyone who manages the agent takes one away. Saved
- * at once. Nothing for an agent on no such computer.
+ * Apps › the MCP servers on the computer of the person the agent works with (ADR 0032): how many it uses, on a row that
+ * opens them. There, only the ones it uses, each with one status line, its tools to choose from and its keys under
+ * Advanced, and a picker for the others. Whoever connected the computer adds a server, a key or a tool; anyone who
+ * manages the agent takes one away. Saved at once. Nothing for an agent on no such computer.
  */
-export function ToolServersCard({ agent }: { agent: Agent }) {
+export function ToolServersRow({ agent }: { agent: Agent }) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const toast = useToast();
+  const [open, setOpen] = useState(false);
   const pc = useComputer(org.id, agent.id);
   const set = useSetAgentOwnMcp(org.id, agent.id);
   const value = pc.data?.ownMcp;
@@ -48,38 +53,68 @@ export function ToolServersCard({ agent }: { agent: Agent }) {
   if (!value || target?.kind !== "machine") return null;
   const machine = target.name;
   const title = t("agentPage.toolServers.title", { machine });
-  const plan = ownMcpPlanNote(t, value);
-  const hint = {
-    name: t("common.about", { label: title }),
-    text: [value.servers ? t("agentPage.toolServers.hint", { machine, name: agent.name }) : "", plan]
-      .filter(Boolean)
-      .join(" "),
-  };
+  const about = [
+    value.servers ? t("agentPage.toolServers.hint", { machine, name: agent.name }) : "",
+    ownMcpPlanNote(t, value),
+  ]
+    .filter(Boolean)
+    .join(" ");
   const failed = (e: unknown) => toast.show(errorText(t, e), "error");
   return (
-    <Card as="section" className="agp-card" aria-labelledby="ac-tool-servers" data-own-mcp>
-      <CardHead id="ac-tool-servers" icon="plug" title={title} {...(hint.text ? { hint } : {})} />
-      {value.servers ? (
-        <ServerList agent={agent} machine={machine} value={value} servers={value.servers} failed={failed} set={set} />
-      ) : (
-        <SettingRow
-          title={t("agentPage.computer.ownMcp.title")}
-          htmlFor={`own-mcp-${agent.id}`}
-          hint={{
-            name: t("common.about", { label: t("agentPage.computer.ownMcp.title") }),
-            text: t("agentPage.computer.ownMcp.hint", { machine, name: agent.name }),
-          }}
-          status={value.blocked ? t(`agentPage.computer.ownMcp.blocked.${value.blocked}`, { machine }) : undefined}
-        >
-          <Switch
-            id={`own-mcp-${agent.id}`}
-            checked={value.on}
-            disabled={set.isPending || ownMcpLocked(value)}
-            onCheckedChange={(on) => set.mutate(on, { onError: failed })}
-          />
-        </SettingRow>
-      )}
-    </Card>
+    <>
+      <SettingRow
+        id="agent-tool-servers"
+        mark={<GlyphTile icon="plug" />}
+        title={title}
+        value={
+          value.servers
+            ? t("agentPage.overview.builtinCount", {
+                count: value.servers.filter((s) => s.on).length,
+                total: value.servers.length,
+              })
+            : ownMcpSummary(t, value)
+        }
+        onOpen={() => setOpen(true)}
+      />
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        description={agent.name}
+        descriptionAside={about && <InfoHint name={t("common.about", { label: title })}>{about}</InfoHint>}
+        closeLabel={t("common.close")}
+      >
+        <DialogBody>
+          {value.servers ? (
+            <ServerList
+              agent={agent}
+              machine={machine}
+              value={value}
+              servers={value.servers}
+              failed={failed}
+              set={set}
+            />
+          ) : (
+            <SettingRow
+              title={t("agentPage.computer.ownMcp.title")}
+              htmlFor={`own-mcp-${agent.id}`}
+              hint={{
+                name: t("common.about", { label: t("agentPage.computer.ownMcp.title") }),
+                text: t("agentPage.computer.ownMcp.hint", { machine, name: agent.name }),
+              }}
+              status={value.blocked ? t(`agentPage.computer.ownMcp.blocked.${value.blocked}`, { machine }) : undefined}
+            >
+              <Switch
+                id={`own-mcp-${agent.id}`}
+                checked={value.on}
+                disabled={set.isPending || ownMcpLocked(value)}
+                onCheckedChange={(on) => set.mutate(on, { onError: failed })}
+              />
+            </SettingRow>
+          )}
+        </DialogBody>
+      </Dialog>
+    </>
   );
 }
 

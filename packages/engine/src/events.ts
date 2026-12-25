@@ -22,7 +22,14 @@ import type { BrowserHandoffView } from "./browser/handoff";
 import type { CalendarEventView, CalendarProposalView } from "./calendar";
 import type { MeetingInviteCard } from "./calls/meeting-invites";
 import type { CallMeetingCard } from "./calls/meetings";
-import type { CallMediaList, CallRecapCard, CallRecordingCard, CallRoomEvent, CallView } from "./calls/types";
+import type {
+  AgentCallMark,
+  CallMediaList,
+  CallRecapCard,
+  CallRecordingCard,
+  CallRoomEvent,
+  CallView,
+} from "./calls/types";
 import type { CliProgress, CliToolSummary } from "./cli-tools";
 import type { CodeSuggestion } from "./code-suggestions";
 import { isConfidential, wordsOf } from "./confidential";
@@ -854,6 +861,14 @@ export type ChannelEvent =
   | { type: "call.started" | "call.updated" | "call.ended"; channelId: string; call: CallView }
   /** The recap card on a message changed (its action items became tasks): the message's whole `meta.callRecap` now. */
   | { type: "call_recap.updated"; channelId: string; threadId: string | null; messageId: string; recap: CallRecapCard }
+  /** The person an agent called asked not to be called for that again, or took it back: the whole `meta.agentCall` now. */
+  | {
+      type: "agent_call.updated";
+      channelId: string;
+      threadId: string | null;
+      messageId: string;
+      agentCall: AgentCallMark;
+    }
   /** A recording's card changed (its video saved, or it failed): the message's whole `meta.callRecording` now. */
   | {
       type: "call_recording.updated";
@@ -1120,14 +1135,14 @@ export const publishChannelsChanged = (pubsub: PubSub | undefined, orgId: string
 
 /**
  * A list any member may have open changed: the Drive's files (saved, changed, moved, deleted, restored), the calendar,
- * the routines, agents' memories learned in the background, or the live calls (ADR 0298: one started, ended, or
- * someone came or went). Same contract as the agents': no ids, each app reads
+ * the routines, agents' memories learned in the background, the agents' own email (ADR 0333), or the live calls (ADR
+ * 0298: one started, ended, or someone came or went). Same contract as the agents': no ids, each app reads
  * again what its person may see.
  */
 export const publishListChanged = (
   pubsub: PubSub | undefined,
   orgId: string,
-  list: "artifacts" | "calendar" | "routines" | "memory" | "calls",
+  list: "artifacts" | "calendar" | "routines" | "memory" | "calls" | "email",
 ) => publishOrgEvent(pubsub, { type: "org.broadcast", orgId, event: { type: `${list}.changed` } });
 
 /** An event for one person (forwarded to every connection they have open in that organization). */
@@ -1178,7 +1193,7 @@ export const publishPlaceVisited = (
   });
 
 /**
- * Someone is calling me (ADR 0298): on my own topic only, so a DM's call rings nowhere else. `from` is who started it.
+ * Someone is calling me (ADR 0298): on my own topic only, so a DM's call rings nowhere else. `from` is who calls.
  */
 export type CallRingingEvent = {
   type: "call.ringing";
@@ -1219,7 +1234,16 @@ export type CallRing = {
   /** Absent for a guest: the call's conversation isn't theirs. */
   channelId?: string;
   kind: "dm" | "channel";
-  from: { kind: "person" | "agent"; id: string; name: string; image: string | null };
+  from: {
+    kind: "person" | "agent";
+    id: string;
+    name: string;
+    image: string | null;
+    /** An agent's look, to draw its face in an app that is in another workspace. */
+    appearance?: Record<string, string>;
+  };
+  /** Why, in the person's language and written for a locked screen: only an agent's says it. */
+  reason?: string;
   /** When it stops by itself, unanswered. */
   endsAt: string;
 };

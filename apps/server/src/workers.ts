@@ -92,6 +92,7 @@ import {
   retryStoppedWidgets,
   runDueWikiGitSyncs,
   type SiteIcons,
+  settlePlanNearLimits,
   sweepBrowserDevices,
   sweepEndedInboxes,
   sweepExpiredVoice,
@@ -384,7 +385,10 @@ export const WORKER_INTERVALS_MS = {
    * sign-in's limit while their agent has room on another go on there (`wakeParkedWithRoom`).
    */
   planRechecks: 60_000,
-  /** AI accounts a computer's list left out past their grace, with no list since (`dropMissingAccounts`). */
+  /**
+   * AI accounts a computer's list left out past their grace, with no list since (`dropMissingAccounts`), and the
+   * near-limit notices of plans now gone or renewed (`settlePlanNearLimits`).
+   */
   missingAccounts: 60_000,
   /** Phones whose setup sat on one step for 10 minutes, each reported once (`claimStuckPhoneSetups`). */
   phoneSetups: 60_000,
@@ -553,6 +557,7 @@ export function startWorkers(deps: WorkerDeps) {
     });
   every("missingAccounts", WORKER_INTERVALS_MS.missingAccounts, async () => {
     await dropMissingAccounts({ db, pubsub: deps.pubsub });
+    await settlePlanNearLimits({ db, pubsub: deps.pubsub });
   });
   every("skillUpdates", WORKER_INTERVALS_MS.skillUpdates, async () => {
     if ((await enqueueSkillUpdates(db)) > 0) void ticks.get("outbox")?.();
@@ -591,7 +596,7 @@ export function startWorkers(deps: WorkerDeps) {
       async () => {
         if (!(await sweepsHere(db, deps.role))) return;
         if (!(await claimSweep(db, "agentMailSends", WORKER_INTERVALS_MS.agentMail - 5_000))) return;
-        const tried = await finishSends(db);
+        const tried = await finishSends(db, new Date(), deps);
         if (tried > 0) log.info("went on with agents' unsent email", { tried });
       },
       bootDelay,

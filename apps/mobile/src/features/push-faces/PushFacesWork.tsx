@@ -3,6 +3,8 @@ import { useSessionCookie } from "@/lib/auth";
 import { usePlace, useSignedInServers } from "@/lib/server";
 import { useOrg } from "@/providers/org";
 import { usePush } from "@/providers/push";
+import { useTheme } from "@/ui/theme";
+import { ringTheme } from "../calls/system-ring";
 import { AfterLaunch } from "../launch/after-launch";
 import { useDirectory, useMeId } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
@@ -28,6 +30,8 @@ function PushFacesWriter() {
   const dir = useDirectory();
   const meId = useMeId();
   const { allowed } = usePush();
+  const { preference } = useTheme();
+  useEffect(() => void ringTheme(preference), [preference]);
   const { orgId, orgs } = useOrg();
   const place = usePlace();
   const signedIn = useSignedInServers();

@@ -1526,7 +1526,8 @@ export async function wakeAgentUsageWaits(
  * The agent has room on a sign-in (`room`, a plan's `usageWaitKey`): a turn just went through there, or the stored
  * readings say so (`officeOf`). Its runs parked on another sign-in's limit go on now, in line order, 60 s apart, instead
  * of sleeping until that one resets: each claim moves to the account with room (`nextAccountPlan`), and one with
- * nothing to go on with parks again. Not the right hand (its plans are each person's), an agent pinned to its account
+ * nothing to go on with parks again. The right hand's plans are each person's, so only the one run that has `room`
+ * there (`runId`), never a turn its plan cut (only its session has what it did). Not an agent pinned to its account
  * (it waits for that one), one model's limit, nor a wait that parked again right after a wake (`steady`).
  * `skipWork`: not a work's runs (ADR 0121). Routines' long work is woken too: its claim moves only under the pause line
  * and answers the routine's creator only on a plan that answers them, else it parks again (`steady`).
@@ -1536,7 +1537,7 @@ export async function wakeLimitWaitsElsewhere(
   orgId: string,
   agentId: string,
   room: string,
-  options: { now?: number; skipWork?: boolean } = {},
+  options: { now?: number; skipWork?: boolean; runId?: string } = {},
 ): Promise<string[]> {
   const { agentRuns, agents } = schema;
   const now = options.now ?? Date.now();
@@ -1563,7 +1564,9 @@ export async function wakeLimitWaitsElsewhere(
         sql`(not (${runState}->'waitingForBrain' ? 'steady')
           or coalesce((${runState}->'usageWait'->>'parkedAt')::bigint, 0) < ${now - REPARK_STEADY_MS})`,
         eq(agents.brainAccountPinned, false),
-        sql`${agents.builtin} is distinct from ${RIGHT_HAND}`,
+        options.runId
+          ? and(eq(agentRuns.id, options.runId), sql`not (${agentRuns.transcript} ? 'interruptedTurn')`)
+          : sql`${agents.builtin} is distinct from ${RIGHT_HAND}`,
         ...(options.skipWork ? [sql`${agentRuns.workId} is null`] : []),
       ),
     )

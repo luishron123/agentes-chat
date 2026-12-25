@@ -10,10 +10,13 @@ import {
   drainOutbox,
   listMessages,
   type MachineStatus,
-  runRoutineNow,
+  suspendRunForTool,
 } from "../src";
+import { runColumns } from "../src/run-state";
+import { justBefore } from "./engine-brains-fixtures";
 import { type Fixture, setup } from "./fixtures";
 import { pairMachine } from "./machine-fixtures";
+import { fire } from "./routine-fixtures";
 
 /**
  * A routine's run whose computer turn stops with an error after tools ran: nobody asks it again, so it goes on once in
@@ -43,7 +46,7 @@ const statusOf = (machineId: string): MachineStatus => ({
   executors: { claude: { version: "2.1.300", loggedIn: true }, detectedAt: new Date().toISOString() },
 });
 
-async function scene(script: (n: number) => BrainEvent[]) {
+async function scene(script: (n: number, turn: BrainTurn) => BrainEvent[] | AsyncIterable<BrainEvent>) {
   f = await setup({ reply: () => ({ chunks: ["pela API"] }) });
   const deps = { db: f.db, pubsub: f.pubsub, publicUrl: "https://example.com" };
   const paired = await pairMachine(deps, f.owner.id, f.org.id, { name: "MacBook", ...RUNNER, exec: true });
@@ -57,7 +60,7 @@ async function scene(script: (n: number) => BrainEvent[]) {
     async *run(turn) {
       const n = seen.length;
       seen.push({ ...turn, system: "", messages: [] });
-      yield* script(n);
+      yield* script(n, turn);
     },
   };
   const handlers = createJobHandlers({
@@ -73,7 +76,7 @@ async function scene(script: (n: number) => BrainEvent[]) {
     target: { type: "channel", channelId: f.general.id },
     trigger: { type: "schedule", phrase: "todo dia às 8h" },
   });
-  await runRoutineNow(routineDeps, f.owner.id, f.org.id, routine.id);
+  await fire(f, routine.id, new Date(), "schedule");
   await drainOutbox(f.db, handlers);
   const [run] = await f.db.select().from(schema.agentRuns);
   const [firing] = await f.db.select().from(schema.routineRuns);
@@ -110,4 +113,39 @@ test("cut again after its one retry, the firing fails and nothing is posted (ADR
   expect(run?.error).toStartWith("brain_interrupted");
   expect([firing?.status, firing?.code]).toEqual(["failed", "runner_error"]);
   expect(lines).toHaveLength(0);
+});
+
+test("a call with no recorded end doesn't stop a routine's run: it goes on, told to check that call first", async () => {
+  const { run, seen } = await scene((n) =>
+    n === 0 ? [{ type: "tool_started", id: "b-0", name: "Bash" }, ...cut("b-1")] : [{ type: "done", text: "Done." }],
+  );
+
+  expect(run?.status).toBe("done");
+  expect(seen).toHaveLength(2);
+  expect(seen[1]?.trigger).toContain("no result recorded: Bash. Each may or may not have taken effect");
+});
+
+test("a runner that says no call's start: a routine's run goes on told that one may have been running", async () => {
+  const { seen } = await scene((n) => (n === 0 ? cut("b-1") : [{ type: "done", text: "Done." }]));
+
+  expect(seen[1]?.trigger).toContain("A command of yours may have been running when the turn was cut");
+});
+
+test("a call that paused a routine's run while the crash was handled: it waits with that call, no second turn beside it", async () => {
+  const { run, seen } = await scene(async function* (n, turn) {
+    if (n > 0) return yield { type: "done", text: "Done." };
+    yield* cut("b-1").slice(0, -1);
+    const [row] = await f.db.select(runColumns).from(schema.agentRuns).where(eq(schema.agentRuns.id, turn.runId));
+    if (!row) throw new Error("no run");
+    const pause = { type: "wait" as const, id: "decision-1", content: "Asked." };
+    justBefore(
+      (query, params) => query.startsWith('update "agent_runs"') && params.includes("routineResumed"),
+      () => suspendRunForTool({ db: f.db, pubsub: f.pubsub, tools: null }, row, { id: "ask-1", name: "ask" }, pause),
+    );
+    yield* cut("b-1").slice(-1);
+  });
+
+  expect(seen).toHaveLength(1);
+  expect(run?.status).toBe("waiting_input");
+  expect(run?.transcript).toMatchObject({ pending: { calls: [{ toolUseId: "ask-1", waitId: "decision-1" }] } });
 });

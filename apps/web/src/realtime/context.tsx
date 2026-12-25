@@ -24,6 +24,7 @@ import type {
 } from "@agenteschat/client";
 import {
   ApiError,
+  agentCallUpdateOf,
   applyBrowserHandoff,
   applyCallEvent,
   applyChannelEvent,
@@ -988,6 +989,8 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
       applyCallEvent(qc, orgId, event);
       const recap = callRecapUpdateOf(event);
       if (recap) cacheMessageMeta(qc, orgId, recap.channelId, recap.messageId, () => ({ callRecap: recap.recap }));
+      const asked = agentCallUpdateOf(event);
+      if (asked) cacheMessageMeta(qc, orgId, asked.channelId, asked.messageId, () => ({ agentCall: asked.agentCall }));
       const rec = callRecordingUpdateOf(event);
       if (rec) cacheMessageMeta(qc, orgId, rec.channelId, rec.messageId, () => ({ callRecording: rec.recording }));
       const met = callMeetingUpdateOf(event);

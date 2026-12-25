@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import { type Agent, type ApiClient, ApiError, type DesktopStatus, type DesktopViewState } from "@agenteschat/client";
 import { NO_MARKS } from "@agenteschat/client/lib/call-room";
 import { forgetCallSeats } from "@agenteschat/client/lib/call-seat";
@@ -7,6 +7,7 @@ import { type SoundName, setSoundPlayer } from "@agenteschat/client/lib/sounds";
 import { environmentManager, type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { fakeBrowserOf, LODI_ID, withRightHand } from "../../../web/test/fake-api";
+import { FakeSocket } from "../../../web/test/fake-socket";
 import type { OngoingCall } from "../../src/features/calls/call-service";
 import type { RoomMember } from "../../src/features/calls/logic";
 import type { RoomHandlers } from "../../src/features/calls/room-sfu";
@@ -59,9 +60,10 @@ mock.module("../../src/features/computer/ScreenWatch", () => ({
 mock.module("@livekit/react-native-webrtc", () => ({
   RTCView: (o: { streamURL: string }) => <p>video {o.streamURL}</p>,
 }));
-/** Android's ongoing notification: each time it was posted, and its Hang up. */
+/** Android's ongoing notification: each time it was posted, and its buttons. */
 const posted: OngoingCall[] = [];
 let hangUp: (callId: string) => void = () => undefined;
+let mute: (callId: string) => void = () => undefined;
 mock.module("../../src/features/calls/call-service", () => ({
   startCallService: (call: OngoingCall) => {
     order.push("service");
@@ -70,6 +72,9 @@ mock.module("../../src/features/calls/call-service", () => ({
   stopCallService: () => void order.push("service gone"),
   onCallHangUp: (hear: typeof hangUp) => {
     hangUp = hear;
+  },
+  onCallMute: (hear: typeof mute) => {
+    mute = hear;
   },
 }));
 mock.module("expo-audio", () => ({
@@ -82,13 +87,20 @@ mock.module("expo-camera", () => ({
   CameraView: () => null,
 }));
 mock.module("expo-network", () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
+/** The notifications this phone shows of itself, by name. */
+const notices = new Map<string, { title: string; sound?: boolean; data?: Record<string, unknown> }>();
+mock.module("expo-notifications", () => ({
+  scheduleNotificationAsync: async (n: { identifier?: string; content: { title: string; body: string } }) =>
+    void notices.set(n.identifier ?? n.content.body, n.content),
+  dismissNotificationAsync: async (name: string) => void notices.delete(name),
+}));
 mock.module("../../src/features/calls/api", () => ({ callsApiOf: () => screenCalls }));
 /** A raised hand's own motion, which has no phone here. */
 mock.module("../../src/features/calls/hand", () => ({
   HandFace: ({ children }: { children: ReactNode }) => children,
   HandChip: () => null,
 }));
-const { callLeft, callNow, forgetCall, joinCall, leaveCall, setCamera, setMic } = await import(
+const { callLeft, callNow, forgetCall, joinCall, leaveCall, markActive, noteOngoing, setCamera, setMic } = await import(
   "../../src/features/calls/session"
 );
 const { CallScreen } = await import("../../src/features/calls/CallScreen");
@@ -97,6 +109,18 @@ const { VoiceSection } = await import("../../src/features/calls/VoiceSection");
 const { CallerRing, ControlTakenOver, OngoingCallNotice } = await import("../../src/features/calls/entry");
 const { CallLine, useCallOn } = await import("../../src/features/calls/CallLine");
 const { callKeys } = await import("../../src/features/calls/queries");
+const { onTheFloor } = await import("../../src/features/calls/logic");
+const { hrefForPush } = await import("../../src/features/links/logic");
+const { placeKey } = await import("../../src/lib/server");
+const { readPushData } = await import("../../src/lib/push-payload");
+/** The live connections the calls opened. */
+const lines: FakeSocket[] = [];
+globalThis.WebSocket = class extends FakeSocket {
+  constructor(url: string) {
+    super(url);
+    lines.push(this);
+  }
+} as unknown as typeof WebSocket;
 /** The person signed in. */
 const ME = seedState().me?.user.id ?? "";
 
@@ -119,10 +143,11 @@ function server(state: "in" | "joining") {
 }
 const join = (calls: CallsApi, kind?: string, guest?: true) =>
   joinCall({
+    place: placeKey(),
     calls,
     ...(kind ? { kind } : {}),
     ...(guest ? { guest } : {}),
-    orgId: "org",
+    orgId: ORG_ID,
     callId: "call",
     channelId: "channel",
     meId: "me",
@@ -210,7 +235,8 @@ test("Hang up on Android's ongoing notification leaves the call it names, once",
   hangUp("call");
   await Bun.sleep(5);
   expect(callNow()).toMatchObject({ status: "ended", end: "left" });
-  expect(order).toEqual(["service", "connect", "disconnect", "service gone"]);
+  // Posted again as it connects, with its clock.
+  expect(order).toEqual(["service", "connect", "service", "disconnect", "service gone"]);
   expect(s.asked).toEqual(["leave"]);
   s.answer();
 });
@@ -228,14 +254,17 @@ test("Android's ongoing notification names the call and keeps its clock, and a c
   const s = server("in");
   await join(s.calls, "dm", true);
   expect(posted.at(-1)).toMatchObject({ place: "In a call", since: 0 });
+  room?.onStatus("connected");
   await show(<OngoingCallNotice />);
   const since = callNow()?.startedAt;
   expect(posted.at(-1)).toEqual({
     callId: "call",
     text: "In a call",
     place: "Direct call",
+    face: "",
     since: since ?? 0,
-    mic: true,
+    mic: "on",
+    mute: "Mute",
     camera: false,
   });
   const times = posted.length;
@@ -251,6 +280,7 @@ test("Android's ongoing notification names the call and keeps its clock, and a c
   cameraOn();
   await again;
   expect(posted.length).toBe(times + 1);
+  await Bun.sleep(5);
   s.answer();
   await callLeft();
   // Joined again from the ended call's screen: named again.
@@ -287,10 +317,12 @@ test("Try again on a call I started starts it again: leaving it alone ended it",
 /** What has arrived of the others' videos, as `identity/name`. */
 const sends = new Set<string>();
 
+/** How many rooms were let go of. */
+let closed = 0;
 /** In the call, connected, its screen drawn, the room heard from by `room`. */
 async function inCall(answers?: (api: ApiClient) => void, more: ReactNode = null) {
   connects = async () => ({
-    disconnect: async () => undefined,
+    disconnect: async () => void closed++,
     setFacing: async () => undefined,
     setMic: async () => undefined,
     videoOf: (who: string, name?: string) => (sends.has(`${who}/${name}`) ? { streamURL: `${who}/${name}` } : null),
@@ -905,6 +937,7 @@ async function placed(
     ...answers,
   };
   await joinCall({
+    place: placeKey(),
     calls: server("in").calls,
     kind,
     orgId: ORG_ID,
@@ -988,9 +1021,10 @@ test("Android's ongoing notification has no clock while the call rings, then cou
   const { says } = await placed("dm", [ada("joining", null)]);
   expect(posted.length).toBeGreaterThan(0);
   expect(posted.at(-1)?.since).toBe(0);
-  const pickedUp = new Date(Date.now() - 20_000).toISOString();
+  const pickedUp = new Date().toISOString();
+  expect(Date.parse(pickedUp)).toBeGreaterThan(callNow()?.startedAt ?? 0);
   await says([ada("in", pickedUp)], [there(`a:${ADA_ID}`)]);
-  expect(line()).toMatch(/^0:2\d$/);
+  expect(line()).toBe("0:00");
   expect(posted.at(-1)?.since).toBe(Date.parse(pickedUp));
   // It reconnects: nothing is posted again.
   const times = posted.length;
@@ -1096,4 +1130,186 @@ test("a server from before joinedAt: the agent rings, its clock is this phone's 
   expect(line()).toMatch(/^0:0\d$/);
   await says([ada("in")], [there(`a:${ADA_ID}`)]);
   expect(on().queryByText("Ringing")).toBeNull();
+});
+
+test("a call has a live connection of its own, of its server and workspace, until it ends", async () => {
+  lines.length = 0;
+  connects = async () => ({ disconnect: async () => undefined });
+  const s = server("in");
+  await join(s.calls);
+  expect(lines.map((l) => l.url)).toEqual([expect.stringContaining(`/api/ws?orgId=${ORG_ID}`)]);
+  act(() => lines[0]?.open());
+  lines[0]?.push({
+    type: "event",
+    scope: "user",
+    event: { type: "call.ring_ended", callId: "call", reason: "removed" },
+  });
+  expect(callNow()?.end).toBe("removed");
+  await callLeft();
+  expect(lines[0]?.closed).toBe(true);
+});
+
+test("the notification's Mute turns the microphone off and on, and says which it does next", async () => {
+  await inCall();
+  mute("another call");
+  expect(callNow()?.mic).toBe(true);
+  mute("call");
+  await settle();
+  expect(callNow()?.mic).toBe(false);
+  expect(posted.at(-1)).toMatchObject({ mic: "off", mute: "Unmute" });
+  mute("call");
+  await settle();
+  expect(posted.at(-1)).toMatchObject({ mic: "on", mute: "Mute" });
+});
+
+test("muted before it connects, the call connects muted; muted as it connects, it is muted then", async () => {
+  const turned: boolean[] = [];
+  let connected: () => void = () => undefined;
+  const opened = { disconnect: async () => undefined, setMic: async (on: boolean) => void turned.push(on) };
+  connects = () => new Promise((r) => (connected = () => r(opened)));
+  const joining = join(server("in").calls);
+  void setMic(false);
+  await Bun.sleep(5);
+  expect(mine).toEqual({ mic: true, muted: true });
+  void setMic(true);
+  connected();
+  await joining;
+  expect(turned).toEqual([true]);
+});
+
+test("the clock counts from the connection, not from the press", async () => {
+  connects = async () => ({ disconnect: async () => undefined });
+  await join(server("in").calls);
+  const pressed = callNow()?.startedAt ?? 0;
+  setSystemTime(pressed + 9_000);
+  room?.onStatus("connected");
+  expect(callNow()?.startedAt).toBe(pressed + 9_000);
+  // A drop that heals leaves it alone.
+  setSystemTime(pressed + 20_000);
+  room?.onStatus("reconnecting");
+  room?.onStatus("connected");
+  expect(callNow()?.startedAt).toBe(pressed + 9_000);
+  setSystemTime();
+});
+
+/** The call looked at every few ms in place of every 5 s, from the next one joined on. */
+function looksOften() {
+  const every = globalThis.setInterval;
+  globalThis.setInterval = ((run: () => void, ms: number) => every(run, ms === 5_000 ? 5 : ms)) as typeof setInterval;
+  return () => {
+    globalThis.setInterval = every;
+    setSystemTime();
+  };
+}
+const later = async (ms: number) => {
+  setSystemTime(Date.now() + ms);
+  await act(() => Bun.sleep(30));
+};
+
+test("alone and quiet with the app away, a notification with a sound asks; its tap opens the call, which is being here", async () => {
+  notices.clear();
+  const usual = looksOften();
+  try {
+    await inCall();
+    room?.onMembers([there("u:me")]);
+    // Its own page asks by itself while it is in front.
+    await later(4 * 60_000);
+    expect(callNow()?.idle).toBe("prompt");
+    expect([...notices.keys()]).toEqual([]);
+    act(() => markActive());
+    act(() => goTo({ app: "background" }));
+    await later(4 * 60_000);
+    const [first] = notices.keys();
+    const [asked] = notices.values();
+    expect(asked).toMatchObject({ title: "Still here?", sound: true });
+    expect(hrefForPush(readPushData(asked?.data))).toBe("/call/call");
+    expect(readPushData(asked?.data)).toMatchObject({ orgId: ORG_ID });
+    act(() => goTo({ app: "active" }));
+    await show(<CallScreen callId="call" />);
+    expect(callNow()?.idle).toBe("awake");
+    expect(notices.size).toBe(0);
+    // The next one is another to the system, and to what tells a tap taken already.
+    act(() => goTo({ app: "background" }));
+    await later(4 * 60_000);
+    expect(notices.size).toBe(1);
+    expect([...notices.keys()]).not.toContain(first);
+  } finally {
+    act(() => goTo({ app: "active" }));
+    usual();
+  }
+});
+
+test("a call that couldn't reconnect ends by itself a minute later with the app away, and says so", async () => {
+  notices.clear();
+  const usual = looksOften();
+  try {
+    await inCall();
+    // The media tries for ever by itself; two minutes in, its microphone is let go of.
+    const before = closed;
+    room?.onStatus("reconnecting");
+    await later(110_000);
+    expect(callNow()?.status).toBe("reconnecting");
+    await later(11_000);
+    expect(callNow()?.status).toBe("lost");
+    expect(closed).toBe(before + 1);
+    // Someone looks at it, with Try again under their thumb.
+    await later(120_000);
+    expect(callNow()?.status).toBe("lost");
+    act(() => goTo({ app: "background" }));
+    await later(0);
+    expect(callNow()).toMatchObject({ status: "ended", end: "lost" });
+    await later(0);
+    expect([...notices.keys()]).toEqual(["Couldn't reconnect"]);
+  } finally {
+    act(() => goTo({ app: "active" }));
+    usual();
+  }
+});
+
+test("with another workspace on screen the call keeps its name and clock, on the line over the tabs and for its notification", async () => {
+  connects = async () => ({ disconnect: async () => undefined });
+  let read = 0;
+  screenCalls = { get: async () => new Promise<never>(() => void read++) };
+  await joinCall({
+    place: placeKey(),
+    calls: server("in").calls,
+    orgId: "northwind",
+    callId: "call",
+    channelId: "channel",
+    meId: "me",
+    join: { kind: "sfu", iceServers: [], expiresAt: "2030-01-01T00:00:00Z" },
+  });
+  const pickedUp = (callNow()?.startedAt ?? 0) - 65_000;
+  setSystemTime(pickedUp);
+  room?.onStatus("connected");
+  setSystemTime();
+  noteOngoing("#launch", pickedUp);
+  room?.onMembers([there("a:elsewhere", { speaking: true })]);
+  const Line = () => {
+    const session = useCallOn();
+    return session && <CallLine session={session} />;
+  };
+  await show(
+    <>
+      <OngoingCallNotice />
+      <Line />
+    </>,
+  );
+  expect(words()).toMatch(/^#launch · 1:0\d/);
+  expect(controls()).toEqual(expect.arrayContaining(["Back to the call in #launch"]));
+  expect(posted.at(-1)).toMatchObject({ place: "#launch", since: pickedUp });
+  expect(read).toBe(0);
+});
+
+test("a call's one line is about who speaks, else about an agent that thinks, never about me", () => {
+  const thinks = there("a:ada", { attributes: { state: "thinking" } });
+  const me = there("u:me", { speaking: true });
+  expect(onTheFloor([me], "u:me")).toBeNull();
+  expect(onTheFloor([me, thinks], "u:me")).toEqual({ kind: "agent", id: "ada", does: "thinking" });
+  expect(onTheFloor([me, thinks, there("u:rita", { speaking: true })], "u:me")).toEqual({
+    kind: "person",
+    id: "rita",
+    does: "speaking",
+  });
+  expect(onTheFloor([there("a:ada", { attributes: { state: "working" } })], "u:me")).toBeNull();
 });

@@ -3014,7 +3014,8 @@ export class BrainManager {
       personal: req.personalMcp === true,
       // Another pick of the owner's servers, or other values of their keys: a new process (resumed).
       local: localSignature(loadsLocalMcp(req) ? req.localMcp : undefined, ctx.localKeys),
-      perm: req.permissions ?? null,
+      // By name: a turn sent through the database (`machine_rpc`, jsonb) has its fields in another order.
+      perm: req.permissions ? Object.entries(req.permissions).sort() : null,
       // Folders allowed or removed on the machine: the process restarts (resumed) with the new `--add-dir`s.
       dirs: ctx.grants ?? [],
       // Another account: a new process (in the other account, a new session); a new key or token too.

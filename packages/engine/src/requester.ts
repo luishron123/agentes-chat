@@ -10,7 +10,7 @@ import {
   runAuthorityById,
   transcriptKeys,
 } from "./authority";
-import { ownTyped } from "./message-origin";
+import { ownBodySql, ownTyped } from "./message-origin";
 import type { Audience } from "./task-access";
 import type { ToolContext } from "./tools/types";
 import type { WikiActor } from "./wiki";
@@ -98,7 +98,7 @@ export async function triggerPerson(
     userId: messages.authorUserId,
     meta: messages.meta,
     origin: messages.origin,
-    body: messages.body,
+    body: ownBodySql(),
   };
   const [m] = await ctx.db
     .select({ ...fields, channelId: messages.channelId, threadId: messages.threadId, createdAt: messages.createdAt })

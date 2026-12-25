@@ -717,6 +717,17 @@ describe("routeMessage", () => {
       expect(await route((await post("pode sim")).id)).toEqual([]);
     });
 
+    test("a quote of the agent's message is still for it right after someone else spoke", async () => {
+      const { bia, ask, route } = await room();
+      const question = await ask(3);
+      await postPersonMessage({ db: f.db, pubsub: f.pubsub }, bia.id, f.org.id, f.general.id, { body: "almoço?" });
+      const quote = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+        body: "pode sim",
+        replyTo: question.id,
+      });
+      expect(await route(quote.id)).toEqual([f.agent.id]);
+    });
+
     test("not hours later", async () => {
       const { ask, route } = await room();
       await ask(3 * 60);

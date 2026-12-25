@@ -334,7 +334,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           {
             list: [
-              "Ajanlar, adları, rolleri, talimatları ve görünümleriyle.",
+              "Ajanlar, adları, rolleri, departmanları, talimatları ve görünümleriyle.",
               "Beceriler, onlara sahip olan ajanlar için açık olarak.",
               "Herkese açık kanallar, içlerindeki ajanlarla.",
               "Rutinler, etkin ve kendi zamanlamalarıyla. İsterseniz **Rutinler** bölümünden duraklatın.",
@@ -389,14 +389,16 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "export",
         heading: "Bir çalışma alanını dışa aktarın",
         blocks: [
-          "**Ayarlar › İçe ve dışa aktarma › Dışa aktar**, ajanlarınızı başka bir çalışma alanına götürmek ya da bir kopyasını saklamak için bir .json dosyası indirir. Dosyada şunlar var:",
+          "**Ayarlar › İçe ve dışa aktarma › Dışa aktar**, ajanlarınızı başka bir çalışma alanına götürmek ya da bir kopyasını saklamak için bir .zip dosyası indirir. Dosyada şunlar var:",
           {
             list: [
-              "Ajanlar, talimatları, modelleri ve görünümleriyle",
+              "Ajanlar, departmanları, talimatları, modelleri ve görünümleriyle",
               "Beceriler, SKILL.md dosyasının tamamıyla",
               "Herkese açık kanallar, ajanlarıyla",
               "Zamanlanmış rutinler (diğer tarafa etkin olarak gelir)",
               "Ekipten ve herkese açık kanallardan doğrulanmış ve tartışmalı olmayan bellek, en fazla 5.000 kayıt",
+              "Wiki sayfaları, Markdown olarak, kendi klasörlerinde",
+              "Drive dosyaları, kendi klasörlerinde",
             ],
           },
           "Dosyada asla olmayanlar:",
@@ -406,10 +408,11 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
               "Bağlayıcılar ve oturum bilgileri",
               "Bilgisayarlar",
               "Sohbetler, mesajlar ve özel kanallar",
+              "Özel kanallardaki ve doğrudan mesajlardakiler gibi yalnızca bazı kişilerin gördüğü wiki sayfaları ve dosyalar",
               "Kullanım, maliyetler ve etkinlik geçmişi",
             ],
           },
-          "Dosyayı kullanmak için diğer çalışma alanında **Ayarlar › İçe ve dışa aktarma** bölümünü açın ve .json dosyasını bırakın.",
+          "Dosyayı kullanmak için diğer çalışma alanında **Ayarlar › İçe ve dışa aktarma** bölümünü açın ve .zip dosyasını bırakın. Wiki ve dosyalar dışında her şey gelir, onlar .zip içinde kalır. Telefon uygulamasının dosyası .json'dur, içinde wiki ve dosyalar yoktur.",
         ],
       },
     ],
@@ -1172,7 +1175,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "Bir çalışma alanını yalnızca bir sahip silebilir: **Ayarlar\u00a0›\u00a0Genel**, **Sıfırla veya sil** altında. Çalışma alanının adı ve siz olduğunuzun kanıtı istenir, örneğin e-postanıza gönderilen bir kod.",
           "O andan itibaren herkes yalnızca okuyabilir, ajanları ve rutinleri durur. 7 gün sonra kalıcı olarak silinir: konuşmaları, dosyaları, ajanları ve onların belleği. Uygulamaların ve posta kutularının bağlantısı da kesilir. Kendi depolamanızdaki dosyalar orada kalır. agentes.chat planı varsa plan yenilenmez ve para iadesi yapılmaz.",
-          "O güne kadar herhangi bir sahip, uygulamanın üst kısmındaki **Çalışma alanını geri yükle** ile onu geri getirebilir. Sonrasında geri alınamaz. Ajanlarını saklamak için önce [çalışma alanını dışa aktarın](/help/import#export). Dışa aktarılan dosyada konuşmalar veya dosyalar bulunmaz.",
+          "O güne kadar herhangi bir sahip, uygulamanın üst kısmındaki **Çalışma alanını geri yükle** ile onu geri getirebilir. Sonrasında geri alınamaz. Ajanlarını saklamak için önce [çalışma alanını dışa aktarın](/help/import#export). Dışa aktarılan dosyada konuşmalar ile yalnızca bazı kişilerin gördüğü sayfalar ve dosyalar bulunmaz.",
         ],
       },
       {

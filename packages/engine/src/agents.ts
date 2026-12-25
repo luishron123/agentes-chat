@@ -374,6 +374,8 @@ export async function createAgent(
     fromPackage?: boolean;
     /** None of the team's apps: the right hand creating it for a person (ADR 0139 §2: never an agent with apps). */
     noApps?: boolean;
+    /** The agent it is a copy of (`duplicateAgent`), for the audit. */
+    copyOf?: string;
   } = {},
 ): Promise<Agent> {
   const membership = await requirePermission(db, actorId, orgId, "create_agents");
@@ -472,6 +474,7 @@ export async function createAgent(
           ...(row.approvalsLevelOwn ? { approvalsLevel: row.approvalsLevel } : {}),
           ...(broad ? { access: "broad" } : {}),
           ...(options.via ? { via: options.via } : {}),
+          ...(options.copyOf ? { copyOf: options.copyOf } : {}),
         },
       });
       // Who talks to it, who edits it and its look are its creator's to set, by the checks above (ADR 0085 addendum of
@@ -1015,7 +1018,7 @@ export async function archiveAgent(
     // It leaves every task left (ADR 0188): an archived agent answers no task's conversation and starts no work.
     const dropped = await handover.dropFromTasks(tx, orgId, agentId);
     // What it asked and nobody decided never runs.
-    const canceled = await cancelAgentApprovals(tx, orgId, agentId, actorId);
+    const canceled = await cancelAgentApprovals(tx, orgId, { agentId }, actorId);
     await recordAudit(tx, {
       orgId,
       actor: { type: "person", id: actorId },

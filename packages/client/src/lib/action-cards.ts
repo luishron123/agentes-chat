@@ -1028,6 +1028,19 @@ export function actionCardDetail(card: WorkspaceActionCard, t: TFunction, locale
       ]
         .filter(Boolean)
         .join("\n");
+    // Its icon has no name in words: the card draws it (`words.icon`).
+    case "department": {
+      const who = (label: string, id: unknown, name: string | undefined) => {
+        const person = id === null ? t("team.sectors.nobody") : name;
+        return Boolean(person) && `${label}: ${person}`;
+      };
+      return parts(
+        card.params.words.variant !== "create" && renamed,
+        who(t("team.sectors.leadLabel"), input.leadUserId, card.params.words.lead),
+        who(t("team.sectors.backupLabel"), input.backupUserId, card.params.words.backup),
+        text(input.color) && `${t("look.color")}: ${t(`look.colors.${text(input.color)}` as never)}`,
+      );
+    }
     case "remove_ai_key":
       return text(card.params.words.provider);
     // Each number named, a line each: where it is read, and when less is the good way.
@@ -1040,7 +1053,7 @@ export function actionCardDetail(card: WorkspaceActionCard, t: TFunction, locale
           return k.higherIsBetter === false ? `${from} · ${t("rightHand.action.kpiLower")}` : from;
         })
         .join("\n");
-    // What it covers and where to undo it, the line under the approval card's own "Aprovar sempre".
+    // What it covers, as the line under the approval card's own "Aprovar sempre".
     case "approve_always":
       return approveAlwaysHint(
         t,

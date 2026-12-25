@@ -1,5 +1,6 @@
 import { FilterMode, ImageFormat, MipmapMode, type SkImage, Skia } from "@shopify/react-native-skia";
 import { type Directory, File } from "expo-file-system";
+import { PixelRatio } from "react-native";
 import type { AgentLookInput } from "@/agent/looks";
 import { createApi } from "@/lib/api";
 import { appHeaders, readCookie } from "@/lib/auth";
@@ -7,9 +8,10 @@ import { type PhotoSource, photoSource } from "@/lib/photo";
 import { keptRegistration, registrationDue } from "@/lib/push-registration";
 import { serverOf } from "@/lib/server-choice";
 import { faceKey, stillFace } from "../live-activity/faces";
-import { pushFacesFolder } from "./native";
+import { keepRing, pushFacesFolder } from "./native";
 import { type OpenWorkspace, saveOtherFaces } from "./others";
 import { agentFaceKey, facesPlan, personFaceKey, type WantedFace } from "./plan";
+import { ringNumbers } from "./ring-frames";
 
 /**
  * The faces the app's pushes show in place of its icon (ADR 0071, addendum of 2026-12-10), saved where the phone reads
@@ -91,11 +93,12 @@ async function write({ place, agents, people }: PushFacesInput): Promise<void> {
     const look = looks.get(id);
     const photo = photos.get(id);
     // A face is drawn in one go: a turn for the app between two of them.
-    if (look) await new Promise((next) => setTimeout(next, 0));
+    if (look) await aTurn();
     const png = look ? agentPng(id, look) : photo ? await personPng(photo) : null;
     if (!png) continue;
     try {
       new File(folder, `${id}.png`).write(png);
+      if (look && keepRing) keepRing(id, await ringNumbers(id, look, PixelRatio.get(), aTurn));
       drawn[id] = key;
     } catch {}
   }
@@ -103,6 +106,8 @@ async function write({ place, agents, people }: PushFacesInput): Promise<void> {
     index.write(JSON.stringify(drawn));
   } catch {}
 }
+
+const aTurn = () => new Promise((next) => setTimeout(next, 0));
 
 function readIndex(index: File): Record<string, string> {
   try {

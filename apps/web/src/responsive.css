@@ -503,9 +503,6 @@
   }
 }
 @container agp-side (max-width: 640px) {
-  .level-row__below {
-    padding-left: 0;
-  }
   /* The tile above its card, the role's field the rest of its line and its list as wide as it (layout.css). */
   .agp-id {
     flex-direction: column;

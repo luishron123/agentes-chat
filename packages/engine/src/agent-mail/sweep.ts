@@ -1,4 +1,4 @@
-import type { AgentMail } from "@agenteschat/adapters";
+import type { AgentMail, PubSub } from "@agenteschat/adapters";
 import {
   and,
   asc,
@@ -9,20 +9,23 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   or,
   rowsOf,
   type SQL,
   schema,
   sql,
 } from "@agenteschat/db";
+import type { ArtifactDeps } from "../artifacts";
+import { publishListChanged } from "../events";
 import { type EnqueueInput, enqueueBatch } from "../outbox";
 import { claimSweep } from "../server-tasks";
 import { openOrg } from "../standing";
 import { type AgentAddress, agentMailServer, FIRST_ID, giveAddress, provisionAgain } from "./addresses";
-import { AGENT_MAIL_RECEIVED_JOB } from "./ingest";
+import { AGENT_MAIL_RECEIVED_JOB, BY_PERSON } from "./ingest";
 import { mailJobError } from "./jobs";
 import { HELD_LOOKED_AT_MS } from "./limits";
-import { deliver } from "./send";
+import { deliver, readAgain } from "./send";
 import { setSentStatus } from "./status";
 
 const { agentAddresses, agentMailDomains, agentMailItems, organizations } = schema;
@@ -163,10 +166,20 @@ async function throwOnceAnHour(db: Database, failure: unknown) {
 }
 
 /** Goes on with emails that couldn't leave when they were written. Returns how many it tried. */
-export async function finishSends(db: Database, now = new Date()): Promise<number> {
+export async function finishSends(
+  db: Database,
+  now = new Date(),
+  { pubsub, artifacts }: { pubsub?: PubSub; artifacts?: ArtifactDeps } = {},
+): Promise<number> {
   const started = Date.now();
   const waiting = (at: Date) =>
-    and(eq(agentMailItems.state, "sending"), lt(agentMailItems.checkedAt, new Date(at.getTime() - SEND_AGAIN_MS)));
+    and(
+      eq(agentMailItems.state, "sending"),
+      lt(agentMailItems.checkedAt, new Date(at.getTime() - SEND_AGAIN_MS)),
+      // An answer to what a person put in Spam since waits there with it.
+      sql`not exists (select 1 from agent_mail_items q
+        where q.id = ${agentMailItems.answersId} and q.state = 'held')`,
+    );
   const due = await db
     .select({ id: agentMailItems.id })
     .from(agentMailItems)
@@ -185,7 +198,10 @@ export async function finishSends(db: Database, now = new Date()): Promise<numbe
       .returning();
     if (!item) continue;
     tried++;
-    await deliver(db, item, at).catch((error) => failures.push(error));
+    await deliver(db, item, readAgain(artifacts), at).then(
+      () => publishListChanged(pubsub, item.orgId, "email"),
+      (error) => failures.push(error),
+    );
   }
   for (const failure of failures) await throwOnceAnHour(db, failure);
   return tried;
@@ -313,7 +329,12 @@ async function nextToCheck(db: Database, where: SQL | undefined, now: Date) {
 async function queueHeld(db: Database, now: Date) {
   const held = await nextToCheck(
     db,
-    and(eq(agentMailItems.state, "held"), gt(agentMailItems.at, new Date(now.getTime() - HELD_LOOKED_AT_MS))),
+    and(
+      eq(agentMailItems.state, "held"),
+      // The provider has nothing to say of one a person put there.
+      ne(agentMailItems.reason, BY_PERSON),
+      gt(agentMailItems.at, new Date(now.getTime() - HELD_LOOKED_AT_MS)),
+    ),
     now,
   );
   if (held.length === 0) return;

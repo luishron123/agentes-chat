@@ -5,6 +5,7 @@ import { appLocale } from "@agenteschat/i18n/locale";
 import { AUTO_MODEL } from "@agenteschat/providers";
 import type { Agent } from "./agents";
 import { accountOrderSql } from "./ai-accounts/chain";
+import { planKeyFallbackOn } from "./ai-accounts/fallback";
 import { accountDisplayName, accountNameColumns } from "./ai-accounts/name";
 import { accountServesSql } from "./ai-accounts/serves";
 import { recordAudit } from "./audit";
@@ -568,8 +569,10 @@ export async function servingPlans(
  * what answered and `plan` the plan that couldn't, for the line under the reply (`postStandInLine`); `code` is why.
  * `viaKind`: another plan or the key (billed by use); `sameMaker`: another plan of the failing plan's own maker, a
  * failover that costs nothing extra and gets no line.
- * `keyOnly`: mid-turn, where only the key can take over the same transcript. Null: nothing can, and the run fails
- * `no_ai` with its card, whose way out is the workspace's (payment on a hold, else Connect).
+ * `keyOnly`: mid-turn, where only the key can take over the same transcript. At its plan's limit the key takes over as
+ * for any agent: only with `planKeyFallbackOn`, never for one model's limit (`scope`). Null: nothing can, and the run
+ * waits for the plan at its limit, else fails `no_ai` with its card, whose way out is the workspace's (payment on a
+ * hold, else Connect).
  */
 export interface RightHandStandIn {
   brain: string;
@@ -593,7 +596,7 @@ export async function rightHandStandIn(
   agent: Pick<Agent, "orgId" | "model" | "credentialId" | "brainAccountId"> & Partial<Pick<Agent, "brain">>,
   person: string | null,
   code: string,
-  options: { keyOnly?: boolean } = {},
+  options: { keyOnly?: boolean; scope?: ModelScope } = {},
 ): Promise<RightHandStandIn | null> {
   const { db } = deps;
   const [failing] = agent.brainAccountId
@@ -633,6 +636,7 @@ export async function rightHandStandIn(
       };
   }
   if (!deps.gateway || (agent.brain ?? "model") === "model") return null;
+  if (code === "plan_limit" && (options.scope || !(await planKeyFallbackOn(db, agent.orgId)))) return null;
   const { modelReady } = await import("./ai-status");
   if (!(await modelReady({ db, gateway: deps.gateway }, { ...agent, brain: "model" } as never))) return null;
   return { brain: "model", via: await keyLabel(db, agent), plan, code, viaKind: "key", sameMaker: false };
@@ -836,9 +840,9 @@ export async function rightHandPlanRefusal(
 }
 
 /**
- * The line its DM shows when its plan can't think (ADR 0137 §7): it never falls back to an API key, nor waits with a
- * spinner. Its computer asleep or paused, the plan at its limit (or only its model's, the region that model needs, or
- * that model switched off for the key: `scope`), a plan that answers only its owner (to someone else, or to a run no
+ * Why its plan can't think, as its DM's line and a call say it (ADR 0137 §7). Its computer asleep or paused, the plan
+ * at its limit (or only its model's, the region that model needs, or that model switched off for the key: `scope`; said
+ * in a call alone, since a run waits for the plan), a plan that answers only its owner (to someone else, or to a run no
  * person asked for), a program to update or turned off there, the plan's CLI not installed, or what any agent says.
  */
 export function rightHandNoAiReason(code: string, scope?: ModelScope): NoAiCardReason {

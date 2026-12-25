@@ -45,7 +45,7 @@ import {
   mayDriveComputer,
   publishMachineAgentsChanged,
   requireComputerDriver,
-  shownOnline,
+  shownReachable,
 } from "./machines";
 import { can, requireActiveMembership } from "./organizations";
 import { isRightHand, isRightHandId } from "./right-hand";
@@ -69,7 +69,7 @@ export const requireDesktopAccess = (db: Database, userId: string, orgId: string
 /**
  * The computer a person's stream of an agent goes to, or why it can't: the
  * agent's own computer, with its socket on this server (streams don't cross
- * servers), on protocol 18 or later, its switch for that kind on and the
+ * servers: one elsewhere is asked over, `bringHere`), on protocol 18 or later, its switch for that kind on and the
  * runner able to serve it; for a desktop, an agent that may use one. A
  * terminal's `takesCwd`: the computer starts it in a folder it is asked for
  * (`TERMINAL_CWD_PROTOCOL`, a code session's worktree, ADR 0215); its
@@ -78,7 +78,7 @@ export const requireDesktopAccess = (db: Database, userId: string, orgId: string
  */
 export async function desktopTarget(
   db: Database,
-  hub: Pick<MachineHub, "isLocal">,
+  hub: StreamPolicyDeps["hub"],
   orgId: string,
   agentId: string,
   kind: Exclude<StreamRequest["kind"], "phone">,
@@ -109,12 +109,18 @@ export async function desktopTarget(
   }
   const machine = agent.machineId ? await getMachine(db, orgId, agent.machineId) : null;
   if (!machine) return refused(STREAM_CLOSE.notFound, "no_computer");
-  if (!hub.isLocal(machine.id)) {
-    return refused(STREAM_CLOSE.unreachable, shownOnline(machine) ? "other_server" : "offline");
+  const unfit =
+    machine.protocol < DESKTOP_PROTOCOL
+      ? "runner_outdated"
+      : !machine.access?.tools[kind]
+        ? "not_allowed"
+        : !machine.executors?.[kind]?.available
+          ? `${kind}_unavailable`
+          : null;
+  if (!hub.isLocal(machine.id) && (unfit || !(await hub.bringHere?.(machine.id)))) {
+    return refused(STREAM_CLOSE.unreachable, shownReachable(machine) ? "other_server" : "offline");
   }
-  if (machine.protocol < DESKTOP_PROTOCOL) return refused(STREAM_CLOSE.refused, "runner_outdated");
-  if (!machine.access?.tools[kind]) return refused(STREAM_CLOSE.refused, "not_allowed");
-  if (!machine.executors?.[kind]?.available) return refused(STREAM_CLOSE.refused, `${kind}_unavailable`);
+  if (unfit) return refused(STREAM_CLOSE.refused, unfit);
   return {
     machineId: machine.id,
     ...(agent.scope ? { agent: agent.scope } : { unmade: true }),
@@ -182,7 +188,7 @@ async function streamAccess(
 
 export interface StreamPolicyDeps {
   db: Database;
-  hub: Pick<MachineHub, "isLocal">;
+  hub: Pick<MachineHub, "isLocal"> & Partial<Pick<MachineHub, "bringHere">>;
   rateLimiter?: RateLimiter;
   pubsub?: PubSub;
 }

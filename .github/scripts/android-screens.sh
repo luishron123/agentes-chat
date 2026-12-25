@@ -2,7 +2,9 @@
 # Pictures of the phone app's preview screens on the Android emulator (android.yml, `screens`), with nobody at the
 # screen: each link of $TOURS is opened with an intent, the screen walks itself and says each step in the log
 # (`[perf] previewStep "<name>"`, src/lib/perf-bench.ts), and a picture is taken after each, in the light and the dark
-# theme. Steps named `f-…` are frames of a change, taken at once.
+# theme. Steps named `f-…` are frames of a change, taken at once. `rings` and `calls` among them are no links: they are
+# the walks of a call that rings with the app closed (android-rings.sh) and of one that goes on (android-calls.sh, once,
+# whose failures fail the run).
 set -uo pipefail
 apk="$1"
 out="$2"
@@ -21,10 +23,19 @@ adb shell settings put global transition_animation_scale 1
 adb shell settings put global animator_duration_scale 1
 adb shell wm size > "$out/display.txt"
 adb shell wm density >> "$out/display.txt"
+failed=0
 for look in light dark; do
   if [ "$look" = dark ]; then adb shell cmd uimode night yes; else adb shell cmd uimode night no; fi
   sleep 2
   for tour in $TOURS; do
+    if [ "$tour" = rings ]; then
+      bash "$(dirname "$0")/android-rings.sh" "$out" "$pkg" "$look"
+      continue
+    fi
+    if [ "$tour" = calls ]; then
+      [ "$look" = light ] && { bash "$(dirname "$0")/android-calls.sh" "$out" "$pkg" || failed=1; }
+      continue
+    fi
     label="$look-$(echo "$tour" | tr -cd 'A-Za-z0-9')"
     adb shell am force-stop "$pkg"
     adb logcat -c
@@ -58,3 +69,4 @@ for look in light dark; do
 done
 adb logcat -d -s ReactNativeJS:V > "$out/js-log.txt" 2>&1 || true
 ls -la "$out"
+exit "$failed"

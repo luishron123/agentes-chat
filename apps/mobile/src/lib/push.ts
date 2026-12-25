@@ -3,6 +3,7 @@ import * as Device from "expo-device";
 import { File, Paths } from "expo-file-system";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { STILL_HERE_KIND } from "@/features/calls/logic";
 import { pushRings } from "@/features/calls/rings";
 import { authedFetch } from "./auth";
 import {
@@ -96,11 +97,13 @@ export function configureForegroundPush() {
     handleNotification: async (notification) => {
       const data = readPushData(notification.request.content.data);
       const rings = pushRings(data);
+      // Asked by the app itself, of a call whose page isn't in front.
+      const asks = data.kind === STILL_HERE_KIND;
       const quiet = !rings && isHere(data) && (islandLive || quietWhileOpen(data, openConversation.get()));
       return {
-        shouldShowBanner: !quiet,
-        shouldShowList: !quiet,
-        shouldPlaySound: rings === "loudly",
+        shouldShowBanner: asks || !quiet,
+        shouldShowList: asks || !quiet,
+        shouldPlaySound: asks || rings === "loudly",
         shouldSetBadge: false,
       };
     },
@@ -118,7 +121,8 @@ export async function ensureAndroidChannel(name: string, description: string) {
 
 /**
  * Android's channel for a call that rings (ADR 0297): the highest importance, with the system's sound, so it shows over
- * what is on screen. The server names it on a ringing call's push.
+ * what is on screen. The server names it on a ringing call's push. A ring that goes on by itself has a channel of its
+ * own (`CallRings`), made from what the person chose on this one.
  */
 export const CALLS_CHANNEL = "calls";
 

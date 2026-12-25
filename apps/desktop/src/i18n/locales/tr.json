@@ -969,6 +969,8 @@
       "downloading": "İndiriliyor…",
       "installing": "Yükleniyor…",
       "installFailed": "Kendiliğinden güncellenemedi. İndirip elle yükleyin.",
+      "autoInstallAway": "Güncellemeleri kimse bilgisayarı kullanmıyorken kendiliğinden yükle",
+      "autoInstallAwayDesc": "Uygulama kendiliğinden kapanıp yeniden açılır, bir ajan çalışırken veya arama sırasında asla.",
       "autoInstall": "Güncellemeleri gece kendiliğinden yükle",
       "autoInstallDesc": "Sunucu ve ajanlar bir dakikalığına yeniden başlar. Yeni sürüm açılmazsa kendiliğinden eskisine döner.",
       "download": "{{version}} sürümünü indir",
@@ -1099,7 +1101,7 @@
       "reachAddress": "Adresiniz şu an buraya yönlendirmiyor.",
       "checkAgain": "Yeniden kontrol et",
       "backup": "Her gece yedek",
-      "autoUpdate": "Geceleri kendiliğinden güncellenir",
+      "autoUpdate": "Kendiliğinden güncellenir",
       "updateRequired": "Bu sürüm çalışmaya devam edemez.",
       "awake": "Ajanlar çalışırken uyumaz",
       "powerRestart": "Elektrik kesintisinden sonra kendiliğinden açılır"

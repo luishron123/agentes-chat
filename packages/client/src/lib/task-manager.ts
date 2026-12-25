@@ -11,6 +11,7 @@ import type {
 } from "../api/types";
 import { type Activity, toolActivity } from "./activity";
 import { maintenanceLine } from "./computer-maintenance";
+import { queueWaitText } from "./computer-queue";
 import { durationText, keepWhole } from "./format";
 import { agentGrammar } from "./grammar";
 import { stopperOf } from "./notices";
@@ -110,9 +111,9 @@ export function taskWaitWords(
       return { state: s(waitsOnYou(task) ? waitKey(reason) : "taskManager.state.okOther"), next: null };
     case "answer":
       return { state: s(waitKey(reason)), next: null };
-    // One state whatever holds the turn (its computer's room or its plan sign-in's): it waits its turn in line.
+    // Its place, as its conversation says it, whatever holds the turn (its computer's room or its plan sign-in's).
     case "computer_busy":
-      return { state: s(waitKey(reason)), next: null };
+      return { state: queueWaitText(t, locale, linePlace(task)), next: null };
     case "computer_offline":
       if (w?.code === "work_queue")
         return { state: s("taskManager.wait.workLine"), next: s("taskManager.wait.workLineNext") };
@@ -657,16 +658,18 @@ export const endedState = (e: Pick<EndedTask, "status">): "done" | "stopped" | "
   e.status === "done" ? "done" : e.status === "canceled" ? "stopped" : "failed";
 
 /**
- * How a task ended, in words: done, couldn't finish, or stopped: "You stopped it" only for who stopped it, the name of
- * anyone else or of the agent that stopped it at their word (`agentName`), and a plain "Stopped" when no person did.
+ * How a task ended, in words: done, couldn't finish, stopped for lack of credit, or stopped: "You stopped it" only for
+ * who stopped it, the name of anyone else or of the agent that stopped it at their word (`agentName`), and a plain
+ * "Stopped" when no person did.
  */
 export function endedText(
   t: TFunction,
-  task: Pick<EndedTask, "status" | "stoppedBy">,
+  task: Pick<EndedTask, "status" | "stoppedBy" | "stopped">,
   meId: string | null | undefined,
   agentName: (id: string) => string | undefined = () => undefined,
 ): string {
   const state = endedState(task);
+  if (task.stopped === "credit") return t("taskManager.ended.noCredit");
   if (state === "done") return t("taskManager.ended.done");
   if (state === "failed") return t("taskManager.ended.failed");
   const by = task.stoppedBy;

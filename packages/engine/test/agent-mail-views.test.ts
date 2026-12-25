@@ -167,13 +167,13 @@ describe("an agent's email", () => {
       lastIsOurs: true,
     });
     expect(page.threads.find((t) => t.subject === "Spam")?.snippet).toBe("");
-    expect(page.counts).toEqual({ waiting: 1, held: 1 });
+    expect(page.counts).toMatchObject({ waiting: 1, held: 1 });
 
     const waiting = await listAgentEmail(f.db, f.owner.id, f.org.id, agent.id, { filter: "waiting" });
     expect(waiting.threads.map((t) => t.subject)).toEqual(["Needs a yes"]);
     const held = await listAgentEmail(f.db, f.owner.id, f.org.id, agent.id, { filter: "held" });
     expect(held.threads.map((t) => t.subject)).toEqual(["Spam"]);
-    expect(held.counts).toEqual({ waiting: 1, held: 1 });
+    expect(held.counts).toMatchObject({ waiting: 1, held: 1 });
   });
 
   test("one that waits says whether what waits in it is the reader's to decide", async () => {
@@ -221,12 +221,14 @@ describe("an agent's email", () => {
     await ended("Refused", { status: "refused" });
     await ended("Something else", { ...failed, tool: "send_email" });
     await ended("Written again", failed, [{ text: "Here it is." }]);
+    await ended("Answered after a no", { status: "refused" }, [{ text: "Here it is." }]);
     expect(states(await listAgentEmail(f.db, f.owner.id, f.org.id, f.agent.id))).toEqual({
       "Too late": ["not_answered", "expired"],
       Stopped: ["not_answered", "not_sent"],
-      Refused: [null, null],
+      Refused: ["not_answered", "refused"],
       "Something else": [null, null],
       "Written again": [null, null],
+      "Answered after a no": [null, null],
     });
   });
 

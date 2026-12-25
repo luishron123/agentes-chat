@@ -20,7 +20,7 @@ import type { ModelGateway } from "../gateway";
 import type { IntentWriter } from "../intent-line";
 import { createLlmJudge, type Judge } from "../judge";
 import type { MachineCaller } from "../machine-hub";
-import { ownTyped } from "../message-origin";
+import { cardReplyOf, ownTyped } from "../message-origin";
 import type { Message } from "../messages";
 import { cheapModelForOrg } from "../router";
 import { createLlmScheduleReader, type ScheduleReader } from "../schedule-reader";
@@ -115,10 +115,13 @@ export async function summaryModelReady(
 /**
  * Content from outside the org (webhooks, system notices) is untrusted, and so is an agent's message
  * relaying what it read outside (`meta.readOutside`, ADR 0117), and a person's message they didn't type in our apps
- * (`ownTyped`, ADR 0250: a token's, an AI app's, a bridge's): memory built from it stays low trust.
+ * (`ownTyped`, ADR 0250: a token's, an AI app's, a bridge's) or that repeats the question of a card written after
+ * reading outside: memory built from it stays low trust.
  */
 export const isTrustedMessage = (m: Pick<Message, "authorType" | "origin"> & { meta?: Message["meta"] | null }) =>
-  m.authorType === "person" ? ownTyped(m) : m.authorType === "agent" && m.meta?.readOutside !== true;
+  m.authorType === "person"
+    ? ownTyped(m) && !cardReplyOf(m.meta)?.outside
+    : m.authorType === "agent" && m.meta?.readOutside !== true;
 
 export interface ThreadView {
   root: Message;
@@ -502,5 +505,18 @@ export async function ensurePeriodSummary(
     coversUntil: last.createdAt,
   };
   if (!item.content) return existing ?? null;
-  return deps.db.transaction((tx) => (existing ? supersede(tx, existing, item) : insertContextItem(tx, item)));
+  const emails = rows.filter((m) => m.authorType === "app").map((m) => m.id);
+  return deps.db.transaction(async (tx) => {
+    // One moved to Spam while the model wrote: its words are in here. Held, so that a move that comes now waits, and
+    // finds this summary to archive.
+    if (emails.length > 0) {
+      const still = await tx
+        .select({ id: messages.id })
+        .from(messages)
+        .where(and(eq(messages.orgId, orgId), inArray(messages.id, emails), isNull(messages.deletedAt)))
+        .for("share");
+      if (still.length < emails.length) return null;
+    }
+    return existing ? supersede(tx, existing, item) : insertContextItem(tx, item);
+  });
 }

@@ -20,9 +20,12 @@ import { createDesktopI18n } from "../src/i18n";
 import { Settings } from "../src/layer/settings/Settings";
 import { ToastProvider } from "../src/ui/Toast";
 import { WindowView } from "../src/WindowView";
+import { noRelease } from "./release";
 import { until } from "./until";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+noRelease();
 
 /** The app layer (ADR 0265) on `route` (This computer's settings by default), with `view` drawn in it. */
 async function mount(

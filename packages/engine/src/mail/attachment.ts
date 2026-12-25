@@ -1,8 +1,9 @@
+import type { MailFile } from "@agenteschat/adapters";
 import { type ArtifactDeps, createFileArtifact, fileForModel, fileReach } from "../artifacts";
 import { cutText } from "../format";
-import { replyThreadOf } from "../runs";
 import type { ToolContext, ToolOutput } from "../tools/types";
 import { untrustedBlock } from "../untrusted";
+import { fileActorOf } from "./files";
 
 /** An attachment's text shown with the tool's result; read_artifact reads the rest. */
 const TEXT_CHARS = 20_000;
@@ -11,16 +12,10 @@ const TEXT_CHARS = 20_000;
 export async function saveMailAttachment(
   files: ArtifactDeps,
   ctx: ToolContext,
-  file: { filename: string; contentType: string; data: Uint8Array },
+  file: MailFile,
   mailbox: string,
 ): Promise<ToolOutput> {
-  const actor = {
-    type: "agent" as const,
-    agentId: ctx.agentId,
-    channelId: ctx.channelId,
-    threadId: replyThreadOf(ctx),
-    runId: ctx.runId,
-  };
+  const actor = fileActorOf(ctx);
   const a = await createFileArtifact({ ...files, db: ctx.db }, actor, ctx.orgId, {
     title: file.filename,
     name: file.filename,

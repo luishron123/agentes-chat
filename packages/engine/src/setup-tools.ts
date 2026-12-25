@@ -43,6 +43,7 @@ import { conversationScope } from "./conversation-scope";
 import { publishMessageCreated } from "./events";
 import { EXPLAIN_AGENT_TOOL, explainsEmail, explainTools } from "./explain-tools";
 import { agentNamed, editDistance, firstOf } from "./format";
+import { createDepartmentAction } from "./lodi-actions/channels";
 import { updateChannel } from "./management";
 import { insertMessage, messageView, parseMentionHandles } from "./messages";
 import { adminsOf, notifyCardWaits } from "./notification-producers";
@@ -1323,8 +1324,13 @@ export function createSetupToolSource(deps: {
   // Any agent that may set the team up proposes teammates' settings too: the right hand decides another agent's card
   // for the person who asked (ADR 0139), never its own.
   const all = [...tools, offerProxyTool(deps, SETUP_SCOPE), settingsTool(deps)];
-  // The right hand changes its own settings with the card above; every other agent asks for its own here.
-  const others = [...all, settingsTool(deps, true)];
+  // The right hand changes its own settings with the card above, and makes departments with its catalog; every other
+  // agent does both here.
+  const others = [
+    ...all,
+    settingsTool(deps, true),
+    workspaceActionTool({ ...deps, cardsLeft, hopOf }, createDepartmentAction),
+  ];
   // The right hand's own invite card takes the place of the dialog's.
   const lodiInvites = rightHandInvites(deps);
   const rightHand = [

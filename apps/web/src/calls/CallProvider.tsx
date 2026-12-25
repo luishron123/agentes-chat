@@ -32,6 +32,7 @@ import {
 } from "@agenteschat/client/lib/call-idle";
 import {
   dropShown,
+  RECONNECT_LIMIT_MS,
   type Rejoiner,
   rejoinIsOver,
   startReconnectSounds,
@@ -634,6 +635,15 @@ export function CallProvider({ orgId, children }: { orgId: string; children: Rea
       window.removeEventListener("online", goOnline);
     };
   }, [callId]);
+
+  // The media can go on retrying for ever, with the microphone open: past the limit the rejoin takes over and gives up.
+  const droppedAt = useCallSnapshot(store, (s) => (s.status === "reconnecting" ? s.droppedAt : null));
+  useEffect(() => {
+    if (droppedAt === null) return;
+    const left = droppedAt + RECONNECT_LIMIT_MS - Date.now();
+    const timer = setTimeout(() => !rejoiner.current && rejoin(droppedAt), Math.max(0, left));
+    return () => clearTimeout(timer);
+  }, [droppedAt, rejoin]);
 
   // Holds the tab on its version while in a call: an update's reload would drop it.
   useEffect(() => (callId ? holdReload() : undefined), [callId]);

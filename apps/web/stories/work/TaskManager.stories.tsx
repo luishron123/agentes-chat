@@ -137,6 +137,27 @@ const linkSteps = (): TaskSteps => ({
 
 export const Overview: StoryObj = screen(path, { state: { taskManager: busy() } });
 
+const noCredit = (runId: string, agentId: string, label: string) =>
+  ended({ runId, agentId, label, status: "failed", stopped: "credit", canContinue: true });
+
+/** What a lack of credit stopped, in the list of what ended: why, Continue on each and one button for all. */
+export const StoppedNoCredit: StoryObj = screen(path, {
+  state: {
+    taskManager: {
+      ...busy(),
+      ended: [
+        noCredit("r-cancel", ADA_ID, "Fix the cancel link"),
+        noCredit("r-notes", ATLAS_ID, "Draft the release notes"),
+        { ...noCredit("r-theirs", ADA_ID, "Review pull request 231"), canContinue: false },
+        ...busy().ended,
+      ],
+      stoppedEarlier: [
+        { ...noCredit("r-digest", ATLAS_ID, "Summarize the week's reviews"), finishedAt: ago(4 * 24 * 60) },
+      ],
+    },
+  },
+});
+
 /** Ada's card chosen as the page opens (`?agent=`): her tasks alone. */
 export const OneAgent: StoryObj = screen(`${path}?agent=${ADA_ID}`, { state: { taskManager: busy() } });
 

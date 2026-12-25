@@ -99,7 +99,11 @@ fn any_shown(app: &AppHandle, gone: Option<&str>) -> bool {
     APP_WINDOWS
         .iter()
         .filter(|label| Some(**label) != gone)
-        .any(|label| app.get_window(label).is_some_and(|w| w.is_visible().unwrap_or(false)))
+        // A minimized window isn't visible, and is in the Dock.
+        .any(|label| {
+            app.get_window(label)
+                .is_some_and(|w| w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false))
+        })
 }
 
 #[cfg(target_os = "macos")]

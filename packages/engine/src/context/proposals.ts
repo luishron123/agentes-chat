@@ -54,7 +54,7 @@ import { ConflictError, cardRefusal, ForbiddenError, NotFoundError, ValidationEr
 import { publishAgentsChanged, publishUserEvent } from "../events";
 import { cutText } from "../format";
 import type { Judge } from "../judge";
-import { ownTypedSql } from "../message-origin";
+import { cardReplyOf, ownTypedSql } from "../message-origin";
 import { notify, resolveNotifications } from "../notifications";
 import { openChangeSql } from "../open-requests";
 import { can, type Membership, requirePermission } from "../organizations";
@@ -167,8 +167,13 @@ export async function askedWords(
         eq(messages.authorUserId, userId),
       ),
     );
-  return m ? saidText(m) : null;
+  if (!m) return null;
+  return cardReplyOf(m.meta)?.answers?.map(answerLine).join("\n") ?? saidText(m);
 }
+
+/** An answer to an agent's question as a model reads it: which words are the agent's, and which the person's. */
+export const answerLine = (a: { question: string; answer: string | null }) =>
+  `The agent asked "${a.question}", they answered "${a.answer}".`;
 
 /** A message as a request: what it attached is part of it ("install this skill" with its .zip), its files by name. */
 export function saidText(m: { body: string; meta: Record<string, unknown> | null }) {

@@ -24,7 +24,7 @@ import {
   sql,
 } from "@agenteschat/db";
 import type { LiveMode } from "@agenteschat/live/protocol";
-import { DRIVE_FILE_BYTES } from "@agenteschat/tokens/files";
+import { DRIVE_FILE_BYTES, READ_FILE_TYPES } from "@agenteschat/tokens/files";
 import {
   BLOCK_MAX_PROBLEMS,
   type BlockSpec,
@@ -52,7 +52,7 @@ import { andList, formatBytes, tableToCsv } from "./format";
 import { imageSize, pictureSize, videoSize } from "./image-size";
 import { originOfActor } from "./live/access";
 import { type FileConversationSummary, fileConversationSummaries } from "./live/conversation";
-import { documentExport } from "./live/document-export";
+import { documentExport, documentFitsPdf, exportPictureBytes } from "./live/document-export";
 import { type MediaKind, mediaOfType } from "./live/media";
 import {
   documentFromMarkdown,
@@ -660,18 +660,21 @@ const CONTENT_TYPES: Record<string, string> = {
   jpeg: "image/jpeg",
   gif: "image/gif",
   webp: "image/webp",
+  avif: "image/avif",
+  apng: "image/apng",
+  jfif: "image/jpeg",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+  heic: "image/heic",
+  heif: "image/heif",
+  tif: "image/tiff",
+  tiff: "image/tiff",
+  psd: "image/vnd.adobe.photoshop",
   svg: "image/svg+xml",
-  zip: "application/zip",
-  gz: "application/gzip",
-  tgz: "application/gzip",
-  tar: "application/x-tar",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  doc: "application/msword",
   xls: "application/vnd.ms-excel",
-  ppt: "application/vnd.ms-powerpoint",
-  odt: "application/vnd.oasis.opendocument.text",
   ods: "application/vnd.oasis.opendocument.spreadsheet",
   txt: "text/plain; charset=utf-8",
   log: "text/plain; charset=utf-8",
@@ -687,6 +690,10 @@ const CONTENT_TYPES: Record<string, string> = {
   mp4: "video/mp4",
   webm: "video/webm",
   mov: "video/quicktime",
+  m4v: "video/x-m4v",
+  mkv: "video/x-matroska",
+  "3gp": "video/3gpp",
+  ogv: "video/ogg",
   mp3: "audio/mpeg",
   wav: "audio/wav",
   ogg: "audio/ogg",
@@ -696,6 +703,16 @@ const CONTENT_TYPES: Record<string, string> = {
   aac: "audio/aac",
   flac: "audio/flac",
   weba: "audio/webm",
+  aif: "audio/aiff",
+  aiff: "audio/aiff",
+  caf: "audio/x-caf",
+  ics: "text/calendar; charset=utf-8",
+  vcf: "text/vcard; charset=utf-8",
+  ttf: "font/ttf",
+  otf: "font/otf",
+  woff: "font/woff",
+  woff2: "font/woff2",
+  ...READ_FILE_TYPES,
   ...Object.fromEntries(CODE_EXTENSIONS.map((ext) => [ext, "text/plain; charset=utf-8"])),
 };
 
@@ -2503,20 +2520,112 @@ export async function storedFileOfArtifact(
   };
 }
 
+/** What a file written here goes to another app as, when its id names no format. The other kinds don't go. */
+const SENT_AS: Partial<Record<ArtifactKind, ArtifactFileFormat>> = {
+  document: "pdf",
+  spreadsheet: "xlsx",
+  slides: "pptx",
+  table: "csv",
+};
+const SENT_FORMATS: ReadonlySet<string> = new Set(["pdf", "docx", "md", "xlsx", "csv", "pptx"]);
+/** An export is made whole in memory, several times its size, on a server every workspace shares. */
+export const SENT_EXPORT_MAX_BYTES = 50 * 1024 * 1024;
+const SENT_ID = /^([0-9a-f-]{36})(?:\.(\w+))?$/i;
+
+/** A file on its way out of the workspace (`sentFileOf`): what a card says of it, and its bytes. */
+export interface SentFile {
+  /** As it was asked for: the file's id, with the format when it was given one. */
+  id: string;
+  /** The state of the file these are of: an uploaded file's or a table's version, a live file's last change after an `h`. */
+  pin: string;
+  name: string;
+  contentType: string;
+  size: number;
+  read(): Promise<Uint8Array>;
+}
+
 /**
- * An uploaded file's bytes as the actor reads it, for a connector that posts it elsewhere (ADR 0170). A voice clip's
- * id gives its recording.
+ * A file as the actor reads it, for what posts it elsewhere (ADR 0170): an uploaded file's own and a voice clip's
+ * recording by the clip's id (an ending after the id must be the file's own), and a file written here as its download,
+ * in the format its id ends with (`<id>.docx`) or its kind's (`SENT_AS`; a document whose letters our PDFs can't draw
+ * goes as Word). Refused over `maxBytes`, a file written here over `SENT_EXPORT_MAX_BYTES` too; without `maxBytes`, only
+ * what was uploaded or recorded is taken. `pin`: that state of it and no other, so a live file changed since is refused.
+ * No `actor`: this server goes on with a file an agent sent, which was checked then.
  */
-export async function fileBytesOf(deps: ArtifactDeps, actor: ArtifactActor, orgId: string, artifactId: string) {
-  if (!UUID.test(artifactId)) throw new ValidationError(`${artifactId} isn't a Drive file's id`);
-  const voice = await recordingFor(deps, actor, orgId, artifactId);
-  if (voice) return { name: voice.name, contentType: voice.contentType, bytes: await voice.read() };
-  const a = await readable(deps, actor, orgId, artifactId);
+export async function sentFileOf(
+  deps: ArtifactDeps,
+  actor: ArtifactActor | null,
+  orgId: string,
+  fileId: string,
+  maxBytes?: number,
+  pin?: string,
+): Promise<SentFile> {
+  const [, id = "", ending] = SENT_ID.exec(fileId) ?? [];
+  if (!UUID.test(id)) throw new ValidationError(`${fileId} isn't a Drive file's id`);
+  const ext = ending?.toLowerCase();
+  const checkStored = (name: string, size: number) => {
+    if (ext && ext !== extensionOf(name)) {
+      throw new ValidationError("this file was uploaded and goes as it is: give its id alone");
+    }
+    if (maxBytes !== undefined) assertFileSize(size, maxBytes);
+  };
+  const voice = actor ? await recordingFor(deps, actor, orgId, id) : await voiceRecording(deps, null, orgId, id);
+  if (voice) {
+    const { name, contentType, size } = voice;
+    checkStored(name, size);
+    return { id: fileId, pin: "1", name, contentType, size, read: () => voice.read() };
+  }
+  const a = actor ? await readable(deps, actor, orgId, id) : await loadArtifact(deps.db, orgId, id);
+  if (!a) throw new NotFoundError("Artifact not found", "artifact.not_found");
+  const own = SENT_AS[a.kind];
+  if (own && maxBytes !== undefined) {
+    if (ext && !SENT_FORMATS.has(ext)) {
+      throw new ValidationError(
+        `${ext.toUpperCase()} export is not available for this file`,
+        "artifact.format_unavailable",
+      );
+    }
+    const format = (ext as ArtifactFileFormat | undefined) ?? own;
+    const max = Math.min(maxBytes, SENT_EXPORT_MAX_BYTES);
+    const live = isLiveArtifactKind(a.kind);
+    const version = live ? a.currentVersion : pin ? Number(pin) : a.currentVersion;
+    const out = await downloadOf(deps, a, {
+      format,
+      sent: { maxBytes: max, orWord: !ext },
+      ...(live ? {} : { version }),
+    });
+    const now = live ? `h${out.head}` : String(version);
+    if (pin && pin !== now) throw new ConflictError("this file was changed since", "artifact.changed_since");
+    assertFileSize(out.body.byteLength, max);
+    // Its title as people read it: a download's name keeps only the letters A to Z.
+    const name = cleanFileName(`${a.title.replace(/[\\/]/g, "-")}.${extensionOf(out.filename)}`);
+    const { body, contentType } = out;
+    return { id: fileId, pin: now, name, contentType, size: body.byteLength, read: async () => body };
+  }
   if (a.kind !== "file") throw new ValidationError(`this artifact is a ${a.kind}, not an uploaded file`);
-  const v = await versionRow(deps.db, a);
-  const { body } = await readVersion(deps, a, v);
+  const v = await versionRow(deps.db, a, pin ? Number(pin) : undefined);
   const name = v.fileName ?? "file";
-  return { name, contentType: fileContentType(name, v.contentType), bytes: body };
+  checkStored(name, v.size);
+  return {
+    id: fileId,
+    pin: String(v.version),
+    name,
+    contentType: fileContentType(name, v.contentType),
+    size: v.size,
+    read: async () => (await readVersion(deps, a, v)).body,
+  };
+}
+
+/** `sentFileOf` with its bytes, for what sends it at once. */
+export async function fileBytesOf(
+  deps: ArtifactDeps,
+  actor: ArtifactActor,
+  orgId: string,
+  fileId: string,
+  maxBytes?: number,
+) {
+  const { name, contentType, read } = await sentFileOf(deps, actor, orgId, fileId, maxBytes);
+  return { name, contentType, bytes: await read() };
 }
 
 /**
@@ -2891,7 +3000,7 @@ export const ARTIFACT_PAGE_MAX = 200;
 const KIND_ORDER = ["document", "spreadsheet", "slides", "canvas", "table", "diff", "diagram", "html", "file"];
 
 /** The files the actor can see that pass `filters` (all but the kinds), as SQL, and what an agent's DM reads. */
-async function artifactScope(db: Database, actor: ArtifactActor, orgId: string, filters: ArtifactFilters) {
+export async function artifactScope(db: Database, actor: ArtifactActor, orgId: string, filters: ArtifactFilters) {
   await requireMember(db, actor, orgId);
   let visible: string[];
   let dm: AgentsDmReads | null = null;
@@ -4494,7 +4603,29 @@ export async function artifactFile(
   artifactId: string,
   options: { version?: number; format?: ArtifactFileFormat } = {},
 ): Promise<{ body: Uint8Array; contentType: string; filename: string }> {
-  const a = await readable(deps, { type: "person", userId }, orgId, artifactId);
+  return downloadOf(deps, await readable(deps, { type: "person", userId }, orgId, artifactId), options);
+}
+
+interface DownloadOptions {
+  version?: number;
+  format?: ArtifactFileFormat;
+  /**
+   * A live file on its way to another app (`fileBytesOf`): refused before its pictures are read when they alone pass
+   * `maxBytes`, and with `orWord` a document goes as Word when our PDFs can't draw its letters.
+   */
+  sent?: { maxBytes: number; orWord: boolean };
+}
+
+interface Download {
+  body: Uint8Array;
+  contentType: string;
+  filename: string;
+  /** A live file's: the number of the last change in it (0 with no live document). */
+  head?: number;
+}
+
+/** `artifactFile` of a file already checked for who reads it. */
+async function downloadOf(deps: ArtifactDeps, a: ArtifactRow, options: DownloadOptions): Promise<Download> {
   const v = await versionRow(deps.db, a, options.version);
   if (isLiveArtifactKind(a.kind)) return liveFile(deps, a, a.kind, v, options);
   if (a.kind === "file") {
@@ -4581,11 +4712,12 @@ export function setLiveExporter(exporter: LiveExporter | null) {
 }
 
 /** A live file's document at its head, or at its latest version when it has no live document (never one made here). */
-async function liveHeadDoc(deps: ArtifactDeps, a: ArtifactRow): Promise<Y.Doc> {
+async function liveHeadDoc(deps: ArtifactDeps, a: ArtifactRow): Promise<{ doc: Y.Doc; head: number }> {
   const stored = await loadStored(deps.db, a.orgId, a.id);
-  if (stored) return docOf(stored.state, stored.changes);
+  if (stored) return { doc: docOf(stored.state, stored.changes), head: stored.seq };
   const v = await versionRow(deps.db, a);
-  return versionDoc(a.kind as LiveArtifactKind, (await readVersion(deps, a, v)).body, v.contentType);
+  const { body } = await readVersion(deps, a, v);
+  return { doc: versionDoc(a.kind as LiveArtifactKind, body, v.contentType), head: 0 };
 }
 
 /** A live file's download: its head (no version asked) or a version's snapshot, as the exporter writes it. */
@@ -4594,26 +4726,29 @@ async function liveFile(
   a: ArtifactRow,
   kind: LiveArtifactKind,
   v: VersionRow,
-  options: { version?: number; format?: ArtifactFileFormat },
-): Promise<{ body: Uint8Array; contentType: string; filename: string }> {
-  const doc =
+  options: DownloadOptions,
+): Promise<Download> {
+  const { doc, head } =
     options.version === undefined
       ? await liveHeadDoc(deps, a)
-      : versionDoc(kind, (await readVersion(deps, a, v)).body, v.contentType);
+      : { doc: versionDoc(kind, (await readVersion(deps, a, v)).body, v.contentType), head: undefined };
   try {
-    const format = options.format ?? null;
+    const { sent } = options;
+    if (sent) assertFileSize(await exportPictureBytes(deps, a, kind, doc), sent.maxBytes);
+    const format =
+      sent?.orWord && kind === "document" && !documentFitsPdf(a.title, doc) ? "docx" : (options.format ?? null);
     if (kind === "document") {
       // Written here, with or without the Office exporter (ADR 0200).
       const out = await documentExport(deps, a, doc, format);
-      return { body: out.body, contentType: out.contentType, filename: fileName(a, v.version, out.ext) };
+      return { body: out.body, contentType: out.contentType, filename: fileName(a, v.version, out.ext), head };
     }
     if (liveExporter) {
       const out = await liveExporter({ deps, artifact: a, kind, doc, format });
-      return { body: out.body, contentType: out.contentType, filename: fileName(a, v.version, out.ext) };
+      return { body: out.body, contentType: out.contentType, filename: fileName(a, v.version, out.ext), head };
     }
     if (kind === "canvas" && (format === null || format === "json")) {
       const body = new TextEncoder().encode(JSON.stringify(doc.toJSON()));
-      return { body, contentType: "application/json", filename: fileName(a, v.version, "json") };
+      return { body, contentType: "application/json", filename: fileName(a, v.version, "json"), head };
     }
     const asked = (format ?? EXTENSIONS[kind]).toUpperCase();
     throw new ValidationError(`${asked} export is not available on this server`, "artifact.format_unavailable");
@@ -4941,7 +5076,7 @@ export async function copyLiveArtifact(
     sharing?: FileSharing;
   },
 ): Promise<ArtifactView> {
-  const doc = await liveHeadDoc(deps, a);
+  const { doc } = await liveHeadDoc(deps, a);
   try {
     return await insertLiveArtifact(deps, actor, orgId, {
       kind,

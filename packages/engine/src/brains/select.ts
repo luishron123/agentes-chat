@@ -1098,6 +1098,8 @@ export async function resolveBrain(
      * hand's person, and whom any other agent's plan must take (`replyRefusal`). Absent: read from the run.
      */
     person?: string | null;
+    /** The key was refused in this run already (`standInRefused`): it never stands in for the right hand's plan. */
+    noKey?: boolean;
     /** A routine's own model (ADR 0331): `given` has it, and the right hand's is read again from its person's AI. */
     routineModel?: RoutineModel | null;
   } = {},
@@ -1191,7 +1193,8 @@ export async function resolveBrain(
       ).plan,
     );
   if (unavailable && isRightHand(agent) && !mission && !options.thinker && !backSoon && !movesOn) {
-    let standIn = await rightHandStandIn(deps, agent, person, unavailable.code).catch(() => null);
+    const at: { scope?: ModelScope } = { scope: (unavailable as BrainUnavailability).scope };
+    let standIn = await rightHandStandIn(deps, agent, person, unavailable.code, at).catch(() => null);
     if (standIn?.brainAccountId) {
       const thinker: Agent = {
         ...agent,
@@ -1207,9 +1210,11 @@ export async function resolveBrain(
       const there = await resolveBrain(deps, given, run, conversation, { ...options, thinker });
       if (!there.unavailable) return { ...there, standIn };
       // That plan can't think either (a runner too old there, say): only the key is left.
-      standIn = await rightHandStandIn(deps, agent, person, unavailable.code, { keyOnly: true }).catch(() => null);
+      standIn = await rightHandStandIn(deps, agent, person, unavailable.code, { ...at, keyOnly: true }).catch(
+        () => null,
+      );
     }
-    if (standIn?.brain === "model") return { kind: "model", standIn };
+    if (standIn?.brain === "model" && !options.noKey) return { kind: "model", standIn };
   }
   // A mission's main session stays (its decisions, inbox and items point at it): `settingsChanged` brings the edit.
   const settingsChanged =

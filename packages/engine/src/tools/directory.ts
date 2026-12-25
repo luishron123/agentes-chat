@@ -378,7 +378,7 @@ export function presentTools(
 
 /** A tool's group: its scope's prefix (`drive:write` → `drive`), each custom connector on its own; "" = conversation. */
 export function toolGroupKey(tool: Pick<ToolDefinition, "scope" | "connectionId"> & { name?: string }) {
-  if (tool.name && RARE_TOOLS.has(tool.name)) return RARE_GROUP;
+  if (tool.name && isRare(tool.name, tool.scope)) return RARE_GROUP;
   if (tool.name && DASHBOARD_TOOLS.has(tool.name) && !tool.connectionId) return DASHBOARD_GROUP;
   if (tool.name && LIVE_FILE_TOOLS.has(tool.name) && !tool.connectionId) return LIVE_FILES_GROUP;
   if (tool.name && OWN_MAIL_TOOLS.has(tool.name) && !tool.connectionId) return OWN_MAIL_GROUP;
@@ -407,6 +407,8 @@ export const RARE_TOOLS: ReadonlySet<string> = new Set([
   "propose_instruction_change",
   // Its schema is the whole settings card: up front in every run it outweighs what it saves (ADR 0137, 2026-11-12).
   "request_settings_change",
+  // As every agent has it (no scope): making a department. The right hand's whole catalog loads with its setup tools.
+  "workspace_action",
   "send_sticker",
   "read_skill_file",
   "find_agent",
@@ -430,6 +432,7 @@ export const RARE_TOOLS: ReadonlySet<string> = new Set([
   "offer_contact_us",
 ]);
 const RARE_GROUP = "more";
+const isRare = (name: string, scope: string) => RARE_TOOLS.has(name) && CORE_GROUPS.has(scope.split(":")[0] ?? "");
 
 /**
  * Boards and widgets (ADR 0135 §10): built-in for every agent (no scope), loaded when a run needs them, like a scope's
@@ -482,7 +485,7 @@ export const LIVE_FILE_TOOLS: ReadonlySet<string> = new Set([
 export const LIVE_FILES_GROUP = "files";
 
 export const isCore = (tool: Pick<ToolDefinition, "name" | "scope" | "connectionId">) =>
-  !RARE_TOOLS.has(tool.name) && (CORE_GROUPS.has(toolGroupKey(tool)) || CORE_TOOLS.has(tool.name));
+  !isRare(tool.name, tool.scope) && (CORE_GROUPS.has(toolGroupKey(tool)) || CORE_TOOLS.has(tool.name));
 
 /**
  * A core tool whose definition is the same in every run of the agent (`ToolSpec.stable`, the cached start of the
@@ -494,7 +497,7 @@ export const isStableTool = (tool: Pick<ToolDefinition, "name" | "scope" | "conn
 /** How a group is named for the model and the judge ("Browser", "GitHub", a connector's label). */
 const GROUP_LABELS: Record<string, string> = {
   [RARE_GROUP]:
-    "More of the conversation (reading a channel or a message by its link, stickers, your status, reply style, threads, a channel's agents and its lead, the agents' directory, your usage, instruction changes, your own settings, the agents' line on commits, feedback on this app)",
+    "More of the conversation (reading a channel or a message by its link, stickers, your status, reply style, threads, a channel's agents and its lead, the agents' directory, creating a department, your usage, instruction changes, your own settings, the agents' line on commits, feedback on this app)",
   drive: "Files (Drive)",
   [OWN_MAIL_GROUP]: "Your own email address (search its emails, sign-up codes sent to it, write an email, attachments)",
   [DASHBOARD_GROUP]: "Dashboards and widgets (numbers and charts kept up to date, boards to share)",

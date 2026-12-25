@@ -72,9 +72,10 @@ export interface ToolContext {
    * The call came through the runner's `agentes` MCP bridge (ADR 0032): a
    * computer brain (Claude Code, Codex) on this machine. `taskId`: a mission
    * task's executor (its tools are the mission's, bound to that task). Tools
-   * only for computer brains (`permission_prompt`) look at this.
+   * only for computer brains (`permission_prompt`) look at this. `tokenId`: a run's, checked again as the call goes on
+   * record.
    */
-  bridge?: { machineId: string; taskId?: string };
+  bridge?: { machineId: string; taskId?: string; tokenId?: string };
   /**
    * The run waits on a card its computer brain's call posted this turn (`BridgeIdentity.askOnly`): a call that needs an
    * approval joins that card, and the notebook, memory and follow-up tools still run (`keepsPlan` in gateway.ts); any
@@ -339,8 +340,13 @@ export interface ToolDefinition {
    * connected app's own tools, never on one that runs anything its input says (a code workbench, a raw request).
    */
   ahead?: boolean;
-  /** Human summary of a call, for approval cards. */
-  describe?(input: Record<string, unknown>): { title: string; detail?: string };
+  /** Human summary of a call, for approval cards. `whole`: for one to read first, so nothing of it is left out. */
+  describe?(input: Record<string, unknown>, whole?: boolean): { title: string; detail?: string };
+  /**
+   * Its detail is an email the cards draw as plain text, and keeps itself short: stored word for word, since the card's
+   * cut (`APPROVAL_DETAIL_CHARS`) would take what has to be read.
+   */
+  wholeDetail?: true;
   /**
    * What a call's card names that only the workspace knows (the files it takes, by title), read when it asks: the
    * card's detail in place of `describe`'s.

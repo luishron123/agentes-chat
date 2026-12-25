@@ -396,6 +396,24 @@ describe("one device's media through the forwarding unit", () => {
     await session.close();
   });
 
+  test("left while a rebuild waits for its new join: no connection opens after it", async () => {
+    let join: (() => void) | undefined;
+    const refresh = () =>
+      new Promise<{ iceServers: []; expiresAt: string }>((resolve) => {
+        join = () => resolve({ iceServers: [], expiresAt: new Date(Date.now() + 4 * 3600_000).toISOString() });
+      });
+    const { server, peers, session } = await setup([], { mic: mic() }, { refresh });
+    server.failNext = { op: "state", code: "call.media_gone" };
+    session.setState({ mic: true, camera: false, screen: false });
+    await until(() => join !== undefined);
+    const left = session.close();
+    join?.();
+    await left;
+    await settle();
+    expect(peers).toHaveLength(1);
+    expect(server.ops().filter((op) => op === "open")).toHaveLength(1);
+  });
+
   test("ICE credentials are renewed before they expire, on the live connection too", async () => {
     let joins = 0;
     const refresh = async () => {

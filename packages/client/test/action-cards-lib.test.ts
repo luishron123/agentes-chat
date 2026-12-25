@@ -578,6 +578,18 @@ test("a card of a workspace change shows all it changes, and a card of their own
     "↑ Vendas",
   );
   expect(actionCardDetail(card("set_channel_permissions", { allow: [], deny: [] }), t)).toBe("channel.perms.clear");
+  // A department: who leads and covers and its color; its icon is drawn, never named.
+  const look = { op: "create", name: "Support", leadUserId: "u2", backupUserId: null, color: "rose", icon: "code" };
+  const words = { name: "Support", variant: "create", lead: "Bia", backup: "", color: "rose", icon: "code" };
+  expect(actionCardDetail(card("department", look, { words }), t)).toBe(
+    "team.sectors.leadLabel: Bia · team.sectors.backupLabel: team.sectors.nobody · look.color: look.colors.rose",
+  );
+  expect(actionCardDetail(card("department", { op: "update", name: "Care" }, { words: { name: "Support" } }), t)).toBe(
+    "→ Care",
+  );
+  expect(
+    actionCardDetail(card("department", { op: "create", name: "Support" }, { words: { variant: "create" } }), t),
+  ).toBe("");
   const status = card("set_my_status", { availability: "busy" }, { needs: null, self: true });
   expect(mayApplyCard(status, { userId: "u1", may: () => false })).toBe(true);
   expect(mayApplyCard(status, { userId: "u2", may: () => true })).toBe(false);

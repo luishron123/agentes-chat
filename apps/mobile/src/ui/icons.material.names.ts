@@ -158,6 +158,8 @@ export const MATERIAL_NAMES: Record<IconName, string | null> = {
   video: "videocam",
   videoOff: "videocam_off",
   captions: "closed_caption",
+  speakerphone: "speaker_phone",
+  headphones: "headphones",
   hand: "back_hand",
 };
 

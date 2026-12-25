@@ -48,6 +48,7 @@ import {
   type MailConnectionTester,
   type MailConnector,
   MailError,
+  type MailFile,
   type MailFolder,
   type MailFolderRole,
   type MailMessage,
@@ -126,7 +127,8 @@ export interface ImapAdapterOptions {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const SNIPPET_BYTES = 4096;
-const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+/** Of the files one email sent over SMTP carries, those of a message it forwards included. */
+export const MAIL_ATTACHMENTS_MAX_BYTES = 25 * 1024 * 1024;
 /** These servers save a sent copy themselves; appending one would duplicate it. */
 const KEEPS_SENT_COPY = new Set(["imap.gmail.com", "outlook.office365.com", "imap-mail.outlook.com"]);
 
@@ -450,7 +452,7 @@ export function createImapMailConnector(options: ImapAdapterOptions = {}): MailC
         return parseMessage(source, meta, status.path, status.uidValidity);
       };
 
-      /** MIME for an outgoing mail: threading headers, forwarded text and attachments. */
+      /** MIME for an outgoing mail: threading headers, forwarded text, its files and the forwarded ones. */
       const compose = async (s: ImapSession, mail: OutgoingMail, keepBcc: boolean) => {
         const from = mail.from?.trim() || account.address;
         const options: Mail.Options = {
@@ -463,6 +465,14 @@ export function createImapMailConnector(options: ImapAdapterOptions = {}): MailC
           date: new Date(),
           messageId: `<${randomUUID()}@${domainOf(from)}>`,
         };
+        const attachments: Mail.Attachment[] = [];
+        let total = 0;
+        const attach = ({ filename, contentType, data }: MailFile) => {
+          total += data.length;
+          if (total > MAIL_ATTACHMENTS_MAX_BYTES) throw new MailError("The attachments are too large", false);
+          attachments.push({ filename, content: Buffer.from(data), contentType });
+        };
+        for (const file of mail.attachments ?? []) attach(file);
         if (mail.inReplyTo) {
           const original = await readMessage(s, mail.inReplyTo);
           const headers = replyHeaders(original);
@@ -475,21 +485,12 @@ export function createImapMailConnector(options: ImapAdapterOptions = {}): MailC
           const ref = parseMessageId(mail.forwardOf);
           options.subject = forwardSubject(mail.subject, original.subject);
           options.text = forwardBody(mail.text, original);
-          const attachments: Mail.Attachment[] = [];
-          let total = 0;
           for (const attachment of original.attachments) {
-            const part = await s.download(ref.uid, attachment.id, MAX_ATTACHMENT_BYTES);
-            if (!part) continue;
-            total += part.data.length;
-            if (total > MAX_ATTACHMENT_BYTES) throw new MailError("The forwarded attachments are too large", false);
-            attachments.push({
-              filename: attachment.filename,
-              content: Buffer.from(part.data),
-              contentType: attachment.contentType,
-            });
+            const part = await s.download(ref.uid, attachment.id, MAIL_ATTACHMENTS_MAX_BYTES);
+            if (part) attach({ ...attachment, data: part.data });
           }
-          if (attachments.length) options.attachments = attachments;
         }
+        if (attachments.length) options.attachments = attachments;
         const node = new MailComposer(options).compile();
         node.keepBcc = keepBcc;
         const raw: Buffer = await node.build();
@@ -516,7 +517,7 @@ export function createImapMailConnector(options: ImapAdapterOptions = {}): MailC
             if (!meta) throw messageGone();
             const found = listAttachments(meta.bodyStructure).find((a) => a.id === attachmentId);
             if (!found) throw new MailError("Attachment not found", false);
-            const part = await s.download(ref.uid, found.id, MAX_ATTACHMENT_BYTES);
+            const part = await s.download(ref.uid, found.id, MAIL_ATTACHMENTS_MAX_BYTES);
             if (!part) throw new MailError("Attachment not found", false);
             return { filename: found.filename, contentType: found.contentType, data: part.data };
           }),

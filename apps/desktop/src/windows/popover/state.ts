@@ -107,7 +107,7 @@ export const bannerEssential = (list: readonly Essential[]): Essential | null =>
 
 /**
  * What the banner's one button does. The popover turns on what it can by itself (opening at login, the notification
- * prompt, the macOS permission's own page in System Settings, installing updates at night, restarting the server
+ * prompt, the macOS permission's own page in System Settings, installing updates by itself, restarting the server
  * here); what needs a screen of its own (reach, backups) opens This computer's settings on it.
  */
 export type FixPlan =

@@ -208,6 +208,8 @@ export async function startOrJoinRun(
           eq(agentRuns.channelId, message.channelId),
           inArray(agentRuns.status, [...ACTIVE_RUN_STATUSES]),
           eq(agentRuns.background, false),
+          // One whose email went to Spam goes no further.
+          eq(agentRuns.mailSetAside, false),
           sql`not ${parkedLong(sql`${agentRuns}`)}`,
           // A person's message never goes to background work at work: a reply turn answers it. An agent's waits for
           // the end of one that leaves this conversation to the agent's other runs (below).

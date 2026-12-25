@@ -193,6 +193,11 @@ export const ViaComputer = z.boolean().optional().openapi({
   description:
     "Sign in through the person's desktop app (ADR 0299): the server refused our return address. A vendor known to need it gets it anyway.",
 });
+/** The agents a first connection is for. A workspace has no limit of agents, and taking one off names all the rest. */
+export const InitialAgentIds = z.array(z.uuid()).max(10_000).optional().openapi({
+  description:
+    "The agents a new connection is for, whole (`connector:*`): every agent when absent, none with an empty list. Ids that aren't this organization's agents (your own, for a personal connection) give nothing. Connecting again what is already connected keeps its access.",
+});
 const ReconnectId = z.uuid().optional().openapi({
   description:
     "Reconectar: the account whose sign-in or key this replaces (same address; its name, tools and grants stay). Without it a new account comes in.",
@@ -293,7 +298,7 @@ export function customConnectorRoutes(deps: AppDeps) {
       security,
       summary: "Connect an https MCP server: connected, OAuth to finish, or an API key is needed",
       description:
-        "A server's account is every agent's, whole (`connector:*`): its tools reach them once classified, and sensitive ones still ask for approval. The same address again is another account (\"Stripe 2\"), every agent's too; the same account again (the provider says) refreshes its sign-in (`outcome: same_account`). With `connectionId`, that account gets the new sign-in in place (`reconnected`); signing in to another account there is a 409 `connector.other_account`, and a sign-in whose account can't be checked a 409 `connector.account_unknown` (try again). `headers` (ADR 0186) are sent with every request to the server, the key's `Authorization` on top; without a key, a server that answers with them is connected by them alone, and one that asks for a sign-in is a 400 `connector.headers_with_sign_in`. A header that isn't taken is a 400 whose `params` name it (`header`, and `index`, its place in the list): `connector.header_name`, `connector.header_value`, `connector.header_reserved`, `connector.header_twice`, `connector.header_and_key` (`Authorization` beside a key), or `connector.headers_too_many`. With `connectionId` and no `headers`, saved ones that can no longer be read are a 400 `connector.headers_unreadable`: send them again, or `[]`.",
+        "A server's account is every agent's, whole (`connector:*`), or only `initialAgentIds`': its tools reach them once classified, and sensitive ones still ask for approval. The same address again is another account (\"Stripe 2\"), every agent's too; the same account again (the provider says) refreshes its sign-in (`outcome: same_account`). With `connectionId`, that account gets the new sign-in in place (`reconnected`); signing in to another account there is a 409 `connector.other_account`, and a sign-in whose account can't be checked a 409 `connector.account_unknown` (try again). `headers` (ADR 0186) are sent with every request to the server, the key's `Authorization` on top; without a key, a server that answers with them is connected by them alone, and one that asks for a sign-in is a 400 `connector.headers_with_sign_in`. A header that isn't taken is a 400 whose `params` name it (`header`, and `index`, its place in the list): `connector.header_name`, `connector.header_value`, `connector.header_reserved`, `connector.header_twice`, `connector.header_and_key` (`Authorization` beside a key), or `connector.headers_too_many`. With `connectionId` and no `headers`, saved ones that can no longer be read are a 400 `connector.headers_unreadable`: send them again, or `[]`.",
       request: {
         params: OrgParams,
         body: body(
@@ -304,10 +309,7 @@ export function customConnectorRoutes(deps: AppDeps) {
             returnTo: z.string().max(500).optional(),
             connectionId: ReconnectId,
             personal: Personal,
-            initialAgentIds: z.array(z.uuid()).min(1).max(20).optional().openapi({
-              description:
-                "Limit first access to these agents of your own on a new personal MCP account. Signing in to an existing account preserves its access.",
-            }),
+            initialAgentIds: InitialAgentIds,
             viaComputer: ViaComputer,
             headers: z
               .array(z.object({ name: z.string(), value: z.string() }))
@@ -388,6 +390,7 @@ export function customConnectorRoutes(deps: AppDeps) {
             returnTo: z.string().max(500).optional(),
             connectionId: ReconnectId,
             personal: Personal,
+            initialAgentIds: InitialAgentIds,
             viaComputer: ViaComputer,
           }),
         ),
@@ -404,7 +407,7 @@ export function customConnectorRoutes(deps: AppDeps) {
           connector: preset.id,
         });
       }
-      const { returnTo, connectionId, personal, viaComputer } = c.req.valid("json");
+      const { returnTo, connectionId, personal, initialAgentIds, viaComputer } = c.req.valid("json");
       const atLoopback = requestLoopback(config, c.req.raw.headers) !== null;
       const started = await connectCustomServer({ ...custom, atLoopback }, c.get("user").id, orgId, {
         serverUrl: way?.serverUrl ?? preset.serverUrl,
@@ -412,6 +415,7 @@ export function customConnectorRoutes(deps: AppDeps) {
         returnTo,
         connectionId,
         personal,
+        initialAgentIds,
         viaComputer,
       });
       return c.json(started, 200);

@@ -1,4 +1,4 @@
-import { and, type Database, type Executor, eq, inArray, isNull, rowsOf, schema, sql } from "@agenteschat/db";
+import { and, type Database, type Executor, eq, inArray, isNull, rowsOf, type SQL, schema, sql } from "@agenteschat/db";
 import { conversationScope } from "./conversation-scope";
 import { quietNoticeSql } from "./notices";
 import { admitTaskAgents } from "./task-access";
@@ -193,6 +193,11 @@ export interface TaskConversationSummary extends TaskConversationRef {
 
 const LIVE = sql`('queued', 'running', 'waiting_approval', 'waiting_input')`;
 
+/** A message `m` of the conversation of the task `task` (its alias), as its readers see it. */
+export const conversationMessageSql = (task: SQL) => sql`m.org_id = ${task}.org_id
+  and m.channel_id = ${task}.conversation_channel_id and m.thread_id = ${task}.conversation_root_id
+  and m.deleted_at is null and not ${quietNoticeSql(sql`m.meta`)}`;
+
 /** The conversations of these tasks, in one query (a whole board). */
 export async function taskConversationSummaries(
   db: Database,
@@ -203,8 +208,7 @@ export async function taskConversationSummaries(
   if (withOne.length === 0) return out;
   const orgId = withOne[0]?.orgId as string;
   const ids = `{${withOne.map((r) => r.id).join(",")}}`;
-  const shown = sql`m.org_id = i.org_id and m.channel_id = i.conversation_channel_id
-    and m.thread_id = i.conversation_root_id and m.deleted_at is null and not ${quietNoticeSql(sql`m.meta`)}`;
+  const shown = conversationMessageSql(sql`i`);
   const found = rowsOf<{
     id: string;
     channel_id: string;

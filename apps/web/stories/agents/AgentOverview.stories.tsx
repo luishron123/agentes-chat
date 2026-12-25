@@ -99,7 +99,7 @@ export const BuiltInTools: StoryObj = screen(page, {
   play: async () => {
     const apps = await region("Apps");
     await userEvent.click(await within(apps).findByRole("button", { name: "Change" }, { timeout: 5000 }));
-    await body().findByRole("dialog", { name: "Built into agentes" }, { timeout: 5000 });
+    await body().findByRole("dialog", { name: "Built-in tools" }, { timeout: 5000 });
   },
 });
 

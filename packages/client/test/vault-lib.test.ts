@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { VaultItem } from "../src";
 import {
   canMoveVaultItem,
+  defaultAccess,
   ENV_MAX_KEYS,
   envImportInput,
   envReview,
@@ -217,6 +218,12 @@ describe("the review list", () => {
     ]);
     expect(ENV_MAX_KEYS).toBe(200);
   });
+});
+
+test("a new item starts with every agent: a team one seen by everyone, a personal one by its owner alone", () => {
+  const all = { roleIds: [], userIds: [], allAgents: true, agentIds: [] };
+  expect(defaultAccess("team")).toEqual({ ...all, everyone: true });
+  expect(defaultAccess("personal")).toEqual({ ...all, everyone: false });
 });
 
 describe("canMoveVaultItem", () => {

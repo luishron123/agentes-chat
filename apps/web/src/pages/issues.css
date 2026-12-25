@@ -20,28 +20,29 @@
   gap: var(--space-4);
 }
 
-/* ── Stalled tasks: a count among the page's counts ──────────────────────── */
-/* In the count line's own muted words, its words underlined as a link's, which it is (it opens the stalled ones). */
-.issues-stalledcount {
+/* ── Stalled and idle tasks: counts among the page's counts ──────────────── */
+/* In the count line's own muted words, its words underlined as a link's, which it is (it opens the ones it counts). */
+.issues-countlink {
   white-space: nowrap;
 }
-.issues-stalledcount > span {
+.issues-countlink > span {
   text-decoration: underline;
   text-decoration-color: var(--line2);
   text-underline-offset: 3px;
 }
-.issues-stalledcount:hover {
+.issues-countlink:hover,
+.issues-countlink[aria-pressed="true"] {
   color: var(--ink);
 }
-.issues-stalledcount:hover > span {
+.issues-countlink:hover > span {
   text-decoration-color: currentColor;
 }
 /* A finger's target past the line's own height, as the kit's link actions have. */
 @media (pointer: coarse) {
-  .issues-stalledcount {
+  .issues-countlink {
     position: relative;
   }
-  .issues-stalledcount::after {
+  .issues-countlink::after {
     content: "";
     position: absolute;
     inset: calc(-1 * var(--space-3)) 0;
@@ -1543,8 +1544,10 @@ html:not([data-pointer]) .issues-dest:focus-visible {
   overflow: hidden;
 }
 /* The face and Stop on the title's first line (`.ac-iconline`), when the title wraps too. */
+/* Stop goes under the words where it would squeeze them into a column beside the face. */
 .issue-work__head {
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 .issue-work__tail {
   flex: none;
@@ -1553,7 +1556,7 @@ html:not([data-pointer]) .issues-dest:focus-visible {
   height: 22px;
 }
 .issue-work__text {
-  flex: 1;
+  flex: 1 1 170px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -2383,4 +2386,15 @@ html:not([data-pointer]) .task-talk__summary:focus-visible {
   .issue-work__actions > .ac-btn {
     flex: 1;
   }
+}
+
+.issue-handoffs .issue-subl li a > :first-child {
+  align-self: flex-start;
+}
+.issue-handoffs .issue-work__text small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }

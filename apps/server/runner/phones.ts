@@ -593,6 +593,11 @@ export class PhoneManager {
     return true;
   }
 
+  /** An iPhone's test helper is being built (`IosHelper.building`). */
+  buildingHelper() {
+    return this.ios?.building === true;
+  }
+
   /**
    * `phone.repair`: an iPhone's test helper stopped and built again with the Xcode installed now (`IosHelper.repair`),
    * then looked at again. Only a real iPhone on this Mac has one.

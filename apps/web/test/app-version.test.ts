@@ -23,6 +23,7 @@ import {
   URGENT_PAUSE_MS,
   watchTyping,
 } from "../src/lib/app-version";
+import { boxes, forgetComposerFiles } from "../src/lib/composer-files";
 import { STORAGE_KEYS } from "../src/lib/storage";
 
 const page = (entry: string, oldestGood = "") =>
@@ -236,7 +237,7 @@ describe("an old tab moves to the new version at a safe moment", () => {
     expect(reloadOnNavigation({ stale: true, urgent: true })).toBe(true);
   });
 
-  test("typed and unsent text, an open dialog or a hold would be cut", () => {
+  test("typed and unsent text, files waiting to be sent, an open dialog or a hold would be cut", () => {
     stopTyping = watchTyping();
     expect(reloadWouldCut()).toBe(false);
     document.body.innerHTML = '<textarea id="composer"></textarea><div id="rich" contenteditable="true"></div>';
@@ -257,6 +258,12 @@ describe("an old tab moves to the new version at a safe moment", () => {
     document.body.insertAdjacentHTML("beforeend", '<div role="dialog"></div>');
     expect(reloadWouldCut()).toBe(true);
     document.body.innerHTML = "";
+
+    // Dropped in a conversation that isn't on screen anymore.
+    boxes.set("u1:channel:c1", () => [{ key: "f1", name: "plan.pdf", icon: "file", size: 1, status: "done" }]);
+    expect(reloadWouldCut()).toBe(true);
+    forgetComposerFiles();
+    expect(reloadWouldCut()).toBe(false);
 
     const release = holdReload();
     expect(reloadWouldCut()).toBe(true);

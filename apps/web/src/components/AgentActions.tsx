@@ -1,5 +1,12 @@
 import type { AgentAction, Message } from "@agenteschat/client";
-import { ApiError, useApi, useAskUndo, useCardProposalRows, useSetChatPrefs } from "@agenteschat/client";
+import {
+  ApiError,
+  useAgentActions,
+  useApi,
+  useAskUndo,
+  useCardProposalRows,
+  useSetChatPrefs,
+} from "@agenteschat/client";
 import {
   actionErrorKey,
   hookToCopy,
@@ -12,7 +19,7 @@ import {
   removalIcon,
   unaskedPeople,
 } from "@agenteschat/client/lib/actions";
-import { managesRoutinesOf } from "@agenteschat/client/lib/audience";
+import { managesAgent, managesRoutinesOf } from "@agenteschat/client/lib/audience";
 import { relativeTime, toYmd } from "@agenteschat/client/lib/format";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import { receiptProposalId } from "@agenteschat/client/lib/shown-receipts";
@@ -261,6 +268,7 @@ function Receipt({
         ))}
         {!row.refs && <CopyHookButton action={a} />}
         {!row.refs && <UnaskedActions action={a} message={message} />}
+        {!row.refs && a.params.ended === true && !a.undoneAt && <UndoEnd action={a} message={message} />}
       </span>
     </div>
   );
@@ -305,6 +313,29 @@ function UnaskedActions({ action: a, message }: { action: AgentAction; message: 
         onClick={() => prefs.mutate({ approvalCards: !cards }, { onError: failed })}
       >
         {t(cards ? "agentActions.approval.dontAsk" : "agentActions.approval.askNext")}
+      </Button>
+    </span>
+  );
+}
+
+/** A routine its agent ended, its goal met: turned on again in one press by who may undo it, while Undo lasts. */
+function UndoEnd({ action: a, message }: { action: AgentAction; message: Message }) {
+  const { t } = useTranslation();
+  const { org, me } = useOrg();
+  const toast = useToast();
+  const { undo } = useAgentActions(org.id, message.channelId);
+  const agent = useDirectory(org.id).agentById.get(a.agentId);
+  const may = a.requestedByUserId === me.user.id || agent?.owns === true || managesAgent(agent);
+  if (!may || Date.parse(a.undoableUntil) <= Date.now()) return null;
+  return (
+    <span className="ag-rc__by">
+      <Button
+        variant="link"
+        className="ag-rc__act"
+        loading={undo.isPending}
+        onClick={() => undo.mutate(a.id, { onError: (error) => toast.show(errorMessage(t, error), "error") })}
+      >
+        {t("agentActions.approval.undo")}
       </Button>
     </span>
   );

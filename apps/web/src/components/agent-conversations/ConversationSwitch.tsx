@@ -14,6 +14,14 @@ function Unread() {
   return <span role="img" aria-label={t("conversation.unread")} className="chat-switch__dot" />;
 }
 
+/** Whether this agent's header has extra conversations to show, or the way to start one. */
+export function useChatsHere(agentId: string | undefined, canCreate: boolean) {
+  const { org } = useOrg();
+  const { data } = useAgentConversations(org.id);
+  if (!agentId || !data) return false;
+  return (canCreate && data.enabled) || data.conversations.some((c) => c.agentId === agentId);
+}
+
 export function ConversationSwitch({
   agentId,
   current,

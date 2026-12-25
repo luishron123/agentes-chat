@@ -17,7 +17,7 @@ import {
 } from "@agenteschat/db";
 import { ROUTINE_PROMPT_MAX } from "@agenteschat/tokens/routines";
 import { TOOL_CALL } from "./agent-audit";
-import { getAgent } from "./agents";
+import { type Agent, getAgent } from "./agents";
 import { type AiStatusDeps, rightHandWorkAi } from "./ai-status";
 import { decidesAgentApprovals, MAX_OWN_ACTIONS, OWN_ACTION_NAME } from "./approval-rules";
 import { cancelRoutineAhead, type RoutineAheadView, routinesAhead } from "./approvals";
@@ -82,12 +82,13 @@ import { can, getMembership, requirePermission } from "./organizations";
 import { PermanentJobError } from "./outbox";
 import { maySql } from "./permissions";
 import { firstIn, productEvent } from "./product-events";
-import { isRightHand } from "./right-hand";
+import { isRightHand, thinkingAgent } from "./right-hand";
 import {
   type RoutineAccess,
   type RoutineBrief,
   type RoutineReport,
   routineAccessOf,
+  routineModelOf,
   routineReportOf,
 } from "./routine-brief";
 import { enqueueRoutineJob, queueEventRun, startGatheredRun, wakeHeldRuns } from "./routine-events";
@@ -112,6 +113,7 @@ import {
 } from "./routine-hooks";
 import { inboundOfRun } from "./routine-inbound";
 import { afterRoutineRunEnded, endRoutineRun } from "./routine-ledger";
+import { normalizeRoutineModel, type RoutineModelView, routineModelShown, routineModelView } from "./routine-model";
 import { startRoutineRun } from "./routine-room";
 import { hasPreparedAction, scriptWork } from "./routine-scripts/guards";
 import { latestScript, NO_SCRIPT_LINE, retireScript, scriptableKind } from "./routine-scripts/store";
@@ -137,9 +139,11 @@ import {
   type ScheduleRule,
 } from "./rrule";
 import { runState } from "./run-state";
-import { providerFailure } from "./runs";
+import { providerFailure, runErrorDetail, waitsForComputer } from "./runs";
 import { describeWhen, parseSchedule, readSchedule, type ScheduleParse } from "./schedule";
+import { localDateTimeOf, splitLocalDateTime } from "./schedule-reader";
 import { assertCanWork, closedRefusal, deletionPending, orgStanding, standingRefusal } from "./standing";
+import { maskCredentials } from "./tool-detail";
 import { alwaysAsks } from "./tools/gateway";
 import { OUTSIDE_REFUSAL } from "./tools/run-policy";
 import {
@@ -162,6 +166,7 @@ const {
   usageRecords,
   channelMembers,
   channels,
+  machineAccounts,
   machines,
   messages,
   organizationMembers,
@@ -325,7 +330,7 @@ export interface RoutineRunView {
   id: string;
   at: string;
   status: RoutineRunStatus;
-  /** The coded reason of a skip, miss, failure or stop (the app translates it); `stopped` carries `by`. */
+  /** The coded reason of a skip, miss, failure or stop (the app translates it); `stopped` carries `by`, `cli_failed` its `brain`, `error` and `detail`. */
   code: string | null;
   codeParams?: Record<string, string>;
   /** Its record or report, cut in `recentRuns`; '' when the viewer may not see what routines read. */
@@ -389,8 +394,8 @@ export interface RoutineView {
   pausedReason: string | null;
   failuresInRow: number;
   state: RoutineState;
-  /** Its run waits for the agent's computer since then. */
-  waitingFor: { machineId: string; machineName: string; since: string } | null;
+  /** Its run waits for the agent's computer since then. `ai`: the computer is there, the agent's AI can't run on it. */
+  waitingFor: { machineId: string; machineName: string; since: string; ai: boolean } | null;
   /**
    * Its run waits on its plan or budget (`usage_paused`): paused near the limit (ADR 0118) or stopped at it (`limit`).
    * It picks up at `resetsAt` (null: not known yet). `extraOff`: a plan pause whose window is used up, on an agent
@@ -409,6 +414,8 @@ export interface RoutineView {
   } | null;
   /** Where it thinks: the agent's brain and, for a computer brain, the computer's name. */
   brain: { kind: BrainKind; machineName: string | null };
+  /** The model people picked for it (ADR 0331), by its name (null on Automático); null: its agent's. */
+  model: { value: string; label: string | null } | null;
   /**
    * The last week's runs by outcome (`ok`: reported; `skipped`: slots that didn't run, replaced ones too, as in
    * the run strip; `total`: their sum, without the runs a person stopped).
@@ -461,6 +468,8 @@ export interface RoutineInput {
   ownActions?: string[];
   /** Created paused: no next run, so the active-routine cap doesn't apply. */
   paused?: boolean;
+  /** The model its runs think with (ADR 0331), as in `RoutinePatch`; left out: its agent's. */
+  model?: string | null;
 }
 
 export type RoutineTriggerInput =
@@ -801,6 +810,9 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
   // A provider's failure says its cause and its words, for who reads the records: the code alone says only "an error".
   const failure = detailed && status === "failed" ? providerFailure(agentRun?.error) : null;
   const cause = failure?.errorParams?.provider ? failure : null;
+  // A CLI's failure keeps the one code every app words; which failure, whose CLI and what it said go beside it.
+  const ended = detailed && status === "failed" ? runErrorDetail(agentRun?.error) : null;
+  const cli = ended?.errorCode.startsWith("run.cli_") ? ended : null;
   const calls = callCountOf(run.event);
   // In line behind another routine of its agent (`queueBehindAgentRoutine`): which one.
   const behind = status === "queued" && typeof run.event?.waitingFor === "string" ? run.event.waitingFor : null;
@@ -823,16 +835,26 @@ function runView(run: RunRow, details: RunDetails, detailed: boolean): RoutineRu
     // Waiting for its computer, not for a person: the app says which.
     code: cause
       ? cause.errorCode.replace(/^run\./, "")
-      : status !== "waiting"
-        ? run.code
-        : agentAway(agentRun)
-          ? "waiting_computer"
-          : usageWaiting(agentRun)
-            ? agentRun?.waitingCode === "budget" || agentRun?.waitSource === "budget"
-              ? "waiting_budget"
-              : "waiting_plan"
-            : run.code,
-    ...(by ? { codeParams: { by } } : cause ? { codeParams: cause.errorParams } : {}),
+      : cli
+        ? "cli_failed"
+        : status !== "waiting"
+          ? run.code
+          : agentAway(agentRun)
+            ? waitsForComputer(agentRun?.waitingCode)
+              ? "waiting_computer"
+              : "waiting_ai"
+            : usageWaiting(agentRun)
+              ? agentRun?.waitingCode === "budget" || agentRun?.waitSource === "budget"
+                ? "waiting_budget"
+                : "waiting_plan"
+              : run.code,
+    ...(by
+      ? { codeParams: { by } }
+      : cause
+        ? { codeParams: cause.errorParams }
+        : cli
+          ? { codeParams: { ...cli.errorParams, error: cli.errorCode.replace(/^run\./, "") } }
+          : {}),
     summary: detailed && run.status !== "canceled" ? run.summary : "",
     brain: run.brain,
     link: link && run.messageId ? { ...link, messageId: run.messageId } : null,
@@ -1061,10 +1083,16 @@ async function views(
       db
         .select({
           id: agents.id,
+          orgId: agents.orgId,
           brain: agents.brain,
+          model: agents.model,
+          credentialId: agents.credentialId,
+          builtin: agents.builtin,
           machineId: agents.machineId,
+          provider: machineAccounts.provider,
         })
         .from(agents)
+        .leftJoin(machineAccounts, eq(machineAccounts.id, agents.brainAccountId))
         .where(and(eq(agents.orgId, orgId), inArray(agents.id, [...new Set(rows.map((r) => r.agentId))]))),
       lookup(wantedHooks, () =>
         db
@@ -1099,6 +1127,12 @@ async function views(
   );
   const machineName = new Map(machineRows.map((m) => [m.id, m.name]));
   const agentById = new Map(agentRows.map((a) => [a.id, a]));
+  // The model picked for each, while its agent can think with it.
+  const models = new Map<string, RoutineView["model"]>();
+  for (const r of rows) {
+    const agent = r.model && agentById.get(r.agentId);
+    if (agent) models.set(r.id, await routineModelShown(db, agent, routineModelOf(r.model), agent.provider));
+  }
   // A widget's routine is shown with its widget (ADR 0135 §4).
   const widgetIds = [...new Set(rows.map(widgetIdOf).filter(Boolean))];
   const widgetRows = await lookup(widgetIds, () =>
@@ -1182,6 +1216,7 @@ async function views(
           machineId: away.waitingMachineId,
           machineName: machineName.get(away.waitingMachineId) ?? "",
           since: away.updatedAt.toISOString(),
+          ai: !waitsForComputer(away.waitingCode),
         }
       : null;
     const agent = agentById.get(r.agentId);
@@ -1282,6 +1317,7 @@ async function views(
         kind,
         machineName: kind !== "model" && agent?.machineId ? (machineName.get(agent.machineId) ?? null) : null,
       },
+      model: models.get(r.id) ?? null,
       health: { ...health, total: health.ok + health.silent + health.failed + health.skipped + health.missed },
       canSeeDetails: right.reads,
       canManage: right.manages,
@@ -1346,6 +1382,45 @@ export async function getRoutineScript(
   return scriptDetailOf(await latestScript(db, orgId, row.id));
 }
 
+/** The agent as a routine's run thinks: the right hand on the AI its creator's work takes (ADR 0137 §11). */
+async function routineAgent(deps: Pick<RoutineDeps, "db" | "ai">, agent: Agent, creator: string | null) {
+  if (!isRightHand(agent)) return agent;
+  const person = deps.ai ? (await rightHandWorkAi({ ...deps.ai, db: deps.db }, agent, [creator])).person : creator;
+  return thinkingAgent(deps.db, agent, person);
+}
+
+/**
+ * What a routine may think with (ADR 0331): its agent's model and what its agent's AI offers. For who may
+ * change the routine, who need not see who thinks for the agent (`getAgentBrain`).
+ */
+export async function getRoutineModel(
+  deps: Pick<RoutineDeps, "db" | "ai">,
+  actorId: string,
+  orgId: string,
+  id: string,
+): Promise<RoutineModelView> {
+  const { db } = deps;
+  const current = await loadRoutine(db, orgId, id);
+  await requireRoutineEditor(db, actorId, orgId, current);
+  const agent = await getAgent(db, orgId, current.agentId);
+  if (!agent || agent.archivedAt) throw new NotFoundError("Agent not found");
+  const thinker = await routineAgent(deps, agent, current.createdByUserId);
+  return routineModelView(db, thinker, routineModelOf(current.model));
+}
+
+/** The same for a routine this person would make on, or hand to, an agent whose routines they manage. */
+export async function agentRoutineModel(
+  deps: Pick<RoutineDeps, "db" | "ai">,
+  actorId: string,
+  orgId: string,
+  agentId: string,
+): Promise<RoutineModelView> {
+  await requireRoutineManager(deps.db, actorId, orgId, agentId);
+  const agent = await getAgent(deps.db, orgId, agentId);
+  if (!agent || agent.archivedAt) throw new NotFoundError("Agent not found");
+  return routineModelView(deps.db, await routineAgent(deps, agent, actorId), null);
+}
+
 /**
  * "Voltar ao agente" (ADR 0317 §4): who may change the routine retires its live script; its agent does every firing
  * again, and the routine invites another only after a while. The routine as the person sees it.
@@ -1397,6 +1472,27 @@ export async function routineTimezone(db: Database, actorId: string, orgId: stri
     .from(schema.organizationMembers)
     .where(and(eq(schema.organizationMembers.orgId, orgId), eq(schema.organizationMembers.userId, actorId)));
   return me?.timezone || settings.timezone || "UTC";
+}
+
+/** A routine's schedule at the same clock times in another time zone. */
+export function scheduleInZone(row: RoutineRow, timezone: string): RoutineTriggerInput {
+  if (!isTimeZone(timezone)) throw new ValidationError("Unknown time zone", "schedule.unknown_timezone", { timezone });
+  if (row.triggerType === "schedule") {
+    return row.rule
+      ? {
+          type: "schedule",
+          phrase: row.phrase ?? undefined,
+          rule: { ...(row.rule as unknown as ScheduleRule), timezone },
+        }
+      : { type: "schedule", phrase: row.cron ?? undefined, timezone };
+  }
+  const local =
+    row.triggerType === "once" && row.nextRunAt
+      ? splitLocalDateTime(localDateTimeOf(row.nextRunAt, row.timezone ?? "UTC"))
+      : null;
+  const at = local && zonedTimeForward(local.year, local.month, local.day, local.hour, local.minute, timezone);
+  if (!at) throw new ValidationError("This routine has no time ahead to move to another time zone");
+  return { type: "once", at: at.toISOString(), timezone };
 }
 
 /** A schedule phrase (any language) → cron and rule in the creator's time zone, read by the schedule reader. */
@@ -1685,6 +1781,9 @@ export async function createRoutine(
   const hooks = input.trigger.type === "webhook" || input.trigger.type === "connector" ? hooksOf(deps) : null;
   const ownActions = ownActionsOf(input.ownActions ?? []);
   if (ownActions.length > 0) await requireActionApprover(db, actorId, orgId, agent);
+  const model = input.model
+    ? await normalizeRoutineModel(db, await routineAgent(deps, agent, actorId), input.model, null)
+    : null;
   const name = input.name?.trim().slice(0, 120) || prompt.split("\n")[0]?.slice(0, 60) || "Routine";
   const [row] = await db
     .insert(routines)
@@ -1699,6 +1798,7 @@ export async function createRoutine(
       access: routineAccessOf(input.access),
       report: routineReportOf(input.report),
       ownActions,
+      model,
       createdByUserId: actorId,
     })
     .returning();
@@ -1973,6 +2073,11 @@ export interface RoutinePatch {
    * on, its next firing may ask its agent for one.
    */
   scriptsAllowed?: boolean;
+  /**
+   * The model its runs think with (ADR 0331), a widget's routine's too: `auto` or one its agent's AI offers
+   * (`getRoutineModel`); null: its agent's, which moving it to another agent goes back to.
+   */
+  model?: string | null;
 }
 
 /**
@@ -2040,6 +2145,17 @@ export async function updateRoutine(
     set.scriptsAllowed = patch.scriptsAllowed;
     // Allowed: its next firing may ask its agent for a habit, whatever it answered before.
     if (patch.scriptsAllowed) set.scriptAskedAt = null;
+  }
+  if (patch.model !== undefined || (set.agentId && current.model)) {
+    const own = patch.model
+      ? await normalizeRoutineModel(
+          db,
+          await routineAgent(deps, agent, current.createdByUserId),
+          patch.model,
+          routineModelOf(current.model),
+        )
+      : null;
+    if (own?.brain !== current.model?.brain || own?.model !== current.model?.model) set.model = own;
   }
   if (patch.ownActions !== undefined) {
     const ownActions = ownActionsOf(patch.ownActions);
@@ -2397,14 +2513,16 @@ export async function setRoutinePausedByOperator(deps: RoutineDeps, orgId: strin
 
 /**
  * A resume nobody clicked: a scheduled routine that paused itself as `failing` runs again from its next slot, its
- * failure streak cleared and its pause notice done, with `actor` in the audit log. Only that pause: one for who made
- * it, its agent or its audience is a person's to decide. False when it was not paused so.
+ * failure streak cleared and its pause notice done, with `actor` in the audit log. `tryAt`: one try then, its streak
+ * kept, so the next failure pauses it again (ADR 0135 §6). Only that pause: one for who made it, its agent or its
+ * audience is a person's to decide. False when it was not paused so.
  */
 export async function resumeRoutineBySystem(
   deps: { db: Database; pubsub?: PubSub },
   orgId: string,
   id: string,
   actor: { type: "agent" | "system"; id: string | null },
+  tryAt?: Date,
 ): Promise<boolean> {
   const current = await loadRoutine(deps.db, orgId, id);
   if (current.triggerType !== "schedule") return false;
@@ -2412,10 +2530,10 @@ export async function resumeRoutineBySystem(
     .update(routines)
     .set({
       active: true,
-      nextRunAt: nextRoutineTime(current, new Date()),
+      nextRunAt: tryAt ?? nextRoutineTime(current, new Date()),
       updatedAt: new Date(),
       pausedReason: null,
-      failuresInRow: 0,
+      ...(tryAt ? {} : { failuresInRow: 0 }),
     })
     .where(
       and(
@@ -2864,6 +2982,7 @@ async function fireClaimedRun(deps: RoutineDeps, run: RunRow) {
       .from(schema.organizationMembers)
       .where(and(eq(schema.organizationMembers.orgId, routine.orgId), eq(schema.organizationMembers.userId, who)));
     const mention = member?.handle ? `@${member.handle} ` : "";
+    const reminderText = maskCredentials(routine.prompt);
     const message = await db.transaction(async (tx) => {
       const written = await insertMessageWithRuns(
         tx,
@@ -2872,10 +2991,10 @@ async function fireClaimedRun(deps: RoutineDeps, run: RunRow) {
           channelId: target.channelId,
           threadId: target.threadId,
           author: { type: "agent", agentId: agent.id, runId: null, hop: 0, stretchId: null },
-          body: `${mention}Reminder: ${routine.prompt}`,
+          body: `${mention}Reminder: ${reminderText}`,
           meta: {
             // The app shows its own "Reminder" label (translated) with this text, without the body's prefix.
-            reminderText: routine.prompt,
+            reminderText,
             reminderFor: who,
             routineId: routine.id,
             routineRunId: run.id,
@@ -2979,6 +3098,7 @@ async function fireClaimedRun(deps: RoutineDeps, run: RunRow) {
       : [];
   // Text anyone outside could have written (an email, a Telegram message, a connector's event, a fork's pull request).
   const inbound = inboundOfRun(run.event ?? null, hook ?? null);
+  const model = routineModelOf(routine.model);
   const brief: RoutineBrief = {
     routineId: routine.id,
     routineRunId: run.id,
@@ -2994,6 +3114,7 @@ async function fireClaimedRun(deps: RoutineDeps, run: RunRow) {
     dueAt: run.at.toISOString(),
     ...(widget ? { widget } : {}),
     ...(aiUserId !== undefined ? { aiUserId } : {}),
+    ...(model ? { model } : {}),
     // The habit's switch, read here with the routine (ADR 0317 §5): its run reads it from the brief alone.
     ...(routine.scriptsAllowed &&
     scriptableKind(routine) &&

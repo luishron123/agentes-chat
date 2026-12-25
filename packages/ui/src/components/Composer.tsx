@@ -30,7 +30,7 @@ import {
 import { useScrollSides } from "../hooks/useScrollSides";
 import { Icon, type IconName } from "../icons/Icon";
 import { selectionRect } from "../selection-rect";
-import { dragsFiles, pastedFiles, transferFiles } from "../transfer";
+import { type DroppedFolder, dragsFiles, pastedFiles, takeDrop } from "../transfer";
 import { typeInto } from "../type-into";
 import { Button } from "./Button";
 import { ComposerFiles } from "./ComposerFile";
@@ -184,7 +184,7 @@ export interface ComposerProps {
   disabled?: boolean;
   id?: string;
   className?: string;
-  /** Lets the parent focus the box or insert text (e.g. "Chamar um agente"). */
+  /** Lets the parent focus the box or insert text (e.g. "Mencionar um agente"). */
   textareaRef?: React.Ref<HTMLTextAreaElement>;
   /** Esc in the box means something here (stopping an agent): a panel beside it doesn't close on it. */
   keepsEsc?: boolean;
@@ -212,8 +212,11 @@ export interface ComposerProps {
    */
   pickerTabs?: PickerTab[];
   pickerLabels?: { dialog: string; tabs: string };
-  /** Files picked with the attach button (when there is no `onAttach`), dropped on the box or pasted. */
-  onFiles?: (files: File[]) => void;
+  /**
+   * Files picked with the attach button (when there is no `onAttach`), dropped on the box or pasted. `folder`: they are
+   * what a dropped folder holds, none when it is empty or couldn't be read.
+   */
+  onFiles?: (files: File[], folder?: DroppedFolder) => void;
   /** Inside the card, above the text (e.g. "Respondendo a Ana" with the quoted line). */
   header?: ReactNode;
   /** Inside the card, above the text's row (e.g. files being uploaded, as `ComposerFile`). */
@@ -253,7 +256,7 @@ export interface ComposerAddLabels {
   button: string;
   /** Its hover tip, what is in the menu ("Anexar, emoji, agente ou comando"); the name when absent. */
   tip?: string;
-  /** With `mentions`: the item that puts an "@" at the caret ("Chamar um agente"). */
+  /** With `mentions`: the item that puts an "@" at the caret ("Mencionar um agente"). */
   mention?: string;
 }
 
@@ -744,7 +747,7 @@ export function Composer({
     const { start, end } = selection();
     edit(insertText(value, start, end, e));
   };
-  /** "Chamar um agente": an "@" at the caret (a space before it after a word), which opens the list as typing it does. */
+  /** "Mencionar um agente": an "@" at the caret (a space before it after a word), which opens the list as typing it does. */
   const callAgent = () => {
     const { start, end } = selection();
     const before = value.slice(0, start);
@@ -1306,8 +1309,7 @@ export function Composer({
                   if (!hasFiles(e)) return;
                   // Taken even when it can't be used: left alone, the browser opens the file in place of the app.
                   e.preventDefault();
-                  const dropped = transferFiles(e.dataTransfer);
-                  if (dropped.length > 0 && !disabled) onFiles(dropped);
+                  if (!disabled) takeDrop(e.dataTransfer, onFiles);
                 }
               : undefined
           }

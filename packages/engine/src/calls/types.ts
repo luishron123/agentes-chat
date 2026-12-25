@@ -22,6 +22,11 @@ export type CallParticipantView = {
   kind: "person" | "agent";
   id: string;
   state: CallParticipantState;
+  /**
+   * When they first came in, kept as they come back from a drop; null: not yet. An agent `joining` without it is still
+   * being called.
+   */
+  joinedAt: string | null;
   /** Agents only: `capped` once the workspace's voice time for the month is used up. */
   voice: CallVoice | null;
   /** Agents only: its office group (`officeGroups`); null keeps its own room. */
@@ -32,6 +37,8 @@ export type CallParticipantView = {
   controlledBy?: string | null;
   /** Agents only: why its AI can't answer now; null while it can. */
   ai?: CallAgentAi | null;
+  /** People only: brought into a direct conversation's call from outside it. */
+  guest?: true;
 } & CallMediaView;
 
 /**
@@ -53,6 +60,8 @@ export type CallView = {
   kind: CallKind;
   state: "live" | "ended";
   startedAt: string;
+  /** Who started it (null: their account or agent is gone, or a guest who reads this doesn't see them in it). */
+  startedBy: { kind: "person" | "agent"; id: string } | null;
   endedAt: string | null;
   endReason: CallEndReason | null;
   participants: CallParticipantView[];
@@ -61,6 +70,8 @@ export type CallView = {
   recording: { id: string; startedAt: string | null; state: "starting" | "recording" } | null;
   /** The call is an outside meeting (`CallMeetingCard` has the rest): people only watch it. Null: an ordinary call. */
   meetingId: string | null;
+  /** Whoever reads this is a guest of the call: `participants` and `work` are only what they may see. */
+  guest?: true;
 };
 
 /** Someone in a live call; `channelId` only for a channel the asker reads (a DM is never named). */
@@ -117,8 +128,26 @@ export type CallRecapCard = {
   state: "writing" | "posted" | "tasks_made" | "failed";
   /** The call's recordings, each a card of its own in the conversation. */
   recordings?: { recordingId: string; messageId: string; artifactId: string | null; durationMs: number | null }[];
+  /**
+   * Why no agent's AI could write it (`agentId`: the one whose AI that is). While `writing`: it is tried again later.
+   * Absent otherwise.
+   */
+  ai?: CallAgentAi & { agentId: string };
   /** Of an outside meeting; absent: an ordinary call. */
   outside?: true;
+  /** People of that meeting nothing proved to be the workspace's, by the name it showed: they own nothing here. */
+  outsiders?: { name: string }[];
+};
+
+/**
+ * `meta.callMissed` on the line a direct call leaves in its conversation for someone it rang who never came in
+ * (`missed-line.ts`). `from` may be an agent. Mirrors `CallMissedLine` in packages/client/src/calls/types.ts.
+ */
+export type CallMissedLine = {
+  v: 1;
+  callId: string;
+  from: CallOwner & { name: string };
+  to: CallOwner & { name: string };
 };
 
 export type CallRecordingState = "starting" | "recording" | "processing" | "ready" | "failed";
@@ -221,6 +250,9 @@ export type VoiceEvent =
         text: string;
         lang: string | null;
         mark?: UtteranceMark;
+        /** In an outside meeting, the tile that was lit and the name it showed. */
+        by?: string;
+        name?: string;
         /** How the line was spoken and carried: logged by the bridge, never stored. */
         stats?: Record<string, number | string | null>;
       }[];
@@ -282,7 +314,10 @@ export type VoiceRecordingEvent =
 export const RING_MS = 45_000;
 
 /** The phone app's first release that joins calls through the forwarding unit (`room-sfu.ts`): older ones can't join. */
-const PHONE_CALLS_SINCE = "0.1.30";
+export const PHONE_CALLS_SINCE = "0.1.30";
+
+const atLeast = (version: string | null, since: string) =>
+  version !== null && version.localeCompare(since, "en", { numeric: true }) >= 0;
 
 /** The phone releases that join a media room (`VOICE_SERVICE_TRANSPORT=livekit`), first and last: later ones can't. */
 const PHONE_ROOM_CALLS = ["0.1.28", "0.1.32"] as const;
@@ -290,11 +325,21 @@ const PHONE_ROOM_CALLS = ["0.1.28", "0.1.32"] as const;
 /** How the calls' media reaches a device: the forwarding unit, or a LiveKit room (`VOICE_SERVICE_TRANSPORT`). */
 export type CallTransport = "sfu" | "livekit";
 
+/** The first phone release that joins calls over `transport`. */
+export const phoneCallsSince = (transport: CallTransport = "sfu") =>
+  transport === "livekit" ? PHONE_ROOM_CALLS[0] : PHONE_CALLS_SINCE;
+
 /** A phone app at `version` (its `X-Agentes-App-Version`; null: a build from before the header) can join calls. */
-export const phoneJoinsCalls = (version: string | null, transport: CallTransport = "sfu") => {
-  if (version === null) return false;
-  const from = (other: string) => version.localeCompare(other, "en", { numeric: true });
-  return transport === "livekit"
-    ? from(PHONE_ROOM_CALLS[0]) >= 0 && from(PHONE_ROOM_CALLS[1]) <= 0
-    : from(PHONE_CALLS_SINCE) >= 0;
-};
+export const phoneJoinsCalls = (version: string | null, transport: CallTransport = "sfu") =>
+  atLeast(version, phoneCallsSince(transport)) &&
+  (transport !== "livekit" || atLeast(PHONE_ROOM_CALLS[1], version as string));
+
+/**
+ * The Android app's first release that rings by itself: one push with `endsAt` starts the ring, `call_ring_over` stops
+ * it. No release does yet, so this stands above any: the release that brings it puts its own version here.
+ */
+export const ANDROID_RINGS_ALONE_SINCE = "999.0.0";
+
+/** This phone keeps a call ringing by itself, so it is told once that it rings and once that it is over. */
+export const phoneRingsAlone = (phone: { platform: string; appVersion: string | null }) =>
+  phone.platform === "android" && atLeast(phone.appVersion, ANDROID_RINGS_ALONE_SINCE);

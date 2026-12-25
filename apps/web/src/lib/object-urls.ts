@@ -1,7 +1,4 @@
-/**
- * Object URLs for blobs (swappable: test DOMs may lack `URL.createObjectURL`). Its own module, so what keeps a pasted
- * picture's thumbnail (useFileDraft, loaded with the composer at start) doesn't pull the file viewer into the first load.
- */
+/** Object URLs for blobs (swappable: test DOMs may lack `URL.createObjectURL`). */
 export const objectUrls = {
   create(blob: Blob): string | null {
     return typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;

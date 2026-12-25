@@ -1,3 +1,4 @@
+import { callRemovedIn } from "@agenteschat/client";
 import { heardVolume, type MicTrouble } from "@agenteschat/client/lib/call-audio";
 import { applyFaceEvent, type CaptionLine, FACE_IDLE, withoutWaitsBefore } from "@agenteschat/client/lib/call-faces";
 import {
@@ -22,7 +23,6 @@ import {
   RING_BACK_FIRST_MS,
   RING_EVERY_MS,
   RING_GIVE_UP_MS,
-  ringsBack,
 } from "@agenteschat/client/lib/call-sounds";
 import { receiveCaption } from "@agenteschat/client/lib/call-store";
 import { mediaViews } from "@agenteschat/client/lib/call-views";
@@ -39,7 +39,7 @@ import { reportError } from "@/lib/error-reports";
 import { i18n } from "@/providers/i18n";
 import { stopPlayback } from "../voice/playback";
 import type { CallsApi } from "./api";
-import { startCallService, stopCallService } from "./call-service";
+import { onCallHangUp, startCallService, stopCallService } from "./call-service";
 import {
   activityDue,
   agentsBusy,
@@ -84,6 +84,8 @@ export interface CallSession {
   orgId: string;
   callId: string;
   channelId: string;
+  /** I am a guest in it: in the call alone, never in the conversation it is of. */
+  guest: boolean;
   /** This person's own identity in the room (`u:<id>`). */
   me: string;
   startedAt: number;
@@ -135,10 +137,6 @@ let api: CallsApi | null = null;
 let lastPosted: number | null = null;
 let idleTimer: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
-/** The call's kind when this phone started it (a DM rings back until someone comes), else null. */
-let startedKind: string | null = null;
-/** Someone besides me was in the room: no more ringing back, even if they leave. */
-let met = false;
 let ringBack: { first: ReturnType<typeof setTimeout>; every: ReturnType<typeof setInterval> } | null = null;
 /** Our own rejoin while it runs. */
 let rejoiner: Rejoiner | null = null;
@@ -151,13 +149,15 @@ let networkWatch: { remove(): void } | null = null;
 /** For the whole call: the phone offline shows Reconnecting at once, though the media may not have noticed yet. */
 let offlineWatch: { remove(): void } | null = null;
 let offline = false;
+/** For the whole call, a rejoin included: someone taking me out is told on my own events. */
+let removedWatch: (() => void) | undefined;
 /** The media's own last word was Reconnecting: the phone back online doesn't end the drop by itself. */
 let mediaDown = false;
 /** The microphone as it was when the person deafened: it comes back so. */
 let micBeforeDeafen = true;
 
-/** The caller's ring, while I wait alone in a DM I called (stops by itself when the server would have given up). */
-function ringBackWhile(on: boolean) {
+/** The caller's ring, while a direct call I placed is calling someone (it stops by itself after the server's limit). */
+export function ringBackWhile(on: boolean) {
   if (on === (ringBack !== null)) return;
   if (ringBack) {
     clearTimeout(ringBack.first);
@@ -190,8 +190,7 @@ const set = (patch: Partial<CallSession>) => {
     stopDropSounds?.(current.status === "connected");
     stopDropSounds = null;
   }
-  if (current.members.some((m) => m.identity !== current?.me)) met = true;
-  ringBackWhile(!met && ringsBack(startedKind, current, current.me));
+  if (current.status === "ended") ringBackWhile(false);
   for (const l of listeners) l();
 };
 
@@ -206,6 +205,10 @@ export const callNow = () => current;
 
 /** The call this phone is in, or null. */
 export const useCallSession = () => useSyncExternalStore(subscribe, callNow, callNow);
+
+const inCallNow = () => current !== null && current.status !== "ended";
+/** Whether this phone is in a call: its reader isn't drawn again with each change of the call. */
+export const useInCall = () => useSyncExternalStore(subscribe, inCallNow, inCallNow);
 
 /** This person spoke or tapped: the quiet clock starts again, and the server hears it at most every 30 s. */
 export function markActive() {
@@ -245,6 +248,33 @@ function onData(topic: string, from: string, text: string) {
   if (next !== was) set({ faces: { ...current.faces, [from]: next } });
 }
 
+/** The call's ongoing notification was asked for: never before the person answered whether the microphone is allowed. */
+let ongoing = false;
+/** Its title and clock, as `OngoingCallNotice` last said them. */
+let shown = { place: "", since: 0 };
+
+/** The call's ongoing notification as the call is now. */
+function showOngoing() {
+  if (!ongoing || !current || current.status === "ended") return;
+  const text = i18n.t("mobile.phoneCall.ongoing");
+  startCallService({
+    callId: current.callId,
+    text,
+    // Android throws at a call with no name.
+    place: shown.place || text,
+    since: shown.since,
+    mic: !current.micBlocked,
+    camera: current.camera,
+  });
+}
+
+/** Where the call is, in words, and where its clock counts from (0: no clock yet), for its ongoing notification. */
+export function noteOngoing(place: string, since: number) {
+  if (shown.place === place && shown.since === since) return;
+  shown = { place, since };
+  showOngoing();
+}
+
 async function endNotice(reason: CallEnd) {
   // Ended by the quiet while the app is away: the person learns it from a notification, not from a silent phone.
   if (reason !== "idle" || AppState.currentState === "active") return;
@@ -276,6 +306,8 @@ export async function joinCall(input: {
   join: CallJoin;
   /** The call's kind, when this phone started it. */
   kind?: string;
+  /** I am a guest in it (`CallView.guest`). */
+  guest?: boolean | undefined;
   /** The workspace's realtime connection: the call's media list and room events come over it. */
   realtime?: CallRealtime | null;
 }) {
@@ -287,14 +319,14 @@ export async function joinCall(input: {
   realtime = input.realtime ?? null;
   api = input.calls;
   lastPosted = null;
-  startedKind = input.kind ?? null;
-  met = false;
   connecting = null;
+  shown = { place: "", since: 0 };
   const now = Date.now();
   current = {
     orgId: input.orgId,
     callId: input.callId,
     channelId: input.channelId,
+    guest: input.guest === true,
     me: `u:${input.meId}`,
     startedAt: now,
     started: input.kind !== undefined,
@@ -321,6 +353,9 @@ export async function joinCall(input: {
   };
   for (const l of listeners) l();
   const callId = input.callId;
+  removedWatch = realtime?.onUserEvent((event) => {
+    if (callRemovedIn(event, callId)) void leaveCall("removed");
+  });
   // Left (or another call joined) while this one waited: it must not take the room or the audio session back.
   const stale = () => current?.callId !== callId || current.status === "ended";
   const mic = await requestRecordingPermissionsAsync().catch(() => ({ granted: false }));
@@ -329,7 +364,8 @@ export async function joinCall(input: {
   callAudio(stopPlayback);
   // Before it connects: Android refuses a microphone service started from the background, and the person may lock the
   // phone meanwhile.
-  startCallService(i18n.t("mobile.phoneCall.ongoing"), mic.granted, false);
+  ongoing = true;
+  showOngoing();
   try {
     const joined = await connectMedia(input.join, mic.granted);
     if (stale()) {
@@ -373,7 +409,7 @@ function connectMedia(join: CallJoin, mic: boolean, muted = false): Promise<Room
       if (!live() || !now) return;
       if (status === "moved") void leaveCall("moved");
       else if (status === "removed") {
-        if (api) void whyLetGo(api, now.orgId, now.callId, now.me, () => !live());
+        if (api) void whyLetGo(api, now, () => !live());
         else void leaveCall("ended");
       }
       // While a rejoin runs, a room that failed to connect is that try's failure, not a new drop.
@@ -400,6 +436,7 @@ function connectMedia(join: CallJoin, mic: boolean, muted = false): Promise<Room
       join,
       callId: call.callId,
       channelId: call.channelId,
+      guest: call.guest,
       me: call.me,
       mic,
       muted,
@@ -545,10 +582,11 @@ export function reconnectCall() {
 }
 
 /** Let go by the media server: taken out by an owner or admin, or my other device took the seat (no removal). */
-async function whyLetGo(calls: CallsApi, orgId: string, callId: string, me: string, stale: () => boolean) {
-  const why = await calls.get(orgId, callId).then(
-    (now): CallEnd => (takenOut(now, me) ? "removed" : "moved"),
-    (): CallEnd => "ended",
+async function whyLetGo(calls: CallsApi, was: CallSession, stale: () => boolean) {
+  const why = await calls.get(was.orgId, was.callId).then(
+    (now): CallEnd => (takenOut(now, was.me) ? "removed" : "moved"),
+    // A guest taken out sees nothing of the call any more; its end comes as `ended`.
+    (): CallEnd => (was.guest ? "removed" : "ended"),
   );
   if (!stale()) await leaveCall(why);
 }
@@ -574,6 +612,8 @@ async function letGo(was: CallSession, reason: CallEnd) {
   stopRejoin();
   offlineWatch?.remove();
   offlineWatch = null;
+  removedWatch?.();
+  removedWatch = undefined;
   set({ status: "ended", end: reason, idle: "awake", droppedAt: null });
   const r = room;
   const calls = api;
@@ -583,6 +623,7 @@ async function letGo(was: CallSession, reason: CallEnd) {
   attempt?.stop();
   await attempt?.done;
   await r?.disconnect().catch(() => undefined);
+  ongoing = false;
   stopCallService();
   await endCallAudio();
   if (calls && endTellsServer(reason)) {
@@ -598,6 +639,10 @@ async function letGo(was: CallSession, reason: CallEnd) {
   }
   await endNotice(reason);
 }
+
+onCallHangUp((callId) => {
+  if (current?.callId === callId) void leaveCall("left");
+});
 
 /** The ended call's state goes, once its screen said so. */
 export function forgetCall() {
@@ -634,7 +679,7 @@ export async function setCamera(on: boolean) {
   if (!room) return true;
   await room.setCamera(on).catch(() => set({ camera: !on }));
   // The ongoing notification's types follow what the call uses: Android lets a camera run in the background only so.
-  startCallService(i18n.t("mobile.phoneCall.ongoing"), !current.micBlocked, current.camera);
+  showOngoing();
   return true;
 }
 

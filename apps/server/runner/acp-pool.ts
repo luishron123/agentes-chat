@@ -397,6 +397,7 @@ export class AcpPool {
         prompting = false,
         loading = false,
         breached = false,
+        resumed = false,
         tail = "";
       const bridge: McpTaskInfo = {
         token,
@@ -582,6 +583,7 @@ export class AcpPool {
             });
           pending.add(task);
         };
+        resumed = !!saved;
         const full = saved ? undefined : input.promptFresh;
         if (full) emit({ type: "session_fresh" });
         send(opencodePrompt(input.system, full ?? input.prompt, !saved));
@@ -636,7 +638,14 @@ export class AcpPool {
           chats.delete(chatKey);
         const worked =
           prompting && (!!reader.streamed || tools.size > 0 || !!bridge.relayed || !(e instanceof AcpError));
-        for (const event of d.problem(e, live.stderr, worked)) {
+        const problems = d.problem(e, live.stderr, worked);
+        if (prompting && agy && problems.some((p) => p.type === "limit")) {
+          // Its conversation keeps the quota refusal and repeats it after the reset (`runAntigravityTurn`): forgotten.
+          // A resumed one may only repeat an old refusal, so a turn that did nothing yet asks again in a new one.
+          chats.delete(chatKey);
+          if (resumed && attempt === 0 && !worked) continue;
+        }
+        for (const event of problems) {
           if (event.type === "error")
             emit({ ...event, message: clean(event.message), ...(worked ? { worked: true, retryable: false } : {}) });
           else emit(event);

@@ -8,6 +8,7 @@ import {
   isJsonFile,
   isMarkdownFile,
   isOfficePreview,
+  isSvgFile,
   MAX_PREVIEW_BYTES,
   previewKind,
   previewType,
@@ -21,14 +22,12 @@ import { OfficePreview } from "@/components/live/office/OfficePreview";
 import { useOrg } from "@/components/org-context";
 import { Markdown } from "@/lib/markdown";
 import { objectUrls } from "@/lib/object-urls";
+import { useArtifactDownload } from "./ArtifactActions";
 import { FileAudio } from "./FileAudio";
-import { fileSaver } from "./fileSaver";
 import { PageView } from "./HtmlFrame";
 import { ImageZoom } from "./ImageZoom";
 import { markColor } from "./kind-mark";
-
-/** Object URLs for blobs: the one object, swapped by tests, lives in its own light module (lib/object-urls). */
-export { objectUrls };
+import { MermaidOrCode } from "./Mermaid";
 
 /** "relatorio.pdf · 1,2 MB" with the type's icon. */
 export function FileSummary({ content }: { content: ArtifactFileContent }) {
@@ -101,8 +100,8 @@ export const opensAsPage = (content: ArtifactDetail["content"]) =>
   content.size <= MAX_PREVIEW_BYTES;
 
 /**
- * An HTML file's text, to draw it as a page: what the server kept (a small file), else the download, read once per
- * version (null until here).
+ * A file's text, to draw it (an HTML page, an SVG, a Mermaid diagram): what the server kept (a small file), else the
+ * download, read once per version (null until here).
  */
 export function usePageText(content: ArtifactFileContent, artifactId: string, version: number, enabled: boolean) {
   const { org } = useOrg();
@@ -120,7 +119,7 @@ export function usePageText(content: ArtifactFileContent, artifactId: string, ve
       live = false;
     };
   }, [blob.data]);
-  return { html: kept ?? read, failed: kept === undefined && blob.isError };
+  return { text: kept ?? read, failed: kept === undefined && blob.isError };
 }
 
 /**
@@ -177,7 +176,8 @@ export function FileVideo({
  * raster images and PDF (a blob of exactly that type, never the file's own origin), videos in our player and audio in
  * the voice-message player (a media element never runs the file as a page), an HTML file as a page in the isolated
  * frame an agent's page runs in (ADR 0019), and the text of small text files, read-only (JSON formatted, as a code
- * block reads it, code highlighted, Markdown drawn).
+ * block reads it, code highlighted, Markdown drawn). Mermaid is drawn as its diagram, an SVG as a picture its own way
+ * (`FileSvg`).
  */
 export function FileView({
   content,
@@ -258,6 +258,13 @@ export function FileView({
     return <FilePage content={content} artifactId={artifactId} version={version} title={title} />;
   }
 
+  if (["mmd", "mermaid"].includes(extensionOf(content.name)) && content.size <= MAX_PREVIEW_BYTES) {
+    return <FileDiagram content={content} artifactId={artifactId} version={version} />;
+  }
+  if (isSvgFile(content.name, content.contentType) && content.size <= MAX_PREVIEW_BYTES) {
+    return <FileSvg content={content} artifactId={artifactId} version={version} title={title} onSwipe={onSwipe} />;
+  }
+
   // A picture fills the viewer, with its zoom: its stage at once, the picture as soon as its bytes are here.
   if (kind === "image" && canPreview && !failed) {
     return (
@@ -309,8 +316,7 @@ function NoPreview({
   why: string;
 }) {
   const { t, i18n } = useTranslation();
-  const { org } = useOrg();
-  const api = useApi();
+  const download = useArtifactDownload();
   const icon = fileIcon(content.name, content.contentType);
   const ext = extensionOf(content.name).toUpperCase();
   return (
@@ -324,7 +330,7 @@ function NoPreview({
         <p className="file-none__why">{why}</p>
         <Button
           icon="download"
-          onClick={() => fileSaver.save(api.artifacts.fileUrl(org.id, artifactId, { version }), content.name)}
+          onClick={() => void download.save({ id: artifactId, kind: "file", title: content.name }, undefined, version)}
         >
           {t("artifacts.download")}
         </Button>
@@ -346,7 +352,7 @@ function FilePage({
   title: string;
 }) {
   const { t } = useTranslation();
-  const { html, failed } = usePageText(content, artifactId, version, true);
+  const { text: html, failed } = usePageText(content, artifactId, version, true);
   if (html !== null) return <PageView html={html} title={title} />;
   return (
     <div className="file-view">
@@ -357,6 +363,55 @@ function FilePage({
           <Spinner />
           {t("files.previewLoading")}
         </span>
+      )}
+    </div>
+  );
+}
+
+/** A Mermaid file as its diagram, in the card a ```mermaid block draws in. */
+function FileDiagram({
+  content,
+  artifactId,
+  version,
+}: Pick<Parameters<typeof FileView>[0], "content" | "artifactId" | "version">) {
+  const { t } = useTranslation();
+  const { text, failed } = usePageText(content, artifactId, version, true);
+  return (
+    <div className="file-view">
+      {text !== null ? (
+        <MermaidOrCode text={text} />
+      ) : failed ? (
+        <p className="small muted">{t("files.previewFailed")}</p>
+      ) : (
+        <span className="row small muted" style={{ gap: 8 }} role="status">
+          <Spinner />
+          {t("files.previewLoading")}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * An SVG as a picture. Only ever an `<img>` (which runs no script and loads nothing) of a `data:` address, never a blob
+ * of ours: opened alone in a tab, a blob's scripts would run as the app's.
+ */
+function FileSvg({
+  content,
+  artifactId,
+  version,
+  title,
+  onSwipe,
+}: Pick<Parameters<typeof FileView>[0], "content" | "artifactId" | "version" | "title" | "onSwipe">) {
+  const { t } = useTranslation();
+  const { text: svg, failed } = usePageText(content, artifactId, version, true);
+  const src = useMemo(() => svg && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, [svg]);
+  return (
+    <div className="file-view file-view--image">
+      {failed ? (
+        <p className="small muted">{t("files.previewFailed")}</p>
+      ) : (
+        <ImageZoom src={src || null} alt={t("files.imageAlt", { title })} onSwipe={onSwipe} />
       )}
     </div>
   );

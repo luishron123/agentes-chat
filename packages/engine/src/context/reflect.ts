@@ -1,9 +1,11 @@
 import { and, type Database, desc, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
 import { currentHandles } from "../agents";
+import { getChannelCached } from "../context";
 import { conversationScope } from "../conversation-scope";
 import { cutText, cutTextEnd } from "../format";
 import { announceMessageMemories } from "../message-memories";
 import { isRightHand } from "../right-hand";
+import { isMailRoomKey } from "../routine-brief";
 import { neutralizeUntrusted } from "../untrusted";
 import { isPersonalWorkspace } from "../workspace-mode";
 import {
@@ -130,7 +132,7 @@ export function parseReflectOutput(text: string): ReflectOutput {
 }
 
 export interface ReflectResult {
-  skipped?: "missing" | "cap_reached" | "nothing_new" | "right_hand" | "private_conversation";
+  skipped?: "missing" | "cap_reached" | "nothing_new" | "right_hand" | "mail" | "private_conversation";
   results: ConsolidateResult[];
   rejected: { content: string; reason: "secret" | "permissions" | "no_sources" }[];
   proposals: string[];
@@ -162,6 +164,10 @@ export async function reflectThread(
   // Reflection can merge entity profiles and propose edits for the whole agent. Named chats keep only local summaries.
   if (await conversationScope(db, input.orgId, thread.root.channelId))
     return { ...out, skipped: "private_conversation" };
+  // As a run there learns nothing (`afterTurnDone`): what the agent answered in an email's room says what it was told.
+  if (isMailRoomKey((await getChannelCached(db, input.orgId, thread.root.channelId))?.dmKey)) {
+    return { ...out, skipped: "mail" };
+  }
   const [state] = await db
     .select()
     .from(threadReflections)

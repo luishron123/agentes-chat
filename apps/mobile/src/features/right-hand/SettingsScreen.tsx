@@ -281,7 +281,7 @@ export function RightHandMine({ agent }: { agent: Agent }) {
       <GroupedList>
         <GroupedRow
           icon="bolt"
-          label={t("rightHand.settings.connectMine")}
+          label={t("connectAi.title.any")}
           status={t("rightHand.settings.mineNobody")}
           hint={hint}
           chevron
@@ -321,7 +321,7 @@ function WorkspaceAi({ agent, dir }: { agent: Agent; dir: Directory }) {
       <AiChoiceFields target={{ kind: "lodi", agentId: agent.id, scope: "workspace" }} disabled={hold} />
       {hold ? (
         <PlanHoldNote org={org} />
-      ) : plans.length === 0 ? (
+      ) : view && plans.length === 0 ? (
         <GroupedFooter>{t("rightHand.settings.noPlans", g)}</GroupedFooter>
       ) : null}
       {!hold && cant.length > 0 ? (

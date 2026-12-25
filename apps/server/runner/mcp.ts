@@ -18,6 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
+import { COMMAND_MAX_SECONDS, TOOL_CALL_TIMEOUT_MS, toolCallTimeoutMs } from "@agenteschat/adapters/call-time";
 import {
   ASK_AFTER_TASK,
   ASK_IN_CHAT,
@@ -563,8 +564,14 @@ const sameToken = (a: string, b: string) => {
 /** Calls the bridge may send again after a reconnect (the server answers them the same way twice). */
 const RESEND_SAFE = new Set<string>([PERMISSION_TOOL, "get_context", LIST]);
 
-/** How long a relayed call may take (an upload of a large file takes minutes). */
-export const MCP_CALL_TIMEOUT_MS = 6 * 60_000;
+/** What a CLI allows one call of our server: past the longest the relay and its local endpoint wait. */
+export const CLI_TOOL_TIMEOUT_MS = TOOL_CALL_TIMEOUT_MS + COMMAND_MAX_SECONDS * 1000 + 60_000;
+
+/** Claude Code's two limits on a call of our server: its whole time, and its silence (30 minutes by default). */
+export const CLAUDE_TOOL_TIMEOUT_ENV = {
+  MCP_TOOL_TIMEOUT: String(CLI_TOOL_TIMEOUT_MS),
+  CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: String(CLI_TOOL_TIMEOUT_MS),
+};
 
 /** A call sent before the connection dropped whose answer never came: the server may have run it, in part. */
 export const MCP_CUT_OFF =
@@ -833,7 +840,8 @@ export class McpBridge {
     info.relayed = (info.relayed ?? 0) + 1;
     this.opts.onCall?.(taskId, 1);
     try {
-      return await this.relayAndWait(callId, tool, frame, !info.runId || RESEND_SAFE.has(tool));
+      const limitMs = toolCallTimeoutMs(tool, args, this.opts.callTimeoutMs);
+      return await this.relayAndWait(callId, tool, frame, !info.runId || RESEND_SAFE.has(tool), limitMs);
     } finally {
       this.opts.onCall?.(taskId, -1);
     }
@@ -894,9 +902,11 @@ export class McpBridge {
     return reply;
   }
 
-  private relayAndWait(callId: string, tool: string, frame: RunnerFrame, resend: boolean) {
+  private relayAndWait(callId: string, tool: string, frame: RunnerFrame, resend: boolean, limitMs?: number) {
+    const base = this.opts.callTimeoutMs ?? TOOL_CALL_TIMEOUT_MS;
+    const more = (limitMs ?? base) - base;
     return new Promise<IpcReply>((resolve) => {
-      const timer = setTimeout(() => {
+      const giveUp = () => {
         const cut = this.pending.get(callId)?.cut === true && !RESEND_SAFE.has(tool);
         const waited = this.waiting.has(callId);
         this.pending.delete(callId);
@@ -912,7 +922,14 @@ export class McpBridge {
                 }
               : { ok: false, error: "agentes.chat did not answer in time." },
         );
-      }, this.opts.callTimeoutMs ?? MCP_CALL_TIMEOUT_MS);
+      };
+      const timer = setTimeout(() => {
+        const p = this.pending.get(callId);
+        // A command's own time is for one that runs: with no connection, the call waits no longer than any other.
+        if (!p || more <= 0 || this.waiting.has(callId)) return giveUp();
+        p.timer = setTimeout(giveUp, more);
+        p.timer.unref?.();
+      }, base);
       timer.unref?.();
       this.pending.set(callId, { resolve, timer, frame, tool, resend });
       this.relay(callId, frame);
@@ -1029,7 +1046,11 @@ export class McpBridge {
 }
 
 /** The MCP process's half: one request over the local endpoint. */
-export function ipcCall(socketPath: string, req: IpcRequest, timeoutMs = MCP_CALL_TIMEOUT_MS + 30_000) {
+export function ipcCall(
+  socketPath: string,
+  req: IpcRequest,
+  timeoutMs = toolCallTimeoutMs(req.tool, req.args) + 30_000,
+) {
   return new Promise<IpcReply>((resolve) => {
     let buf = "";
     let done = false;
@@ -1069,8 +1090,12 @@ export function ipcCall(socketPath: string, req: IpcRequest, timeoutMs = MCP_CAL
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
 
-/** Our tools that only read (MCP `readOnlyHint`). */
-const READ_ONLY_TOOLS = new Set(["get_context"]);
+/**
+ * Our tools that only read (MCP `readOnlyHint`). Claude Code and Codex run the calls of one step at the same time only
+ * for tools marked so; any other waits for the one before it, so ten pages would be read one by one (ADR 0109,
+ * addendum of 2026-12-24).
+ */
+const READ_ONLY_TOOLS = new Set(["get_context", "web_search", "web_fetch", "image_search"]);
 
 /**
  * Our tools Claude Code always lists (`_meta` "anthropic/alwaysLoad"); the rest wait behind its ToolSearch, named in
@@ -1428,7 +1453,7 @@ export async function permissionPrompt(
     const held = await commandApproval(command, { cwd, own, how, script: true });
     if (held) return { behavior: "deny", message: held.never ? held.message : said(held.message) };
     // A push alone to its own branches, or through our git proxy (which decides someone else's branch with a
-    // person's grant, so no card here asks first). An agent that always asks is asked for these too.
+    // person's grant or the agent's level, so no card here asks first). An agent that always asks is asked for these too.
     const push = lonePush(command);
     const alone = opts.local || opts.asks !== "always";
     if (push && alone && (opts.local || pushesOwnBranches(push, own) || (await pushThroughProxy(push, cwd)))) {
@@ -1943,29 +1968,36 @@ export const filesToolsBreach = (init: Record<string, unknown>, servers: readonl
  */
 export const delegatedToolsBreach = (init: Record<string, unknown>) => toolsBreach(init, ["ToolSearch", "WebSearch"]);
 
+/**
+ * A CLI that speaks in a call: no tool and no MCP server at all, ours included. Read on every `init`; one without the
+ * lists is a breach too.
+ */
+export const voiceToolsBreach = (init: Record<string, unknown>) => toolsBreach(init, [], [], false);
+
 function toolsBreach(
   init: Record<string, unknown>,
   own: readonly string[],
   local: readonly string[] = [],
+  bridge = true,
 ): string | null {
   const version = typeof init.claude_code_version === "string" ? ` ${init.claude_code_version.slice(0, 40)}` : "";
   if (!Array.isArray(init.tools) || !Array.isArray(init.mcp_servers)) {
     return `Claude Code${version} didn't list its tools, so the turn stopped before it began.`;
   }
-  const prefixes = ["mcp__agentes__", ...local.map(toolPrefixOf)];
+  const prefixes = [...(bridge ? ["mcp__agentes__"] : []), ...local.map(toolPrefixOf)];
   const tools = init.tools.filter(
     (t) => typeof t !== "string" || !(prefixes.some((p) => t.startsWith(p)) || own.includes(t)),
   );
   const servers = init.mcp_servers.filter((s) => {
     const name = (s as { name?: unknown } | null)?.name;
-    return name !== "agentes" && !(typeof name === "string" && local.includes(name));
+    return !(bridge && name === "agentes") && !(typeof name === "string" && local.includes(name));
   });
   if (tools.length === 0 && servers.length === 0) return null;
   const names = [
     ...tools.map((t) => String(t)),
     ...servers.map((s) => `MCP ${String((s as { name?: unknown } | null)?.name)}`),
   ];
-  return `Claude Code${version} offers tools of its own here (${names.slice(0, 8).join(", ")}), so the turn stopped before it could use them.`;
+  return `Claude Code${version} offers tools ${bridge ? "of its own " : ""}here (${names.slice(0, 8).join(", ")}), so the turn stopped before it could use them.`;
 }
 
 /**
@@ -2158,7 +2190,7 @@ export function codexMcpOverrides(input: { command: string[]; taskId: string }) 
     `${key}.env_vars=${toml(CODEX_MCP_ENV)}`,
     `${key}.default_tools_approval_mode="approve"`,
     `${key}.startup_timeout_sec=60`,
-    `${key}.tool_timeout_sec=300`,
+    `${key}.tool_timeout_sec=${CLI_TOOL_TIMEOUT_MS / 1000}`,
     `${key}.required=true`,
   ];
 }

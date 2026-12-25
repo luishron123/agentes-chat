@@ -21,6 +21,7 @@ import { dropAgySignIns } from "./agy-home";
 import { BrainManager, readyRoom, turnContext } from "./brain";
 import { CodexAppServers } from "./brain-codex-app";
 import { idleCliCandidate, reclaimIdleCli } from "./brain-route";
+import { VoiceBrains } from "./brain-voice";
 import { BrowserManager, type BrowserManagerOptions, launchChrome } from "./browser";
 import type { BrowserPorts } from "./browser-ports";
 import { type Dial, RunnerConnection, type SocketHandlers } from "./connection";
@@ -636,6 +637,13 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     readyRoom,
     log,
   });
+  const voice = new VoiceBrains({
+    root: path.join(home, "voice-brains"),
+    accounts,
+    ...(o.claudeCommand ? { claudeCommand: o.claudeCommand } : {}),
+    ...(cli ? { spawn: cli } : {}),
+    log,
+  });
   const codexRuns = new Map<string, McpTaskInfo>();
   const drivers = startAcpDrivers(codexRuns);
   const codexApp = new CodexAppServers({
@@ -771,7 +779,8 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     }
     if (!peek) return { closed: await reclaimIdleCli(brains, codexApp, spare, 1, drivers.pool) };
     const idle = idleCliCandidate(brains, codexApp, spare, drivers.pool);
-    return { closed: false, ...(idle ? { idle } : {}), ...(spare && brains.warm(spare) ? { warm: true } : {}) };
+    const warm = spare !== undefined && (brains.warm(spare) || voice.warm(spare));
+    return { closed: false, ...(idle ? { idle } : {}), ...(warm ? { warm } : {}) };
   };
   link.onBrowserRoom = (agentId, view) => {
     if (view) viewed.add(agentId);
@@ -821,6 +830,8 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     cacheFill: link.cacheFill,
     tasks,
     brains,
+    voice,
+    warmBrain: async (key) => brains.warm(key) || voice.warm(key),
     codex: {
       runnerHome: home,
       mcp: mcpCommand,
@@ -853,6 +864,8 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     mcp,
     log,
     dial: link.dial,
+    // The link is a pipe to root: no server to spare, so no wait. A turn may already wait for this worker.
+    random: () => 0,
     handler: (ctx, req, scope) => {
       if (req.agent?.id !== o.agentId) {
         return Promise.reject(new RunnerError("not_allowed", "This worker serves another agent"));
@@ -889,6 +902,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     codexApp.setLimits(codexLimits());
     if (next.account !== undefined) {
       brains.keepAccount(next.account, next.accounts);
+      voice.keepAccount(next.account, next.accounts);
       tasks.keepAccount(next.account, next.accounts);
     }
     // The browser switch went off: the agent's browser closes now, not at its next command.
@@ -903,6 +917,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
   tasks.close();
   brains.close();
   drivers.close();
+  voice.close();
   codexApp.close();
   delegated.close();
   await browser.close().catch(() => undefined);

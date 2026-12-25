@@ -432,6 +432,21 @@ test("Antigravity forgets an expired resume and invalid attachment", async () =>
   expect(chats.get("account:session")).toBeUndefined();
 });
 
+test("Antigravity: a conversation that kept a quota refusal is left for a new one", async () => {
+  const { turn, frames, events, chats } = setup("antigravity");
+  await turn("hello");
+  await turn("LIMIT");
+  expect(events.filter((e) => e.type === "limit")).toHaveLength(1);
+  expect(events.at(-1)).toMatchObject({ code: "plan_limit" });
+  expect(chats.get("account:session")).toBeUndefined();
+  // The refusal may be an old one the conversation repeats: asked once more, with the context, in a new one.
+  const prompts = () => frames().filter((f) => f.method === "session/prompt");
+  expect(prompts().map((f) => f.context)).toEqual([true, false, true]);
+  await turn("again");
+  expect(events.at(-1)).toMatchObject({ type: "done" });
+  expect(prompts().at(-1)?.context).toBe(true);
+});
+
 test("Grok closes before returning, loads without replay and distinguishes auth, quota and model errors", async () => {
   const { turn, frames, events, home } = setup("grok");
   await turn("hello");

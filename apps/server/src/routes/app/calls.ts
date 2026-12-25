@@ -7,12 +7,15 @@ import {
   callMediaStep,
   callPresence,
   callsAvailable,
+  callsOnOwnAi,
+  callsRinging,
   callToken,
   callTranscript,
   declineCall,
   ForbiddenError,
   getCall,
   getMembership,
+  guestsAvailable,
   inviteAgent,
   invitePerson,
   leaveCall,
@@ -40,6 +43,7 @@ import {
   CallMedia,
   CallMediaRequest,
   CallMediaResponse,
+  CallPace,
   CallPersonInvite,
   CallPresence,
   CallRecapCard,
@@ -47,6 +51,7 @@ import {
   CallRecordingStart,
   CallStart,
   CallsAvailable,
+  CallsRinging,
   CallTranscript,
   CallView,
   VoiceWord,
@@ -54,7 +59,6 @@ import {
 import {
   APP_CLIENT_HEADER,
   type AppDeps,
-  appVersionOf,
   body,
   createAppRouter,
   errors,
@@ -81,6 +85,8 @@ const ACTIVITY = { limit: 4, windowMs: 60_000 };
 const ACTIONS = { limit: 60, windowMs: 60_000 };
 const MEDIA = { limit: 120, windowMs: 60_000 };
 const READS = { limit: 120, windowMs: 60_000 };
+/** A limit of its own: each device of the person may ask every second while a call rings them. */
+const RINGING = { limit: 300, windowMs: 60_000 };
 const RECORDS = { limit: 6, windowMs: 60_000 };
 const MEDIA_STEPS = { limit: 20, windowMs: 1000 };
 const tooMany = { 429: errorResponse("Too many (`rate_limited`)") };
@@ -93,6 +99,7 @@ const tooMany = { 429: errorResponse("Too many (`rate_limited`)") };
 export function callRoutes(deps: AppDeps) {
   const app = createAppRouter(deps);
   app.use("/organizations/*", requireSession(deps.auth));
+  app.use("/calls/ringing", requireSession(deps.auth));
   const engine = (): CallsEngine => {
     const calls = deps.extras?.calls;
     if (!calls) throw new ConflictError("Calls can't be started in this workspace now", "call.unavailable");
@@ -117,6 +124,31 @@ export function callRoutes(deps: AppDeps) {
   app.openapi(
     createRoute({
       method: "get",
+      path: "/calls/ringing",
+      tags,
+      security,
+      summary: "The calls ringing the person now, in any workspace of theirs",
+      description:
+        "For an app that opened or came back mid-ring, or that can't hold a socket: the socket says the same as " +
+        "`call.ring` and `call.ring_over`, on every workspace's connection.",
+      request: {
+        query: z.object({
+          ring: z.uuid().optional().openapi({ description: "A ring to ask about: `over` says how it ended." }),
+        }),
+      },
+      responses: { 200: json(CallsRinging), ...errors, ...tooMany },
+    }),
+    async (c) => {
+      const user = c.get("user");
+      if (!(await allowed("ringing", user.id, RINGING))) return slow(c);
+      const calls = deps.extras?.calls ?? { db: deps.db };
+      return c.json(await callsRinging(calls, user.id, c.req.valid("query").ring), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
       path: "/organizations/{orgId}/calls/available",
       tags,
       security,
@@ -129,14 +161,22 @@ export function callRoutes(deps: AppDeps) {
       const user = c.get("user");
       if (!(await allowed("read", user.id, READS))) return slow(c);
       const calls = deps.extras?.calls;
-      const none = { available: false, recording: false };
+      const none = { available: false, recording: false, guests: false, ownAi: false };
       if (!calls || !joinsCalls(c.req.raw.headers, deps.config.VOICE_SERVICE_TRANSPORT)) return c.json(none, 200);
       // Each app asks this when it opens: a phone updated since it last registered its push rings from now on.
-      const version = c.req.header(APP_CLIENT_HEADER) === MOBILE_CLIENT ? appVersionOf(c.req.raw.headers) : null;
-      if (version) await notePhoneJoinsCalls(deps.db, user.id, version, deps.config.VOICE_SERVICE_TRANSPORT);
+      if (c.req.header(APP_CLIENT_HEADER) === MOBILE_CLIENT)
+        await notePhoneJoinsCalls(deps.db, user.id, deps.config.VOICE_SERVICE_TRANSPORT);
       if (!(await getMembership(deps.db, user.id, orgId))) return c.json(none, 200);
       const available = await callsAvailable(calls, orgId);
-      return c.json({ available, recording: available && (await recordingAvailable(calls)) }, 200);
+      return c.json(
+        {
+          available,
+          recording: available && (await recordingAvailable(calls)),
+          guests: available && (await guestsAvailable(calls)),
+          ownAi: available && (await callsOnOwnAi(calls, orgId)),
+        },
+        200,
+      );
     },
   );
 
@@ -214,7 +254,7 @@ export function callRoutes(deps: AppDeps) {
       path: "/organizations/{orgId}/calls/{callId}",
       tags,
       security,
-      summary: "A call, for someone who reads its conversation",
+      summary: "A call, for someone who reads its conversation or, while it is live, its guest",
       request: { params: CallParams },
       responses: { 200: json(CallView), ...errors, ...tooMany },
     }),
@@ -347,7 +387,8 @@ export function callRoutes(deps: AppDeps) {
       summary: "Ring a person into the call",
       description:
         "It rings on every device of theirs, like a DM's call (`call.ringing` on their topic, a push to their phones). " +
-        "In a DM, only its own people. In a channel, who may post there; someone who isn't in it is added first, " +
+        "In a DM, its own people, and where `GET /calls/available` says `guests`, anyone else of the workspace as a guest " +
+        "of the live call, who gets nothing of the conversation (403 `call.guest_invite`: a guest brings nobody). In a channel, who may post there; someone who isn't in it is added first, " +
         "only by someone who may add members (else 403 `call.person_not_member`).",
       request: { params: CallParams, body: body(CallPersonInvite) },
       responses: { 200: json(CallView), ...errors, ...tooMany },
@@ -427,7 +468,7 @@ export function callRoutes(deps: AppDeps) {
       path: "/organizations/{orgId}/calls/{callId}/people/{userId}",
       tags,
       security,
-      summary: "Take a person out of the call (owners and admins)",
+      summary: "Take a person out of the call (owners and admins; a guest, anyone of the conversation)",
       request: { params: CallPersonParams },
       responses: { 200: json(CallView), ...errors, ...tooMany },
     }),
@@ -567,7 +608,10 @@ export function callRoutes(deps: AppDeps) {
       tags,
       security,
       summary: "A short sample of a voice",
-      request: { params: VoiceParams, query: z.object({ lang: z.enum(["en", "pt", "es"]).default("en") }) },
+      request: {
+        params: VoiceParams,
+        query: z.object({ lang: z.enum(["en", "pt", "es"]).default("en"), pace: CallPace.default("normal") }),
+      },
       responses: {
         200: { description: "The sample", content: { "audio/mpeg": { schema: z.any() } } },
         ...errors,
@@ -576,11 +620,11 @@ export function callRoutes(deps: AppDeps) {
     }),
     async (c) => {
       const { orgId, voiceId } = c.req.valid("param");
-      const { lang } = c.req.valid("query");
+      const { lang, pace } = c.req.valid("query");
       const user = c.get("user");
       if (!(await allowed("read", user.id, READS))) return slow(c);
       await requireMember(user.id, orgId);
-      const sample = await engine().voice.preview(orgId, voiceId, lang);
+      const sample = await engine().voice.preview(orgId, voiceId, lang, pace);
       if (!sample) throw new NotFoundError("No such voice", "call.voice_not_found");
       return new Response(sample.body, {
         headers: { "content-type": sample.contentType, "cache-control": "private, max-age=86400" },

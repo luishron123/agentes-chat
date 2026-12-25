@@ -21,10 +21,10 @@ import { useApi } from "@/api/context";
 import { CallButton } from "@/calls/CallButton";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { AgentSetupIntro, useSetupSettled, useSetupSteps } from "@/components/AgentSetup";
-import { ChatTools, ConversationSwitch } from "@/components/agent-conversations/ConversationSwitch";
+import { ChatTools, ConversationSwitch, useChatsHere } from "@/components/agent-conversations/ConversationSwitch";
 import { useAgentPanelShown, useOpenAgentPanel } from "@/components/agent-panel-context";
 import { ModelPickerButton, type ModelPickerForm } from "@/components/ai/ModelPicker";
-import { DmMoreMenu } from "@/components/ConversationMenu";
+import { DmMoreMenu, type HeaderOpeners } from "@/components/ConversationMenu";
 import { ComputerButton } from "@/components/computer/ComputerDialog";
 import { ErrorState } from "@/components/Loading";
 import { COMPACT_QUERY, NavToggle, useMediaQuery } from "@/components/NavDrawer";
@@ -40,6 +40,7 @@ import { useDirectory } from "@/hooks/useDirectory";
 import { useLineFit } from "@/hooks/useLineFit";
 import { useAgentPresence } from "@/hooks/usePresence";
 import { usePageTitle } from "@/lib/page-title";
+import { prefetchConversation } from "@/lib/prefetch";
 import { ChannelPage, ChannelSkeleton, type DmSideControl } from "./ChannelPage";
 
 /** A direct message with an agent or a person: the channel layout with its own header and empty state. */
@@ -67,6 +68,8 @@ export function DmPage({
       const res = await api.dms.open(org.id, target);
       // A DM opened for the first time is in the DM list from its own answer: its search holds to it.
       if (res.dm) addDm(qc, org.id, res.dm);
+      // Its messages now, not once the page has everyone's names too.
+      prefetchConversation(qc, api, org.id, res.channelId);
       return res;
     },
     staleTime: Number.POSITIVE_INFINITY,
@@ -80,6 +83,8 @@ export function DmPage({
   const selected = conversation ?? dm.data;
   const caption = conversation ? roomName(t, conversation) : null;
   usePageTitle([caption, name]);
+  const canCreate = Boolean(agent) && writesDm(org, agent) && canTalk(agent) && !org.deletion;
+  const chatsHere = useChatsHere(agent?.id, canCreate);
   const rightHand = isRightHand(agent);
   // At work anywhere, its face here wears its aura (ADR 0084 §26).
   const working = useAgentPresence(agent?.id)?.presence === "working";
@@ -130,10 +135,10 @@ export function DmPage({
   const role = agent ? agent.role || `@${agent.handle}` : "";
   // My roles don't write to agents in DMs (ADR 0085 addendum of 2026-12-02): the history stays, the composer gives way.
   const noDm = Boolean(agent) && !writesDm(org, agent);
-  // The right hand (ADR 0137) says what it is and how it works in place of an owner.
+  // The right hand (ADR 0137) says what it is in place of an owner; its first message says how it works.
   const agentLine = agent
     ? rightHand
-      ? t("rightHand.dmLine", { label: t("rightHand.label") })
+      ? t("rightHand.label")
       : owner
         ? t("dm.subtitle", { role, owner })
         : t("dm.subtitleNoOwner", { role })
@@ -153,22 +158,17 @@ export function DmPage({
     searching: boolean;
   }) => (
     <header
-      className={agent ? "channel__header channel__header--chats" : "channel__header"}
+      className={chatsHere ? "channel__header channel__header--chats" : "channel__header"}
       data-conversation={conversation?.channelId}
     >
       <NavToggle />
       {/* Who it is with and the header's glyphs, on one row while the glyphs' words can give way (`DmHeadLine`). */}
       <DmHeadLine
         fit={Boolean(agent)}
+        tray={chatsHere}
         fitKey={`${name}|${agentLine ?? ""}|${caption ?? ""}`}
         chats={
-          agent && (
-            <ConversationSwitch
-              agentId={agent.id}
-              current={conversation?.channelId}
-              canCreate={!noDm && canTalk(agent) && !org.deletion}
-            />
-          )
+          agent && <ConversationSwitch agentId={agent.id} current={conversation?.channelId} canCreate={canCreate} />
         }
         who={
           <DmWho agentId={agent?.id} userId={person?.userId} label={t("profile.of", { name })} tip={agentLine}>
@@ -211,19 +211,44 @@ export function DmPage({
             {agent && <AgentTasksPill counts={form.counts} />}
             {agent &&
               (rightHand ? (
-                <RightHandMinePicker agent={agent} header form={form.brain} />
+                <RightHandMinePicker agent={agent} header form={form.brain} opener={form.menu?.model} />
               ) : (
-                <ModelPickerButton agent={agent} className="channel__brain" saysNoAi form={form.brain} />
+                <ModelPickerButton
+                  agent={agent}
+                  className="channel__brain"
+                  saysNoAi
+                  form={form.brain}
+                  opener={form.menu?.model}
+                />
               ))}
             {/* The sidebar has the computer: only a line of turns waiting for it still shows here. A viewer of its
                 public card gets the sidebar's head alone, so the way in stays for one who may still watch it. */}
-            {agent && <ComputerButton agent={agent} queueOnly={side?.docked && seesDetails(agent)} />}
-            {!noDm && <CallButton channelId={selected.channelId} name={name} />}
+            {agent && (
+              <ComputerButton
+                agent={agent}
+                queueOnly={side?.docked && seesDetails(agent)}
+                opener={form.menu?.computer}
+              />
+            )}
+            {!noDm && canTalk(agent) && <CallButton channelId={selected.channelId} name={name} agentId={agent?.id} />}
             {/* The same field as a channel's, held to this DM. */}
-            <HeaderSearch channelId={selected.channelId} onOpen={onSearch} searching={searching} dm />
+            <HeaderSearch
+              channelId={selected.channelId}
+              onOpen={onSearch}
+              searching={searching}
+              dm
+              inMenu={Boolean(agent && form.menu)}
+            />
             {/* Its own list, as its right click elsewhere, with this conversation's background. */}
-            <DmMoreMenu channelId={selected.channelId} name={name} agent={agent} person={person} />
-            {side && (
+            <DmMoreMenu
+              channelId={selected.channelId}
+              name={name}
+              agent={agent}
+              person={person}
+              header={agent ? form.menu : undefined}
+              side={side}
+            />
+            {side && !(agent && form.menu) && (
               <Button
                 size="sm"
                 variant="ghost"
@@ -312,6 +337,8 @@ const HEAD_FORMS: readonly HeadForm[] = [
 interface HeadForm {
   brain: ModelPickerForm;
   counts: boolean;
+  /** On a phone an agent's header keeps its tasks, the call and the ⋯, which holds the rest. */
+  menu?: HeaderOpeners;
 }
 
 /**
@@ -341,28 +368,39 @@ function headFits(line: HTMLElement) {
  */
 function DmHeadLine({
   fit,
+  tray,
   fitKey,
   who,
   chats,
   acts,
 }: {
   fit: boolean;
+  /** Extra conversations beside the name: a narrow header holds its glyphs in a tray instead of a phone's ⋯. */
+  tray: boolean;
   /** The words beside the glyphs: new ones start the forms over. */
   fitKey: string;
   who: ReactNode;
   chats: ReactNode;
   acts: (form: HeadForm) => ReactNode;
 }) {
-  const Tools = fit ? ChatTools : PersonTools;
+  const Tools = tray ? ChatTools : HeadActs;
   const ref = useRef<HTMLDivElement>(null);
   const phone = useMediaQuery(COMPACT_QUERY);
   const step = useLineFit(ref, fit ? HEAD_FORMS.length : 1, fitKey, headFits);
   const form = HEAD_FORMS[step] ?? { brain: "full", counts: false };
+  const model = useRef<(() => void) | null>(null);
+  const computer = useRef<(() => void) | null>(null);
   return (
     <div ref={ref} className="ac-actline channel__line">
       {who}
       {chats}
-      <Tools>{acts({ brain: form.brain, counts: phone || form.counts })}</Tools>
+      <Tools>
+        {acts({
+          brain: form.brain,
+          counts: phone || form.counts,
+          ...(phone && !tray ? { menu: { model, computer } } : {}),
+        })}
+      </Tools>
     </div>
   );
 }
@@ -408,6 +446,6 @@ function DmWho({
   );
 }
 
-function PersonTools({ children }: { children: ReactNode }) {
+function HeadActs({ children }: { children: ReactNode }) {
   return <div className="channel__acts">{children}</div>;
 }

@@ -2,6 +2,7 @@ import type { BrowserBatchCommand, MachineReplies } from "@agenteschat/adapters"
 import {
   type ActTarget,
   observeSnapshot,
+  type PageAnswer,
   type Press,
   type ScreenAction,
   type ScreenActOutcome,
@@ -10,6 +11,7 @@ import {
   type ScreenSurface,
 } from "../screen";
 import { consentScript } from "./consent";
+import { pageReadScript, pageWaitScript } from "./page-read";
 
 /**
  * The agent's browser as a screen (ADR 0054): how a plan's actions become
@@ -147,9 +149,12 @@ const settledAndCleared = (interruptions: boolean): BrowserBatchCommand[] => [
 ];
 /** Where `clearConsent`'s reply sits in `settledAndCleared`. */
 const CLEARED = 0;
-/** The words an eval answered (`accepted a cookie banner`), as the runner relays it: under `data.result`. */
+/** What an eval answered, as the runner relays it: under `data.result`. */
+const resultOf = (r: BrowserReply | undefined): unknown =>
+  r?.ok ? (typeof r.data === "string" ? r.data : (r.data as { result?: unknown } | null)?.result) : undefined;
+/** The words an eval answered (`accepted a cookie banner`). */
 const saidBy = (r: BrowserReply | undefined): string | undefined => {
-  const v = r?.ok ? (typeof r.data === "string" ? r.data : (r.data as { result?: unknown } | null)?.result) : undefined;
+  const v = resultOf(r);
   return typeof v === "string" && v ? v : undefined;
 };
 /** `DRAWING`'s answer as a number. */
@@ -169,10 +174,18 @@ const ref = (at: { ref: string }) => `@${at.ref.replace(/^@/, "")}`;
 const isPoint = (at: ActTarget): at is { x: number; y: number } => "x" in at;
 const px = (n: number) => String(Math.max(0, Math.round(n)));
 
-/** A point on the page, clicked like a person: move there, press, release. */
-const clickAt = (at: { x: number; y: number }): BrowserBatchCommand[] => [
-  { command: "mouse", args: ["move", px(at.x), px(at.y)], timeoutSeconds: COMMAND_SECONDS },
+/**
+ * A point on the page, clicked like a person: move there, press, release. `holdMs` keeps the button down that long, on
+ * a point or an element: that wait tolerates failing, so the button always comes up again.
+ */
+const clickAt = (at: ActTarget, holdMs = 0): BrowserBatchCommand[] => [
+  isPoint(at)
+    ? { command: "mouse", args: ["move", px(at.x), px(at.y)], timeoutSeconds: COMMAND_SECONDS }
+    : { command: "hover", args: [ref(at)], timeoutSeconds: COMMAND_SECONDS },
   { command: "mouse", args: ["down", "left"], timeoutSeconds: COMMAND_SECONDS },
+  ...(holdMs
+    ? [{ command: "wait", args: [String(holdMs)], timeoutSeconds: Math.ceil(holdMs / 1000) + 5, tolerate: true }]
+    : []),
   { command: "mouse", args: ["up", "left"], timeoutSeconds: COMMAND_SECONDS },
 ];
 
@@ -230,7 +243,7 @@ export function actionCommands(
     case "pause":
       return [{ command: "wait", args: [String(action.ms)], timeoutSeconds: Math.ceil(action.ms / 1000) + 5 }];
     case "click":
-      return isPoint(action.at) ? clickAt(action.at) : [c("click", ref(action.at))];
+      return action.holdMs || isPoint(action.at) ? clickAt(action.at, action.holdMs) : [c("click", ref(action.at))];
     case "hover":
       return isPoint(action.at) ? [c("mouse", "move", px(action.at.x), px(action.at.y))] : [c("hover", ref(action.at))];
     case "check":
@@ -372,5 +385,25 @@ export function browserSurface(options: BrowserSurfaceOptions): ScreenSurface {
       };
     },
     capture: () => link.capture(),
+    async read(query) {
+      const r = await link.act({
+        command: "eval",
+        args: ["-b", b64(pageReadScript(query))],
+        timeoutSeconds: COMMAND_SECONDS,
+      });
+      if (!r.ok) throw new Error(r.text);
+      const said = resultOf(r);
+      if (typeof said !== "string") throw new Error("the browser didn't return the page");
+      return JSON.parse(said) as PageAnswer;
+    },
+    async waitFor(css, ms) {
+      const r = await link.act({
+        command: "eval",
+        args: ["-b", b64(pageWaitScript(css, ms))],
+        timeoutSeconds: Math.ceil(ms / 1000) + 5,
+      });
+      // A page that went away while it waited showed nothing.
+      return resultOf(r) === true;
+    },
   };
 }

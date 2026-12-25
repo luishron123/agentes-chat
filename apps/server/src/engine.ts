@@ -3,6 +3,7 @@ import {
   type Adapters,
   type BrainTurnRequest,
   createGoogleCalendar,
+  createMeetAccounts,
   type ErrorReporter,
   type S3Fetch,
   type SpeechFetch,
@@ -47,6 +48,7 @@ import {
   connectorMediaLinks,
   connectorsInReview,
   createAgentGifPoster,
+  createAgentMailToolSource,
   createAgentStyleToolSource,
   createApprovalRequestToolSource,
   createArtifactToolSource,
@@ -208,7 +210,13 @@ import {
   withComposio,
   withJudgeFallback,
 } from "@agenteschat/engine";
-import { createOpenAIEmbeddings, createVoyageEmbeddings, type ModelProvider } from "@agenteschat/providers";
+import {
+  createOpenAIEmbeddings,
+  createVoyageEmbeddings,
+  DEFAULT_OPENAI_EMBEDDING_MODEL,
+  embeddingFallbackRefusal,
+  type ModelProvider,
+} from "@agenteschat/providers";
 import { type AppleTokenRevoker, appleTokenRevoker } from "./auth";
 import { hookConfig } from "./routes/app/context";
 import { releaseOf, version } from "./version";
@@ -278,6 +286,30 @@ export const cliReleaseSettingsOf = (config: Config): CliReleaseSettings => ({
   channel: config.CLI_CHANNEL,
 });
 
+/** The embeddings servers the settings name; undefined when they name none, and search goes on words alone. */
+export function embeddingsOf(config: Config): GatewayEmbeddings | undefined {
+  const model = config.EMBEDDING_MODEL;
+  const tuning = { kinds: config.EMBEDDINGS_KINDS, queryTimeoutMs: config.EMBEDDINGS_QUERY_TIMEOUT_MS };
+  if (config.EMBEDDINGS_PROVIDER === "voyage" && config.VOYAGE_API_KEY)
+    return { provider: createVoyageEmbeddings({ model }), apiKey: config.VOYAGE_API_KEY, ...tuning };
+  if (config.EMBEDDINGS_PROVIDER !== "openai" || !config.EMBEDDINGS_URL) return undefined;
+  const url = config.EMBEDDINGS_FALLBACK_URL;
+  const servedAs = config.EMBEDDINGS_FALLBACK_MODEL ?? model ?? DEFAULT_OPENAI_EMBEDDING_MODEL;
+  return {
+    provider: createOpenAIEmbeddings({ url: config.EMBEDDINGS_URL, model }),
+    apiKey: config.EMBEDDINGS_API_KEY ?? "",
+    ...(url && !embeddingFallbackRefusal(model, servedAs)
+      ? {
+          fallback: {
+            provider: createOpenAIEmbeddings({ url, model, servedAs }),
+            apiKey: config.EMBEDDINGS_FALLBACK_API_KEY ?? "",
+          },
+        }
+      : {}),
+    ...tuning,
+  };
+}
+
 /**
  * Wires the engine the same way for the server and the tests: Model Gateway
  * (budgets, embeddings), Tool Gateway (connectors + context tools + extra
@@ -286,22 +318,7 @@ export const cliReleaseSettingsOf = (config: Config): CliReleaseSettings => ({
 export function buildEngine(o: EngineOptions) {
   const { db, config, adapters } = o;
   const keyWrappers = [adapters.keyWrapper];
-  const tuning = { kinds: config.EMBEDDINGS_KINDS, queryTimeoutMs: config.EMBEDDINGS_QUERY_TIMEOUT_MS };
-  const embeddings: GatewayEmbeddings | undefined =
-    o.embeddings ??
-    (config.EMBEDDINGS_PROVIDER === "voyage" && config.VOYAGE_API_KEY
-      ? {
-          provider: createVoyageEmbeddings({ model: config.EMBEDDING_MODEL }),
-          apiKey: config.VOYAGE_API_KEY,
-          ...tuning,
-        }
-      : config.EMBEDDINGS_PROVIDER === "openai" && config.EMBEDDINGS_URL
-        ? {
-            provider: createOpenAIEmbeddings({ url: config.EMBEDDINGS_URL, model: config.EMBEDDING_MODEL }),
-            apiKey: config.EMBEDDINGS_API_KEY ?? "",
-            ...tuning,
-          }
-        : undefined);
+  const embeddings = o.embeddings ?? embeddingsOf(config);
   const gateway = createModelGateway({
     db,
     keyWrappers,
@@ -564,6 +581,10 @@ export function buildEngine(o: EngineOptions) {
     mail: { keyWrappers, mail: adapters.mail, publicUrl: config.PUBLIC_URL, resolveHost: o.resolveHost },
     artifacts,
     hub: machineHub,
+    // Made below, from the same parts as these.
+    get calls() {
+      return calls;
+    },
   };
   const callVoice = adapters.voice;
   const tools = createToolGateway({
@@ -698,13 +719,22 @@ export function buildEngine(o: EngineOptions) {
         computer: sandbox,
         context,
       }),
-      createCalendarToolSource({ db, pubsub: adapters.pubsub, publicUrl: config.PUBLIC_URL }),
+      createCalendarToolSource({
+        db,
+        pubsub: adapters.pubsub,
+        publicUrl: config.PUBLIC_URL,
+        // Made below, from the same parts as these tools.
+        get calls() {
+          return calls;
+        },
+      }),
       createScheduleToolSource({
         pubsub: adapters.pubsub,
         context,
         mail: adapters.mail,
         hooks: hookConfig(config),
         connectors: connectorDeps,
+        ai: { gateway, machines: machineHub },
       }),
       createWikiToolSource({ pubsub: adapters.pubsub, search: context }),
       createContextToolSource(context),
@@ -736,6 +766,8 @@ export function buildEngine(o: EngineOptions) {
           resolveHost: o.resolveHost,
         }),
       }),
+      // The agent's own address (ADR 0333). Before people's mailboxes: `mail_own_…` names are its own.
+      createAgentMailToolSource({ artifacts }),
       // People's mailboxes (ADR 0038): only when the server has a mail path (Composio, IMAP).
       createMailToolSource({
         keyWrappers,
@@ -783,6 +815,8 @@ export function buildEngine(o: EngineOptions) {
         // ADR 0237 on a self-hosted server: pages through the computer that lends the workspace its internet.
         lent: (orgId) => egressFetch.lentFetch(orgId),
         usage: gateway,
+        pubsub: adapters.pubsub,
+        nameSites: (hosts) => void o.siteIcons?.name(hosts),
         // `show_image` (ADR 0217): pictures from the web saved where the run posts.
         artifacts,
       }),
@@ -882,22 +916,19 @@ export function buildEngine(o: EngineOptions) {
         { db, hub: machineHub, rateLimiter: adapters.rateLimiter, pubsub: adapters.pubsub },
         input,
       );
+      if (!("machineId" in target)) return target;
       // Someone opened the agent's desktop: its browser gets ready for the agent's next command meanwhile. Not for
       // a browser card's view (ADR 0058 §7): a card that only looks doesn't start Chrome again after Stop.
-      if (input.request.kind === "desktop" && "machineId" in target && !target.held && !input.preview) {
+      if (input.request.kind === "desktop" && !target.held && !input.preview && !target.viaCall) {
         warmBrowser({ orgId: input.orgId, agentId: input.agentId, machineId: target.machineId });
       }
       // A call's tile and its hidden views watch as a card does; the agent an outside meeting is shown is in no call.
       // Not asked of the share itself: the apps hear of it from the voice service, maybe before it is written here.
-      if (
-        input.preview &&
-        "machineId" in target &&
-        (input.recording || (await agentInCall(db, input.orgId, input.agentId)))
-      )
+      if (target.viaCall || (input.preview && (input.recording || (await agentInCall(db, input.orgId, input.agentId)))))
         return { ...target, inCall: true };
       return target;
     },
-    recheck: (stream) => recheckStream(db, stream),
+    recheck: (stream, soon) => recheckStream(db, stream, soon),
     reauthorize: (stream, mode) => reauthorizeStream(db, stream, mode),
     // An agent browser's live view has a data socket of its own too (ADR 0040 §7.1).
     // So does a lent connection's either side (ADR 0237).
@@ -1128,6 +1159,15 @@ export function buildEngine(o: EngineOptions) {
                       }),
                     }
                   : {}),
+                ...(config.MEETING_GOOGLE_ADDRESS && config.MEETING_GOOGLE_KEY && config.GOOGLE_CLIENT_ID
+                  ? {
+                      google: createMeetAccounts({
+                        address: config.MEETING_GOOGLE_ADDRESS,
+                        account: config.MEETING_GOOGLE_KEY,
+                      }),
+                    }
+                  : {}),
+                ...(o.log ? { log: o.log } : {}),
               },
             }
           : {}),

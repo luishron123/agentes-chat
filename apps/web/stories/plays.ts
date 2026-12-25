@@ -9,13 +9,6 @@ export async function press(
   await userEvent.click(target as HTMLElement);
 }
 
-/** Wait for a seeded DM, then expose the same header actions on a narrow screen as on a wide one. */
-export async function showConversationTools() {
-  await onPage(".ac-msg");
-  const tools = within(document.body).queryByRole("button", { name: "Conversation tools", expanded: false });
-  if (tools) await userEvent.click(tools);
-}
-
 /** Opens a menu from its trigger: Radix opens it from the keyboard, which a story's click reaches too. */
 export async function openMenu(name: string | RegExp) {
   await press(name);
@@ -44,6 +37,25 @@ export function onPage(selector: string) {
     },
     { timeout: 5000 },
   );
+}
+
+/**
+ * Presses `item` in a conversation header's ⋯, where a phone keeps what a wide header shows as buttons. The menu lists
+ * only what has loaded, and a page that is still loading draws its header anew: each try starts from the header there is.
+ */
+export async function pressInHead(item: string | RegExp) {
+  for (let tries = 0; tries < 20; tries++) {
+    const head = document.querySelector<HTMLElement>("header.channel__header");
+    const more = head && within(head).queryByRole("button", { name: "More options" });
+    if (more) {
+      await userEvent.click(more);
+      const found = within(document.body).queryByRole("menuitem", { name: item });
+      if (found) return userEvent.click(found);
+      await userEvent.keyboard("{Escape}");
+    }
+    await new Promise((done) => setTimeout(done, 300));
+  }
+  throw new Error(`nothing in the header's menu is named ${item}`);
 }
 
 /** Waits for a dialog (named `name` when given) and checks it shows. */

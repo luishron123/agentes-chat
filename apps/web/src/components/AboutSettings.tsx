@@ -7,12 +7,13 @@ import { Card, CardHeader, codeAndBold, Icon, SettingRow, SettingRows } from "@a
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { LoadingLine } from "@/components/Loading";
 import { CommandBlock } from "@/components/machine-bits";
 import { useOrg } from "@/components/org-context";
 import { useServerUpdate } from "@/hooks/useServerUpdate";
+import { Trans } from "@/i18n/Trans";
 import { isChatPath, isPlace } from "@/lib/start";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { type ToastAction, useToast } from "@/lib/toast";

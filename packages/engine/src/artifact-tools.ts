@@ -37,6 +37,7 @@ import { andList, plural } from "./format";
 import { saveTable, saveVersion } from "./live/create";
 import type { LiveDocs } from "./live/docs";
 import { DRIVE_FILE_ACTION, driveFileDone } from "./lodi-actions/knowledge";
+import { fileLink } from "./message-links";
 import { personBehindCall } from "./requester";
 import { replyThreadOf } from "./runs";
 import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
@@ -233,7 +234,8 @@ const withReceipt = <T extends { id: string; title: string }>(
   op: "delete" | "restore",
 ) => actWithUndo(ctx, change, (file) => catalogReceipt(DRIVE_FILE_ACTION, driveFileDone(file, op)));
 
-const TRASH_NOTE = `They stay in the Drive's trash ${ARTIFACT_TRASH_DAYS} days: restore_files brings them back.`;
+/** Read at call time: at load, `artifacts.ts` may still be on its way in (an import cycle). */
+const trashNote = () => `They stay in the Drive's trash ${ARTIFACT_TRASH_DAYS} days: restore_files brings them back.`;
 
 /**
  * Where a file a tool just saved really is, for its result, moved first when the agent set `shared_drive`. It is saved
@@ -247,7 +249,7 @@ export async function fileLanded(
   folder?: unknown,
 ) {
   const filed = await putInFolder(deps, ctx, artifactId, folder);
-  return `${await landed(deps, ctx, artifactId, sharedDrive)}${filed}`;
+  return `${await landed(deps, ctx, artifactId, sharedDrive)} Its link: <${fileLink(ctx.orgId, artifactId)}>.${filed}`;
 }
 
 /** `folder` on a tool that saved a file: moved there, said in words; a refusal is said too, the file is saved anyway. */
@@ -527,7 +529,7 @@ export function createArtifactToolSource(
         await events.flush();
         const notDone = refused.length > 0 ? `Not deleted: ${refused.join("; ")}` : "";
         if (said.length === 0) return { content: `Nothing was deleted. ${notDone}`, isError: true };
-        return { content: [...said, trashed > 0 ? TRASH_NOTE : "", notDone].filter(Boolean).join(" ") };
+        return { content: [...said, trashed > 0 ? trashNote() : "", notDone].filter(Boolean).join(" ") };
       },
     },
     {
@@ -624,7 +626,7 @@ export function createArtifactToolSource(
     {
       name: "read_artifact",
       description:
-        "Read an artifact (latest version unless you ask for one). Tables come as CSV, diffs as a patch; uploaded files as name, type and size, plus their text (pictures and PDFs shown to you). Long ones go on at `offset`. A file some people here can't see (one private to a DM, asked about in a channel) doesn't open here, since they would read your answer: the result says where it is private and what to offer.",
+        "Read an artifact (latest version unless you ask for one). Tables come as CSV, diffs as a patch; uploaded files as name, type and size, plus their text (pictures and PDFs shown to you). `inside` opens one file held in another: in an archive, attached to an email, a picture in a document. Long ones go on at `offset`. A file some people here can't see (one private to a DM, asked about in a channel) doesn't open here, since they would read your answer: the result says where it is private and what to offer.",
       scope: "drive:read",
       inputSchema: {
         type: "object",
@@ -632,6 +634,11 @@ export function createArtifactToolSource(
           artifact_id: { type: "string", minLength: 36, maxLength: 36 },
           version: { type: "integer", minimum: 1 },
           offset: { type: "integer", minimum: 0 },
+          inside: {
+            type: "string",
+            maxLength: 1000,
+            description: 'A path in the file, as its list of files gives it ("docs/contract.pdf"), or a folder in it.',
+          },
         },
         required: ["artifact_id"],
         additionalProperties: false,
@@ -644,7 +651,9 @@ export function createArtifactToolSource(
           // A file as the model reads it: pictures and PDFs go as themselves (the provider leaves them out, with the
           // cause, where the model can't read them), Office files and audio as their text.
           const opened =
-            a.content.kind === "file" ? await fileForModel(deps, actor, ctx.orgId, a.id, a.shownVersion) : undefined;
+            a.content.kind === "file"
+              ? await fileForModel(deps, actor, ctx.orgId, a.id, a.shownVersion, str(input.inside) || undefined)
+              : undefined;
           const text = artifactText(a.content, opened);
           const offset = typeof input.offset === "number" ? input.offset : 0;
           const end = offset + MAX_READ_CHARS;

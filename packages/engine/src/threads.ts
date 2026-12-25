@@ -14,6 +14,7 @@ import {
   sql,
 } from "@agenteschat/db";
 import { outageIn, waitSinceIn, workStateOf } from "./agent-work";
+import { answersAppSql } from "./app-answers";
 import { askedOfSql } from "./approvals";
 import { recordAudit } from "./audit";
 import { caches } from "./cache";
@@ -25,7 +26,7 @@ import { publishChannelEvent, publishMessageCreated, publishPlaceVisited, publis
 import { pendingReturns } from "./follow-through";
 import { followsThreadSql, threadReadAtSql } from "./follows";
 import { authorIdOf } from "./integrations/author";
-import { landedAfterSql } from "./message-place";
+import { landedAfterSql, PLACE_KEPT_MS } from "./message-place";
 import { type PreviewMeta, previewMeta, readableBody } from "./message-preview";
 import { type Message, messageView, replyExcerpt } from "./messages";
 import { pendingCommandsSql } from "./mission-command-rules";
@@ -169,8 +170,9 @@ export interface ThreadInfo {
    */
   following: boolean;
   /**
-   * Replies I haven't read in a thread I follow (0 otherwise), at most `MAX_THREAD_UNREAD`: not mine, after my read
-   * of the thread (`markThreadRead`; reading its channel doesn't count, replies aren't shown there).
+   * Replies I haven't read in a thread I follow, else those that mention me (what its channel counts as for me), at
+   * most `MAX_THREAD_UNREAD`: not mine, after my read of the thread (`markThreadRead`; reading its channel doesn't
+   * count, replies aren't shown there).
    */
   unread: number;
   /** The thread's mission (ADR 0029), in short: details at `GET …/threads/{id}/mission`. */
@@ -1255,6 +1257,22 @@ async function queryThreads(
   const orgId = input.orgId;
   const tab = input.tab ?? "all";
   const cursor = input.cursor ? decodeCursor(input.cursor) : null;
+  // A thread is closed or archived by its `threads` row alone: with none in that state, there is nothing to build.
+  const stored = !input.anyState && (tab === "closed" || tab === "archived") ? tab : null;
+  if (stored) {
+    const [any] = await db
+      .select({ one: sql`1` })
+      .from(threads)
+      .where(
+        and(
+          eq(threads.orgId, orgId),
+          eq(threads.state, stored),
+          input.channelId ? eq(threads.channelId, input.channelId) : undefined,
+        ),
+      )
+      .limit(1);
+    if (!any) return { rows: [], nextCursor: null };
+  }
   const q = input.q?.trim().slice(0, 200);
   const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   const participated = sql`(root.author_user_id = ${userId} or exists (select 1 from ${messages} pm
@@ -1380,9 +1398,9 @@ async function queryThreads(
       )
       select l.*, l.needs_you_since is not null as needs_you, ${threadWorkRunsSql(orgId)} as work_runs,
         to_char(l.last_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at,
-        case when l.following then (select count(*)::int from (select 1 from ${messages} ur
-          where ${unreadReplySql(orgId, userId, sql`l.id`, sql`l.joined_at`)} limit ${MAX_THREAD_UNREAD}) x) else 0 end
-          as unread
+        (select count(*)::int from (select 1 from ${messages} ur
+          where ${unreadReplySql(orgId, userId, sql`l.id`, sql`l.joined_at`)}
+            and (l.following or ${userId} = any(ur.mentioned_user_ids)) limit ${MAX_THREAD_UNREAD}) x) as unread
       from listed l
       where ${stateFilter}
         ${agentFilter}
@@ -1653,14 +1671,16 @@ export const MAX_THREAD_UNREAD = 100;
 
 /**
  * Reply `ur` of thread `root` that this person hasn't read: not theirs, shown to people, not an agent's silent
- * sticker after its reply (ADR 0091), and landed after their read of the thread, else their joining its channel
+ * sticker after its reply (ADR 0091) nor its answer to their own AI app (ADR 0071), and landed after their read of the thread, else their joining its channel
  * (`joinedAt`). Reading the channel doesn't count: its main timeline doesn't show replies. Messages moved in from the
- * channel ("Tirar do canal") aren't replies: they were read, or not, in the channel.
+ * channel ("Tirar do canal") aren't replies: they were read, or not, in the channel. Nor are a task's old comments
+ * (`moveComments`): they were read, or not, in the task, before its conversation existed.
  */
 function unreadReplySql(orgId: string, userId: string, root: SQL, joinedAt: SQL): SQL {
   return sql`ur.org_id = ${orgId}::uuid and ur.thread_id = ${root} and ur.deleted_at is null
     and (ur.author_user_id is null or ur.author_user_id <> ${userId})
-    and ${threadActivitySql(sql`ur.meta`)}
+    and ${threadActivitySql(sql`ur.meta`)} and not ${answersAppSql(sql`ur.meta`, userId)}
+    and ur.meta->>'movedFromIssue' is null
     and ${landedAfterSql({ createdAt: sql`ur.created_at`, id: sql`ur.id` }, sql`greatest(${joinedAt}, ${threadReadAtSql(orgId, userId, root)})`)}
     and not exists (select 1 from ${threads} mt where mt.org_id = ${orgId}::uuid and mt.root_message_id = ${root}
       and ur.id = any(mt.context_moved_message_ids))`;
@@ -1709,15 +1729,27 @@ async function threadReadEffects(
   });
 }
 
-/** The threads I follow, in my channels and DMs, with a reply I haven't read: the Threads entry's mark counts them. */
-const unreadFollowedThreadsSql = (orgId: string, userId: string) => sql`select distinct ur.thread_id, ur.channel_id
-  from ${channelMembers} cm
-  join ${channels} c on c.id = cm.channel_id and c.org_id = ${orgId}::uuid and c.archived_at is null
-    and c.kind in ('channel', 'dm') and ${conversationReaderSql("c", sql`${userId}::text`)}
-  join ${messages} ur on ur.channel_id = c.id
-    and ${unreadReplySql(orgId, userId, sql`ur.thread_id`, sql`cm.created_at`)}
-  where cm.org_id = ${orgId}::uuid and cm.user_id = ${userId}
-    and ${followsThreadSql(orgId, userId, sql`ur.thread_id`)}`;
+/**
+ * The threads I follow, in my channels and DMs, with a reply I haven't read: the Threads entry's mark counts them.
+ * One row per thread first, its newest reply from the index alone: what I follow and read is looked up once per thread,
+ * and replies are read only in a thread that has one since I last read it.
+ */
+const unreadFollowedThreadsSql = (orgId: string, userId: string) => sql`with latest as materialized (
+    select lr.thread_id, lr.channel_id, cm.created_at as joined_at, max(lr.created_at) as last_at
+    from ${channelMembers} cm
+    join ${channels} c on c.id = cm.channel_id and c.org_id = ${orgId}::uuid and c.archived_at is null
+      and c.kind in ('channel', 'dm') and ${conversationReaderSql("c", sql`${userId}::text`)}
+    join ${messages} lr on lr.channel_id = c.id and lr.thread_id is not null
+    where cm.org_id = ${orgId}::uuid and cm.user_id = ${userId}
+    group by lr.thread_id, lr.channel_id, cm.created_at
+  ), unseen as materialized (
+    select l.* from latest l
+    where l.last_at > greatest(l.joined_at, ${threadReadAtSql(orgId, userId, sql`l.thread_id`)}) - ${PLACE_KEPT_MS / 1000}::int * interval '1 second'
+  )
+  select l.thread_id, l.channel_id from unseen l
+  where ${followsThreadSql(orgId, userId, sql`l.thread_id`)}
+    and exists (select 1 from ${messages} ur where ur.channel_id = l.channel_id
+      and ${unreadReplySql(orgId, userId, sql`l.thread_id`, sql`l.joined_at`)})`;
 
 /** How many threads I follow have a reply I haven't read (the Threads entry's mark), at most `MAX_THREAD_UNREAD`. */
 export async function countUnreadThreads(db: Database, userId: string, orgId: string): Promise<number> {
@@ -1779,8 +1811,9 @@ export async function countWaitingThreads(db: Database, userId: string, orgId: s
 }
 
 /**
- * "Marcar tudo como lido" on Threads: every thread the Threads mark counts, read up to `at` as `markThreadRead` reads
- * one (its inbox rows too), without visiting each. Returns how many it read.
+ * "Marcar tudo como lido" on Threads: every thread the Threads mark counts and every task's conversation the Tasks mark
+ * counts, read up to `at` as `markThreadRead` reads one (its inbox rows too), without visiting each. Returns how many
+ * it read.
  */
 export async function markAllThreadsRead(
   deps: ThreadDeps,
@@ -1789,9 +1822,10 @@ export async function markAllThreadsRead(
   at = new Date(),
 ): Promise<number> {
   await requirePermission(deps.db, actorId, orgId, "read");
-  const rows = rowsOf<{ thread_id: string; channel_id: string }>(
+  const threads = rowsOf<{ thread_id: string; channel_id: string }>(
     await deps.db.execute(unreadFollowedThreadsSql(orgId, actorId)),
   );
+  const rows = [...threads, ...(await unreadTaskRows(deps.db, actorId, orgId))];
   if (rows.length === 0) return 0;
   await deps.db
     .insert(schema.threadReads)
@@ -1817,6 +1851,9 @@ export async function markAllThreadsRead(
 /** A task's conversation with something I haven't read (ADR 0145): replies, and of them the ones that mention me. */
 export interface UnreadTask {
   issueId: string;
+  /** What names it and opens it where the task itself isn't loaded (a board that hides it, one past its cap). */
+  number: number;
+  title: string;
   /** Replies I haven't read: every one in a conversation I follow, else only those that mention me. */
   unread: number;
   mentions: number;
@@ -1829,8 +1866,28 @@ export interface UnreadTask {
  */
 export async function unreadTaskConversations(db: Database, userId: string, orgId: string): Promise<UnreadTask[]> {
   await requirePermission(db, userId, orgId, "read");
-  const rows = rowsOf<{ id: string; following: boolean; n: number | string; m: number | string }>(
-    await db.execute(sql`select i.id, f.following, u.n, u.m from ${schema.issues} i
+  return (await unreadTaskRows(db, userId, orgId)).map((r) => ({
+    issueId: r.id,
+    number: Number(r.number),
+    title: r.title,
+    unread: Number(r.following === true ? r.n : r.m),
+    mentions: Number(r.m),
+  }));
+}
+
+const unreadTaskRows = async (db: Database, userId: string, orgId: string) =>
+  rowsOf<{
+    id: string;
+    number: number | string;
+    title: string;
+    channel_id: string;
+    thread_id: string;
+    following: boolean;
+    n: number | string;
+    m: number | string;
+  }>(
+    await db.execute(sql`select i.id, i.number, i.title, i.conversation_channel_id as channel_id, i.conversation_root_id as thread_id,
+          f.following, u.n, u.m from ${schema.issues} i
         cross join lateral (select ${followsThreadSql(orgId, userId, sql`i.conversation_root_id`)} as following) f
         cross join lateral (select count(*)::int as n,
             count(*) filter (where ${userId} = any(ur.mentioned_user_ids))::int as m
@@ -1839,14 +1896,9 @@ export async function unreadTaskConversations(db: Database, userId: string, orgI
             limit ${MAX_THREAD_UNREAD}) ur) u
         where i.org_id = ${orgId}::uuid and i.conversation_channel_id is not null and i.conversation_root_id is not null
           and (u.m > 0 or (f.following and u.n > 0))
-          and ${taskReaderSql(sql`i.conversation_channel_id`, sql`${userId}`)}`),
+          and ${taskReaderSql(sql`i.conversation_channel_id`, sql`${userId}`)}
+        order by i.updated_at desc, i.number desc`),
   );
-  return rows.map((r) => ({
-    issueId: r.id,
-    unread: Number(r.following === true ? r.n : r.m),
-    mentions: Number(r.m),
-  }));
-}
 
 /** A live file's conversation with something I haven't read (ADR 0199): replies, and of them those that mention me. */
 export interface UnreadFile {

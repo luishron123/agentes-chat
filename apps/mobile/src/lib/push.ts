@@ -3,6 +3,7 @@ import * as Device from "expo-device";
 import { File, Paths } from "expo-file-system";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { pushRings } from "@/features/calls/rings";
 import { authedFetch } from "./auth";
 import {
   createHolder,
@@ -12,6 +13,7 @@ import {
   fileUri,
   latin1,
   type ProfileFacts,
+  type PushData,
   pushTarget,
   quietWhileOpen,
   readProfile,
@@ -56,20 +58,51 @@ export const setIslandLive = (live: boolean) => {
   islandLive = live;
 };
 
+/** Whether a push is for the server and the account the app is on now (ADR 0154, ADR 0183). */
+const isHere = (data: PushData) =>
+  pushPlace(data.server, placeKey(), signedInServers(), { user: data.user, accounts: placeAccounts() }).kind === "here";
+
+/**
+ * Takes down the shown notifications `stale` picks, by the ids of those that say they are this account's: the server
+ * calls any other stale, so one that doesn't say whose it is stays, wherever a tap would open it. Never throws.
+ */
+export async function clearShownPushes(stale: (ids: string[]) => readonly string[] | Promise<readonly string[]>) {
+  const me = placeAccounts()[placeKey()]?.id;
+  if (!me) return;
+  try {
+    const shown = (await Notifications.getPresentedNotificationsAsync()).flatMap(({ request }) => {
+      const data = readPushData(request.content.data);
+      return data.notificationId && data.user === me && isHere(data)
+        ? [{ id: data.notificationId, key: request.identifier }]
+        : [];
+    });
+    if (shown.length === 0) return;
+    const gone = new Set(await stale(shown.map((n) => n.id)));
+    await Promise.all(shown.flatMap((n) => (gone.has(n.id) ? [Notifications.dismissNotificationAsync(n.key)] : [])));
+  } catch {
+    // Quiet: the next time the app comes to the front tries again.
+  }
+}
+
 /**
  * Notifications shown while the app is open: the island's, or else a banner with no sound; nothing for the
  * conversation on screen. The island only draws the server open now: another server's push keeps its banner
- * (ADR 0154).
+ * (ADR 0154). A call that rings with nothing here drawing it (its server says it in its own workspace alone, or the
+ * live connection is dead and not known to be yet) rings as it does with the app closed; during a call here, it shows
+ * without a sound.
  */
 export function configureForegroundPush() {
   Notifications.setNotificationHandler({
     handleNotification: async (notification) => {
       const data = readPushData(notification.request.content.data);
-      const here =
-        pushPlace(data.server, placeKey(), signedInServers(), { user: data.user, accounts: placeAccounts() }).kind ===
-        "here";
-      const quiet = here && (islandLive || quietWhileOpen(data, openConversation.get()));
-      return { shouldShowBanner: !quiet, shouldShowList: !quiet, shouldPlaySound: false, shouldSetBadge: false };
+      const rings = pushRings(data);
+      const quiet = !rings && isHere(data) && (islandLive || quietWhileOpen(data, openConversation.get()));
+      return {
+        shouldShowBanner: !quiet,
+        shouldShowList: !quiet,
+        shouldPlaySound: rings === "loudly",
+        shouldSetBadge: false,
+      };
     },
   });
 }
@@ -210,6 +243,7 @@ async function register({ ask, locale, token: given }: Registration): Promise<bo
   const key = registrationKey(
     device,
     places.map((p) => [p, accountsSharing(p)] as const),
+    Constants.expoConfig?.version ?? null,
   );
   const kept = readValueSync(PUSH_REGISTERED);
   if (!ask && !registrationDue(kept, key, Date.now()) && (await readValue(STORED.pushToken)) === token) return true;
@@ -244,7 +278,9 @@ async function registerOn(server: string, device: DeviceRegistration): Promise<b
     {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify(deviceBody({ ...device, sharedWith: accountsSharing(server) })),
+      body: JSON.stringify(
+        deviceBody({ ...device, sharedWith: accountsSharing(server), elsewhere: pushServers().length > 1 }),
+      ),
       signal: abort.signal,
     },
     server,

@@ -188,7 +188,7 @@ function FilePageBeside({
   controls: LivePanelControls;
 }) {
   const content = artifact.content as ArtifactFileContent;
-  const { html, failed } = usePageText(content, artifact.id, artifact.shownVersion, true);
+  const { text: html, failed } = usePageText(content, artifact.id, artifact.shownVersion, true);
   return <PageBody artifact={artifact} page={html} failed={failed} version={version} controls={controls} />;
 }
 

@@ -8,7 +8,7 @@ import { nextLabel } from "@agenteschat/client/lib/format";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
 import { notification } from "./fakes/notifications";
-import { renderApp, screen, settle } from "./render";
+import { openRoutine, renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
 
@@ -51,6 +51,28 @@ function withAhead(status: "pending" | "approved" | "lapsed", state = seedState(
   });
   return state;
 }
+
+const MARCO = { kind: "unattended" as const, answersTo: "marco@example.net" };
+const ANSWERS = "O que for encontrado pode entrar na resposta para marco@example.net, enviada sem perguntar de novo.";
+
+test("a read an outsider's email asked for says on its card where what it finds can go", async () => {
+  const state = seedState();
+  const first = state.approvals[0];
+  if (!first) throw new Error("no approval");
+  Object.assign(first, { tool: "read_wiki_page", scope: "wiki:read", connector: null, origin: MARCO });
+  await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
+  await settle(4);
+  const card = screen().getByRole("group", { name: "Pedido de aprovação" });
+  expect(card.querySelector(".ap-ask__ahead")?.textContent).toBe(ANSWERS);
+
+  // Beside another on one card, "Approve all" is there before either is opened.
+  cleanup();
+  state.approvals.splice(1, 0, { ...first, id: "ap-two" });
+  await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
+  await settle(4);
+  const said = [...document.querySelectorAll('.rq__item[data-status="pending"] small')].map((el) => el.textContent);
+  expect(said.filter((text) => text === ANSWERS)).toHaveLength(2);
+});
 
 describe("an action approved ahead, in the conversation", () => {
   test("its request says it approves a future action, and when it runs by itself", async () => {
@@ -248,12 +270,7 @@ describe("an action approved ahead, on its routine's page", () => {
     };
     await renderApp(`/org/${ORG_ID}/routines`, { api });
     await settle(8);
-    await click(
-      within(screen().getByRole("article", { name: "Post de lançamento" })).getByRole("button", {
-        name: "Post de lançamento",
-      }),
-    );
-    const panel = screen().getByRole("dialog", { name: "Post de lançamento" });
+    const panel = await openRoutine("Post de lançamento");
     const section = within(panel).getByText("Preparado para depois").closest("section") as HTMLElement;
     expect(section.textContent).toContain(SHOWN);
     // On its routine's page, in the routine's zone like the rest of its times.

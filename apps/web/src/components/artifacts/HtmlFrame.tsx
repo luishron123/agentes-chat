@@ -1,3 +1,4 @@
+import { newClientId } from "@agenteschat/client";
 import { isolatedPage, PAGE_SANDBOX } from "@agenteschat/client/lib/isolated-page";
 import { QUOTE_CHARS as PASSAGE_CHARS } from "@agenteschat/client/lib/quotes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -108,6 +109,17 @@ export interface FrameSelection {
   clear: () => void;
 }
 
+/**
+ * What the frame's address holds where a blob is refused: a few lines that ask us for the page and write it in their
+ * place. Never the page itself: WebKit keeps every frame's address in each entry of the back-forward list, in the
+ * app's own process, so a page in the address was copied there again at every navigation while it showed.
+ */
+const loaderUrl = (key: string) =>
+  `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><script>
+addEventListener("message",function(e){if(e.source!==parent||!e.data||typeof e.data.agentesPage!=="string")return;
+document.open();document.write(e.data.agentesPage);document.close()});
+parent.postMessage({agentesLoad:"${key}"},"*")</script>`)}`;
+
 type Way = "blob" | "data";
 
 /**
@@ -163,7 +175,8 @@ export function forgetPageUrls() {
 }
 
 /**
- * How a page gets into its frame: a blob URL, a data URL where that is refused, and `failed` if neither started.
+ * How a page gets into its frame: a blob URL, a data URL that asks for it where that is refused, and `failed` if
+ * neither started.
  * `onLoad` goes on the frame: a load with no word from the page moves on to the next way at once.
  *
  * `dataOnly`: a page whose scripts are off never says it started, so a blob refused (Safari and the Mac app turn
@@ -188,8 +201,20 @@ export function usePageUrl(page: string, ready: boolean, dataOnly = false) {
   useEffect(() => {
     if (!way || !page) return;
     if (way === "data") {
-      setUrl(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
-      return;
+      // With its scripts off the page can't ask for itself: it goes in the address whole.
+      if (dataOnly) {
+        setUrl(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
+        return;
+      }
+      // Only this frame knows the key. It asks again if the page reloads itself, so we listen while it shows.
+      const key = newClientId();
+      const onAsk = (e: MessageEvent) => {
+        if ((e.data as { agentesLoad?: unknown } | null)?.agentesLoad !== key) return;
+        (e.source as Window | null)?.postMessage({ agentesPage: page }, "*");
+      };
+      window.addEventListener("message", onAsk);
+      setUrl(loaderUrl(key));
+      return () => window.removeEventListener("message", onAsk);
     }
     if (typeof URL.createObjectURL !== "function") {
       next(load.step);
@@ -197,12 +222,12 @@ export function usePageUrl(page: string, ready: boolean, dataOnly = false) {
     }
     setUrl(takePageUrl(page));
     return () => dropPageUrl(page);
-  }, [page, way, load.step, next]);
+  }, [page, way, dataOnly, load.step, next]);
 
   // Some browsers refuse a blob page in a sandboxed frame: try the next way, then say so.
   useEffect(() => {
     if (ready || !way || !url) return;
-    const timer = setTimeout(() => next(load.step), loaded === url ? LOADED_MS : READY_MS);
+    const timer = setTimeout(() => next(load.step), way === "blob" && loaded === url ? LOADED_MS : READY_MS);
     return () => clearTimeout(timer);
   }, [ready, way, url, loaded, load.step, next]);
 

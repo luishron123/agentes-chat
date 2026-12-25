@@ -25,7 +25,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { hasConversationUpload } from "@/hooks/useFileDraft";
+import { hasConversationUpload } from "@/lib/composer-files";
 import { useOrg } from "../org-context";
 
 type RoomAction = { mode: "rename" | "archive" | "trash" | "restore"; room: Room };

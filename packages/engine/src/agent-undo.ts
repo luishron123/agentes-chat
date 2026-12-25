@@ -215,11 +215,15 @@ const ROUTINE_FIELDS = [
   "access",
   "report",
   "ownActions",
+  "model",
 ] as const;
 
-/** The fields a routine change can touch (what undo restores). */
+/** The fields a routine change can touch (what undo restores). A one-off's moment is on no other field. */
 export function routineSnapshot(r: RoutineRow): Record<string, unknown> {
-  return Object.fromEntries(ROUTINE_FIELDS.map((k) => [k, r[k]]));
+  return {
+    ...Object.fromEntries(ROUTINE_FIELDS.map((k) => [k, r[k]])),
+    nextRunAt: r.triggerType === "once" ? (r.nextRunAt?.toISOString() ?? null) : null,
+  };
 }
 
 export async function routineRow(db: Database, orgId: string, id: string) {
@@ -230,14 +234,24 @@ export async function routineRow(db: Database, orgId: string, id: string) {
   return row ?? null;
 }
 
-async function setRoutine(db: Database, row: RoutineRow, values: Record<string, unknown>, deleted?: boolean) {
+async function setRoutine(
+  db: Database,
+  row: RoutineRow,
+  { nextRunAt: at, ...values }: Record<string, unknown>,
+  deleted?: boolean,
+) {
   const next = { ...row, ...values } as RoutineRow;
+  const onceAt = typeof at === "string" ? new Date(at) : row.nextRunAt;
   const nextRunAt =
     !next.active || deleted
       ? null
       : next.triggerType === "schedule"
         ? nextRoutineTime(next, new Date())
-        : row.nextRunAt;
+        : next.triggerType === "once"
+          ? onceAt
+          : null;
+  if (typeof at === "string" && nextRunAt === onceAt && onceAt && onceAt <= new Date())
+    throw new ValidationError("Pick a moment in the future", "schedule.in_the_past");
   await db
     .update(routines)
     .set({
@@ -375,11 +389,18 @@ const handlers: Record<string, Handler> = {
     const row = await routineRow(deps.db, a.orgId, a.targetId);
     if (!row) throw new NotFoundError("The routine is gone", "action.target_gone");
     if (direction === "undo") {
-      if (row.deletedAt || !same(routineSnapshot(row), a.after)) throw changedSince();
+      // By the fields the receipt holds: one written before a field existed says nothing of it.
+      const now = routineSnapshot(row);
+      if (row.deletedAt || Object.entries(obj(a.after)).some(([k, v]) => !same(now[k], v))) throw changedSince();
       await setRoutine(deps.db, row, {}, true);
     } else {
       if (!row.deletedAt) throw changedSince();
-      await setRoutine(deps.db, row, { active: obj(a.after).active !== false }, false);
+      await setRoutine(
+        deps.db,
+        row,
+        { active: obj(a.after).active !== false, nextRunAt: obj(a.after).nextRunAt },
+        false,
+      );
     }
     return undefined;
   },
@@ -389,7 +410,12 @@ const handlers: Record<string, Handler> = {
     if (!row) throw new NotFoundError("The routine is gone", "action.target_gone");
     if (direction === "undo") {
       if (!row.deletedAt) throw changedSince();
-      await setRoutine(deps.db, row, { active: obj(a.before).active !== false }, false);
+      await setRoutine(
+        deps.db,
+        row,
+        { active: obj(a.before).active !== false, nextRunAt: obj(a.before).nextRunAt },
+        false,
+      );
     } else {
       if (row.deletedAt) throw changedSince();
       await setRoutine(deps.db, row, {}, true);
